@@ -1,0 +1,91 @@
+{
+  "category": "library",
+  "domains": [],
+  "entry": "main.dart",
+  "publisher": "wowgallery.base",
+  "id": "smb",
+  "name": "SMB",
+  "permissions": [
+    "smb",
+    "secrets",
+    "download"
+  ],
+  "sdkMajor": 1,
+  "version": "1.1.0",
+  "sdk": {
+    "min": "1.22.0",
+    "maxExclusive": "2.0.0"
+  },
+  "branding": {
+    "color": "#9CA3AF",
+    "light": {
+      "foreground": "#364153",
+      "background": "#F3F4F6"
+    },
+    "dark": {
+      "foreground": "#99A1AF",
+      "background": "#4D101828"
+    }
+  },
+  "i18n": {
+    "defaultLocale": "zh-Hans",
+    "locales": {
+      "zh-Hans": {
+        "rName347": "名称",
+        "rSettings433": "设置",
+        "rSearch465": "搜索",
+        "rImage500": "图片",
+        "rImageFilenamesInTheCurrentSharedDirectory847": "当前目录的媒体文件名，不递归扫描；子目录可进入后继续搜索",
+        "rServerAddress902": "服务器地址",
+        "rRootDirectory912": "根目录",
+        "rShareName917": "共享名称",
+        "rSharedDirectory918": "共享目录",
+        "rContinue948": "继续",
+        "rPassword1019": "密码",
+        "rDirectory1032": "目录",
+        "rConfigureShare1049": "配置共享",
+        "rImageFiles1211": "媒体文件",
+        "rRequireSmbEncryption1294": "要求 SMB3 加密",
+        "rRequireSigning1295": "要求签名",
+        "rUsername1323": "用户名",
+        "rDomain1326": "域",
+        "rSmbDoesNotSupportThisAction1469": "SMB 不支持此操作",
+        "browseQueryGroup": "来源查询",
+        "browseLoadedGroup": "已加载结果",
+        "fileSortName": "文件名",
+        "fileSortNatural": "自然文件名"
+      },
+      "en": {
+        "rName347": "Name",
+        "rSettings433": "Settings",
+        "rSearch465": "Search",
+        "rImage500": "Image",
+        "rImageFilenamesInTheCurrentSharedDirectory847": "Media filenames in the current directory only; open subdirectories to search them.",
+        "rServerAddress902": "Server address",
+        "rRootDirectory912": "Root directory",
+        "rShareName917": "Share name",
+        "rSharedDirectory918": "Shared directory",
+        "rContinue948": "Continue",
+        "rPassword1019": "Password",
+        "rDirectory1032": "Directory",
+        "rConfigureShare1049": "Configure share",
+        "rImageFiles1211": "Media files",
+        "rRequireSmbEncryption1294": "Require SMB3 encryption",
+        "rRequireSigning1295": "Require signing",
+        "rUsername1323": "Username",
+        "rDomain1326": "Domain",
+        "rSmbDoesNotSupportThisAction1469": "SMB does not support this action",
+        "browseQueryGroup": "Source query",
+        "browseLoadedGroup": "Loaded results",
+        "fileSortName": "Filename",
+        "fileSortNatural": "Natural filename"
+      }
+    }
+  },
+  "requiredHostCapabilities": [
+    "navigation.sections",
+    "media.playbackSession",
+    "media.video",
+    "presentation.presets"
+  ]
+}

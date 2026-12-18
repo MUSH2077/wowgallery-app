@@ -1,0 +1,558 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import '../../features/source_host/gallery_scroll_restore.dart';
+import 'wow_components.dart';
+
+/// Natural-ratio media already fits its frame; cropping applies to fixed frames.
+BoxFit galleryCardMediaFit(bool fixed, BoxFit requested) =>
+    fixed ? requested : BoxFit.cover;
+
+/// Presentation only: callers supply media, labels and already-resolved states.
+/// No registry, providers, requests or mutations are needed by the preview.
+class GalleryCardView extends StatelessWidget {
+  const GalleryCardView({
+    required this.settings,
+    required this.media,
+    required this.title,
+    required this.pageCount,
+    this.creatorName,
+    this.sourceBadge,
+    this.repost,
+    this.badgeColor,
+    this.mediaBottomLeading,
+    this.mediaBottomTrailing,
+    this.listTrailing,
+    this.listFooter,
+    this.timestamps = const [],
+    this.localStates = const [],
+    this.statuses = const [],
+    this.onTap,
+    this.onLongPress,
+    this.onCreatorTap,
+    super.key,
+  });
+  final Map<String, dynamic> settings;
+  final Widget media;
+  final String title;
+  final int pageCount;
+  final String? creatorName;
+  final Widget? sourceBadge, repost;
+  final Color? badgeColor;
+  final Widget? mediaBottomLeading, mediaBottomTrailing;
+  final Widget? listTrailing, listFooter;
+  final List<Widget> timestamps, localStates, statuses;
+  final VoidCallback? onTap, onLongPress, onCreatorTap;
+
+  Widget? _creator(BuildContext context) {
+    final creator = settings['showCreator'] != false && creatorName != null;
+    final source = settings['showSourceBadge'] != false && sourceBadge != null;
+    if (!creator && !source) return null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (repost != null && settings['showMediaBadges'] != false) repost!,
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (creator)
+                  Expanded(
+                    child: InkWell(
+                      onTap: onCreatorTap,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.person_outline, size: 16),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                creatorName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                if (source) ...[
+                  if (creator) const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: creator
+                          ? constraints.maxWidth * .45
+                          : constraints.maxWidth,
+                    ),
+                    child: sourceBadge!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final creator = _creator(context);
+    final showTitle = settings['showTitle'] != false && title.trim().isNotEmpty;
+    final mode = settings['layout'];
+    final effectiveBadgeColor =
+        badgeColor ?? Theme.of(context).colorScheme.primary;
+    Widget wrapBadgeTheme(Widget child) =>
+        WowBadgeColorScope(color: effectiveBadgeColor, child: child);
+    if (mode == 'post') {
+      return wrapBadgeTheme(
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (creator != null) creator,
+                    ...timestamps,
+                    if (showTitle)
+                      Text(title, maxLines: 4, overflow: TextOverflow.ellipsis),
+                    Wrap(spacing: 4, runSpacing: 4, children: localStates),
+                    if (statuses.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: statuses,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              media,
+              if (pageCount > 1)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text('1/$pageCount'),
+                ),
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.more_horiz),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (mode == 'list') {
+      // A measured row also accommodates 2x text without ListTile's fixed
+      // leading/trailing allocations squeezing the author or source badge.
+      return wrapBadgeTheme(
+        Card(
+          clipBehavior: listFooter == null ? null : Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 72, height: 90, child: media),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showTitle)
+                              Text(
+                                title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            if (creator != null) creator,
+                            ...timestamps,
+                            if (localStates.isNotEmpty)
+                              Wrap(children: localStates),
+                            if (settings['showMediaBadges'] != false ||
+                                statuses.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Wrap(
+                                  spacing: 4,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (settings['showMediaBadges'] != false)
+                                      WowStatusBadge(
+                                        label: '${pageCount}P',
+                                        icon: pageCount > 1
+                                            ? Icons.layers_outlined
+                                            : null,
+                                      ),
+                                    ...statuses,
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      ?listTrailing,
+                    ],
+                  ),
+                ),
+                ?listFooter,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (mode == 'image') {
+      return wrapBadgeTheme(
+        InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Stack(
+            children: [
+              media,
+              if (localStates.isNotEmpty ||
+                  timestamps.isNotEmpty ||
+                  settings['showSourceBadge'] != false && sourceBadge != null)
+                Positioned(
+                  left: 6,
+                  right: 6,
+                  top: 6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (settings['showSourceBadge'] != false &&
+                          sourceBadge != null)
+                        sourceBadge!,
+                      ...timestamps,
+                      Wrap(children: localStates),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return wrapBadgeTheme(
+      GalleryWorkCard(
+        media: media,
+        title: showTitle ? title : '',
+        onTap: onTap,
+        onLongPress: onLongPress,
+        creator: creator,
+        topTrailing: settings['showMediaBadges'] != false && pageCount > 1
+            ? WowStatusBadge(
+                label: '${pageCount}P',
+                icon: Icons.layers_outlined,
+                color: effectiveBadgeColor,
+              )
+            : null,
+        topLeading: localStates.isEmpty
+            ? null
+            : Wrap(spacing: 4, runSpacing: 4, children: localStates),
+        bottomLeading: settings['showMediaBadges'] != false
+            ? mediaBottomLeading
+            : null,
+        bottomTrailing: settings['showMediaBadges'] != false
+            ? mediaBottomTrailing
+            : null,
+        statuses: statuses,
+        metadata: timestamps,
+      ),
+    );
+  }
+}
+
+typedef GalleryCardBuilder = Widget Function(BuildContext, int, bool fixed);
+
+/// Uses the same layout priority and narrow-screen limit for real and sample cards.
+class GalleryCardSliver extends StatefulWidget {
+  /// Capture the mounted sliver rather than an individual card which can be
+  /// recycled while another page is fetching the next batch of works.
+  static ValueChanged<Object>? returnAnchor(BuildContext context) {
+    final state = context.findAncestorStateOfType<_GalleryCardSliverState>();
+    return state?._returnTo;
+  }
+
+  const GalleryCardSliver({
+    required this.settings,
+    required this.itemCount,
+    required this.cardBuilder,
+    this.itemKey,
+    this.preserveOnReorder = false,
+    super.key,
+  }) : sliverBuilder = null;
+  const GalleryCardSliver.custom({
+    required this.settings,
+    required this.itemCount,
+    required this.itemKey,
+    required this.sliverBuilder,
+    required this.preserveOnReorder,
+    super.key,
+  }) : cardBuilder = null;
+  final Map<String, dynamic> settings;
+  final int itemCount;
+  final GalleryCardBuilder? cardBuilder;
+  final bool preserveOnReorder;
+  final Widget Function(
+    BuildContext context,
+    Widget Function(Object identity, Widget child) wrap,
+  )?
+  sliverBuilder;
+  final Object Function(int)? itemKey;
+  @override
+  State<GalleryCardSliver> createState() => _GalleryCardSliverState();
+}
+
+class _GalleryCardSliverState extends State<GalleryCardSliver> {
+  final _keys = <Object, GlobalKey>{};
+  Object? _anchor;
+  Object? _lastAnchor;
+  double _anchorY = 0, _sliverOffset = 0;
+  double? _restoreOffset;
+  int _attempts = 0;
+  bool _pending = false;
+  Map<String, dynamic> get settings => widget.settings;
+  int get itemCount => widget.itemCount;
+  Object _identity(int i) => widget.itemKey?.call(i) ?? i;
+  Widget _wrap(Object identity, Widget child) => KeyedSubtree(
+    key: _keys.putIfAbsent(identity, GlobalKey.new),
+    child: child,
+  );
+
+  Widget cardBuilder(BuildContext context, int index, bool fixed) =>
+      _wrap(_identity(index), widget.cardBuilder!(context, index, fixed));
+
+  Rect? _rect(Object identity) {
+    final box = _keys[identity]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  @override
+  void didUpdateWidget(GalleryCardSliver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final layoutChanged = oldWidget.settings['layout'] != settings['layout'];
+    if (!layoutChanged && (!widget.preserveOnReorder || _sliverOffset < 32)) {
+      return;
+    }
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    final top = viewport is RenderBox
+        ? viewport.localToGlobal(Offset.zero).dy
+        : 0.0;
+    final bottom = viewport is RenderBox
+        ? top + viewport.size.height
+        : MediaQuery.sizeOf(context).height;
+    final entries = <(Object, Rect)>[];
+    for (var i = 0; i < oldWidget.itemCount; i++) {
+      final id = oldWidget.itemKey?.call(i) ?? i;
+      final rect = _rect(id);
+      if (rect != null && rect.bottom > top && rect.top < bottom) {
+        entries.add((id, rect));
+      }
+    }
+    if (entries.isEmpty) return;
+    entries.sort((a, b) => a.$2.top.compareTo(b.$2.top));
+    final chosen =
+        entries.where((entry) => entry.$1 == _lastAnchor).firstOrNull ??
+        entries.first;
+    if (!layoutChanged) {
+      final oldKey = oldWidget.itemKey;
+      final newIndex = List.generate(itemCount, _identity).indexOf(chosen.$1);
+      if (newIndex < 0 ||
+          (newIndex < oldWidget.itemCount &&
+              oldKey?.call(newIndex) == chosen.$1)) {
+        return;
+      }
+    }
+    _anchor = _lastAnchor = chosen.$1;
+    _anchorY = layoutChanged
+        ? chosen.$2.top.clamp(top, bottom - 48)
+        : chosen.$2.top;
+    _attempts = 0;
+    _scheduleRestore();
+  }
+
+  void _returnTo(Object identity) {
+    if (!mounted || !List.generate(itemCount, _identity).contains(identity)) {
+      return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    final rect = _rect(identity);
+    if (rect != null && rect.top > 80 && rect.bottom < size.height - 90) return;
+    _anchor = _lastAnchor = identity;
+    _anchorY = (size.height * .24).clamp(80, 300);
+    _attempts = 0;
+    _scheduleRestore();
+  }
+
+  void _scheduleRestore() {
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (!mounted || _anchor == null || ++_attempts > 20) return;
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position == null || position.isScrollingNotifier.value) {
+        _anchor = null;
+        return;
+      }
+      final target = _rect(_anchor!);
+      double delta;
+      if (target != null) {
+        delta = target.top - _anchorY;
+        if (delta.abs() < 1) {
+          _anchor = null;
+          return;
+        }
+      } else {
+        final index = List.generate(itemCount, _identity).indexOf(_anchor!);
+        if (index < 0) {
+          _anchor = null;
+          return;
+        }
+        final mountedCards = <(int, Rect)>[];
+        for (var i = 0; i < itemCount; i++) {
+          final rect = _rect(_identity(i));
+          if (rect != null) mountedCards.add((i, rect));
+        }
+        if (mountedCards.isEmpty) return;
+        mountedCards.sort(
+          (a, b) => (a.$1 - index).abs().compareTo((b.$1 - index).abs()),
+        );
+        final nearest = mountedCards.first;
+        final average =
+            mountedCards.map((v) => v.$2.height).reduce((a, b) => a + b) /
+            mountedCards.length;
+        final columns =
+            settings['layout'] == 'post' || settings['layout'] == 'list'
+            ? 1
+            : (MediaQuery.sizeOf(context).width / 190).ceil().clamp(1, 8);
+        delta = (index - nearest.$1) * average / columns;
+      }
+      final next = (position.pixels + delta).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if ((next - position.pixels).abs() < .5) {
+        _anchor = null;
+        return;
+      }
+      // A layout correction avoids user-scroll notifications and pagination
+      // callbacks. It changes presentation without replaying the source query.
+      setState(() => _restoreOffset = _sliverOffset + next - position.pixels);
+      _scheduleRestore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_keys.length > itemCount + 64) {
+      final current = List.generate(itemCount, _identity).toSet();
+      _keys.removeWhere((id, _) => !current.contains(id));
+    }
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final density =
+        settings[landscape ? 'densityLandscape' : 'densityPortrait'];
+    final densityExtent = density == 'compact'
+        ? 150.0
+        : density == 'comfortable'
+        ? 240.0
+        : 190.0;
+    final width = (settings['columnWidth'] as num? ?? 0).toDouble();
+    final extent = width > 0 ? width.clamp(120, 320) : densityExtent;
+    final requested =
+        (settings[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ??
+                0)
+            .toInt();
+    int? cachedColumns;
+    Widget? cachedSliver;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        _sliverOffset = constraints.scrollOffset;
+        final columns =
+            (requested > 0
+                    ? requested
+                    : (constraints.crossAxisExtent / extent).ceil())
+                .clamp(
+                  1,
+                  (constraints.crossAxisExtent / 140).floor().clamp(1, 8),
+                );
+        // Scroll offsets change the constraints every frame. Reuse the child
+        // while columns stay the same; render objects still receive new sizes.
+        // A parent rebuild resets this cache for new items/settings/callbacks.
+        if (cachedColumns == columns) return cachedSliver!;
+        final mode = settings['layout'];
+        final Widget child;
+        if (widget.sliverBuilder case final build?) {
+          child = build(context, _wrap);
+        } else if (mode == 'list' || mode == 'post') {
+          child = SliverList.builder(
+            itemCount: itemCount,
+            itemBuilder: (context, index) => cardBuilder(context, index, true),
+          );
+        } else if (mode == 'grid') {
+          final rows = (itemCount / columns).ceil();
+          child = SliverList.builder(
+            itemCount: rows,
+            itemBuilder: (context, row) => Padding(
+              padding: EdgeInsets.only(bottom: row + 1 < rows ? 8 : 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var column = 0; column < columns; column++) ...[
+                    if (column > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: row * columns + column < itemCount
+                          ? cardBuilder(context, row * columns + column, true)
+                          : const SizedBox(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        } else {
+          child = SliverMasonryGrid.count(
+            crossAxisCount: columns,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childCount: itemCount,
+            itemBuilder: (context, index) => cardBuilder(context, index, false),
+          );
+        }
+        cachedColumns = columns;
+        return cachedSliver = SliverMainAxisGroup(
+          slivers: [
+            if (_restoreOffset != null) GalleryScrollRestore(_restoreOffset!),
+            SliverPadding(
+              key: const ValueKey('gallery-cards'),
+              padding: const EdgeInsets.all(8),
+              sliver: child,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,41 @@
+// Build the pinned Flutter plugin with one extra listener registration.
+// Never edit the shared pub cache. Re-evaluate the hook on a plugin upgrade.
+pluginManager.withPlugin('com.android.library') {
+    def upstreamPath = 'io/flutter/plugins/videoplayer/VideoPlayerPlugin.java'
+    def upstream = layout.projectDirectory.file("src/main/java/${upstreamPath}")
+    def generated = layout.buildDirectory.dir('generated/wowgalleryFirstFrame')
+    def prepareSource = tasks.register('generateWowGalleryFirstFrameSource') {
+        inputs.file(upstream)
+        inputs.file(rootProject.file('video_first_frame.gradle'))
+        outputs.dir(generated)
+        doLast {
+            def bytes = upstream.asFile.bytes
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+            if (hash != '5e9f5a22cab144064b2c61b74657491e7a1143992d6992268ee7970ac827c36b') {
+                throw new GradleException('Review the first-frame hook against the current video_player_android source')
+            }
+            def code = new String(bytes, 'UTF-8')
+            def original = '''    player.setDisposeHandler(
+        () -> VideoPlayerInstanceApi.Companion.setUp(messenger, null, channelSuffix));'''
+            def replacement = '''    final Runnable detachFirstFrame = WowGalleryFirstFrame.bind(messenger, player, id);
+    player.setDisposeHandler(() -> {
+      detachFirstFrame.run();
+      VideoPlayerInstanceApi.Companion.setUp(messenger, null, channelSuffix);
+    });'''
+            if (!code.contains(original)) throw new GradleException('Missing video player registration hook')
+            def destination = generated.get().file('patched/VideoPlayerPlugin.java').asFile
+            destination.parentFile.mkdirs()
+            destination.setText(code.replace(original, replacement), 'UTF-8')
+        }
+    }
+    android.sourceSets.main.java {
+        exclude(upstreamPath)
+        srcDir(generated)
+        srcDir(rootProject.file('video_first_frame'))
+    }
+    // Both Android compilers read the Java source roots. The task must
+    // complete before either snapshots those inputs.
+    tasks.matching { it.name ==~ /compile.*(JavaWithJavac|Kotlin)/ }.configureEach {
+        dependsOn(prepareSource)
+    }
+}

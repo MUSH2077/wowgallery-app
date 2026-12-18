@@ -1,0 +1,1813 @@
+import 'package:wowgallery/plugins/source_browse_policy.dart';
+import 'source_identity_icon.dart';
+import 'source_appearance_settings.dart';
+import 'gallery_settings_body.dart';
+import 'gallery_card_fields.dart';
+import 'source_user_backup_settings.dart';
+import 'mixed_creator_settings.dart';
+import '../../core/error_message.dart';
+import '../../core/host_strings.dart';
+import '../../core/design_tokens.dart';
+import '../../shared/widgets/host_action_theme.dart';
+import '../../shared/widgets/wow_interactive_button.dart';
+import 'source_branding.dart' show sourceContrast;
+import '../../core/localization.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import '../../plugins/source_registry.dart';
+import '../../plugins/source_auth.dart';
+import '../../plugins/source_login_automation.dart';
+import '../../plugins/source_login_capture.dart';
+import '../../plugins/plugin_runtime.dart';
+import '../../plugins/source_downloads.dart';
+import '../../plugins/host_bridge.dart';
+import 'source_widgets.dart';
+import 'video_settings.dart';
+import 'gallery_controls.dart';
+import 'gallery_actions.dart';
+import 'settings_template.dart';
+import 'settings_location.dart';
+import 'settings_search_catalog.dart';
+import 'source_qr_login.dart';
+import 'source_plugin_version.dart';
+
+class SourceSettingsSnapshot {
+  factory SourceSettingsSnapshot.capture(
+    SourceRegistry registry,
+    String instanceId,
+  ) {
+    final metadata = registry.store.metadata(instanceId);
+    if (metadata == null) {
+      throw PluginExecutionException(
+        ht('rAccountChangedReload647'),
+        code: 'auth_changed',
+      );
+    }
+    return SourceSettingsSnapshot._(
+      registry,
+      instanceId,
+      metadata,
+      registry.accountVersion(instanceId),
+      registry.packages.activationContext(metadata.pluginId),
+      registry.cachedDescription(instanceId),
+    );
+  }
+  const SourceSettingsSnapshot._(
+    this.registry,
+    this.instanceId,
+    this.metadata,
+    this.account,
+    this.activation,
+    this.description,
+  );
+  final SourceRegistry registry;
+  final String instanceId;
+  final ({
+    String name,
+    String pluginId,
+    bool enabled,
+    String configurationJson,
+    SourcePluginRole role,
+  })
+  metadata;
+  final int account;
+  final String activation;
+  final SourceDescription? description;
+  bool matches(SourceRegistry? current) {
+    if (!identical(current, registry)) return false;
+    final now = registry.store.metadata(instanceId);
+    return now != null &&
+        now.pluginId == metadata.pluginId &&
+        now.role == metadata.role &&
+        now.enabled == metadata.enabled &&
+        now.configurationJson == metadata.configurationJson &&
+        account == registry.accountVersion(instanceId) &&
+        activation == registry.packages.activationContext(now.pluginId) &&
+        identical(description, registry.cachedDescription(instanceId));
+  }
+}
+
+class SourceSettings extends ConsumerStatefulWidget {
+  const SourceSettings(
+    this.instanceId, {
+    this.section,
+    this.localMetadataOnly = false,
+    this.initialSnapshot,
+    super.key,
+  });
+  final String instanceId;
+  final String? section;
+  final bool localMetadataOnly;
+  final SourceSettingsSnapshot? initialSnapshot;
+  @override
+  ConsumerState<SourceSettings> createState() => _SourceSettingsState();
+}
+
+class _SourceSettingsState extends ConsumerState<SourceSettings> {
+  SourceRegistry? _registry;
+  SourceDescription? _description;
+  SourceDescription? _navigationDescription;
+  int _navigationGeneration = 0;
+  Object? _error;
+  final Map<String, TextEditingController> _text = {};
+  final Map<String, dynamic> _values = {};
+  bool _busy = false;
+  bool _initialSnapshotAccepted = false;
+  String? _notice;
+  String? _verifiedAccountLabel, _storedAccountName;
+  bool _authorized = false, _hasSavedFields = false, _needsLogin = false;
+  final _loginCancellation = PluginCancellation();
+  String get _accountLabel => _needsLogin
+      ? ht('hOpsSignInRequired')
+      : _verifiedAccountLabel ??
+            _description?.auth.data['statusLabel'] as String? ??
+            _storedAccountName ??
+            (_authorized ? ht('hAuthorizationSaved574') : ht('hSignedOut513'));
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final registry = await ref.read(sourceRegistryProvider.future);
+      if (!mounted) return;
+      final instance = registry.store.find(widget.instanceId);
+      final snapshot = widget.localMetadataOnly
+          ? SourceSettingsSnapshot.capture(registry, instance.id)
+          : null;
+      void checkSnapshot() {
+        if (!widget.localMetadataOnly) return;
+        final current = ref.read(sourceRegistryProvider).asData?.value;
+        if (snapshot?.matches(current) != true ||
+            !_initialSnapshotAccepted &&
+                widget.initialSnapshot != null &&
+                !widget.initialSnapshot!.matches(current)) {
+          throw PluginExecutionException(
+            ht('rAccountChangedReload647'),
+            code: 'auth_changed',
+          );
+        }
+      }
+
+      Future<SourceDescription> localDescription() async {
+        final cached = registry.cachedDescription(instance.id);
+        if (cached != null) return cached;
+        try {
+          return await registry.localSpecification(instance.id);
+        } on PluginExecutionException catch (error) {
+          if (!mounted) rethrow;
+          checkSnapshot();
+          if (error.code != 'auth_changed') rethrow;
+          // A same-account renewal can invalidate a local declaration. Read it
+          // once more with fresh credentials; account/config/plugin changes
+          // still fail the binding check above and every declaration's guards.
+          return registry.localSpecification(instance.id);
+        }
+      }
+
+      checkSnapshot();
+      final description = widget.localMetadataOnly
+          ? await localDescription()
+          : await registry.specification(instance.id);
+      if (!mounted) return;
+      checkSnapshot();
+      _values.addAll(instance.config);
+      _text.putIfAbsent(
+        '_name',
+        () => TextEditingController(text: instance.name),
+      );
+      for (final field in description.settings.fields) {
+        final key = '${field['key']}';
+        final type = field['type'];
+        final secret = field['secret'] == true;
+        final value = secret
+            ? await registry.store.secrets.read(instance.id, key)
+            : instance.config[key] ?? field['default'];
+        if (!mounted) return;
+        checkSnapshot();
+        if (type == 'boolean') {
+          _values[key] = value == true || value == 'true';
+        } else if (type == 'multiselect') {
+          _values[key] = _normalizeStringList(value);
+        } else if (type == 'tags') {
+          _values[key] = _normalizeStringList(value);
+        } else if (type == 'slider') {
+          final minVal = (field['min'] as num? ?? 0).toDouble();
+          final maxVal = (field['max'] as num? ?? 100).toDouble();
+          final parsed = value is num
+              ? value.toDouble()
+              : double.tryParse('$value') ?? minVal;
+          _values[key] = parsed.clamp(minVal, maxVal);
+        } else {
+          _values[key] = value;
+        }
+        _text.putIfAbsent(
+          key,
+          () => TextEditingController(
+            text: type == 'tags' || value == null ? '' : '$value',
+          ),
+        );
+      }
+      final account = await registry.accountSummary(instance.id, description);
+      if (mounted) {
+        checkSnapshot();
+        setState(() {
+          _initialSnapshotAccepted = true;
+          _storedAccountName = account.name.isNotEmpty ? account.name : null;
+          _authorized = account.configured;
+          _hasSavedFields = account.hasSavedFields;
+          _needsLogin = account.state == SourceAccountState.needsLogin;
+          _registry = registry;
+          _description = description;
+          if (widget.localMetadataOnly) _navigationDescription = description;
+          _error = null;
+        });
+        if (!widget.localMetadataOnly) unawaited(_refreshNavigation());
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error);
+      }
+    }
+  }
+
+  static List<String> _normalizeStringList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map((item) => '$item'.trim())
+          .where((item) => item.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      return raw
+          .split(RegExp(r'[,，\n]'))
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+    return <String>[];
+  }
+
+  Future<void> _save() async {
+    final registry = _registry!;
+    final instance = registry.store.find(widget.instanceId);
+    final config = {...instance.config};
+    final secrets = <String, String?>{};
+    var accessChanged = false;
+    var configChanged = false;
+    dynamic normalized(Map<String, dynamic> field, dynamic value) {
+      final type = field['type'];
+      if (type == 'boolean') return value == true || value == 'true';
+      if (type == 'select') return value;
+      if (type == 'multiselect') return jsonEncode(_normalizeStringList(value));
+      if (type == 'tags') {
+        final list = _normalizeStringList(value);
+        return field['valueFormat'] == 'csv'
+            ? list.join(', ')
+            : jsonEncode(list);
+      }
+      if (type == 'slider') {
+        final numVal = value is num
+            ? value
+            : double.tryParse('$value') ?? (field['min'] as num? ?? 0);
+        return field['integer'] == true ? numVal.round() : numVal.toDouble();
+      }
+      return value == null ? '' : '$value'.trim();
+    }
+
+    for (final field in _sectionFields) {
+      final key = '${field['key']}';
+      final type = field['type'];
+      dynamic value;
+      if (type == 'boolean') {
+        value = _values[key] == true;
+      } else if (type == 'select') {
+        value = _values[key];
+      } else if (type == 'multiselect') {
+        value = _normalizeStringList(_values[key]);
+      } else if (type == 'tags') {
+        final pending = _text[key]?.text.trim() ?? '';
+        final combined = {
+          ..._normalizeStringList(_values[key]),
+          if (pending.isNotEmpty) ..._normalizeStringList(pending),
+        }.toList();
+        _values[key] = combined;
+        _text[key]?.clear();
+        value = field['valueFormat'] == 'csv' ? combined.join(', ') : combined;
+      } else if (type == 'slider') {
+        final numVal = (_values[key] as num?) ?? (field['min'] as num? ?? 0);
+        value = field['integer'] == true ? numVal.round() : numVal.toDouble();
+      } else {
+        value = _text[key]!.text.trim();
+      }
+      if (field['secret'] == true) {
+        final saved = '$value'.isEmpty ? null : '$value';
+        final old = await registry.store.secrets.read(instance.id, key);
+        if (normalized(field, saved) != normalized(field, old)) {
+          secrets[key] = saved;
+          accessChanged = true;
+        }
+      } else if (value != null) {
+        if (normalized(field, value) !=
+            normalized(field, instance.config[key] ?? field['default'])) {
+          configChanged = true;
+          if (['account', 'connection'].contains(_group(field))) {
+            accessChanged = true;
+          }
+          config[key] = value;
+        }
+      }
+    }
+    if (configChanged || accessChanged) {
+      await registry.invalidateAccount(
+        instance.id,
+        revokeFavoriteCovers: accessChanged,
+      );
+    }
+    if (accessChanged) _verifiedAccountLabel = null;
+    for (final entry in secrets.entries) {
+      if (entry.value == null) {
+        await registry.store.secrets.delete(instance.id, entry.key);
+      } else {
+        await registry.store.secrets.write(
+          instance.id,
+          entry.key,
+          entry.value!,
+        );
+      }
+    }
+    await registry.store.save(
+      instance.copyWith(
+        name:
+            widget.section != 'advanced' || _text['_name']!.text.trim().isEmpty
+            ? instance.name
+            : _text['_name']!.text.trim(),
+        config: config,
+      ),
+    );
+    if (configChanged || accessChanged) {
+      registry.invalidateMedia();
+      ref.invalidate(sourceDescriptionProvider(widget.instanceId));
+    }
+  }
+
+  Future<void> _refreshNavigation() async {
+    final generation = ++_navigationGeneration;
+    final registry = _registry;
+    if (registry == null) return;
+    try {
+      final value = await registry.describe(
+        registry.store.find(widget.instanceId),
+      );
+      await _accountStatus(value, generation);
+      if (mounted && generation == _navigationGeneration) {
+        setState(() {
+          _navigationDescription = value;
+          _description = value;
+        });
+      }
+    } catch (error) {
+      // Configuration remains usable offline or after authentication expires.
+      if (mounted && generation == _navigationGeneration) {
+        setState(
+          () => _notice = ht('hBrowsingDestinationNotLoaded328', [
+            sourceError(error),
+          ]),
+        );
+        setState(
+          () => _navigationDescription = SourceDescription.fromJson({
+            'navigation': {
+              'destinations': [
+                {
+                  'id': 'settings',
+                  'label': ht('hSettings433'),
+                  'kind': 'settings',
+                },
+              ],
+            },
+          }),
+        );
+      }
+    }
+  }
+
+  Future<void> _accountStatus(
+    SourceDescription description,
+    int generation,
+  ) async {
+    final registry = _registry!;
+    final account = await registry.accountSummary(
+      widget.instanceId,
+      description,
+    );
+    if (!mounted || generation != _navigationGeneration) return;
+    _storedAccountName = account.name.isNotEmpty ? account.name : null;
+    _authorized = account.configured;
+    _hasSavedFields = account.hasSavedFields;
+    _needsLogin = account.state == SourceAccountState.needsLogin;
+  }
+
+  Future<void> _refreshAccountLabel() async {
+    final generation = ++_navigationGeneration;
+    final registry = _registry!;
+    final description = await registry.describe(
+      registry.store.find(widget.instanceId),
+    );
+    await _accountStatus(description, generation);
+    if (mounted && generation == _navigationGeneration) {
+      setState(() {
+        _description = description;
+        _navigationDescription = description;
+      });
+    }
+  }
+
+  Future<void> _run(
+    Future<void> Function() action, {
+    bool announce = true,
+  }) async {
+    setState(() {
+      ++_navigationGeneration;
+      _busy = true;
+      _notice = null;
+    });
+    try {
+      await action();
+      await _refreshAccountLabel();
+      if (widget.section != 'account') unawaited(_refreshNavigation());
+      if (mounted && announce) {
+        setState(() => _notice = ht('hCompleted589'));
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _notice = sourceError(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _login({String? method}) async {
+    await _save();
+    await _refreshAccountLabel();
+    final descriptor = _description!;
+    if (descriptor.auth.kind == 'form' && method == null) {
+      final fields = jsonMaps(descriptor.auth.data['fields']);
+      if (fields.isEmpty) {
+        _notice = ht('hConfigurationSavedYouCanReturnToSource361');
+        return;
+      }
+      if (!mounted) return;
+      final params = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (_) => SettingsFormDialog(
+          title: '${descriptor.auth.data['label'] ?? ht('hSignIn170')}',
+          fields: fields,
+          submitLabel: ht('hSignIn170'),
+          present: () => descriptor.auth.data,
+        ),
+      );
+      if (params != null) {
+        await _registry!.call(widget.instanceId, 'beginAuth', {});
+        await _registry!.call(widget.instanceId, 'completeAuth', params);
+      }
+      return;
+    }
+    final authentication = await ref.read(sourceAuthenticationProvider.future);
+    if (!mounted) return;
+    final result = await authentication.begin(
+      widget.instanceId,
+      method: method,
+      cancellation: _loginCancellation,
+    );
+    if (!mounted) return;
+    if (result['kind'] == 'form') {
+      final params = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (_) => SettingsFormDialog(
+          title: '${result['label'] ?? ht('hSignIn170')}',
+          fields: jsonMaps(result['fields']),
+          submitLabel: ht('hSignIn170'),
+          present: () => _registry!.presentUi(widget.instanceId, result),
+        ),
+      );
+      if (params != null && mounted) {
+        await authentication.complete(
+          widget.instanceId,
+          result,
+          params,
+          cancellation: _loginCancellation,
+        );
+      }
+    } else if (result['kind'] == 'qr') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SourceQrLogin(widget.instanceId, result),
+        ),
+      );
+    } else if (result['url'] != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => SourceLogin(widget.instanceId, result),
+        ),
+      );
+    }
+  }
+
+  Future<void> _directory(String key) async {
+    final value = await const MethodChannel(
+      'io.wowgallery.wowgallery/source_platform',
+    ).invokeMethod<String>('chooseDirectory');
+    if (value != null && mounted) {
+      setState(() => _text[key]!.text = value);
+    }
+  }
+
+  Future<void> _authForm(Map<String, dynamic> form) async {
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => SettingsFormDialog(
+        title: '${form['label']}',
+        fields: jsonMaps(form['fields']),
+        submitLabel: ht('hSubmit478'),
+        present: () => _registry!.presentUi(widget.instanceId, form),
+      ),
+    );
+    if (values != null) {
+      await _registry!.call(widget.instanceId, '${form['operation']}', values);
+    }
+  }
+
+  @override
+  void dispose() {
+    _loginCancellation.cancel();
+    for (final text in _text.values) {
+      text.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _deviceAuthorization => _description?.auth.kind == 'permission';
+  String _sectionTitle(String key) => key == 'mixed'
+      ? ht('hMixedDisplay')
+      : SourceSettingsTemplate.sectionTitle(key, _description);
+
+  String _group(Map<String, dynamic> field) => sourceSettingGroup(field);
+  List<Map<String, dynamic>> get _sectionFields => _description!.settings.fields
+      .where((field) => _group(field) == widget.section)
+      .toList();
+
+  Future<void> _open(String page) async {
+    if (page == 'video') {
+      final catalogSettingsAvailable = hasCatalogVideoSettings(_description);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => VideoSettings(
+            _registry!,
+            instanceId: widget.instanceId,
+            initialCatalogSettingsAvailable: catalogSettingsAvailable,
+          ),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SourceSettings(
+          widget.instanceId,
+          section: page,
+          localMetadataOnly: widget.localMetadataOnly,
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  Widget _field(Map<String, dynamic> field) =>
+      SettingAnchor('field:${field['key']}', child: _fieldControl(field));
+
+  Widget _fieldControl(Map<String, dynamic> field) {
+    final key = '${field['key']}';
+    final labels = settingFieldLabels(
+      field,
+      _registry!.messageCatalogs[_registry!.store
+          .find(widget.instanceId)
+          .pluginId],
+      Localizations.localeOf(context).languageCode == 'zh' ? 'zh-Hans' : 'en',
+    );
+    final label = labels.first;
+    final hint = labels.length > 1 ? labels[1] : null;
+    if (field['type'] == 'boolean') {
+      return SwitchListTile(
+        title: Text(label),
+        subtitle: hint == null ? null : Text(hint),
+        value: _values[key] == true,
+        onChanged: _busy ? null : (v) => setState(() => _values[key] = v),
+      );
+    }
+    if (field['type'] == 'select') {
+      final options = jsonMaps(field['options']);
+      return DropdownButtonFormField<String>(
+        itemHeight: null,
+        initialValue: options.any((o) => '${o['value']}' == '${_values[key]}')
+            ? '${_values[key]}'
+            : null,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: hint,
+          helperMaxLines: 4,
+        ),
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: '${o['value']}',
+              child: Text('${o['label']}'),
+            ),
+        ],
+        onChanged: _busy ? null : (v) => setState(() => _values[key] = v),
+      );
+    }
+    if (field['type'] == 'multiselect') {
+      final options = jsonMaps(field['options']);
+      final selected = _normalizeStringList(_values[key]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleSmall),
+          if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              hint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final option in options)
+                FilterChip(
+                  label: Text('${option['label'] ?? option['value']}'),
+                  selected: selected.contains('${option['value']}'),
+                  onSelected: _busy
+                      ? null
+                      : (checked) {
+                          final next = [...selected];
+                          final val = '${option['value']}';
+                          if (checked) {
+                            if (!next.contains(val)) next.add(val);
+                          } else {
+                            if (field['allowEmpty'] == true ||
+                                next.length > 1) {
+                              next.remove(val);
+                            }
+                          }
+                          setState(() => _values[key] = next);
+                        },
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (field['type'] == 'slider') {
+      final minVal = (field['min'] as num? ?? 0).toDouble();
+      final maxVal = (field['max'] as num? ?? 100).toDouble();
+      final step = (field['step'] as num?)?.toDouble();
+      final integer = field['integer'] == true;
+      final divisions =
+          (field['divisions'] as num?)?.toInt() ??
+          (step != null && step > 0
+              ? ((maxVal - minVal) / step).round().clamp(1, 200)
+              : null);
+      final current = ((_values[key] as num?)?.toDouble() ?? minVal).clamp(
+        minVal,
+        maxVal,
+      );
+      final keyStr = integer ? '${current.round()}' : '$current';
+      final valueLabels = jsonMap(field['valueLabels']);
+      final unit = field['unit'] is String ? field['unit'] as String : '';
+      final readout = valueLabels[keyStr] != null
+          ? '${valueLabels[keyStr]}'
+          : '${integer ? current.round() : current.toStringAsFixed(1)}$unit';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Text(
+                readout,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              hint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          Slider(
+            value: current,
+            min: minVal,
+            max: maxVal,
+            divisions: divisions,
+            onChanged: _busy ? null : (v) => setState(() => _values[key] = v),
+          ),
+        ],
+      );
+    }
+    if (field['type'] == 'tags') {
+      final tags = _normalizeStringList(_values[key]);
+      void addTags() {
+        final raw = _text[key]?.text.trim() ?? '';
+        if (raw.isEmpty) return;
+        final next = {...tags, ..._normalizeStringList(raw)}.toList();
+        _text[key]?.clear();
+        setState(() => _values[key] = next);
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleSmall),
+          if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              hint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _text[key],
+                  enabled: !_busy,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: ht('hSourceSettingsAddTagHint'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) => addTags(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: ht('hSourceSettingsAddTag'),
+                icon: const Icon(Icons.add),
+                onPressed: _busy ? null : addTags,
+              ),
+            ],
+          ),
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final tag in tags)
+                  InputChip(
+                    label: Text(tag),
+                    onDeleted: _busy
+                        ? null
+                        : () => setState(
+                            () => _values[key] = tags
+                                .where((t) => t != tag)
+                                .toList(),
+                          ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+    return TextField(
+      controller: _text[key],
+      enabled: !_busy,
+      obscureText: field['secret'] == true,
+      autocorrect: field['secret'] != true,
+      enableSuggestions: field['secret'] != true,
+      keyboardType: field['type'] == 'number' || field['type'] == 'integer'
+          ? TextInputType.number
+          : null,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: hint,
+        helperMaxLines: 4,
+        suffixIcon: field['type'] == 'directory'
+            ? IconButton(
+                tooltip: ht('hChooseFolder563'),
+                icon: SettingsIcon(
+                  Icons.folder_open,
+                  sourceInstanceId: widget.instanceId,
+                ),
+                onPressed: _busy ? null : () => _run(() => _directory(key)),
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _signOut() async {
+    await _registry!.invalidateAccount(widget.instanceId);
+    final declared = _description!.auth.data['credentialKeys'];
+    final keys = declared is List
+        ? declared.cast<String>().where(
+            SourceHostBridge.credentialFields.contains,
+          )
+        : SourceHostBridge.credentialFields;
+    for (final field in keys) {
+      await _registry!.store.secrets.delete(widget.instanceId, field);
+      _text[field]?.clear();
+      _values.remove(field);
+    }
+    _storedAccountName = null;
+    _verifiedAccountLabel = null;
+    _authorized = false;
+    _hasSavedFields = false;
+    _needsLogin = false;
+  }
+
+  Widget _accountHeader(BuildContext context, String name) {
+    final tokens = WowDesignTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+      child: Material(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+        child: Padding(
+          padding: const EdgeInsets.all(WowDesignTokens.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SourceIdentityIcon(widget.instanceId, size: 48),
+                  const SizedBox(width: WowDesignTokens.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: WowDesignTokens.space4),
+                        Text(
+                          _deviceAuthorization
+                              ? ht('hAccessDeviceContent199')
+                              : _accountLabel,
+                          style: text.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: WowDesignTokens.space12),
+              Text(
+                _deviceAuthorization
+                    ? ht('hAccessIsLimitedToGrantedScopesAdjust276')
+                    : ht('hThisAccountIsUsedOnlyByThe634'),
+                style: text.bodySmall?.copyWith(color: tokens.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _loginButton(
+    BuildContext context,
+    String label,
+    IconData icon, {
+    String? method,
+    bool primary = true,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = primary && !_authorized
+        ? scheme.primary
+        : scheme.secondaryContainer;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space8),
+      child: WowPressScale(
+        enabled: !_busy,
+        child: FilledButton.icon(
+          key: method == null ? null : ValueKey('source-login-method:$method'),
+          onPressed: _busy
+              ? null
+              : () {
+                  unawaited(HapticFeedback.selectionClick());
+                  // Back or cancel is not a completed login. The account label is
+                  // refreshed from the registry after every return.
+                  unawaited(
+                    _run(() => _login(method: method), announce: false),
+                  );
+                },
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                WowDesignTokens.controlRadius,
+              ),
+            ),
+            backgroundColor: fill,
+            foregroundColor: sourceContrast(fill),
+          ),
+          icon: Icon(icon),
+          label: Text(label, textAlign: TextAlign.center),
+        ),
+      ),
+    );
+  }
+
+  Widget _accountAction(
+    String label,
+    Future<void> Function() action, {
+    bool destructive = false,
+  }) => WowPressScale(
+    enabled: !_busy,
+    child: TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        foregroundColor: destructive
+            ? WowDesignTokens.of(context).danger
+            : null,
+      ),
+      onPressed: _busy
+          ? null
+          : () {
+              unawaited(
+                destructive
+                    ? HapticFeedback.mediumImpact()
+                    : HapticFeedback.selectionClick(),
+              );
+              unawaited(_run(action));
+            },
+      child: Text(label, textAlign: TextAlign.center),
+    ),
+  );
+
+  List<Widget> _contents(BuildContext context) {
+    final registry = _registry!;
+    final instance = registry.store.find(widget.instanceId);
+    if (widget.section == null) {
+      final groups = SourceSettingsTemplate.groups(_description!);
+      // Account metadata remains in the template for search and direct routes.
+      final account = groups
+          .expand((group) => group.entries)
+          .where((entry) => entry.id == 'account')
+          .firstOrNull;
+      return [
+        Semantics(
+          hint: account?.title,
+          child: ListTile(
+            key: const ValueKey('source-settings:account-header'),
+            leading: SourceIdentityIcon(widget.instanceId),
+            title: Text(instance.name),
+            subtitle: Text(
+              _description!.auth.kind == 'none'
+                  ? ht('hIndependentBrowsingAndDisplayPreferences184')
+                  : _deviceAuthorization
+                  ? ht('hDeviceAccessAuthorization430')
+                  : _accountLabel,
+            ),
+            trailing: account == null ? null : const Icon(Icons.chevron_right),
+            onTap: account == null || _busy ? null : () => _open(account.id),
+          ),
+        ),
+        if (_description!.creatorStreams.isNotEmpty)
+          SettingsGroup(
+            ht('hMixedDisplay'),
+            children: [
+              SettingsMenuTile(
+                key: const ValueKey('source-settings:mixed'),
+                title: ht('hMixedParticipation'),
+                subtitle: ht('hMixedSourceDefaultsHint'),
+                icon: Icons.merge_type,
+                onTap: () => _open('mixed'),
+              ),
+            ],
+          ),
+        for (final group in groups)
+          if (group.entries.any((entry) => entry.id != 'account'))
+            SettingsGroup(
+              group.entries.any((entry) => entry.id == 'connection')
+                  ? ht('hConnectionAndDirectory318')
+                  : group.title,
+              children: [
+                for (final entry in group.entries.where(
+                  (entry) => entry.id != 'account',
+                ))
+                  SettingsMenuTile(
+                    key: ValueKey('source-settings:${entry.id}'),
+                    title: entry.title,
+                    subtitle: entry.hint,
+                    icon: entry.icon,
+                    sourceInstanceId: entry.sourceSpecific
+                        ? widget.instanceId
+                        : null,
+                    onTap: () {
+                      if (entry.action != null) {
+                        showGalleryAction(
+                          context,
+                          registry,
+                          WorkRef(widget.instanceId, ''),
+                          entry.action!,
+                        );
+                      } else if (entry.id == 'history') {
+                        context.push(
+                          '${sourcePath(widget.instanceId)}/history',
+                        );
+                      } else if (entry.id == 'application-download') {
+                        context.push('/settings/downloads');
+                      } else {
+                        _open(entry.id);
+                      }
+                    },
+                  ),
+              ],
+            ),
+      ];
+    }
+    if (widget.section == 'mixed') {
+      return [
+        SourceMixedSettings(
+          widget.instanceId,
+          _description!.creatorIntegration,
+        ),
+      ];
+    }
+    final items = <Widget>[];
+    {
+      if (widget.section == 'account') {
+        items.add(_accountHeader(context, instance.name));
+        final notice = _description!.notice?.trim();
+        if (notice != null && notice.isNotEmpty) {
+          items.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: WowDesignTokens.space12),
+              child: Text(notice),
+            ),
+          );
+        }
+        final status = _description!.auth.data['statusOperation'];
+        if (status is String) {
+          items.add(
+            TextButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                      final result = await registry.call(
+                        widget.instanceId,
+                        status,
+                        {},
+                      );
+                      if (mounted) {
+                        setState(
+                          () => _verifiedAccountLabel = [
+                            result['name'],
+                            result['level'],
+                            if (result['tagQueryLimit'] != null)
+                              ht('hQueryTagLimit115', [
+                                result['tagQueryLimit'],
+                              ]),
+                          ].where((v) => v != null).join(' · '),
+                        );
+                      }
+                    }),
+              icon: SettingsIcon(
+                Icons.verified_user_outlined,
+                sourceInstanceId: widget.instanceId,
+              ),
+              label: Text(ht('hVerifyAccountAndPermissions242')),
+            ),
+          );
+        }
+      }
+      if (widget.section == 'advanced') {
+        if (_description!.notice != null &&
+            !SourceSettingsTemplate.groups(_description!).any(
+              (group) => group.entries.any((entry) => entry.id == 'account'),
+            )) {
+          items.add(Text(_description!.notice!));
+        }
+        items.addAll([
+          TextField(
+            controller: _text['_name'],
+            decoration: InputDecoration(labelText: ht('hInstanceName440')),
+          ),
+          SwitchListTile(
+            title: Text(ht('hEnableThisInstance374')),
+            value: instance.enabled,
+            onChanged: _busy
+                ? null
+                : (value) => _run(() async {
+                    final current = registry.store.find(widget.instanceId);
+                    await registry.store.save(current.copyWith(enabled: value));
+                    if (!value) {
+                      await (await ref.read(
+                        sourceDownloadsProvider.future,
+                      )).pauseInstance(widget.instanceId);
+                    }
+                  }),
+          ),
+          ActiveSourcePackage(
+            packages: registry.packages,
+            pluginId: instance.pluginId,
+            builder: (context, snapshot) {
+              final manifest = snapshot.data?.manifest;
+              return Column(
+                children: [
+                  ListTile(
+                    title: Text(ht('hPluginVersion99')),
+                    subtitle: Text(
+                      '${manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ?? instance.pluginId} · ${manifest?.version ?? ht('rExtraUnknown25')}',
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(ht('hPermissions412')),
+                    subtitle: Text(manifest?.permissions.join(' · ') ?? ''),
+                  ),
+                  if (manifest != null && manifest.domains.isNotEmpty)
+                    ListTile(
+                      title: Text(ht('hAllowedDomains611')),
+                      subtitle: SelectableText(manifest.domains.join('\n')),
+                    ),
+                ],
+              );
+            },
+          ),
+          ListTile(
+            title: Text(ht('hPluginUpdatesAndRollback100')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/plugins'),
+          ),
+        ]);
+      }
+      for (final field in _sectionFields) {
+        if (SettingsSpec.isFieldVisible(field, _values)) {
+          items.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _field(field),
+            ),
+          );
+        }
+      }
+      if (_sectionFields.isNotEmpty || widget.section == 'advanced') {
+        items.add(
+          FilledButton(
+            onPressed: _busy ? null : () => _run(_save),
+            child: Text(ht('hSaveConfiguration49')),
+          ),
+        );
+      }
+      if (widget.section == 'account') {
+        final auth = _description!.auth;
+        final methods = jsonMaps(auth.data['methods']);
+        final hasLogin =
+            auth.kind != 'none' &&
+            (auth.kind != 'form' ||
+                methods.isNotEmpty ||
+                jsonMaps(auth.data['fields']).isNotEmpty);
+        // Some older form plugins do not declare their credential keys.
+        // Keep their only sign-out path even when status cannot be inferred.
+        final canSignOut =
+            auth.kind != 'none' &&
+            !_deviceAuthorization &&
+            (_authorized ||
+                _hasSavedFields ||
+                _storedAccountName != null ||
+                sourceCredentialKeys(_description!).isEmpty);
+        final canRestore =
+            _description!.capabilities.supports('refreshAuth') &&
+            (_authorized ||
+                _hasSavedFields ||
+                _sectionFields.any((field) => field['key'] == 'refreshToken'));
+        items.addAll([
+          if (hasLogin && methods.isEmpty)
+            _loginButton(
+              context,
+              '${auth.data['label'] ?? ht('rExtraSignInAuthorize13')}',
+              Icons.login,
+            ),
+          if (hasLogin)
+            for (final method in methods)
+              _loginButton(
+                context,
+                '${method['label']}',
+                sourceNavigationIcon('${method['icon'] ?? 'login'}'),
+                method: '${method['id']}',
+                primary: identical(method, methods.first),
+              ),
+          if (canRestore)
+            _accountAction(ht('hRestoreSignInWithRefreshToken443'), () async {
+              await _save();
+              await _registry!.call(widget.instanceId, 'refreshAuth', {});
+            }),
+          for (final form in jsonMaps(auth.data['forms']))
+            _accountAction('${form['label']}', () => _authForm(form)),
+          if (canSignOut)
+            _accountAction(
+              ht('hSignOutOfCurrentAccount505'),
+              _signOut,
+              destructive: true,
+            ),
+          if (_busy) const LinearProgressIndicator(),
+          if (_notice != null)
+            Padding(
+              padding: const EdgeInsets.all(WowDesignTokens.space12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(renderHostStatus(_notice!)),
+              ),
+            ),
+          const SizedBox(height: WowDesignTokens.space16),
+          HostLocalActionTray(
+            padding: EdgeInsets.zero,
+            child: HostActionTheme(
+              mark: true,
+              borderRadius: WowDesignTokens.cardRadius,
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+                clipBehavior: Clip.antiAlias,
+                child: SourcePluginVersion(
+                  packages: registry.packages,
+                  pluginId: instance.pluginId,
+                  onOpenManagement: () async {
+                    await context.push('/plugins');
+                    if (mounted) await _load();
+                  },
+                ),
+              ),
+            ),
+          ),
+        ]);
+      }
+      if (widget.section == 'download') {
+        items.addAll([
+          SettingsMenuTile(
+            icon: Icons.download_outlined,
+            title: ht('hAppDownloadSettings597'),
+            subtitle: ht('hConcurrencyNetworkLimitsFoldersAndNaming73'),
+            onTap: () => context.push('/settings/downloads'),
+          ),
+          ListTile(
+            title: Text(ht('hSaveImage52')),
+            subtitle: Text(ht('hHoldAnImageInDetailOrFullscreen629')),
+          ),
+        ]);
+      }
+    }
+    return items;
+  }
+
+  List<Widget> _startDestinationControls(BuildContext context) {
+    final registry = _registry;
+    final description = _description;
+    if (registry == null || description == null) return const [];
+    final tabs = description.navigation.destinations
+        .where((tab) => tab.kind == 'browse')
+        .toList();
+    if (tabs.length < 2) return const [];
+    final instance = registry.store.find(widget.instanceId);
+    final raw = '${instance.config['startDestination'] ?? ''}';
+    final selected = tabs.any((tab) => tab.id == raw) ? raw : '';
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: DropdownButtonFormField<String>(
+          key: const ValueKey('source-default-start-page'),
+          initialValue: selected,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: ht('hSourceDefaultStartPage'),
+            helperText: ht('hSourceDefaultStartPageHint'),
+            helperMaxLines: 2,
+          ),
+          items: [
+            DropdownMenuItem(
+              value: '',
+              child: Text(ht('hSourceDefaultStartPageAuto')),
+            ),
+            for (final tab in tabs)
+              DropdownMenuItem(value: tab.id, child: Text(tab.label)),
+          ],
+          onChanged: _busy
+              ? null
+              : (value) async {
+                  if (value == null) return;
+                  final current = registry.store.find(widget.instanceId);
+                  final nextConfig = {...current.config};
+                  if (value.isEmpty) {
+                    nextConfig.remove('startDestination');
+                  } else {
+                    nextConfig['startDestination'] = value;
+                  }
+                  await registry.store.save(
+                    current.copyWith(config: nextConfig),
+                  );
+                  if (mounted) {
+                    setState(() => _values['startDestination'] = value);
+                  }
+                },
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    return SourceScaffold(
+      instanceId: widget.instanceId,
+      resolveDescription: !widget.localMetadataOnly,
+      showBack: widget.section != null,
+      showNavigation: widget.section == null,
+      section: 'settings',
+      description: _navigationDescription ?? _description,
+      destination: (_navigationDescription ?? _description)
+          ?.navigation
+          .destinations
+          .where((tab) => tab.kind == 'settings')
+          .firstOrNull
+          ?.id,
+      title: widget.section == null
+          ? ht('hSourceSettings310')
+          : _sectionTitle(widget.section!),
+      body: _error != null
+          ? SourceFailure(
+              _error!,
+              retry:
+                  widget.localMetadataOnly &&
+                      _error is PluginExecutionException &&
+                      (_error as PluginExecutionException).code ==
+                          'auth_changed'
+                  ? null
+                  : _load,
+            )
+          : _registry == null
+          ? const Center(child: CircularProgressIndicator())
+          : widget.section == 'user-backup'
+          ? SourceUserBackupSettings(_registry!, widget.instanceId)
+          : widget.section == 'appearance'
+          ? SourceAppearanceSettings(_registry!, widget.instanceId)
+          : ['display', 'reader', 'sharing'].contains(widget.section)
+          ? GallerySettingsBody(
+              _registry!,
+              instanceId: widget.instanceId,
+              sections: widget.section == 'display'
+                  ? [
+                      GalleryDisplaySection.layout,
+                      GalleryDisplaySection.cards,
+                      GalleryDisplaySection.preview,
+                    ]
+                  : widget.section == 'sharing'
+                  ? [GalleryDisplaySection.sharing]
+                  : [
+                      GalleryDisplaySection.quality,
+                      GalleryDisplaySection.reading,
+                      GalleryDisplaySection.progress,
+                    ],
+              qualities: _description!.mediaQualities,
+              cardFields: widget.section == 'display'
+                  ? galleryCardFields(_description)
+                  : const [],
+              extraChildren: [
+                if (widget.section == 'display')
+                  ..._startDestinationControls(context),
+                if (widget.section == 'reader')
+                  ListTile(
+                    title: Text(ht('hOriginalImage214')),
+                    subtitle: Text(
+                      ht('hTheFullscreenHdButtonChangesOnlyThis406'),
+                    ),
+                  ),
+                if (_notice != null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(renderHostStatus(_notice!)),
+                  ),
+                if (_busy) const LinearProgressIndicator(),
+              ],
+            )
+          : SettingsPageBody(
+              children: [
+                ..._contents(context),
+                if (widget.section != 'account' && _notice != null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(renderHostStatus(_notice!)),
+                  ),
+                if (widget.section != 'account' && _busy)
+                  const LinearProgressIndicator(),
+              ],
+            ),
+    );
+  }
+}
+
+class SourceLogin extends ConsumerStatefulWidget {
+  const SourceLogin(this.instanceId, this.flow, {super.key});
+  final String instanceId;
+  final Map<String, dynamic> flow;
+  @override
+  ConsumerState<SourceLogin> createState() => _SourceLoginState();
+}
+
+class _SourceLoginState extends ConsumerState<SourceLogin> {
+  final _captureCancellation = PluginCancellation();
+  late final SourceLoginLease _lease;
+  SourceLoginPolicy? _loginPolicy;
+  PluginManifest? _loginManifest;
+  SourceRegistry? _loginRegistry;
+  SourceLoginAutoComplete? _automation;
+  Timer? _autoTimer;
+  String? _loginContext;
+  int? _loginCredentialRevision;
+  WebViewController? _web;
+  Object? _error;
+  bool _finishing = false;
+  bool _captureBusy = false;
+  @override
+  void initState() {
+    super.initState();
+    _lease = SourceLoginLease(
+      onReplaced: () {
+        _captureCancellation.cancel();
+        _autoTimer?.cancel();
+        _automation?.dispose();
+      },
+    );
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      final registry = await ref.read(sourceRegistryProvider.future);
+      final instance = registry.store.find(widget.instanceId);
+      _loginContext =
+          widget.flow['_hostLoginContext'] as String? ??
+          registry.browseSessionContext(widget.instanceId);
+      _loginCredentialRevision =
+          widget.flow['_hostCredentialRevision'] as int? ??
+          registry.store.secrets.revision(widget.instanceId);
+      _checkLoginContext(registry);
+      final source = await registry.package(instance.pluginId);
+      _checkLoginContext(registry);
+      final initial = Uri.parse('${widget.flow['url']}');
+      _loginPolicy = SourceLoginPolicy(source.manifest, widget.flow);
+      _loginManifest = source.manifest;
+      _loginRegistry = registry;
+      _automation = SourceLoginAutoComplete(_loginPolicy!);
+      registry.bridge.checkUri(source.manifest, instance, initial);
+      await _lease.withJar(() => WebViewCookieManager().clearCookies());
+      _checkLoginContext(registry);
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onNavigationRequest: (request) async {
+              final uri = Uri.parse(request.url);
+              if (uri.scheme == widget.flow['callbackScheme'] &&
+                  uri.host == widget.flow['callbackHost']) {
+                if (!_finishing) {
+                  _finishing = true;
+                  try {
+                    final auth = await ref.read(
+                      sourceAuthenticationProvider.future,
+                    );
+                    await auth.callback(uri);
+                    if (mounted) {
+                      Navigator.pop(context);
+                    }
+                  } catch (error) {
+                    if (mounted) {
+                      setState(() => _error = error);
+                    }
+                    _finishing = false;
+                  }
+                }
+                return NavigationDecision.prevent;
+              }
+              if (_loginPolicy!.skips(uri)) {
+                unawaited(_tryAutoComplete());
+                return NavigationDecision.prevent;
+              }
+              try {
+                registry.bridge.checkUri(source.manifest, instance, uri);
+                return NavigationDecision.navigate;
+              } catch (error) {
+                if (mounted) {
+                  setState(() => _error = error);
+                }
+                return NavigationDecision.prevent;
+              }
+            },
+            onPageFinished: (_) => unawaited(_tryAutoComplete()),
+          ),
+        );
+      await controller.loadRequest(initial);
+      _checkLoginContext(registry);
+      if (mounted) {
+        setState(() => _web = controller);
+        if (_loginPolicy!.automatic) {
+          _autoTimer = Timer.periodic(
+            const Duration(seconds: 2),
+            (_) => unawaited(_tryAutoComplete()),
+          );
+          unawaited(_tryAutoComplete());
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error);
+      }
+    }
+  }
+
+  Future<void> _external() async {
+    try {
+      final registry = await ref.read(sourceRegistryProvider.future);
+      _checkLoginContext(registry);
+      final instance = registry.store.find(widget.instanceId);
+      final source = await registry.package(instance.pluginId);
+      _checkLoginContext(registry);
+      final uri = Uri.parse('${widget.flow['url']}');
+      registry.bridge.checkUri(source.manifest, instance, uri);
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error);
+      }
+    }
+  }
+
+  void _checkLoginContext(SourceRegistry registry) {
+    _captureCancellation.check();
+    _lease.check();
+    if (!mounted ||
+        _loginContext != registry.browseSessionContext(widget.instanceId) ||
+        _loginCredentialRevision !=
+            registry.store.secrets.revision(widget.instanceId)) {
+      throw const PluginExecutionException('账号已变化，请重新加载', code: 'auth_changed');
+    }
+  }
+
+  Future<Map<String, dynamic>> _captureCandidate(
+    SourceRegistry registry,
+  ) async {
+    _checkLoginContext(registry);
+    final source = await registry.package(
+      registry.store.find(widget.instanceId).pluginId,
+    );
+    _checkLoginContext(registry);
+    return _lease.withJar(
+      () => captureSourceLoginSession(
+        manifest: source.manifest,
+        flow: widget.flow,
+        checkUri: (uri) => registry.bridge.checkUri(
+          source.manifest,
+          registry.store.find(widget.instanceId),
+          uri,
+        ),
+        checkContext: () => _checkLoginContext(registry),
+        readCookies: (uri) => const MethodChannel(
+          'io.wowgallery.wowgallery/source_platform',
+        ).invokeMethod<String>('readLoginCookies', {'url': uri.toString()}),
+        readJavaScript: (script) => _web!.runJavaScriptReturningResult(script),
+      ),
+    );
+  }
+
+  Future<void> _tryAutoComplete() async {
+    if (_web == null || _loginPolicy?.automatic != true) return;
+    await _capture(automatic: true);
+  }
+
+  Future<void> _capture({bool automatic = false}) async {
+    if (_captureBusy || _finishing || !mounted) return;
+    _captureBusy = true;
+    if (!automatic) setState(() => _finishing = true);
+    var verifying = false;
+    try {
+      final registry = await ref.read(sourceRegistryProvider.future);
+      Future<void> verify(Map<String, dynamic> parameters) async {
+        _checkLoginContext(registry);
+        verifying = true;
+        setState(() {
+          _finishing = true;
+          _error = null;
+        });
+        await registry.call(
+          widget.instanceId,
+          'completeAuth',
+          parameters,
+          cancellation: _captureCancellation,
+        );
+      }
+
+      if (automatic || _loginPolicy?.acceptsSessionCookies == true) {
+        // Explicit retries use the same fingerprint, so a rejected cookie
+        // cannot immediately trigger another request on the next timer tick.
+        if (!automatic) _automation!.retry();
+        final saved = await _automation!.attempt(
+          capture: () => _captureCandidate(registry),
+          verifyAndSave: verify,
+          checkContext: () => _checkLoginContext(registry),
+        );
+        if (!saved) {
+          if (!automatic && mounted && _lease.isCurrent) {
+            throw PluginExecutionException(
+              ht('hSignInToVerify558'),
+              code: 'auth',
+            );
+          }
+          return;
+        }
+      } else {
+        if (_automation?.policy.automatic == true) _automation!.retry();
+        await verify(await _captureCandidate(registry));
+      }
+      _autoTimer?.cancel();
+      // Authentication has committed. Browser cleanup must not turn that
+      // success into a request to save the same candidate again.
+      try {
+        await _clearBrowserSession();
+      } catch (_) {
+        /* cleanup on disposal retries */
+      }
+      if (mounted && _lease.isCurrent) {
+        Navigator.pop(context);
+      }
+    } catch (error) {
+      if (!_lease.isCurrent) {
+        _autoTimer?.cancel();
+        _automation?.dispose();
+        return;
+      }
+      if (automatic && !verifying && error is FormatException) return;
+      if (error is PluginExecutionException && error.code == 'auth_changed') {
+        _autoTimer?.cancel();
+      }
+      if (mounted) {
+        setState(() => _error = error);
+      }
+    } finally {
+      _captureBusy = false;
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoTimer?.cancel();
+    _automation?.dispose();
+    _captureCancellation.cancel();
+    if (_lease.isCurrent) {
+      unawaited(
+        _clearBrowserSession()
+            .whenComplete(_lease.release)
+            .catchError((Object _) {}),
+      );
+    }
+    super.dispose();
+  }
+
+  Future<void> _clearBrowserSession() => _lease.withJar(() async {
+    if (widget.flow['localStorage'] != null && _web != null) {
+      await clearSourceLoginStorage(
+        manifest: _loginManifest!,
+        flow: widget.flow,
+        checkContext: _lease.check,
+        checkUri: (uri) => _loginRegistry!.bridge.checkUri(
+          _loginManifest!,
+          _loginRegistry!.store.find(widget.instanceId),
+          uri,
+        ),
+        readJavaScript: _web!.runJavaScriptReturningResult,
+      );
+    }
+    await WebViewCookieManager().clearCookies();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '${ref.watch(sourceRegistryProvider).asData?.value.presentUi(widget.instanceId, widget.flow)['label'] ?? ht('hSignIn170')}',
+        ),
+        actions: [
+          if (widget.flow['callbackScheme'] != null)
+            IconButton(
+              tooltip: ht('hSignInUsingExternalBrowser507'),
+              icon: const Icon(Icons.open_in_browser),
+              onPressed: _external,
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(sourceError(_error!)),
+            ),
+          Expanded(
+            child: _web == null
+                ? const Center(child: CircularProgressIndicator())
+                : WebViewWidget(controller: _web!),
+          ),
+          if (_loginPolicy?.automatic == true)
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    if (_finishing) const LinearProgressIndicator(),
+                    Text(
+                      ht(
+                        _finishing
+                            ? 'hVerifyingLogin'
+                            : 'hLoginAutomaticallySaved',
+                      ),
+                    ),
+                    if (_loginPolicy!.acceptsSessionCookies)
+                      TextButton(
+                        onPressed: _finishing ? null : () => _capture(),
+                        child: Text(
+                          ht(
+                            _error == null
+                                ? 'hIHaveSignedInSaveThisSession518'
+                                : 'hRetryLoginVerification',
+                          ),
+                        ),
+                      )
+                    else if (_error != null)
+                      TextButton(
+                        onPressed: _finishing
+                            ? null
+                            : () {
+                                _automation?.retry();
+                                unawaited(_tryAutoComplete());
+                              },
+                        child: Text(ht('hRetryLoginVerification')),
+                      ),
+                  ],
+                ),
+              ),
+            )
+          else if (widget.flow['captureCookies'] == true)
+            SafeArea(
+              child: FilledButton(
+                onPressed: _finishing ? null : _capture,
+                child: Text(ht('hIHaveSignedInSaveThisSession518')),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

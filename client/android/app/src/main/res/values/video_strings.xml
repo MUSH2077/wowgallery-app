@@ -1,0 +1,4 @@
+<resources>
+    <string name="video_pip_play">Play</string>
+    <string name="video_pip_pause">Pause</string>
+</resources>

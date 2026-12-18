@@ -1,0 +1,83 @@
+{
+  "category": "library",
+  "domains": [
+    "@configured"
+  ],
+  "entry": "main.dart",
+  "publisher": "wowgallery.base",
+  "id": "webdav",
+  "name": "WebDAV",
+  "permissions": [
+    "webdav",
+    "secrets",
+    "download"
+  ],
+  "sdkMajor": 1,
+  "version": "1.1.0",
+  "sdk": {
+    "min": "1.22.0",
+    "maxExclusive": "2.0.0"
+  },
+  "branding": {
+    "color": "#9CA3AF",
+    "light": {
+      "foreground": "#364153",
+      "background": "#F3F4F6"
+    },
+    "dark": {
+      "foreground": "#99A1AF",
+      "background": "#4D101828"
+    }
+  },
+  "i18n": {
+    "defaultLocale": "zh-Hans",
+    "locales": {
+      "zh-Hans": {
+        "rSettings433": "设置",
+        "rSearch465": "搜索",
+        "rImage500": "图片",
+        "rImageFilenamesInTheCurrentDirectoryNo851": "当前目录的媒体文件名，不递归扫描；子目录可进入后继续搜索",
+        "rRootDirectory912": "根目录",
+        "rContinue948": "继续",
+        "rPassword1019": "密码",
+        "rDirectory1032": "目录",
+        "rConfigureConnection1051": "配置连接",
+        "rAuthentication1114": "认证",
+        "rImageFiles1211": "媒体文件",
+        "rUsername1323": "用户名",
+        "rWebdavDoesNotSupportThisAction1471": "WebDAV 不支持此操作",
+        "rWebdavUrl1472": "WebDAV 地址",
+        "browseQueryGroup": "来源查询",
+        "browseLoadedGroup": "已加载结果",
+        "fileSortName": "文件名",
+        "fileSortNatural": "自然文件名"
+      },
+      "en": {
+        "rSettings433": "Settings",
+        "rSearch465": "Search",
+        "rImage500": "Image",
+        "rImageFilenamesInTheCurrentDirectoryNo851": "Media filenames in the current directory only; open subdirectories to search them.",
+        "rRootDirectory912": "Root directory",
+        "rContinue948": "Continue",
+        "rPassword1019": "Password",
+        "rDirectory1032": "Directory",
+        "rConfigureConnection1051": "Configure connection",
+        "rAuthentication1114": "Authentication",
+        "rImageFiles1211": "Media files",
+        "rUsername1323": "Username",
+        "rWebdavDoesNotSupportThisAction1471": "WebDAV does not support this action",
+        "rWebdavUrl1472": "WebDAV URL",
+        "browseQueryGroup": "Source query",
+        "browseLoadedGroup": "Loaded results",
+        "fileSortName": "Filename",
+        "fileSortNatural": "Natural filename"
+      }
+    }
+  },
+  "requiredHostCapabilities": [
+    "navigation.sections",
+    "media.playbackSession",
+    "media.video",
+    "presentation.presets"
+  ]
+}

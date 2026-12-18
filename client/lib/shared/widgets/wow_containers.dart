@@ -1,0 +1,396 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import '../../core/design_tokens.dart';
+import '../../core/host_strings.dart';
+
+/// Translucent glass surface that degrades to an opaque raised surface when
+/// reduced-motion accessibility is enabled or blur is disabled.
+class WowGlassSurface extends StatelessWidget {
+  const WowGlassSurface({
+    required this.child,
+    this.borderRadius,
+    this.padding = EdgeInsets.zero,
+    this.translucent = true,
+    this.sigma = WowDesignTokens.glassBlur,
+    this.backgroundColor,
+    this.borderColor,
+    super.key,
+  });
+
+  final Widget child;
+  final BorderRadiusGeometry? borderRadius;
+  final EdgeInsetsGeometry padding;
+  final bool translucent;
+  final double sigma;
+  final Color? backgroundColor;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WowDesignTokens.of(context);
+    final resolvedRadius =
+        borderRadius ?? BorderRadius.circular(WowDesignTokens.sheetRadius);
+    final useBlur = translucent && !MediaQuery.disableAnimationsOf(context);
+    final fill =
+        backgroundColor ?? (useBlur ? tokens.glassFill : tokens.raised);
+    final stroke = borderColor ?? tokens.glassBorder;
+    final body = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: resolvedRadius,
+        border: Border.all(color: stroke, width: 0.5),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+    if (!useBlur) {
+      return ClipRRect(borderRadius: resolvedRadius, child: body);
+    }
+    return ClipRRect(
+      borderRadius: resolvedRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: body,
+      ),
+    );
+  }
+}
+
+/// One grouped section inside [WowActionSheet].
+class WowActionSection {
+  const WowActionSection({
+    this.title,
+    required this.children,
+    this.destructive = false,
+  });
+
+  final String? title;
+  final List<Widget> children;
+  final bool destructive;
+}
+
+/// Standard grouped action sheet for multi-tier actions.
+/// Automatically switches between a bottom sheet on phones and a centered
+/// dialog on wide screens (>= 700dp).
+class WowActionSheet extends StatelessWidget {
+  const WowActionSheet({
+    required this.sections,
+    this.title,
+    this.header,
+    this.footer,
+    super.key,
+  });
+
+  final String? title;
+  final Widget? header;
+  final List<WowActionSection> sections;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
+    final theme = Theme.of(context);
+    final nonEmpty = sections.where((s) => s.children.isNotEmpty).toList();
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          WowDesignTokens.space16,
+          WowDesignTokens.space4,
+          WowDesignTokens.space16,
+          WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: WowDesignTokens.space4,
+                  bottom: WowDesignTokens.space12,
+                ),
+                child: Text(title!, style: theme.textTheme.titleLarge),
+              ),
+            if (header != null) ...[
+              header!,
+              const SizedBox(height: WowDesignTokens.space12),
+            ],
+            for (var i = 0; i < nonEmpty.length; i++) ...[
+              if (nonEmpty[i].title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    WowDesignTokens.space8,
+                    WowDesignTokens.space4,
+                    WowDesignTokens.space8,
+                    WowDesignTokens.space8,
+                  ),
+                  child: Text(
+                    nonEmpty[i].title!,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: nonEmpty[i].destructive
+                          ? tokens.danger
+                          : tokens.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              Material(
+                color: tokens.surface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.cardRadius,
+                  ),
+                  side: BorderSide(
+                    color: nonEmpty[i].destructive
+                        ? tokens.danger.withValues(alpha: 0.25)
+                        : tokens.border,
+                    width: 0.5,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var j = 0; j < nonEmpty[i].children.length; j++) ...[
+                      if (j > 0)
+                        Divider(
+                          height: 0.5,
+                          thickness: 0.5,
+                          indent: WowDesignTokens.space16,
+                          color: tokens.border,
+                        ),
+                      nonEmpty[i].children[j],
+                    ],
+                  ],
+                ),
+              ),
+              if (i + 1 < nonEmpty.length)
+                const SizedBox(height: WowDesignTokens.space12),
+            ],
+            if (footer != null) ...[
+              const SizedBox(height: WowDesignTokens.space12),
+              footer!,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Presents a [WowActionSheet] responsively as a bottom sheet on phones
+/// (including landscape) and as a bounded centered dialog on wide tablets/desktops.
+Future<T?> showWowActionSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double wideBreakpoint = WowDesignTokens.expandedBreakpoint,
+  double maxWidth = 560,
+}) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final size = MediaQuery.sizeOf(context);
+  if (size.width >= wideBreakpoint &&
+      size.height >= WowDesignTokens.compactBreakpoint) {
+    return showDialog<T>(
+      context: context,
+      builder: (context) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WowDesignTokens.sheetRadius),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: builder(context),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    constraints: BoxConstraints(maxWidth: maxWidth),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(WowDesignTokens.sheetRadius),
+      ),
+    ),
+    builder: builder,
+  );
+}
+
+/// Standard form/options sheet shell with fixed header, scrollable body, and
+/// automatic keyboard inset handling.
+class WowFormSheet extends StatelessWidget {
+  const WowFormSheet({
+    required this.title,
+    required this.body,
+    this.trailing,
+    this.footer,
+    this.closeTooltip,
+    this.maxHeightFraction,
+    super.key,
+  });
+
+  final String title;
+  final Widget body;
+  final Widget? trailing;
+  final Widget? footer;
+  final String? closeTooltip;
+  final double? maxHeightFraction;
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final theme = Theme.of(context);
+    final content = Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              WowDesignTokens.space20,
+              WowDesignTokens.space4,
+              WowDesignTokens.space8,
+              WowDesignTokens.space8,
+            ),
+            child: Row(
+              children: [
+                Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+                if (trailing != null) trailing!,
+                IconButton(
+                  tooltip: closeTooltip ?? ht('hClose222'),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Flexible(child: body),
+          if (footer != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                WowDesignTokens.space16,
+                WowDesignTokens.space8,
+                WowDesignTokens.space16,
+                WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: footer!,
+            ),
+        ],
+      ),
+    );
+    if (maxHeightFraction == null) return content;
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * maxHeightFraction!,
+      child: content,
+    );
+  }
+}
+
+/// Presents a [WowFormSheet] responsively as a bottom sheet or centered dialog.
+Future<T?> showWowFormSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double wideBreakpoint = WowDesignTokens.expandedBreakpoint,
+  double maxWidth = 640,
+}) => showWowActionSheet<T>(
+  context: context,
+  builder: builder,
+  wideBreakpoint: wideBreakpoint,
+  maxWidth: maxWidth,
+);
+
+/// Standard confirmation dialog for irreversible or destructive actions.
+class WowConfirmDialog extends StatelessWidget {
+  const WowConfirmDialog({
+    required this.title,
+    required this.confirmLabel,
+    this.message,
+    this.cancelLabel,
+    this.destructive = false,
+    this.selectableMessage = false,
+    this.confirmEnabled = true,
+    this.scrollable = true,
+    super.key,
+  });
+
+  final String title;
+  final String? message;
+  final String confirmLabel;
+  final String? cancelLabel;
+  final bool destructive;
+  final bool selectableMessage;
+  final bool confirmEnabled;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
+    final body = message == null || message!.isEmpty
+        ? null
+        : selectableMessage
+        ? SelectableText(message!)
+        : Text(message!);
+    return AlertDialog(
+      scrollable: scrollable,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
+      ),
+      title: Text(title),
+      content: body,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(cancelLabel ?? ht('hCancel393')),
+        ),
+        FilledButton(
+          style: destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: tokens.danger,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                )
+              : null,
+          onPressed: confirmEnabled
+              ? () => Navigator.of(context).pop(true)
+              : null,
+          child: Text(confirmLabel),
+        ),
+      ],
+    );
+  }
+}
+
+/// Presents a [WowConfirmDialog] and returns whether the user confirmed.
+Future<bool> showWowConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String confirmLabel,
+  String? message,
+  String? cancelLabel,
+  bool destructive = false,
+  bool selectableMessage = false,
+  bool confirmEnabled = true,
+  bool scrollable = true,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => WowConfirmDialog(
+        title: title,
+        message: message,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: destructive,
+        selectableMessage: selectableMessage,
+        confirmEnabled: confirmEnabled,
+        scrollable: scrollable,
+      ),
+    ) ??
+    false;

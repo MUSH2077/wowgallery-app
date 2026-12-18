@@ -1,0 +1,616 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'primary_navigation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
+
+/// A route-owned handle to pixels already displayed by this exact card.
+/// It is a visual placeholder, never a media resource or authorization receipt.
+class GalleryPreviewOrigin {
+  GalleryPreviewOrigin(
+    this.bounds,
+    this.image,
+    this.scale, {
+    this.crop,
+    this.filterQuality = FilterQuality.low,
+    this.onFlightStart,
+    this.onFlightEnd,
+  });
+  final Rect bounds;
+  final double scale;
+  final Rect? crop;
+  final FilterQuality filterQuality;
+  final VoidCallback? onFlightStart, onFlightEnd;
+  bool _flying = false;
+  void beginFlight() {
+    if (_flying || image == null) return;
+    _flying = true;
+    onFlightStart?.call();
+  }
+
+  void endFlight() {
+    if (!_flying) return;
+    _flying = false;
+    onFlightEnd?.call();
+  }
+
+  bool Function()? isVisible;
+  bool get canPaint => image != null && (isVisible?.call() ?? true);
+  ui.Image? image;
+  void dispose() {
+    endFlight();
+    image?.dispose();
+    image = null;
+  }
+}
+
+/// Only an attached media frame participates in route geometry. Detach clears
+/// the reference synchronously, including when a mask or account change removes it.
+class GalleryPreviewTarget {
+  _PreviewFrameBox? _box;
+
+  Rect? get globalBounds {
+    final box = _box;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+  }
+
+  /// A playing Android surface is not a decoded Flutter image. Return using
+  /// the currently visible card's poster at the detail media's geometry.
+  GalleryPreviewOrigin? capturePoster(
+    GalleryPreviewOrigin poster,
+    Size screen,
+  ) {
+    final bounds = globalBounds, box = _box, image = poster.image;
+    if (bounds == null ||
+        box == null ||
+        image == null ||
+        !bounds.isFinite ||
+        bounds.isEmpty) {
+      return null;
+    }
+    final visible = _visiblePreviewBounds(box, bounds, Offset.zero & screen);
+    if (visible.isEmpty ||
+        visible.width < bounds.width - 1 ||
+        visible.height < bounds.height - 1) {
+      return null;
+    }
+    final pixels = Size(image.width.toDouble(), image.height.toDouble());
+    final fit = applyBoxFit(box.fit, pixels, bounds.size);
+    return GalleryPreviewOrigin(
+      Alignment.center.inscribe(fit.destination, bounds),
+      image.clone(),
+      poster.scale,
+      crop: Alignment.center.inscribe(fit.source, Offset.zero & pixels),
+      filterQuality: poster.filterQuality,
+    );
+  }
+}
+
+Rect _visiblePreviewBounds(RenderObject child, Rect rect, Rect screen) {
+  var visible = rect.intersect(screen);
+  for (var parent = child.parent; parent != null; parent = child.parent) {
+    if (parent is RenderOffstage && parent.offstage) return Rect.zero;
+    // A custom rectangular clip can be tighter than its approximate bounds.
+    final clip = parent is RenderClipRect && parent.clipBehavior != Clip.none
+        ? parent.clipper?.getClip(parent.size) ?? (Offset.zero & parent.size)
+        : parent.describeApproximatePaintClip(child);
+    if (clip != null) {
+      visible = visible.intersect(
+        MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+      );
+    }
+    if (visible.isEmpty) break;
+    child = parent;
+  }
+  return visible;
+}
+
+class GalleryPreviewFrame extends SingleChildRenderObjectWidget {
+  const GalleryPreviewFrame({
+    required this.target,
+    this.active = true,
+    this.fit = BoxFit.contain,
+    required super.child,
+    super.key,
+  });
+  final GalleryPreviewTarget target;
+  final bool active;
+  final BoxFit fit;
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _PreviewFrameBox(target, active, fit);
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) => (renderObject as _PreviewFrameBox).update(target, active, fit);
+}
+
+class _PreviewFrameBox extends RenderProxyBox {
+  _PreviewFrameBox(this.target, this.active, this.fit);
+  GalleryPreviewTarget target;
+  bool active;
+  BoxFit fit;
+  void update(GalleryPreviewTarget value, bool enabled, BoxFit nextFit) {
+    if (identical(target._box, this)) target._box = null;
+    target = value;
+    active = enabled;
+    fit = nextFit;
+    if (attached && active) target._box = this;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    if (active) target._box = this;
+  }
+
+  @override
+  void detach() {
+    if (identical(target._box, this)) target._box = null;
+    super.detach();
+  }
+}
+
+/// No capture or extra image subscription while the gallery is scrolling.
+class GalleryPreviewAnchor extends StatefulWidget {
+  const GalleryPreviewAnchor({
+    required this.media,
+    required this.builder,
+    super.key,
+  }) : _builderWithBounds = null;
+
+  /// Also exposes the visible media geometry when there are no decoded pixels.
+  const GalleryPreviewAnchor.withBounds({
+    required this.media,
+    required Widget Function(
+      Widget,
+      GalleryPreviewOrigin? Function(),
+      Rect? Function(),
+    )
+    builder,
+    super.key,
+  }) : builder = null,
+       _builderWithBounds = builder;
+
+  final Widget media;
+  final Widget Function(Widget, GalleryPreviewOrigin? Function())? builder;
+  final Widget Function(
+    Widget,
+    GalleryPreviewOrigin? Function(),
+    Rect? Function(),
+  )?
+  _builderWithBounds;
+  @override
+  State<GalleryPreviewAnchor> createState() => _GalleryPreviewAnchorState();
+}
+
+class _GalleryPreviewAnchorState extends State<GalleryPreviewAnchor> {
+  final _media = GlobalKey();
+  Object? _hiddenBy;
+  ({BuildContext context, Rect screen, Rect bounds})? _mediaBounds() {
+    if (!mounted) return null;
+    final context = _media.currentContext;
+    var box = context?.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.size.isEmpty) {
+      box = this.context.findRenderObject();
+    }
+    if (context == null ||
+        box is! RenderBox ||
+        !box.attached ||
+        !box.hasSize ||
+        box.size.isEmpty) {
+      return null;
+    }
+    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    final bounds = _visiblePreviewBounds(
+      box,
+      MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      ),
+      screen,
+    );
+    return bounds.isFinite && !bounds.isEmpty
+        ? (context: context, screen: screen, bounds: bounds)
+        : null;
+  }
+
+  GalleryPreviewOrigin? _capture() {
+    if (!mounted ||
+        _hiddenBy != null ||
+        PrimaryPageScope.maybeOf(this.context)?.interactive == false) {
+      return null;
+    }
+    final geometry = _mediaBounds();
+    if (geometry == null) return null;
+    final (context: context, screen: screen, bounds: mediaBounds) = geometry;
+    var bounds = mediaBounds;
+    ui.Image? image;
+    var scale = 1.0;
+    var filterQuality = FilterQuality.low;
+    Rect? crop;
+    void visit(Element element) {
+      if (image != null) return;
+      final widget = element.widget;
+      if (widget is Offstage && widget.offstage ||
+          widget is Opacity && widget.opacity == 0) {
+        return;
+      }
+      if (widget is RawImage && widget.image != null) {
+        final render = element.findRenderObject();
+        if (render is! RenderBox || !render.hasSize || render.size.isEmpty) {
+          return;
+        }
+        final pixels = Size(
+          widget.image!.width.toDouble(),
+          widget.image!.height.toDouble(),
+        );
+        final fitted = applyBoxFit(
+          widget.fit ?? BoxFit.scaleDown,
+          pixels / widget.scale,
+          render.size,
+        );
+        final alignment = widget.alignment.resolve(Directionality.of(context));
+        final destination = MatrixUtils.transformRect(
+          render.getTransformTo(null),
+          alignment.inscribe(fitted.destination, Offset.zero & render.size),
+        );
+        final visible = _visiblePreviewBounds(render, destination, screen);
+        if (!visible.isFinite || visible.isEmpty || destination.isEmpty) return;
+        final source = alignment.inscribe(
+          fitted.source * widget.scale,
+          Offset.zero & pixels,
+        );
+        crop = Rect.fromLTRB(
+          source.left +
+              (visible.left - destination.left) /
+                  destination.width *
+                  source.width,
+          source.top +
+              (visible.top - destination.top) /
+                  destination.height *
+                  source.height,
+          source.right -
+              (destination.right - visible.right) /
+                  destination.width *
+                  source.width,
+          source.bottom -
+              (destination.bottom - visible.bottom) /
+                  destination.height *
+                  source.height,
+        );
+        // A cancellable image can retire its handle before the next build.
+        try {
+          image = widget.image!.clone();
+        } on StateError {
+          return;
+        } on AssertionError {
+          return;
+        }
+        bounds = visible;
+        scale = widget.scale;
+        filterQuality = widget.filterQuality;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    (context as Element).visitChildren(visit);
+    final token = Object();
+    return GalleryPreviewOrigin(
+      bounds,
+      image,
+      scale,
+      crop: crop,
+      filterQuality: filterQuality,
+      onFlightStart: () {
+        if (mounted) setState(() => _hiddenBy = token);
+      },
+      onFlightEnd: () {
+        void restore() {
+          if (mounted && identical(_hiddenBy, token)) {
+            setState(() => _hiddenBy = null);
+          }
+        }
+
+        // Animation status changes run before build. Restore in that same frame
+        // so a dismissed route never uncovers a still-hidden source image.
+        // Awaiting teardown can also resume between animation callbacks and
+        // build. Only an active build/layout/paint needs a deferred restore.
+        if (WidgetsBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks) {
+          restore();
+          return;
+        }
+        // Revocation may happen during another route's build. Restore paint
+        // after that frame without rebuilding or disposing the image itself.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          restore();
+        });
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = Opacity(
+      opacity: _hiddenBy == null ? 1 : 0,
+      child: KeyedSubtree(key: _media, child: widget.media),
+    );
+    return widget._builderWithBounds?.call(
+          media,
+          _capture,
+          () => _mediaBounds()?.bounds,
+        ) ??
+        widget.builder!(media, _capture);
+  }
+}
+
+/// Keeps one decoded frame alive until the route has finished returning.
+class GalleryMediaHandoff {
+  GalleryMediaHandoff._(this.origin);
+
+  final GalleryPreviewOrigin origin;
+  final target = GalleryPreviewTarget();
+
+  Widget frame(
+    BuildContext context, {
+    BoxFit fit = BoxFit.contain,
+    bool show = true,
+  }) {
+    final animation = ModalRoute.of(context)!.animation!;
+    return GalleryPreviewFrame(
+      target: target,
+      fit: fit,
+      child: !show
+          ? const SizedBox.expand()
+          : AnimatedBuilder(
+              animation: animation,
+              child: RawImage(
+                image: origin.image,
+                fit: fit,
+                filterQuality: origin.filterQuality,
+              ),
+              builder: (_, child) => Opacity(
+                opacity: animation.isCompleted || !origin.canPaint ? 1 : 0,
+                child: child,
+              ),
+            ),
+    );
+  }
+
+  /// The source retains ownership of its image. The captured frame is owned
+  /// by this push, including when motion is disabled or a push fails.
+  static Future<void> open(
+    BuildContext context, {
+    GalleryPreviewOrigin? origin,
+    required Widget Function(GalleryMediaHandoff?) builder,
+    bool rootNavigator = false,
+  }) async {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final handoff = !reduceMotion && origin?.canPaint == true
+        ? GalleryMediaHandoff._(origin!)
+        : null;
+    final navigator = Navigator.of(context, rootNavigator: rootNavigator);
+    final route = PageRouteBuilder<void>(
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 340),
+      reverseTransitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 280),
+      pageBuilder: (_, _, _) => builder(handoff),
+      transitionsBuilder: (_, animation, _, child) => handoff == null
+          ? FadeTransition(opacity: animation, child: child)
+          : _GalleryMediaRouteSurface(
+              handoff: handoff,
+              animation: animation,
+              child: child,
+            ),
+    );
+    try {
+      handoff?.origin.beginFlight();
+      await navigator.push(route);
+      await route.completed;
+    } finally {
+      origin?.dispose();
+    }
+  }
+}
+
+class _GalleryMediaRouteSurface extends StatefulWidget {
+  const _GalleryMediaRouteSurface({
+    required this.handoff,
+    required this.animation,
+    required this.child,
+  });
+
+  final GalleryMediaHandoff handoff;
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<_GalleryMediaRouteSurface> createState() =>
+      _GalleryMediaRouteSurfaceState();
+}
+
+class _GalleryMediaRouteSurfaceState extends State<_GalleryMediaRouteSurface> {
+  final _surface = GlobalKey();
+  Rect? _targetBounds;
+  Rect? _targetCrop;
+
+  _FlightGeometry? _geometry(Size _) {
+    final origin = widget.handoff.origin;
+    final surface = _surface.currentContext?.findRenderObject();
+    final target = widget.handoff.target;
+    final bounds = target.globalBounds;
+    final image = origin.image;
+    if (surface is! RenderBox || !surface.attached || image == null) {
+      return null;
+    }
+    if (bounds != null && !bounds.isEmpty && bounds.isFinite) {
+      final pixels = Size(image.width.toDouble(), image.height.toDouble());
+      final fitted = applyBoxFit(target._box!.fit, pixels, bounds.size);
+      _targetBounds = Alignment.center.inscribe(fitted.destination, bounds);
+      _targetCrop = Alignment.center.inscribe(
+        fitted.source,
+        Offset.zero & pixels,
+      );
+    }
+    final end = _targetBounds;
+    if (end == null) return null;
+    final offset = -surface.localToGlobal(Offset.zero);
+    return _FlightGeometry(
+      origin.bounds.shift(offset),
+      end.shift(offset),
+      endCrop: _targetCrop,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    key: _surface,
+    foregroundPainter: GalleryPreviewFlight._(
+      widget.animation,
+      widget.handoff.origin,
+      _geometry,
+    ),
+    child: FadeTransition(
+      opacity: widget.animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+      child: widget.child,
+    ),
+  );
+}
+
+class _FlightGeometry {
+  const _FlightGeometry(this.start, this.end, {this.endCrop});
+  final Rect start, end;
+  final Rect? endCrop;
+  Rect at(double value) => Rect.lerp(start, end, value)!;
+}
+
+/// Draws the already-held image with an interpolated crop. Its geometry is
+/// observable for regression checks; it never represents high-resolution ready.
+class GalleryPreviewFlight extends CustomPainter {
+  GalleryPreviewFlight.betweenFrames(
+    this.animation,
+    this.origin,
+    GalleryPreviewOrigin destination,
+    Offset Function() surfaceOrigin,
+  ) : _geometry = ((_) => _FlightGeometry(
+        origin.bounds.shift(-surfaceOrigin()),
+        destination.bounds.shift(-surfaceOrigin()),
+      )),
+      _endCrop = ((pixels) {
+        final image = destination.image!;
+        final crop =
+            destination.crop ??
+            Rect.fromLTWH(
+              0,
+              0,
+              image.width.toDouble(),
+              image.height.toDouble(),
+            );
+        return Rect.fromLTRB(
+          crop.left / image.width * pixels.width,
+          crop.top / image.height * pixels.height,
+          crop.right / image.width * pixels.width,
+          crop.bottom / image.height * pixels.height,
+        );
+      }),
+      interpolate = null,
+      super(repaint: animation);
+  GalleryPreviewFlight._(this.animation, this.origin, this._geometry)
+    : _endCrop = null,
+      interpolate = null,
+      super(repaint: animation);
+  GalleryPreviewFlight.toTarget(
+    this.animation,
+    this.origin,
+    GalleryPreviewTarget target,
+    Offset Function() surfaceOrigin, {
+    this.interpolate,
+  }) : _endCrop = null,
+       _geometry = ((_) {
+         final bounds = target.globalBounds;
+         final offset = -surfaceOrigin();
+         final image = origin.image;
+         final end = bounds == null || bounds.isEmpty || image == null
+             ? origin.bounds
+             : Alignment.center.inscribe(
+                 applyBoxFit(
+                   BoxFit.contain,
+                   Size(image.width.toDouble(), image.height.toDouble()),
+                   bounds.size,
+                 ).destination,
+                 bounds,
+               );
+         return _FlightGeometry(origin.bounds.shift(offset), end.shift(offset));
+       }),
+       super(repaint: animation);
+  final Animation<double> animation;
+  final GalleryPreviewOrigin origin;
+  final _FlightGeometry? Function(Size) _geometry;
+  final Rect Function(Size)? _endCrop;
+  final Rect Function(Rect start, Rect target, double progress)? interpolate;
+  Rect? lastPaintedBounds;
+  @override
+  void paint(Canvas canvas, Size size) {
+    lastPaintedBounds = null;
+    if (animation.isCompleted || !origin.canPaint) return;
+    final g = _geometry(size), image = origin.image;
+    if (g == null || image == null) return;
+    final value = Curves.easeOutCubic.transform(animation.value);
+    final destination = interpolate?.call(g.start, g.end, value) ?? g.at(value);
+    final pixels = Size(image.width.toDouble(), image.height.toDouble());
+    final full = Offset.zero & pixels;
+    final initial = origin.crop ?? full;
+    final terminal = _endCrop?.call(pixels) ?? g.endCrop ?? full;
+    final largestInitial = applyBoxFit(
+      BoxFit.cover,
+      pixels,
+      g.start.size,
+    ).source;
+    final largestTerminal = applyBoxFit(
+      BoxFit.cover,
+      pixels,
+      g.end.size,
+    ).source;
+    final cropScale =
+        (initial.width / largestInitial.width) * (1 - value) +
+        (terminal.width / largestTerminal.width) * value;
+    final projected =
+        applyBoxFit(BoxFit.cover, pixels, destination.size).source * cropScale;
+    // Transform interpolation can overshoot a pixel bound by a floating-point
+    // epsilon; keep the subsequent crop-center clamp's range nonnegative.
+    final cropSize = Size(
+      projected.width.clamp(0.0, pixels.width),
+      projected.height.clamp(0.0, pixels.height),
+    );
+    final center = Offset.lerp(initial.center, terminal.center, value)!;
+    final crop = Rect.fromLTWH(
+      (center.dx - cropSize.width / 2).clamp(0, pixels.width - cropSize.width),
+      (center.dy - cropSize.height / 2).clamp(
+        0,
+        pixels.height - cropSize.height,
+      ),
+      cropSize.width,
+      cropSize.height,
+    );
+    canvas.drawImageRect(
+      image,
+      crop,
+      destination,
+      Paint()..filterQuality = origin.filterQuality,
+    );
+    lastPaintedBounds = destination;
+  }
+
+  @override
+  bool shouldRepaint(GalleryPreviewFlight old) => true;
+}

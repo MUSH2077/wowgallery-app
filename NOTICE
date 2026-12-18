@@ -1,0 +1,10 @@
+WowGallery
+Copyright 2026 WowGallery contributors
+
+The Apache License 2.0 covers the contributors' original work. Other works
+remain under their own terms. Service names identify compatible services.
+No endorsement, rights to service content or rights to logos are implied.
+See client/assets/licenses for runtime notices, packages/photo_view/LICENSE
+for the modified Photo View library and scripts/flutter_patches/Flutter-LICENSE
+for the Flutter framework backport. Retain the native library materials in
+third_party/libsmb2 and the FFmpeg source kit with binary distributions.

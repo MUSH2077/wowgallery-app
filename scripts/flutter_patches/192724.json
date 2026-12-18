@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "flutterVersion": "3.47.7",
+  "frameworkRevision": "abaf9c523780a608bd46686fd5e53740a07077f8",
+  "upstreamIssue": "https://github.com/flutter/flutter/issues/195316",
+  "upstreamPullRequest": "https://github.com/flutter/flutter/pull/192724",
+  "upstreamCommit": "7457d2903678b985d84cbfdd5c48452f67e718ed",
+  "upstreamStatusObserved": "open on 2026-11-01; explicit local backport, not an official Flutter release",
+  "path": "packages/flutter/lib/src/rendering/object.dart",
+  "originalSha256": "292ef7c3a0995054054274827417820556e3afa8211977037460b30e6240aa51",
+  "patchedSha256": "1146462553bff2c3064e47128e126266cb384a29177404afd0dca9b9a92c0f4d",
+  "patchSha256": "93dae4e00dafdf245383361193cf282e43ada102c029ec96194e4f869bb3003a",
+  "sourceHashNormalization": "UTF-8 source with CRLF normalized to LF"
+}

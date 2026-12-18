@@ -1,0 +1,54 @@
+name: Host
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.47.7'
+      - run: test "$(cat .flutter-version)" = 3.47.7
+      - run: cd client && flutter pub get --enforce-lockfile
+      - uses: ./.github/actions/prepare-flutter-semantics
+      - name: Verify generated assets
+        run: |
+          dart --packages=client/.dart_tool/package_config.json scripts/build_source_plugins.dart
+          dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
+          dart --packages=client/.dart_tool/package_config.json scripts/generate_host_messages.dart
+          git diff --exit-code
+      - run: cd client && flutter analyze --no-pub && flutter test --no-pub
+      - name: Build unsigned candidate
+        run: |
+          cd client
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "v$(sed -n 's/^version: \(.*\)+[0-9]*$/\1/p' pubspec.yaml)" = "$GITHUB_REF_NAME"
+          fi
+          flutter build apk --release
+      - name: Check actual APK
+        run: |
+          dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
+          sha256sum client/build/app/outputs/flutter-apk/app-release.apk > unsigned.sha256
+          git rev-parse HEAD > revision.txt
+      - if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-host-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            client/build/app/outputs/flutter-apk/app-release.apk
+            isolation.json
+            unsigned.sha256
+            revision.txt

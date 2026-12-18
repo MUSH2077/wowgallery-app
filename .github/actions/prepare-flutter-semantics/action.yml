@@ -1,0 +1,25 @@
+name: Prepare isolated Flutter semantics backport
+description: Apply the recorded 3.47.7 geometry fix without changing the shared SDK cache.
+runs:
+  using: composite
+  steps:
+    - name: Prepare separate pinned SDK and apply the checked patch
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        isolated="$RUNNER_TEMP/wowgallery-flutter-s192724"
+        test ! -e "$isolated"
+        # Clone locally so stale worktree registrations cannot affect this checkout.
+        git clone --no-checkout -- "$FLUTTER_ROOT" "$isolated"
+        git -C "$isolated" remote set-url origin "$(git -C "$FLUTTER_ROOT" remote get-url origin)"
+        git -C "$isolated" checkout --detach "$(git -C "$FLUTTER_ROOT" rev-parse HEAD)"
+        mkdir -p "$isolated/bin"
+        cp -aL "$FLUTTER_ROOT/bin/cache" "$isolated/bin/cache"
+        dart --packages=client/.dart_tool/package_config.json scripts/apply_flutter_semantics_patch.dart --shared-flutter-root "$FLUTTER_ROOT" --flutter-root "$isolated"
+        echo "FLUTTER_ROOT=$isolated" >> "$GITHUB_ENV"
+        echo "$isolated/bin" >> "$GITHUB_PATH"
+    - name: Bind client packages to the isolated framework
+      shell: bash
+      working-directory: ${{ github.workspace }}/client
+      run: flutter pub get --enforce-lockfile

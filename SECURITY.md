@@ -1,0 +1,7 @@
+# Security and sensitive reports
+
+Report vulnerabilities through **Security → Report a vulnerability** on the affected repository. See [GitHub private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately). If the channel is unavailable, open a public issue requesting a private channel without disclosing technical details. Do not attach personal media, accounts, device identifiers, signed URLs, logs containing credentials, private keys or working exploits.
+
+We maintain the latest stable host and current signed plugin catalog. A report should identify the version, platform, affected plugin ID and publisher, observed impact and a minimal reproduction using synthetic data. Include a file digest if available. Route content and rights concerns to maintainers using the same private channel when personal data is involved. Identify the affected service, plugin version, public reference and requested remedy.
+
+Maintainers should acknowledge privately, verify the affected versions, suspend affected releases and preserve redacted evidence. For a compromised publisher, unsubscribe, revoke trust on affected devices, and disable affected plugins. Stop signing, isolate credentials and arrange a new pinned identity with an independently verified host update. Removing an index entry alone cannot disable an installed copy. Publish a higher, reviewed version and advisory, then verify recovery. Never reuse a version for different bytes.

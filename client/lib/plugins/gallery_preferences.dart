@@ -1,0 +1,126 @@
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+
+/// Shared presentation defaults; source queries and credentials never belong here.
+class GalleryPreferences {
+  static const cardKeys = {
+    'layout',
+    'showTitle',
+    'showCreator',
+    'showTime',
+    'showMediaBadges',
+    'showSourceBadge',
+    'showLocalStatus',
+    'coverFit',
+  };
+  static Map<String, dynamic> cardOverrides(Object? raw) =>
+      normalize(raw)..removeWhere((key, _) => !cardKeys.contains(key));
+  static const defaults = <String, dynamic>{
+    'layout': 'masonry',
+    'densityPortrait': 'balanced',
+    'densityLandscape': 'balanced',
+    'columnsPortrait': 0,
+    'columnsLandscape': 0,
+    'columnWidth': 0,
+    'showTitle': true,
+    'showCreator': true,
+    'showBadges': true,
+    'showTime': false,
+    'cardFields': <String, bool>{},
+    'restrictedMask': false,
+    'shareTemplate': '{title}\n{url}',
+    'previewQuality': 'medium',
+    'videoPreviewMode': 'playback',
+    'detailQuality': 'large',
+    'mangaQuality': 'large',
+    'fullscreenQuality': 'large',
+    'detailLayout': 'horizontal',
+    'fullscreenLayout': 'horizontal',
+    'longPressSaveDirect': false,
+    'showMediaBadges': true,
+    'showSourceBadge': true,
+    'showLocalStatus': true,
+    'coverFit': 'cover',
+    'readerMode': 'ltr',
+    'readerFit': 'screen',
+    'readerDoubleTap': true,
+    'readerDoubleTapScale': '2.0',
+    'readerPageNumber': true,
+    'readerBackground': 'black',
+    'readerRememberProgress': true,
+    'readerVolumeKeys': false,
+    'readerTapZones': false,
+    'readerKeepScreenOn': false,
+  };
+  static const choices = <String, List<String>>{
+    'layout': ['masonry', 'grid', 'image', 'list', 'post', 'timeline'],
+    'densityPortrait': ['compact', 'balanced', 'comfortable'],
+    'densityLandscape': ['compact', 'balanced', 'comfortable'],
+    'previewQuality': ['medium', 'large', 'original'],
+    'videoPreviewMode': ['cover', 'playback'],
+    'detailQuality': ['medium', 'large', 'original'],
+    'mangaQuality': ['medium', 'large', 'original'],
+    'fullscreenQuality': ['medium', 'large', 'original'],
+    'detailLayout': ['vertical', 'horizontal'],
+    'fullscreenLayout': ['vertical', 'horizontal'],
+    'coverFit': ['cover', 'contain'],
+    'readerMode': ['ltr', 'rtl', 'vertical', 'continuous'],
+    'readerFit': ['screen', 'width', 'height'],
+    'readerBackground': ['black', 'theme'],
+    'readerDoubleTapScale': ['2.0', '2.5', '3.0'],
+  };
+  static Map<String, dynamic> validate(Object? raw) {
+    if (raw != null && raw is! Map) {
+      throw const FormatException('浏览与阅读设置值无效');
+    }
+    final result = jsonMap(raw);
+    for (final entry in result.entries) {
+      final expected = defaults[entry.key], value = entry.value;
+      if (expected == null ||
+          expected is bool && value is! bool ||
+          expected is String && (value is! String || value.length > 4096) ||
+          expected is Map &&
+              (value is! Map ||
+                  value.length > 64 ||
+                  value.entries.any(
+                    (field) =>
+                        field.key is! String ||
+                        !RegExp(
+                          r'^[a-zA-Z0-9_.-]{1,64}$',
+                        ).hasMatch(field.key) ||
+                        field.value is! bool,
+                  )) ||
+          choices.containsKey(entry.key) &&
+              !choices[entry.key]!.contains(value) ||
+          expected is int &&
+              (value is! int ||
+                  value < 0 ||
+                  value > (entry.key == 'columnWidth' ? 320 : 8))) {
+        throw const FormatException('浏览与阅读设置值无效');
+      }
+    }
+    return result;
+  }
+
+  static Map<String, dynamic> normalize(Object? raw) {
+    final result = <String, dynamic>{};
+    for (final entry in jsonMap(raw).entries) {
+      try {
+        result.addAll(validate({entry.key: entry.value}));
+      } on FormatException {
+        /* A removed preference must not block the gallery. */
+      }
+    }
+    // Preserve the old combined switch when upgrading to independent switches.
+    if (result['showBadges'] is bool) {
+      for (final key in [
+        'showMediaBadges',
+        'showSourceBadge',
+        'showLocalStatus',
+      ]) {
+        result.putIfAbsent(key, () => result['showBadges']);
+      }
+      result.remove('showBadges');
+    }
+    return result;
+  }
+}

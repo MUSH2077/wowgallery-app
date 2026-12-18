@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.wgp binary
+*.tar.gz binary
+*.jar binary
+*.png binary
+*.patch text eol=lf whitespace=-blank-at-eol
+*.bat text eol=crlf
+client/assets/licenses/* -whitespace

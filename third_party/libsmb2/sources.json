@@ -1,0 +1,12 @@
+[
+  {
+    "file": "upstream-595d128.tar.gz",
+    "url": "https://codeload.github.com/sahlberg/libsmb2/tar.gz/595d128b4d11a88a335eee961689a157e4f76cd3",
+    "sha256": "b4e3fe3890655dce283a39caf47a0a4adf1e0a5ab1a6a33235e5cabcdb336249"
+  },
+  {
+    "file": "build-and-patches-f0688e7.tar.gz",
+    "url": "https://codeload.github.com/ales-drnz/libsmb2-scripts/tar.gz/f0688e739ec56842981e455cf8eba4a34e7682e7",
+    "sha256": "fb7bae758a18849d0c442a04850668a33f1cd3f70bfdaabc638a768d581a3c5b"
+  }
+]

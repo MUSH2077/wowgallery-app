@@ -1,0 +1,3283 @@
+{
+  "hOfficialExtensions": "Official extensions",
+  "hEnableOfficial": "Enable official extensions",
+  "hConfirmRepository": "Enable and check",
+  "hOfficialContact": "Maintained by WowGallery. Enabling contacts GitHub for the signed catalog and trusts the site publisher identified below. Updates require manual installation.",
+  "hRemoveRepository": "Unsubscribe",
+  "hKeepInstalled": "Stop checking this repository. Installed plugins and accounts will be kept.",
+  "hAutoCheckPlugins": "Check for plugin updates daily",
+  "hRepoManual": "Refresh manually. Plugins are never downloaded or installed automatically.",
+  "hRepoList": "Plugin repositories",
+  "hReviewPluginAccess": "Review plugin access",
+  "hAcceptPlugin": "Allow and install",
+  "hDisablePublisher": "Revoke publisher trust",
+  "hDisablePublisherInfo": "Disable installed plugins from this publisher across repositories. Keep accounts and settings. Trust must be granted again before use.",
+  "hContactCustom": "Connect and inspect signature",
+  "hVisitRepository": "Connect",
+  "hRepositoryUntrusted": "Could not verify repository. Check the address, connection and signature.",
+  "hCurrentOrEarlier": "Installed or older",
+  "hRepoKey": "Publisher key fingerprint",
+  "hAllowedDomains": "Allowed domains",
+  "hAllowedPermissions": "Plugin permissions",
+  "hChangePublisher": "Transfer this plugin to the separate site publisher and keep instances and accounts.",
+  "hUpdatesInbox": "Messages",
+  "hCreatorSortNewest": "Added · Newest first",
+  "hCreatorSortOldest": "Added · Oldest first",
+  "hCreatorSortNameAsc": "Name · A to Z",
+  "hCreatorSortNameDesc": "Name · Z to A",
+  "hCreatorSortFewest": "Accounts · Fewest first",
+  "hCreatorSortMost": "Accounts · Most first",
+  "hUpdatesAlerts": "New work alerts",
+  "hUpdatesAll": "All messages",
+  "hUpdatesUnread": "Unread",
+  "hUpdatesSpecial": "Alerts",
+  "hUpdatesMark": "Mark as read",
+  "hUpdatesMarkAll": "Mark all as read",
+  "hUpdatesMarkGroup": "Mark group as read",
+  "hUpdatesNothing": "No new works yet",
+  "hUpdatesEmpty": "No matching messages",
+  "hUpdatesBaseline": "Pull down to check saved creators. The first check records a starting point.",
+  "hUpdatesSettings": "Creator alert settings",
+  "hUpdatesEnable": "Enable alerts",
+  "hUpdatesOff": "Turn off alerts",
+  "hUpdatesConfigure": "Select updates",
+  "hUpdatesUnavailable": "No eligible feeds. Check accounts and plugins.",
+  "hUpdatesFailed": "Could not update messages. Try again.",
+  "hUpdatesBackground": "Background checks",
+  "hUpdatesWifi": "Check only on Wi-Fi",
+  "hUpdatesPause": "Pause background checks",
+  "hUpdatesInterval": "Check interval",
+  "hUpdatesQuiet": "Quiet hours",
+  "hUpdatesStart": "Silence from",
+  "hUpdatesEnd": "Silence until",
+  "hUpdatesPermission": "Enable notifications",
+  "hUpdatesHelp": "Only selected creators are checked. Checks may be delayed and pause on low battery or in Data Saver.",
+  "hUpdatesPermissionHint": "Notifications are off. Background checks are paused. In-app messages remain available.",
+  "hUpdatesLive": "Published",
+  "hUpdatesIndexed": "Indexed",
+  "hUpdatesFound": "Discovered",
+  "hUpdatesPartial": "Some sources could not be checked",
+  "hUpdatesCheck": "Check for updates",
+  "hUpdatesGap": "Incomplete check",
+  "hUpdatesContinue": "Continue checking",
+  "hUpdatesReset": "Reset starting point",
+  "hUpdatesResetHint": "Skip unconfirmed older works and only notify about future updates.",
+  "hUpdatesLast": "Last successful check",
+  "hUpdatesBatchHint": "Changes only the selection. Existing custom alerts are preserved.",
+  "hUpdatesExpand": "Show all",
+  "hUpdatesCollapse": "Show less",
+  "hUpdatesReminderHint": "Select work types per account, independently of the mixed feed.",
+  "hUpdatesBell": "Creator messages · {p0} unread",
+  "@hUpdatesBell": {"placeholders": {"p0": {"type": "Object"}}},
+  "hUpdatesHours": "Every {p0} h",
+  "@hUpdatesHours": {"placeholders": {"p0": {"type": "Object"}}},
+  "hUpdatesCount": "{p0} works",
+  "@hUpdatesCount": {"placeholders": {"p0": {"type": "Object"}}},
+  "hUpdatesStarred": "Manage starred creators",
+  "hUpdatesNoStars": "No starred creators",
+  "hUpdatesSilent": "No quiet hours",
+  "hUpdatesUnknown": "This work is currently unavailable",
+  "hUpdatesAuth": "Verify your account",
+  "hUpdatesLimit": "Rate limited. Try later.",
+  "hUpdatesBatchOn": "Enable selected alerts",
+  "hUpdatesBatchOff": "Turn off selected alerts",
+  "hUpdatesStop": "Stop checking",
+  "hUpdatesGroup": "Creator updates",
+  "hMixedFeedSettings": "Mixed feed settings",
+  "hMixedFeedRefreshMinutes": "Mixed feed refresh interval (minutes)",
+  "hMixedFeedManual": "Manual refresh only",
+  "hMixedFeedCacheMiB": "Mixed feed metadata cache (MiB)",
+  "hMixedFeedCacheDisabled": "Disabled",
+  "hMixedFeedClearCache": "Clear mixed feed cache",
+  "hMixedFeedCacheCleared": "Mixed feed cache cleared",
+  "hMixedFeedMinutes": "Every {p0} minutes",
+  "@hMixedFeedMinutes": {"placeholders": {"p0": {"type": "Object"}}},
+  "hMixedFeedSettingRange": "Enter 0 to {p0}. Zero turns this off.",
+  "@hMixedFeedSettingRange": {"placeholders": {"p0": {"type": "Object"}}},
+  "hMappingTitle": "Mapping checks",
+  "hMappingProgress": "Mappings {p0}/{p1}",
+  "@hMappingProgress": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMappingMatch": "Finding candidates",
+  "hMappingVerify": "Checking links {p0}/{p1}",
+  "@hMappingVerify": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMappingSave": "Saving mappings",
+  "hMappingMissing": "No match",
+  "hMappingPartial": "Some sites unchecked",
+  "hMappingBackground": "Check interrupted in the background",
+  "hMappingChanged": "Source or account changed. Try again.",
+  "hMappingEdited": "Creator record changed. Try again.",
+  "hMappingAccess": "Check sign-in or access permissions",
+  "hMappingNetwork": "Connection failed. Try again later.",
+  "hMappingLimited": "Rate limited. Try again later.",
+  "hMappingError": "Check failed",
+  "hMappingInterrupted": "Interrupted",
+  "hMappingFilter": "Show this batch",
+  "hMappingRetry": "Retry unfinished checks",
+  "hMappingHide": "Hide progress",
+  "hMappingReview": "Needs attention",
+  "hMappingFinished": "Checked {p0}/{p1} creators",
+  "@hMappingFinished": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMappingStats": "Verified {p0}  ·  No match {p1}",
+  "@hMappingStats": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMappingWaiting": "Checking {p0}  ·  Queued {p1}",
+  "@hMappingWaiting": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMappingDetails": "Review {p0}  ·  Unfinished {p1}",
+  "@hMappingDetails": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hMixedFeedAvailable": "Show available works",
+  "hMixedFeedNewWorks": "{p0} new works",
+  "@hMixedFeedNewWorks": {"placeholders": {"p0": {"type": "Object"}}},
+  "hMixedFeedPartial": "Some sources are still loading or unavailable",
+  "hMixedFeedIndexed": "Indexed time",
+  "hMixedFeedHeadGap": "More pages are needed to reconnect refreshed results",
+  "hMixedFeedLatest": "Latest works",
+  "hCreatorAdmissionMapping": "Map new creators on admission",
+  "hCreatorAdmissionMappingHint": "Try once when a new creator is added. Use Refresh mappings to check again.",
+  "hCreatorAdmissionMappingFailed": "The mapping check did not finish. Use Refresh mappings to try again.",
+  "hWowPaperSettings": "WowPaper settings",
+  "hWowPaperSettingsSubtitle": "Wallpaper queue, rotation policy and run status",
+  "hWallpaperRotationPool": "{p0} images available for system rotation",
+  "@hWallpaperRotationPool": {"placeholders": {"p0": {"type": "Object"}}},
+  "hWallpaperRotationAutoHint": "Periodically apply a queued still image as the home-screen wallpaper.",
+  "hWallpaperRotationNoImages": "Add a still image to the queue to enable rotation.",
+  "hWallpaperRotationRandomHint": "Choose from the queued images in random order.",
+  "hWallpaperRotationRepeatHint": "Prefer images that have not been applied recently when shuffling.",
+  "hWallpaperRotationConditions": "Rotation conditions",
+  "hWallpaperRotationStatus": "Schedule status",
+  "hWallpaperRotationInactive": "Automatic rotation is unscheduled.",
+  "hWallpaperRotationCandidate": "Candidate for the next system rotation",
+  "hWallpaperRotationNoCandidate": "No image is available for the next rotation.",
+  "hWallpaperRotationSkipCandidate": "Skip this candidate",
+  "hWallpaperRotationApplyCandidate": "Apply this candidate now",
+  "hWallpaperQueuePlayPreview": "Play timeline preview",
+  "hWallpaperQueuePausePreview": "Pause timeline preview",
+  "hWallpaperQueueTrim": "Preview clip duration",
+  "hWallpaperQueueSeconds": "{p0} seconds",
+  "@hWallpaperQueueSeconds": {"placeholders": {"p0": {"type": "Object"}}},
+  "hWallpaperQueueAddSelection": "Add {p0} selected items to timeline",
+  "@hWallpaperQueueAddSelection": {"placeholders": {"p0": {"type": "Object"}}},
+  "hWallpaperQueueSystemRotation": "System rotation for still images",
+  "hWallpaperQueue": "Wallpaper queue",
+  "hWallpaperQueueSaveChanges": "Save changes to the wallpaper queue?",
+  "hWallpaperQueueDiscardChanges": "Discard changes",
+  "hDownloadGridView": "Gallery view",
+  "hDownloadListView": "List view",
+  "hDownloadSelectRecords": "Select all visible records",
+  "hWallpaperQueueSubtitle": "Preview local media and rotate still wallpapers",
+  "hWallpaperQueueAdd": "Add to wallpaper queue",
+  "hWallpaperQueueAdded": "Added to wallpaper queue",
+  "hWallpaperQueueDuplicate": "This item is already in the queue",
+  "hWallpaperQueueUnavailable": "Could not read or update the wallpaper queue",
+  "hWallpaperQueueBusy": "A wallpaper preview is open",
+  "hWallpaperQueueWaitingCharge": "Skipped while not charging",
+  "hWallpaperQueueWaitingUnlock": "Skipped while the device is locked",
+  "hWallpaperQueueLive": "Skipped while a live wallpaper is active",
+  "hWallpaperQueuePausedLive": "Automatic rotation stopped when a live wallpaper was applied",
+  "hWallpaperQueueAuto": "Automatically rotate",
+  "hWallpaperQueueAutoConfirm": "Allow WowPaper to change the home-screen wallpaper in the background using images in this queue?",
+  "hWallpaperQueueApply": "Apply next wallpaper",
+  "hWallpaperQueueApplyConfirm": "Set the selected queue image as the Android home-screen wallpaper?",
+  "hWallpaperQueueDrop": "Drop here to append to the timeline",
+  "hWallpaperQueueEmpty": "Add local photos or videos to build your timeline.",
+  "hWallpaperQueueSkip": "Skip next image",
+  "hWallpaperQueueClear": "Clear queue",
+  "hWallpaperQueueClearConfirm": "Remove the queued copies and stop automatic rotation? Your original files will be kept.",
+  "hWallpaperQueueInterval": "Interval in minutes",
+  "hWallpaperQueueNext": "Next scheduled change",
+  "hWallpaperQueueNextImage": "Next image",
+  "hWallpaperQueueShuffle": "Shuffle order",
+  "hWallpaperQueueAvoidRecent": "Avoid recent images",
+  "hWallpaperQueueCharging": "Only while charging",
+  "hWallpaperQueueUnlocked": "Only while unlocked",
+  "hWallpaperQueueHistory": "Recent rotation history",
+  "hWallpaperQueueRetry": "Retry this image",
+  "hWallpaperQueueUntitled": "Saved image",
+  "hWallpaperQueueUp": "Move up",
+  "hWallpaperQueueDown": "Move down",
+  "hWallpaperQueueRemove": "Remove from queue",
+  "hWallpaperQueueRefresh": "Refresh queue",
+  "hWallpaperQueuePick": "Add local photos and videos",
+  "hWallpaperQueueImported": "Added",
+  "hWallpaperQueueSkipped": "Skipped",
+  "hWallpaperSet": "Set as wallpaper",
+  "hWallpaperApplied": "Wallpaper set",
+  "hWallpaperUnknown": "Check the device to confirm the wallpaper",
+  "hWallpaperUnavailable": "The saved wallpaper file is unavailable",
+  "hWallpaperFailed": "Could not use this file as wallpaper",
+  "hWallpaperQueueApplyAll": "Apply",
+  "hWallpaperQueueLiveRunning": "Live",
+  "hWallpaperQueueTimelineUpdated": "Live wallpaper timeline updated",
+  "hWallpaperQueueApplyLive": "Apply timeline as live wallpaper",
+  "hWallpaperQueueApplyStaticBoth": "Set as Home & Lock wallpaper",
+  "hWallpaperQueueApplyStaticHome": "Set as Home screen wallpaper",
+  "hWallpaperQueueApplyStaticLock": "Set as Lock screen wallpaper",
+  "hWallpaperQueueCandidates": "Candidates",
+  "hWallpaperQueueSelectedCount": "{p0} selected",
+  "@hWallpaperQueueSelectedCount": {"placeholders": {"p0": {"type": "Object"}}},
+  "hWallpaperQueueMoveEarlier": "Move left",
+  "hWallpaperQueueMoveLater": "Move right",
+  "hWallpaperQueueDuplicateClip": "Duplicate",
+  "hWallpaperQueueEditClip": "Wallpaper editor",
+  "hWallpaperQueueResetFraming": "Reset framing",
+  "hWallpaperEditorFraming": "Framing",
+  "hWallpaperEditorStyle": "Style",
+  "hWallpaperEditorTiming": "Timing",
+  "hWallpaperEditorFitCover": "Fill",
+  "hWallpaperEditorFitContain": "Fit",
+  "hWallpaperEditorRotate90": "Rotate 90°",
+  "hWallpaperEditorTilt": "Fine tilt",
+  "hWallpaperEditorBlurBackdrop": "Blur backdrop",
+  "hWallpaperEditorDim": "Dimming",
+  "hWallpaperEditorTransition": "Transition",
+  "hWallpaperEditorTransitionFade": "Crossfade",
+  "hWallpaperEditorTransitionNone": "Cut",
+  "hWallpaperEditorSpeed": "Playback speed",
+  "hWallpaperEditorGuideNone": "Clean",
+  "hWallpaperEditorGuideLock": "Lock screen",
+  "hWallpaperEditorGuideHome": "Home screen",
+  "hWallpaperEditorProEdit": "Advanced photo edit",
+  "hWallpaperEditorClipRange": "Trim range",
+  "hSettingsSearchAppDefaults": "App defaults",
+  "hSettingsSearchSource": "Source settings",
+  "hSettingsSearchEmpty": "No matching settings",
+  "hSettingsHelp": "About this page",
+  "hSettingsDetails": "Details",
+  "hSettingsStorageTitle": "Storage",
+  "hSettingsStatisticsTitle": "Library overview",
+  "hSettingsActivityTitle": "Browsing statistics",
+  "hSettingsCapabilitiesTitle": "Plugin capabilities",
+  "hSettingsFilters": "Filters",
+  "hSettingsVersions": "Versions",
+  "hSettingsTechnical": "Technical details",
+  "hSettingsCleanup": "Temporary cache",
+  "hSettingsAttribution": "Storage details",
+  "hSettingsRuntime": "Runtime diagnostics",
+  "hSettingsEnabled": "On",
+  "hSettingsDisabled": "Off",
+  "hMixedParticipantSearch": "Search authors, accounts or sites",
+  "hMixedSelectedAccounts": "{p0}/{p1} accounts selected",
+  "@hMixedSelectedAccounts": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  },
+  "hMixedPendingConfirmation": "Not yet verified",
+  "hMixedBindAccount": "Link account",
+  "hMixedUnavailableMembers": "Unavailable saved accounts",
+  "hMixedAccountDetails": "Account details",
+  "hCapabilityBrowse": "Browse",
+  "hCapabilitySearch": "Search",
+  "hCapabilityWork": "Work details",
+  "hCapabilityCreator": "Author works",
+  "hCapabilityFollowing": "Following feed",
+  "hCapabilityFavorites": "Site favorites",
+  "hCapabilityFollowingCreators": "Followed authors",
+  "hVerifyingLogin": "Verifying and saving your session…",
+  "hLoginAutomaticallySaved": "Sign in here. Your session will be verified and saved automatically.",
+  "hRetryLoginVerification": "Retry verification",
+  "hMixedPending": "Waiting to show new works",
+  "hMixedCoverageIssues": "{checked}/{total} authors processed · Failed accounts {failed}",
+  "@hMixedCoverageIssues": {
+    "placeholders": {
+      "checked": {},
+      "total": {},
+      "failed": {}
+    }
+  },
+  "hMixedCoverageAuthors": "{checked}/{total} authors checked",
+  "@hMixedCoverageAuthors": {
+    "placeholders": {
+      "checked": {},
+      "total": {}
+    }
+  },
+  "hMixedExcluded": "Not selected",
+  "hMixedUnbound": "Unlinked public profiles",
+  "hMixedUnsupported": "No author feed declared",
+  "hMixedUnavailable": "Source or account unavailable",
+  "hMixedOptedOut": "Participation disabled",
+  "hMixedWaiting": "Waiting for first page",
+  "hMixedLoading": "Reading first page",
+  "hMixedFailed": "Read failed",
+  "hMixedEmpty": "No matching content loaded",
+  "hMixedDisplayed": "Content available",
+  "hSavedSearchLibrary": "Search schemes",
+  "hSavedSearchSave": "Save search scheme",
+  "hSavedSearchEdit": "Edit scheme",
+  "hSavedSearchCopy": "Duplicate scheme",
+  "hSavedSearchRun": "Run scheme",
+  "hSavedSearchCommon": "Common query",
+  "hSavedSearchOverride": "Query for this source",
+  "hSavedSearchUseCommon": "Leave empty to use the common query",
+  "hSavedSearchEditHint": "Editing and saving do not search. Run explicitly from the scheme list.",
+  "hSavedSearchEmpty": "No saved search schemes",
+  "hSavedSearchRequired": "Enter a name and query, and select a source",
+  "hSavedSearchUnavailable": "Source unavailable. Configuration is retained; other available sources can still run.",
+  "hSavedSearchNeedsAdjustment": "Search conditions for this source need adjustment. Edit the scheme before running.",
+  "hSavedSearchResetSource": "Reset conditions for this source",
+  "hSavedSearchRemoveSource": "Remove source from scheme",
+  "hSavedSearchSort": "Source sort order",
+  "hSavedSearchReverse": "Reverse",
+  "hComputeInvalid": "Invalid computation parameters.",
+  "hComputeModuleUnavailable": "The computation module is unavailable.",
+  "hComputeDigestMismatch": "The computation module checksum does not match.",
+  "hComputeUnsupported": "WASM computation is unavailable on this platform.",
+  "hComputeFailed": "Source computation failed. Try again later.",
+  "hLoginContextChanged": "The account or source settings changed during sign-in. Start sign-in again.",
+  "hLoginCaptureInvalid": "The web sign-in session could not be read. Reopen the sign-in page.",
+  "hLoginStorageOrigin": "The sign-in page has left its authorized origin. Return to the original sign-in page.",
+  "hTagInformationAliasesChanged": "The canonical tag changed. Reload this section.",
+  "hTagInformationWiki": "Wiki",
+  "hTagInformationRelated": "Related tags (co-occurrence)",
+  "hTagInformationAliases": "Canonical tag / active aliases",
+  "hTagInformationOutgoing": "Tags directly implied by this tag",
+  "hTagInformationIncoming": "Tags that directly imply this tag",
+  "hTagInformationRetry": "Retry this section",
+  "hTagInformationMore": "Load more in this section",
+  "hTagInformationEmpty": "No active results",
+  "hTagInformationSearch": "Search this tag",
+  "hTagInformationRefresh": "Source context changed. Tap to reload",
+  "hTagInformationCursor": "Pagination did not advance. Update the plugin or retry",
+  "hTagInformationExplain": "Aliases point to a canonical tag. Implications are directional direct rules; related tags only co-occur. Tap a tag to search; hold it to view its information.",
+  "hPostMediaUnavailable": "Attachments are not available yet. Retry or open the full work.",
+  "hPostOpenMedia": "Open attachment",
+  "hPostFeed": "Post feed",
+  "hPostContextChanged": "Source context changed. Refresh to continue.",
+  "hPostExpand": "Expand text",
+  "hPostCollapse": "Collapse text",
+  "hPostFullImage": "Tap to view full image",
+  "hPostDetails": "Details",
+  "hPostLoadingMedia": "Loading this post’s attachments",
+  "hPostLoadMedia": "Load attachments",
+  "hPostRetryMedia": "Retry attachments",
+  "hPostUnknownState": "State unverified",
+  "hPostPages": "Attachment {p0} of {p1}",
+  "@hPostPages": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRollbackBundleInvalid": "The compatible rollback package has an invalid identity or access scope.",
+  "hRollbackIndexPublisherMismatch": "The rollback index publisher does not match.",
+  "hRollbackBundleDigestMismatch": "The rollback package checksum does not match.",
+  "hMediaArchiveInvalid": "The archive is damaged or exceeds safety limits.",
+  "hAudioBrowsingUnsupported": "Standalone audio browsing is not supported.",
+  "hSourceNavigationInvalid": "Source navigation needs one to sixteen destinations.",
+  "hDownloadFormatWithdrawn": "This format is no longer supported for download. Existing files and records are kept.",
+  "hSourcePersonal": "Personal",
+  "hSourceActivity": "Activity",
+  "hSourceLocal": "Local",
+  "hSourceSignIn": "Sign in to view personal content",
+  "hSourceNoEntry": "This source does not offer this section yet",
+  "hHostHome": "Home",
+  "hApplyRefreshUpdates": "Show updated results",
+  "hUnlinkedAccounts": "{p0} public links awaiting linking",
+  "@hUnlinkedAccounts": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "@@locale": "en",
+  "hQrLoginHint": "Scan with the official app for this source, or open the confirmation link on this device. Your account will be verified and saved automatically after confirmation.",
+  "hQrLoginCode": "Sign-in QR code",
+  "hQrLoginOpen": "Open confirmation link",
+  "hQrLoginRefresh": "Refresh QR code",
+  "hQrLoginExpired": "This QR code has expired. Refresh it to try again.",
+  "hMixedDiagnostics": "Loading details and retry",
+  "hMixedSchemeDefaultHint": "Grows with your creator library. Choose participating creators, accounts, content and result order here.",
+  "hMixedSchemeResults": "Result order and media scope",
+  "hMixedSchemeMembers": "Creators, accounts and content",
+  "hMixedSchemeSearchMembers": "Search creators or accounts",
+  "queued": "Queued",
+  "running": "Downloading",
+  "paused": "Paused",
+  "completed": "Saved",
+  "failed": "Failed",
+  "cancelled": "Cancelled",
+  "cacheTitle": "Storage and cache",
+  "browseTemp": "Browsing temporary files",
+  "exportsTemp": "Sharing and export temporary files",
+  "protectedMetadata": "Library metadata and covers",
+  "protectedPlugins": "Plugins and rollback packages",
+  "savedMedia": "Saved media",
+  "unknownSize": "Unable to measure",
+  "cacheExplain": "Clear only host temporary files. Library data, covers, plugins, downloads and saved media are retained. Files currently in use are skipped.",
+  "clearBrowsing": "Clear browsing cache",
+  "clearSharing": "Clear sharing and export cache",
+  "refreshStats": "Refresh storage statistics",
+  "cacheResults": "Deleted {size}; skipped {skipped} files; {failed} failures.",
+  "@cacheResults": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "fileCount": "{count} files",
+  "@fileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "language": "Language",
+  "followSystem": "Follow system",
+  "simplifiedChinese": "简体中文",
+  "english": "English",
+  "dataSaver": "Save data",
+  "dataSaverDescription": "Load nearby images and additional pages only when requested. Selected quality and downloads are preserved.",
+  "hText0": "{p0}",
+  "@hText0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText1": "{p0}\n",
+  "@hText1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hElapsedMs2": "{p0}\nElapsed: {p1} ms",
+  "@hElapsedMs2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText3": "{p0} · {p1}",
+  "@hText3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText4": "{p0} · {p1} {p2}",
+  "@hText4": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText5": "{p0} · {p1}{p2}",
+  "@hText5": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hTapToReveal6": "{p0} · Tap to reveal",
+  "@hTapToReveal6": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPlaybackUnavailable7": "{p0} · Playback unavailable",
+  "@hPlaybackUnavailable7": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hMinimumCardWidthOnNarrowScreens8": "{p0} · Minimum card width on narrow screens",
+  "@hMinimumCardWidthOnNarrowScreens8": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText9": "{p0} {p1}",
+  "@hText9": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hEmptyGroups10": "{p0} {p1} empty groups",
+  "@hEmptyGroups10": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText11": "{p0} {p1}{p2}",
+  "@hText11": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText12": "{p0}×",
+  "@hText12": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWorks13": "{p0} works",
+  "@hWorks13": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWorks14": "{p0} works{p1}",
+  "@hWorks14": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLinkedAccountsFollowSeparatelyOnEachSite15": "{p0} linked accounts · Follow separately on each site",
+  "@hLinkedAccountsFollowSeparatelyOnEachSite15": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAccountsDestinationsLoaded16": "{p0} accounts · {p1}/{p2} destinations loaded",
+  "@hAccountsDestinationsLoaded16": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPluginUpdatesAvailable17": "{p0} plugin updates available",
+  "@hPluginUpdatesAvailable17": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSourcesAreMissingOrRemovedTheirRecords18": "{p0} sources are missing or removed. Their records will remain unlinked.\n",
+  "@hSourcesAreMissingOrRemovedTheirRecords18": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hFailedAccountsUnavailable19": "{p0} failed · {p1} accounts unavailable",
+  "@hFailedAccountsUnavailable19": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hNewWorksTapToReorder20": "{p0} new works · Tap to reorder",
+  "@hNewWorksTapToReorder20": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAccounts21": "{p0} accounts{p1}",
+  "@hAccounts21": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAccountIdentitiesAlreadyExistOnThisDevice22": "{p0} account identities already exist on this device. Conflicting account IDs prevent restoration.\n",
+  "@hAccountIdentitiesAlreadyExistOnThisDevice22": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWorks23": "{p0} works",
+  "@hWorks23": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hFollowing24": "{p0} following",
+  "@hFollowing24": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hHistoryEntriesBlockedEntries25": "{p0} history entries · {p1} blocked entries",
+  "@hHistoryEntriesBlockedEntries25": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLinksStableAccounts26": "{p0} links, {p1} stable accounts",
+  "@hLinksStableAccounts26": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hExistingRecordsWillBeMergedCurrentManual27": "{p0} existing records will be merged. Current manual edits take priority; stars are combined.\n",
+  "@hExistingRecordsWillBeMergedCurrentManual27": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCreatorsWorksCategories28": "{p0} creators, {p1} works, {p2} categories.\n",
+  "@hCreatorsWorksCategories28": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPages29": "{p0} pages",
+  "@hPages29": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hReposts30": "{p0} reposts",
+  "@hReposts30": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCouldNotLoadAvailableActions31": "{p0}: Could not load available actions",
+  "@hCouldNotLoadAvailableActions31": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText32": "{p0} ({p1})",
+  "@hText32": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCreator33": "{p0} (creator)",
+  "@hCreator33": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hText34": "{p0}{p1}",
+  "@hText34": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hFavorites35": "{p0}{p1} favorites",
+  "@hFavorites35": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hResource36": "{p0} resource",
+  "@hResource36": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSubmitToSave37": "'{source}' '{workId}' '{page}' '{title}' · Submit to save",
+  "hInstallUpdate38": "Install / update",
+  "hManageDisplayPreferencesBySource39": "Manage display preferences by source",
+  "hUseTheOrderProvidedByTheSource40": "Use the order provided by the source.",
+  "hVersion41": "Version {p0}",
+  "@hVersion41": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLinkAnAccessibleSiteAccountToShow42": "Link an accessible site account to show its profile",
+  "hIncludesCreatorsAccountLinksWorkMetadataCategories43": "Includes creators, account links, work metadata, categories and stars. Missing covers use placeholders.\nExcludes credentials, media files, temporary URLs and download tasks.",
+  "hSave44": "Save",
+  "hSaveAndApply45": "Save and apply",
+  "hSaveCurrentVideo46": "Save current video",
+  "hSaveCurrentPage47": "Save current page",
+  "hSaveAnimation48": "Save animation",
+  "hSaveConfiguration49": "Save configuration",
+  "hSaveAllImages50": "Save all images",
+  "hSaveAllPages51": "Save all pages",
+  "hSaveImage52": "Save image",
+  "hSaveImagePage53": "Save image · Page {p0}",
+  "@hSaveImagePage53": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hKeepLibraryContentAndRemoveOnlyThis54": "Keep library content and remove only this category. Content with no other category becomes Uncategorized.",
+  "hKeepTheExistingQualityPreferenceAndLet55": "Keep the existing quality preference and let the plugin resolve it. Update the plugin to use its declared quality options.",
+  "hIncludeHistoryInBackup56": "Include history in backup",
+  "hBackupAndRestore57": "Backup and restore",
+  "hLocalTags58": "Local tags",
+  "hLocalLinksDoNotChangeSiteFollows59": "Local links do not change site follows or server records and are excluded from ordinary settings exports.",
+  "hLocalManagement60": "Local management",
+  "hLocalEditHistory61": "Local edit history",
+  "hDefaultQueryForThisSiteExplicitlyEntered62": "Default query for this site; explicitly entered conditions take priority",
+  "hVideoPreferencesForThisSite63": "Audio and video settings",
+  "hEditLink64": "Edit link",
+  "hEditSiteLink65": "Edit site link",
+  "hTagExpression66": "Tag expression",
+  "hTitle67": "Title",
+  "hStar68": "Star",
+  "hStandard69": "Standard",
+  "hAlias70": "Alias",
+  "hAlias71": "Alias {p0}",
+  "@hAlias71": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAlias72": "Alias: {p0}",
+  "@hAlias72": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hConcurrencyNetworkLimitsFoldersAndNaming73": "Concurrency, network limits, folders and naming",
+  "hConcurrencyNetworkLimitsFoldersAndNaming74": "Concurrency, network limits, folders and naming",
+  "hPlay75": "Play",
+  "hPlayAnimation76": "Play animation",
+  "hPlaybackProgressCleared77": "Playback progress cleared",
+  "hPlayVideo78": "Play video",
+  "hPlaybackOptions79": "Playback options",
+  "hPlayLoopingAnimation80": "Play looping animation",
+  "hExcludesAccountCredentialsServerAddressesAndDevice81": "Excludes account credentials, server addresses and device paths",
+  "hDoesNotSignInGrantPermissionsDownload82": "Does not sign in, grant permissions, download or perform remote actions.",
+  "hDoNotAdd83": "Do not add",
+  "hNoLimit84": "No limit",
+  "hLayout85": "Layout",
+  "hLayoutColumnsDensityAndCardInformation86": "Layout, columns, density and card information",
+  "hLayoutDensityCardInformationQualityAndHold87": "Layout, density, card information, quality and hold to save; shared across browsing pages for this source.",
+  "hParticipatingSourcesSearchHistoryAndCompactPreviews88": "Participating sources, search history and compact previews",
+  "hSourcesAndSearchTargets89": "Sources and search targets",
+  "hIncludeAllAccounts90": "Include all accounts",
+  "hParticipatingCreatorsAndAccounts91": "Participating creators and accounts",
+  "hRepositoriesCheckDailyInstallUpdatesManually92": "Repositories (check daily; install updates manually)",
+  "hRepositoryUnavailable93": "Repository unavailable",
+  "hRepositoryUnavailableCheckAgain94": "Repository unavailable; check again",
+  "hResultStillNeedsVerificationPleaseCheckThe95": "Result still needs verification. Please check the original site",
+  "hTestPixivConnection96": "Test Pixiv connection",
+  "hIllustrationDetailQuality97": "Illustration detail quality",
+  "hPluginSdkAndThirdPartyLicenses98": "Plugin SDK and third-party licenses",
+  "hPluginVersion99": "Plugin version",
+  "hPluginUpdatesAndRollback100": "Plugin updates and rollback",
+  "hPluginPermissionsHaveChanged101": "Plugin permissions have changed",
+  "hPluginInstalledNewRequestsUseTheUpdated102": "Plugin installed; new requests use the updated version",
+  "hPluginsAndRepositories103": "Plugins and repositories",
+  "hReviewAVersionBeforeInstalling104": "Review a version before installing",
+  "hViewTagInformation105": "View tag information",
+  "hViewOriginalImage106": "View original image",
+  "hViewMore107": "View more",
+  "hViewAndSave108": "View and save {p0}",
+  "@hViewAndSave108": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hViewReplies109": "View replies",
+  "hViewComments110": "View comments",
+  "hViewAllLinkedWorks111": "View all linked works",
+  "hShowImageAnnotations112": "Show image annotations",
+  "hShowImageAnnotation113": "Show image annotation {p0}",
+  "@hShowImageAnnotation113": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hViewDownloadSource114": "View download source",
+  "hQueryTagLimit115": "Query tag limit: {p0}",
+  "@hQueryTagLimit115": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hFindCreatorMappings116": "Find creator mappings",
+  "hSplit117": "Split",
+  "hSplitIntoANewCreator118": "Split into a new creator",
+  "hSplitAccounts119": "Split accounts",
+  "hUndo120": "Undo",
+  "hUndoLastCreatorLibraryEdit121": "Undo last creator library edit",
+  "hResolveLinks122": "Resolve links",
+  "hProcessing123": "Processing",
+  "hCreator124": "Creator",
+  "hPureBlack125": "Pure black",
+  "hImagesOnly126": "Images only",
+  "hOtherConfigurationDeclaredByThisPlugin127": "Other configuration declared by this plugin",
+  "hThisPluginHasNotDeclaredVideoPlayback128": "This plugin has not declared video playback support",
+  "hThisSourceDoesNotSupportFavorites129": "This source does not support favorites",
+  "hQueryForThisSource130": "Query for this source: {p0}",
+  "@hQueryForThisSource130": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLegacyHistoryForThisSource131": "Legacy history for this source",
+  "hThisSourceHasNoSeparateHighQuality132": "This source has no separate high-quality preview and original options.",
+  "hThisSourceHasNotDeclaredAggregatableCreator133": "This source has not declared aggregatable creator works",
+  "hContentConditionsAndActionPreferencesDeclaredBy134": "Content conditions and action preferences declared by this source",
+  "hDownloadActionsDeclaredByThisSource135": "Download actions declared by this source",
+  "hThisSourceDoesNotProvideSearch136": "This source does not provide search",
+  "hThisDestinationRequiresANewerAppVersion137": "This destination requires a newer app version. Please update the app",
+  "hSavingThisMediaIsNotSupportedYet138": "Saving this media is not supported yet",
+  "hThisAccountAlreadyBelongsTo139": "This account already belongs to “{p0}”.",
+  "@hThisAccountAlreadyBelongsTo139": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hThisWorkHasNoImageAnnotations140": "This work has no image annotations",
+  "hOpenTheSelectedImageAndSwipeTo141": "Open the selected image and swipe to switch pages",
+  "hRemoveFromCreatorLibrary142": "Remove from creator library",
+  "hOpenDownloadQueue143": "Open download queue",
+  "hOpenOriginalWebpage144": "Open original webpage",
+  "hOpenCreatorLibrary145": "Open creator library",
+  "hProxyDnsAndTlsAreAvailableThe146": "Proxy, DNS and TLS are available; the site returned HTTP {p0}",
+  "@hProxyDnsAndTlsAreAvailableThe146": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hProxyPort147": "Proxy port",
+  "hProxyOrNetworkConnectionFailed148": "Proxy or network connection failed",
+  "hProxySettingsAppliedToApiRequestsAnd149": "Proxy settings applied to API requests and sign-in WebView",
+  "hProxyHost150": "Proxy host",
+  "hReadyToSearch151": "Ready to search",
+  "hCurrentLayout152": "Current layout",
+  "hImageDensityForCurrentOrientation153": "Image density for current orientation",
+  "hColumnsForCurrentOrientation154": "Columns for current orientation",
+  "hImageDensityForCurrentOrientation155": "Image density for current orientation",
+  "hCurrentSource156": "Current source",
+  "hThisSourceHasNoAdditionalFilters157": "This source has no additional filters.",
+  "hNoMatchesInThisBatch158": "No matches in this batch",
+  "hNoContentMatchesTheseConditions159": "No content matches these conditions",
+  "hThisAccountDoesNotSupportThisSearch160": "This account does not support this search target",
+  "hExportGif161": "Export GIF",
+  "hExportAnimation162": "Export animation",
+  "hExportSettingsAndDownloads163": "Export settings and downloads",
+  "hExportLibraryBackup164": "Export local library backup",
+  "hExportOriginalZip165": "Export original ZIP",
+  "hImport166": "Import",
+  "hImportSettings167": "Import settings",
+  "hImportSettingsAndDownloads168": "Import settings and downloads",
+  "hAddressDirectoryAndConnectionOptions169": "Address, directory and connection options",
+  "hSignIn170": "Sign in",
+  "hSignInAuthorizationRecoveryAndAccountStatus171": "Sign-in, authorization recovery and account status",
+  "hSessionExpiredSignInAgainInSource172": "Session expired. Sign in again in source settings",
+  "hAwaitingApprovalTapToCancel173": "Awaiting approval · Tap to cancel",
+  "hPage174": "Page {p0}",
+  "@hPage174": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hThirdPartyLicenses175": "Third-party licenses",
+  "hTapToPlayImageQualityReadingDirection176": "Tap to play. Image quality, reading direction and layout are managed separately.",
+  "hSubscriptions177": "Subscriptions",
+  "hDynamicColor178": "Dynamic color",
+  "hAnimation179": "Animation",
+  "hAnimationFilterLocal180": "Animation filter (local)",
+  "hAnimationFilterLoadedResults181": "Animation filter (loaded results)",
+  "hAnimationFileIsTooLarge182": "Animation file is too large",
+  "hTooManyAnimationFrames183": "Too many animation frames",
+  "hIndependentBrowsingAndDisplayPreferences184": "Independent browsing and display preferences",
+  "hSeparateLibraryBackup185": "Items saved in this library",
+  "hIndependentAccountsAndConfiguration186": "Independent accounts and configuration",
+  "hLoadRepository187": "Load repository",
+  "hUseTheCurrentAndroidNetworkProxyFor188": "Use the current Android network proxy for API requests, images and sign-in WebView.",
+  "hTargetWorks189": "Target: Works",
+  "hTargetCreators190": "Target: Creators",
+  "hSeparateMultipleTagsWithCommas191": "Separate multiple tags with commas",
+  "hPublish192": "Publish",
+  "hPublisherKeyFingerprintPluginsCanUseApproved193": "Publisher: {p0}\nKey fingerprint:\n{p1}\n\nPlugins can use approved accounts and directories. Verify the publisher''s identity.",
+  "@hPublisherKeyFingerprintPluginsCanUseApproved193": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDownvote194": "Downvote",
+  "hReturnToSourceCenter195": "Return to source center",
+  "hReturnHome196": "Return home",
+  "hReturnToSearchRoot197": "Return to search root",
+  "hReturnToCreatorLibrary198": "Return to creator library",
+  "hAccessDeviceContent199": "Access device content",
+  "hCategories200": "Categories",
+  "hCategoryName201": "Category name",
+  "hShareCurrentImage202": "Share current image",
+  "hShareText203": "Share text",
+  "hShareTextFormat204": "Share text format",
+  "hShareWork205": "Share work",
+  "hTheServerDoesNotSupportSeekingIn206": "The server does not support seeking in this file",
+  "hCopy207": "Copy {p0}",
+  "@hCopy207": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCopyTag208": "Copy tag",
+  "hCopyLink209": "Copy link",
+  "hCopyComment210": "Copy comment",
+  "hCopyFailedCheckThatTheImageFormat211": "Copy failed: Check that the image format is supported and the file is under 32 MiB",
+  "hCopyImage212": "Copy image",
+  "hHighQuality213": "High quality",
+  "hOriginalImage214": "Original image",
+  "hLayoutCardsQualityAndImageReadingFor215": "Layout, cards, quality and image reading for each source",
+  "hPublicationAndCollectionDatesDifferBySite216": "Publication and collection dates differ by site. Unloaded works are excluded; this is not a live view of the entire library.",
+  "hFollowSystem217": "Follow system",
+  "hUpdateBundledPlugins218": "Update bundled plugins",
+  "hUpdated219": "Updated {p0}",
+  "@hUpdated219": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPublicLinkNotLinked220": "Public link · Not linked",
+  "hPublicLinkIsNotLinkedToA221": "Public link is not linked to a browsable source",
+  "hClose222": "Close",
+  "hCloseViewer223": "Close viewer",
+  "hSaveSeparatelyBySourceWhenDisabled224": "Save separately by source when disabled",
+  "hWhenDisabledShowPageSelectionSaveAll225": "When disabled, show page selection, save all and cancel options",
+  "hLinkedWorks226": "Linked works",
+  "hAbout227": "About",
+  "hAboutWowgallery228": "About WowGallery",
+  "hFollow229": "Follow",
+  "hManage230": "Manage {p0}",
+  "@hManage230": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hManagePlugins231": "Manage plugins",
+  "hManageCategories232": "Manage categories",
+  "hManageLinks233": "Manage links",
+  "hManageSourceInstancesPluginVersionsAndSigned234": "Manage source instances, plugin versions and signed repositories",
+  "hManageCreator235": "Manage creator",
+  "hGrid236": "Grid",
+  "hNoCommentsYet237": "No comments yet",
+  "hMergeAndRestore238": "Merge and restore",
+  "hMergeAndRestoreLibraryBackup239": "Merge and restore library backup",
+  "hMergeLibraryBackup240": "Merge library backup",
+  "hMergeCreators241": "Merge creators",
+  "hVerifyAccountAndPermissions242": "Verify account and permissions",
+  "hHorizontalPages243": "Horizontal pages",
+  "hIgnoreTheAndroidSystemProxyAndConnect244": "Ignore the Android system proxy and connect directly for API requests and sign-in WebView.",
+  "hQualityOptionsNotDeclared245": "Quality options not declared",
+  "hRestore246": "Restore",
+  "hInheritAppVideoDefaultsAgain247": "Inherit app video defaults again",
+  "hRestorePreviousWorkingVersion248": "Restore previous working version",
+  "hRestoreRejectedMappings249": "Restore rejected mappings",
+  "hReply250": "Reply",
+  "hParentComment251": "Parent comment",
+  "hReplyResultNeedsVerificationCheckTheOriginal252": "Reply result needs verification. Check the original site",
+  "hRollBackToPreviousVersion253": "Roll back to previous version",
+  "hMixedMedia254": "Mixed media",
+  "hMixedImages255": "Mixed images",
+  "hThisPageStoresItsLayoutIndependentlyQuality256": "This page stores its layout independently. Quality, sensitive-content masks and local blocking follow each work''s source settings.",
+  "hMixedWorksLoadedResults257": "Mixed works · Loaded results",
+  "hRecordBrowsingHistory258": "Record browsing history",
+  "hRecordSearchHistory259": "Record search history",
+  "hRecordsAndContentManagement260": "Records and content management",
+  "hRememberPlaybackPosition261": "Remember playback position",
+  "hKeepLooking262": "Keep looking",
+  "hFindMoreImages263": "Find more images",
+  "hResumePendingDownloads264": "Resume pending downloads",
+  "hContinueLoading265": "Continue loading",
+  "hLoadMore266": "Load more",
+  "hLoadMoreComments267": "Load more comments",
+  "hLoadOrder268": "Load order",
+  "hAuthorBalancedOrder": "Author balanced",
+  "hLoadNextRoundUpToAccounts269": "Load next round (up to 20 accounts)",
+  "hLoading270": "Loading",
+  "hCheckForUpdates271": "Check for updates",
+  "hCreateHostCreator272": "Create host creator",
+  "hRestoreSourcesAndDownloadsCredentialsAndLocal273": "Restore {p0} sources and {p1} downloads. Credentials and local file grants remain separate. New downloads start paused.",
+  "@hRestoreSourcesAndDownloadsCredentialsAndLocal273": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hUnlink274": "Unlink",
+  "hSavePublicLinkOnly275": "Save public link only",
+  "hAccessIsLimitedToGrantedScopesAdjust276": "Access is limited to granted scopes; adjust it in system permission settings",
+  "hAppliesOnlyToThisMixedPageAdjust277": "Applies only to this mixed page; adjust remote filters in the source''s complete results.",
+  "hManageOnlyThisSourceSRecordsIn278": "Manage only this source''s records in this app",
+  "hSortLoadedResultsOnly279": "Sort loaded results only",
+  "hSortLoadedWorksOnly280": "Sort loaded works only",
+  "hUseOnlyTheHttpProxyBelowProxy281": "Use only the HTTP proxy below. Proxy usernames and passwords are not supported yet.",
+  "hStarredOnly282": "Starred only",
+  "hDownloadOnlyOnUnmeteredNetworks283": "Download only on unmetered networks",
+  "hAppliesToTagsInLoadedWorksSupports284": "Applies to tags in loaded works. Supports character classes, anchors and at most one *, + or ?. Groups, alternatives and backreferences are unsupported.",
+  "hCompact285": "Compact",
+  "hContinueSearchingInThisAlbumOrDirectory286": "Continue searching in this album or directory",
+  "hExactTag287": "Exact tag",
+  "hMute288": "Mute",
+  "hMuteSpeedVersionsAndPlaybackPosition289": "Mute, speed, versions and playback position",
+  "hRejectLink290": "Reject link",
+  "hRejectAccount291": "Reject account",
+  "hBalanced292": "Balanced",
+  "hCardPreviewQuality293": "Card preview quality",
+  "hUnmute294": "Unmute",
+  "hMoreCanBeLoaded295": "More can be loaded",
+  "hSelectMultipleCategoriesNoSelectionUsesUncategorized296": "Select multiple categories; no selection uses Uncategorized",
+  "hYouCanAdjustThisSourceSFilters297": "You can adjust this source''s filters and sorting first.",
+  "hCrossSiteAccountLinksMappingSourcesAnd298": "Cross-site account links, mapping sources and mixed works",
+  "hRelaxed299": "Relaxed",
+  "hSource300": "Source",
+  "hSource301": "Source {p0}",
+  "@hSource301": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSourceSdk302": "Source SDK {p0}",
+  "@hSourceSdk302": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSourceUnavailableRecordsRetained303": "Source unavailable; records retained",
+  "hSourcePluginsUpdateIndependently304": "Source plugins update independently",
+  "hTheSourceReturnedARepeatedPageRefresh305": "The source returned a repeated page. Refresh and try again",
+  "hOrderOfSourceGroups306": "Order of source groups",
+  "hSourceFailedToLoadCheckConnectionConfiguration307": "Source failed to load. Check connection, configuration and plugin updates",
+  "hTheSourceReturnedNoNewWorksReturn308": "The source returned no new works. Return to the list and try again",
+  "hSourceName309": "Source name",
+  "hSourceSettings310": "Source settings",
+  "hSourceDisabledOrRemovedLinksRetained311": "Source disabled or removed; links retained",
+  "hSourceDisabledConfigurationRetained312": "Source disabled; configuration retained",
+  "hOrderInSourceCenter313": "Source order",
+  "hHistoryBlockingAndLocalTags314": "History, blocking and local tags",
+  "hHistoryAndBlocking315": "History and blocking",
+  "hConnectionTimedOutCheckTheProxyAddress316": "Connection timed out. Check the proxy address and port",
+  "hConnectionFailed317": "Connection failed",
+  "hConnectionAndDirectory318": "Connection and directory",
+  "hConnectionAvailable319": "Connection available",
+  "hNoNewImagesInThreeConsecutivePages320": "No new images in three consecutive pages",
+  "hSuggestionSource321": "Suggestion source",
+  "hList322": "List",
+  "hBrowse323": "Browse",
+  "hBrowsingAndSearchHistoryExcludedByDefault324": "Browsing and search history; excluded by default; does not change recording preferences",
+  "hBrowsingRecords325": "Browsing records",
+  "hBrowsingRecordsLocalTagsAndBlockingRules326": "Browsing records, local tags and blocking rules",
+  "hTheAppProvidesTheBrowsingInterfaceNative327": "The app provides the browsing interface; native capabilities update with the app.",
+  "hBrowsingDestinationNotLoaded328": "Browsing destination not loaded: {p0}",
+  "@hBrowsingDestinationNotLoaded328": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBrowsingHistory329": "Browsing history",
+  "hBrowsingConditionsHaveChanged330": "Browsing conditions have changed",
+  "hBrowsingConditionsHaveChangedReturnToThe331": "Browsing conditions have changed. Return to the list and select again",
+  "hBrowsingAndCards332": "Browsing and cards",
+  "hBrowsingAndReading333": "Browsing and reading",
+  "hMangaDetailQuality334": "Manga detail quality",
+  "hNoSourcesParticipateInThisSearch335": "No sources participate in this search",
+  "hNoLibraryWorksMatchTheseConditions336": "No library works match these conditions",
+  "hNoVideoVersionIsAvailableToSave337": "No video version is available to save",
+  "hNoBrowsingHistory338": "No browsing history",
+  "hNoMatchingMappings339": "No matching mappings",
+  "hNoMatchingCreators340": "No matching creators",
+  "hNoBlockedEntries341": "No blocked entries",
+  "hNoWorksMatchedLocalFiltersTapAgain342": "No works matched local filters. Tap again to continue",
+  "hMediaScopeLoadedResults343": "Media scope (loaded results)",
+  "hEachSourceKeepsItsLatestHistoryEntries344": "Each source keeps its latest 1,000 history entries independently; recording can be disabled. Block creators, works, tags, AI content and comments.",
+  "hEachInstanceStoresItsAccountServerAnd345": "Each instance stores its account, server and browsing state separately",
+  "hOneDomainPerLineForExampleLocal346": "One domain per line, for example *.local",
+  "hName347": "Name",
+  "hNameTagOrAlias348": "Name, tag or alias",
+  "hNameEnabledStateVersionAndPermissions349": "Name, enabled state, version and permissions",
+  "hDefaultVersion350": "Default version",
+  "hDefaultSpeed351": "Default speed",
+  "hMuteByDefault352": "Mute by default",
+  "hDefaultMuteSpeedVersionAndPosition353": "Default mute, speed, version and position",
+  "hTargetColumnWidthFollowsDensity354": "Target column width follows density",
+  "hContentAndActions355": "Content and actions",
+  "hBundledPluginUpdatesRequireNewAccessScopes356": "Bundled plugin updates require new access scopes",
+  "hBundledPluginsUpdated357": "Bundled plugins updated",
+  "hExcludedAddresses358": "Excluded addresses",
+  "hExcludeAnimations359": "Exclude animations",
+  "hQueued360": "Queued",
+  "hConfigurationSavedYouCanReturnToSource361": "Configuration saved. You can return to source browsing",
+  "hRating362": "Rating",
+  "hCommentId363": "Comment ID",
+  "hCommentActions364": "Comment actions",
+  "hBlockAiWorks365": "Block AI works",
+  "hBlockedTagsLocal366": "Blocked tags (local)",
+  "hManageBlocking367": "Manage blocking",
+  "hBlockComment368": "Block comment",
+  "hBlockWork369": "Block work",
+  "hBlockCreator370": "Block creator",
+  "hBlockCreatorAndTheirComments371": "Block creator and their comments",
+  "hMasonry372": "Masonry",
+  "hOtherSiteSettings373": "Other site settings",
+  "hEnableThisInstance374": "Enable this instance",
+  "hSignedUpdatesPermissionsDisableAndRollback375": "Signed updates, permissions, disable and rollback",
+  "hSignedIndexUrl376": "Signed index URL",
+  "hViewOnOriginalSite377": "View on original site",
+  "hLight378": "Light",
+  "hSwitchSource379": "Switch source",
+  "hClearPlaybackPositions380": "Clear playback positions",
+  "hClearDate381": "Clear date",
+  "hClearBrowsingHistory382": "Clear browsing history",
+  "hClearInput383": "Clear input",
+  "hClearSearchHistory384": "Clear search history",
+  "hRemoveCompletedRecords385": "Remove completed records",
+  "hRestoreOrEnableTheOriginalSourceTo386": "Restore or enable the original source to view this item. Library records are retained",
+  "hEnterAValidProxyHostAndPort387": "Enter a valid proxy host and port",
+  "hEnter388": "Enter {p0}",
+  "@hEnter388": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hResolveAccountLinkConflictsFirst389": "Resolve account-link conflicts first",
+  "hSelectADirectItemWithASource390": "Select a direct item with a source identifier",
+  "hSelectADirectItemWithASource391": "Select a direct item with a source identifier; links are not sent to other sources",
+  "hSelectASourceInstance392": "Select a source instance",
+  "hCancel393": "Cancel",
+  "hCancel394": "Cancel {p0}",
+  "@hCancel394": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hUnfavoriteTag395": "Unfavorite tag",
+  "hCancelReply396": "Cancel reply",
+  "hUnfavorite397": "Unfavorite",
+  "hUnstar398": "Unstar",
+  "hStopFollowingUpdates399": "Stop following updates",
+  "hAll400": "All",
+  "hAllCategories401": "All categories",
+  "hAllSources402": "All sources",
+  "hAllSourcesDownloadsAndAppSettings403": "All sources, downloads and app settings",
+  "hAllCreators404": "All creators",
+  "hGlobalSearch405": "Global search",
+  "hTheFullscreenHdButtonChangesOnlyThis406": "The fullscreen HD button changes only this preview and keeps the current page. Hold an image to save the original resource.",
+  "hPlayFullscreen407": "Play fullscreen",
+  "hViewImageFullscreen408": "View image fullscreen",
+  "hFullscreenImagePreview409": "Fullscreen image preview",
+  "hDefaultFullscreenQuality410": "Default fullscreen quality",
+  "hSelectAllDeselectAll411": "Select all / deselect all",
+  "hPermissions412": "Permissions",
+  "hPermissionsOrAccountUnavailable413": "Permissions or account unavailable",
+  "hPermissionsAndAuthorization414": "Permissions and authorization",
+  "hConfirm415": "Confirm",
+  "hConfirmDeletion416": "Confirm deletion",
+  "hPopularTags417": "Popular tags",
+  "hFilterLocallyFavoritedTags418": "Filter locally favorited tags",
+  "hFilterLoadedFavoriteTags419": "Filter loaded favorite tags",
+  "hDelete420": "Delete",
+  "hDelete421": "Delete “{p0}”?",
+  "@hDelete421": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDeleteCategory422": "Delete category",
+  "hDeleteRecord423": "Delete record",
+  "hDeleteSearchTerm424": "Delete search term",
+  "hDeleteSearchTerm425": "Delete search term {p0}",
+  "@hDeleteSearchTerm425": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPreviousReplyNeedsVerificationSendingIsPaused426": "Previous reply needs verification; sending is paused",
+  "hPreviousSubmissionNeedsVerificationNoFurtherWrite427": "Previous submission needs verification; no further write will be sent now.",
+  "hNotLoadedYet428": "Not loaded yet",
+  "hPublisherNotTrustedYet429": "Publisher not trusted yet",
+  "hDeviceAccessAuthorization430": "Device access authorization",
+  "hAuthorizationForDeviceContent431": "Authorization for device content",
+  "hSetAsPrimaryDisplayAccount432": "Set as primary display account",
+  "hSettings433": "Settings",
+  "hImportAndExportSettingsAndDownloadReferences434": "Import and export settings and download references",
+  "hSettingsFileIsTooLarge435": "Settings file is too large",
+  "hDark436": "Dark",
+  "hOldestFirst437": "Oldest first",
+  "hNewestFirst438": "Newest first",
+  "hInstance439": "Instance: {p0}",
+  "@hInstance439": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hInstanceName440": "Instance name",
+  "hExplicitInstanceSettingsOverrideAppDefaultsKeep441": "Explicit instance settings override app defaults. Keep up to 500 positions for 30 days. Looping animations and sources with history disabled are excluded, as are ordinary backups.",
+  "hInstancesAndPlugins442": "Instances and plugins",
+  "hRestoreSignInWithRefreshToken443": "Restore sign-in with Refresh Token",
+  "hSourceInstanceToUse444": "Source instance to use",
+  "hUseTargetColumnWidthDensityPreferenceIs445": "Use target column width; density preference is retained.",
+  "hFindCrossSiteAccountsUsingEnabledMapping446": "Find cross-site accounts using enabled mapping sources",
+  "hVideo447": "Video",
+  "hVideoBrowsing448": "Video browsing",
+  "hFavorite449": "Favorite",
+  "hFavoritedTagsLocal450": "Favorited tags (local)",
+  "hFavoriteCreator451": "Favorite creator",
+  "hCollected452": "Collected",
+  "hCollectionTime453": "Collection time",
+  "hManual454": "Manual",
+  "hCreateACreatorRecordManually455": "Create a creator record manually",
+  "hManualColumnsTakePriorityNarrowScreensMay456": "Manual columns take priority. Narrow screens may temporarily show fewer columns without changing the saved value.",
+  "hManualColumnsOverrideTargetWidthWhichOverrides457": "Manual columns override target width, which overrides density. Narrow-screen adaptation does not change saved values.",
+  "hFirstEnabledMappingSource458": "First enabled mapping source",
+  "hInitialResults459": "Initial results",
+  "hEnterKeywordsAndSearch460": "Enter keywords and search",
+  "hDataIsStoredOnThisDevice461": "Data is stored on this device",
+  "hDataAndManagement462": "Data and management",
+  "hRefreshMappings463": "Refresh mappings",
+  "hOrder464": "Order",
+  "hSearch465": "Search",
+  "hSearchLinkId466": "Search / link / ID",
+  "hSearch467": "Search: {p0}",
+  "@hSearch467": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSearchAndSelectAMapping468": "Search and select a mapping",
+  "hSearchSuggestionsUnavailable469": "Search suggestions unavailable: {p0}",
+  "@hSearchSuggestionsUnavailable469": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSearchHistoricalWorks470": "Search historical works",
+  "hSearchNamesAliasesAndAccounts471": "Search names, aliases and accounts",
+  "hDefaultSearchConditions472": "Default search conditions",
+  "hSearchFailed473": "Search failed",
+  "hSearchLibraryWorksCreatorsTagsOrIds474": "Search library works, creators, tags or IDs",
+  "hSearchAndConnections475": "Search and connections",
+  "hSearchCreatorMappings476": "Search creator mappings",
+  "hSelectedQualityFailedToLoadTheCurrent477": "Selected quality failed to load. The current image is retained; tap HD to retry",
+  "hSubmit478": "Submit",
+  "hAddTag479": "Add tag",
+  "hAddRepository480": "Add repository",
+  "hAddPluginRepository481": "Add plugin repository",
+  "hAddOrSwitchSource482": "Add or switch source",
+  "hAddSource483": "Add source",
+  "hAddSourceInstance484": "Add source instance",
+  "hAddSiteAccount485": "Add site account",
+  "hAddAccount486": "Add account",
+  "hAddCreator487": "Add creator",
+  "hBuildACrossSiteCreatorLibraryUsing488": "Build a cross-site creator library using profiles or mappings",
+  "hAddFromCreatorProfile489": "Add from creator profile",
+  "hConcurrentDownloads490": "Concurrent downloads",
+  "hLibrary491": "Library",
+  "hCouldNotSaveLibraryDataCheckStorage492": "Could not save library data. Check storage space and try again",
+  "hLibraryBackupExceedsTheMbLimit493": "Library backup exceeds the 32 MB limit",
+  "hLibraryBackupFailedCheckTheFileOr494": "Library backup failed. Check the file or storage space and try again",
+  "hLibraryBackupExported495": "Library backup exported",
+  "hLibraryBackupMergedAccountsPermissionsAndDownloads496": "Library backup merged. Accounts, permissions and downloads are preserved",
+  "hLibraryLayoutIsStoredSeparatelyQualitySensitive497": "Library layout is stored separately; quality, sensitive-content masks and blocking follow the original source.",
+  "hLibraryBackupAndRestore498": "Local library backup and restore",
+  "hLibraryStars499": "Library stars",
+  "hImage500": "Image",
+  "hImageSaving501": "Image saving",
+  "hImageFailedToLoad502": "Image failed to load",
+  "hImageCopiedPasteItIntoAnApp503": "Image copied. Paste it into an app that supports images",
+  "hImagesAndReading504": "Images and reading",
+  "hSignOutOfCurrentAccount505": "Sign out of current account",
+  "hExitFullscreen506": "Exit fullscreen",
+  "hSignInUsingExternalBrowser507": "Sign in using external browser",
+  "hAppearanceAndBrowsing508": "Appearance and browsing",
+  "hAppearanceAndTheme509": "Appearance and theme",
+  "hDone510": "Done",
+  "hNetworkTestFailedCheckConnectionSettings511": "Network test failed. Check connection settings",
+  "hNetworkAndProxy512": "Network and proxy",
+  "hSignedOut513": "Signed out",
+  "hUncategorized514": "Uncategorized",
+  "hNotVerifiedRetryLinking515": "Not verified · Retry linking",
+  "hCouldNotReadTheInteractionStateCheck516": "Could not read the interaction state. Check the original site",
+  "hMyLibraryManageWorks517": "My library · Manage works",
+  "hIHaveSignedInSaveThisSession518": "I have signed in; save this session",
+  "hCouldNotOpenThisLink519": "Could not open this link",
+  "hCouldNotOpenTheOriginalArticle520": "Could not open the original article",
+  "hLike521": "Like",
+  "hSeries522": "Series",
+  "hSeries523": "Series · {p0}",
+  "@hSeries523": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSystemLightDarkPureBlackAndDynamic524": "System, light, dark, pure black and dynamic color",
+  "hSystemProxyManualProxyAndExcludedAddresses525": "System proxy, manual proxy and excluded addresses",
+  "hDownload526": "Download",
+  "hDownloadIntoOneFolder527": "Download into one folder",
+  "hDownloadQueue528": "Download queue",
+  "hDownloadTasksWillAppearHere529": "Download tasks will appear here",
+  "hDownloadFilename530": "Download filename",
+  "hDownloadsAndStorage531": "Downloads and storage",
+  "hDownloadsAndRelatedActions532": "Downloads and related actions",
+  "hDownloadWork533": "Download work",
+  "hPreviewCountsConflictsAndMissingSourcesBefore534": "Preview counts, conflicts and missing sources before confirming restoration",
+  "hShowNewWorks535": "Show {p0} new works",
+  "@hShowNewWorks535": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hShowTitles536": "Show titles",
+  "hShowBadges537": "Show badges",
+  "hShowEmptyGroups538": "Show empty groups",
+  "hCouldNotSaveDisplaySettingsTryAgain539": "Could not save display settings. Try again",
+  "hTimeTypeToDisplay540": "Time type to display",
+  "hShowPreviewInformation541": "Show preview information",
+  "hShowCreators542": "Show creators",
+  "hTapToRevealSensitiveContent543": "Tap to reveal sensitive content",
+  "hRelatedTags544": "Related tags",
+  "hRelatedWorks545": "Related works",
+  "hRecommendedVideos": "Recommended videos",
+  "hHoldAnImageInDetailOrFullscreen546": "Hold an image in detail or fullscreen to save it. Select pages for multi-image works; animations can export as GIF or ZIP.",
+  "hDetailReadingDirection547": "Detail reading direction",
+  "hUninstallUpdateKeepConfiguration548": "Uninstall update, keep configuration",
+  "hNewCategory549": "New category",
+  "hAddLocalBlockingRule550": "Add local blocking rule",
+  "hNewAccessScopes551": "New access scopes:\n{p0}",
+  "@hNewAccessScopes551": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAddBlockingRule552": "Add blocking rule",
+  "hNewCreatorName553": "New creator name",
+  "hTrustAndContinue554": "Trust and continue",
+  "hTrustPluginPublisher555": "Trust plugin publisher",
+  "hStarred556": "Starred",
+  "hChangeName557": "Change name",
+  "hSignInToVerify558": "Sign in to verify",
+  "hUpdateTheAppToSupport559": "Update the app to support {p0}",
+  "@hUpdateTheAppToSupport559": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSelectPagesToSave560": "Select pages to save",
+  "hChooseEmoji561": "Choose emoji",
+  "hChooseASourceToStartBrowsingServers562": "Choose a source to start browsing. Servers, online sites and the device gallery can be configured independently.",
+  "hChooseFolder563": "Choose folder",
+  "hChooseTheCreatorToMergeInto564": "Choose the creator to merge into",
+  "hSelectPagesToSave565": "Select pages to save",
+  "hSelectMappingRecord566": "Select mapping record",
+  "hSelectAValidCreatorRecord567": "Select a valid creator record",
+  "hPageUnavailable568": "Page unavailable",
+  "hRemoveFromLibrary569": "Remove from library",
+  "hRemoveTag570": "Remove tag",
+  "hRemoveLink571": "Remove link",
+  "hInstalledPlugins572": "Installed plugins",
+  "hLinked573": "Linked",
+  "hAuthorizationSaved574": "Authorization saved",
+  "hReachedTheBoundaryOfThisMixedList575": "Reached the boundary of this mixed list",
+  "hReachedTheBoundaryOfThisList576": "Reached the boundary of this list",
+  "hFollowing577": "Following",
+  "hAddedToVideoSaveQueue578": "Added to video save queue",
+  "hAddedToHostCreatorLibrary579": "Added to host creator library",
+  "hAddedToDownloadQueue580": "Added to download queue",
+  "hEndOfLoadedResults581": "End of loaded results",
+  "hAllAvailableDestinationsLoaded582": "All available destinations loaded",
+  "hDisabledConfigurationAndDownloadsRetained583": "Disabled; configuration and downloads retained",
+  "hInLibrary584": "In library",
+  "hInLibraryViewCreator585": "In library · View creator",
+  "hInLibraryManageCategories586": "In library · Manage categories",
+  "hSubmittedTo587": "Submitted to {p0}",
+  "@hSubmittedTo587": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSkippedPagesExcludedByLocalFiltersTap588": "Skipped 8 pages excluded by local filters. Tap again to continue",
+  "hCompleted589": "Completed",
+  "hCompletedSources590": "Completed {p0}/{p1} sources",
+  "@hCompletedSources590": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hYouCanKeepSearchingWhenMorePages591": "You can keep searching when more pages are available.",
+  "hHideAiWorksLocal592": "Hide AI works (local)",
+  "hHideAiLoadedResults593": "Hide AI (loaded results)",
+  "hHideImageAnnotations594": "Hide image annotations",
+  "hTheAppFollowsDeviceColorsSourcesRetain595": "The app follows device colors; sources retain their brand colors",
+  "hAppPreferencesStayOnThisDeviceAccounts596": "App preferences stay on this device; accounts and site conditions are managed separately by source.",
+  "hAppDownloadSettings597": "App download settings",
+  "hMappingUpdate598": "Mapping update: {p0}",
+  "@hMappingUpdate598": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hMappingLinkChangedOriginalLinkRetained599": "Mapping link changed · Original link retained",
+  "hMappingLinkDisabled600": "Mapping link disabled",
+  "hMappingsAreCheckedAutomaticallyAtMostOnce601": "Mappings are checked automatically at most once every 24 hours. Remote link changes do not remove verified account links.",
+  "hMappingRemovedTheLink602": "Mapping removed the link",
+  "hSortRemotelyBySource603": "Sort remotely by source",
+  "hPreviewQualityReadingDirectionAndHoldTo604": "Preview quality, reading direction and hold to save",
+  "hOriginalZipFrameArchive605": "Original ZIP frame archive",
+  "hOriginal606": "Original",
+  "hOriginalTapToReturnToHighQuality607": "Original · Tap to return to high-quality preview",
+  "hOriginalWebpage608": "Original webpage",
+  "hVerifyOnOriginalSite609": "Verify on original site",
+  "hReadOriginalArticle610": "Read original article",
+  "hAllowedDomains611": "Allowed domains",
+  "hSearchInThisScope612": "Search in this scope",
+  "hSearchInThisSource613": "Search in this source",
+  "hChangeThisInGlobalSearchFilters614": "Change this in global search filters",
+  "hAddSourcesInFiltersCreatorSearchRequires615": "Add sources in filters. Creator search requires a source that declares support.",
+  "hSearchFilenamesInTheSelectedAlbumOr616": "Search filenames in the selected album or directory",
+  "hFavoriteTagsInTheWorkDetailTag617": "Favorite tags in the work detail tag menu. Tap a tag to search the current source.",
+  "hPause618": "Pause",
+  "hPauseResumeRetryFailuresAndRemoveCompleted619": "Pause, resume, retry failures and remove completed records",
+  "hPauseAnimation620": "Pause animation",
+  "hNoImagesToShowCheckParticipatingAccounts621": "No images to show. Check participating accounts and source status, or keep looking.",
+  "hUpvote622": "Upvote",
+  "hShowMoreThreadReplies623": "Show more thread replies",
+  "hSite624": "Site",
+  "hSiteCapabilities625": "Site capabilities",
+  "hSiteFavorites626": "Site favorites",
+  "hCreatorPageOnSite627": "Creator page on site",
+  "hHoldToFavoriteCopyOrBlockTags628": "Hold to favorite, copy or block tags",
+  "hHoldAnImageInDetailOrFullscreen629": "Hold an image in detail or fullscreen; select pages for multi-image works, or export animations as GIF or original ZIP.",
+  "hHoldToSaveCurrentPageDirectly630": "Hold to save current page directly",
+  "hLongImage631": "Long image",
+  "hAccountLinks632": "Account links",
+  "hAccountOwnershipConflictResolveIt633": "Account ownership conflict · Resolve it",
+  "hThisAccountIsUsedOnlyByThe634": "This account is used only by the current source instance",
+  "hAccountChanged635": "Account changed",
+  "hAccountChangedReturnToTheMixedPage636": "Account changed. Return to the mixed page and select again",
+  "hAccountChangedTryAgain637": "Account changed. Try again",
+  "hAccountChangedSearchAgainUsingTheCurrent638": "Account changed. Search again using the current account",
+  "hAccountChangedOpenAgain639": "Account changed. Open again",
+  "hAccountChangedSearchAgain640": "Account changed. Search again",
+  "hAccountChangedPreparePlaybackAgain641": "Account changed. Prepare playback again",
+  "hAccountIsLinkedToAnotherCreator642": "Account is linked to another creator",
+  "hAccountAndConnection643": "Account and connection",
+  "hAccountAndAuthorization644": "Account and authorization",
+  "hAdjustCompactPreviewsHereCompleteResultsUse645": "Adjust compact previews here. Complete results use each source''s layout, quality, masks and blocking settings.",
+  "hTesting646": "Testing",
+  "hVerifying647": "Verifying…",
+  "hLoading648": "Loading",
+  "hLoading649": "Loading…",
+  "hLoadingHighQualityPreview650": "Loading high-quality preview",
+  "hLoadingOriginal651": "Loading original",
+  "hSupports652": "Supports '{title}' '{url}' '{id}' '{creator}' '{tags}'",
+  "hOpenCorrespondingSource653": "Open corresponding source",
+  "hDirectConnection654": "Direct connection",
+  "hAnimationsOnly655": "Animations only",
+  "hUseEnabledSourcesOnlyNoInstancesAre656": "Use enabled sources only; no instances are created automatically. Accounts can still be managed manually without a mapping provider.",
+  "hRename657": "Rename",
+  "hRenameCategory658": "Rename category",
+  "hRetry659": "Retry",
+  "hRetryContinue660": "Retry / continue",
+  "hRetryAllFailures661": "Retry all failures",
+  "hRetrySelectedQuality662": "Retry selected quality",
+  "hRetryImage663": "Retry image",
+  "hRetryProfile664": "Retry profile",
+  "hReloadAndVerifyResult665": "Reload and verify result",
+  "hVerifyReplyAgain666": "Verify reply again",
+  "hResetFiltersAndSorting667": "Reset filters and sorting",
+  "hTheme668": "Theme",
+  "hProfilePointsToADifferentAccountOriginal669": "Profile points to a different account · Original link retained",
+  "hPrimaryDisplayAccount670": "Primary display account",
+  "hRepost671": "Repost",
+  "hStateVerifiedTapAgainToChooseAn672": "State verified. Tap again to choose an action",
+  "hFollowUpdates673": "Follow updates",
+  "hProfile674": "Profile",
+  "hMetadataIsIncompleteCollectedRecordsAreRetained675": "Metadata is incomplete; collected records are retained. Open the original work to update its metadata.",
+  "hAutomatic676": "Automatic",
+  "hTargetColumnWidthForAutomaticLayout677": "Target column width for automatic layout",
+  "hAutomaticColumnsFollowDensityForTheCurrent678": "Automatic columns follow density for the current orientation.",
+  "hVerticalContinuous679": "Vertical continuous",
+  "hLowestAvailable680": "Lowest available",
+  "hHighestAvailable681": "Highest available",
+  "hTheLatestSearchesAreStoredSeparatelyAnd682": "The latest 20 searches are stored separately and excluded from ordinary exports. Query and source choices survive restart; searches run only after submission.",
+  "hNewestCollectedFirst683": "Newest collected first",
+  "hLatestChapter684": "Latest chapter",
+  "hOldestCollectedFirst685": "Oldest collected first",
+  "hWork686": "Work",
+  "hWork687": "Work {p0}",
+  "@hWork687": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWorkId688": "Work ID",
+  "hWorkMenu689": "Work menu",
+  "hWorkShareTextTemplate690": "Work share text template",
+  "hAddWorkToLibrary691": "Add work to library",
+  "hWorkDetails692": "Work details",
+  "hWorkMetadataStaysOnThisDeviceOriginals693": "Work metadata stays on this device; originals are not downloaded",
+  "hKeepAsSharedAccount694": "Keep as shared account",
+  "hCreator695": "Creator",
+  "hCreatorId696": "Creator ID",
+  "hCreatorsWorksCategoriesAndStarsOptionalHistory697": "Creators, works, categories and stars; optional history",
+  "hCreatorMenu698": "Creator menu",
+  "hCreatorLibrary699": "Creator library",
+  "hCreatorLibraryAndMappings700": "Creator library and mappings",
+  "hCreatorLibraryAndMappingSettings701": "Creator library and mapping settings",
+  "hCreatorName702": "Creator name",
+  "hAddCreatorToLibrary703": "Add creator to library",
+  "hCreatorHeaderImage704": "Creator header image",
+  "hCreatorAvatar705": "Creator avatar",
+  "hCreatorRemoved706": "Creator removed",
+  "hCreatorMappingProvider707": "Creator mapping provider",
+  "hCreatorProfileOrCreatorIdWithAn708": "Creator profile or creator ID with an explicit source",
+  "hAnnotationsWithUnavailableCoordinatesAreDisplayedAs709": "Annotations with unavailable coordinates are displayed as text",
+  "hDnsLookupFailed710": "DNS lookup failed",
+  "hTlsHandshakeFailedCheckProxyCertificatesOr711": "TLS handshake failed. Check proxy certificates or system time",
+  "hTo712": "To {p0}",
+  "@hTo712": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rStarredOnly0": " · Starred only",
+  "rAccountBlacklistRulesAreUnsupportedRetainedVerbatim6": "{p0} account blacklist rules are unsupported; retained verbatim but not executed",
+  "@rAccountBlacklistRulesAreUnsupportedRetainedVerbatim6": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rAlreadyInMyLibrary20": "{p0}, already in my library",
+  "@rAlreadyInMyLibrary20": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "r21": "{p0}{p1}{p2}{p3}{p4}\n{p5}",
+  "@r21": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      },
+      "p3": {
+        "type": "Object"
+      },
+      "p4": {
+        "type": "Object"
+      },
+      "p5": {
+        "type": "Object"
+      }
+    }
+  },
+  "rIsTheAdminWebPortConnectThe24": "13000 is the admin web port. Connect the mobile app to API port 8818",
+  "rFilterFilenamesInTheCurrentPageLoad26": "Filter filenames in the current page; load more to continue",
+  "rSearchAlbumNamesOnlyAuthorizedAlbumsAre27": "Search album names; only authorized albums are shown",
+  "rSearchAlbumNamesThenFilenamesInsideAn28": "Search album names, then filenames inside an album",
+  "rCrossDomainRedirectWithARequestBody32": "Cross-domain redirect with a request body was rejected",
+  "rAnAccountInTheBackupIsLinked35": "An account in the backup is linked to another creator. Resolve the shared-account conflict",
+  "rInvalidLocalFilterOrSortDeclarationUpdate37": "Invalid local filter or sort declaration. Update the plugin",
+  "rEncodedPathIsOutsideTheGrantedScope39": "Encoded path is outside the granted scope",
+  "rTagExpressionsDoNotSupportBackreferences41": "Tag expressions do not support backreferences",
+  "rTagExpressionsDoNotSupportGroupsAlternatives42": "Tag expressions do not support groups, alternatives or braces",
+  "rTagExpressionsRequireCharacters43": "Tag expressions require 1–100 characters",
+  "rTagExpressionsAllowAtMostOneQuantifier44": "Tag expressions allow at most one quantifier (*, + or ?)",
+  "rInvalidTagConditions47": "Invalid tag conditions",
+  "rCouldNotSavePlaybackPositionCheckDevice50": "Could not save playback position. Check device storage",
+  "rPlaybackPermissionsOrSourceChangedOpenAgain51": "Playback permissions or source changed. Open again",
+  "rPlaybackClosed52": "Playback closed",
+  "rUnsupportedLibraryBackup53": "Unsupported library backup",
+  "rSomeAccountsArePausedOrFailedReturn54": "Some accounts are paused or failed. Return to the mixed list to continue or retry",
+  "rCouldNotSaveRepository55": "Could not save repository",
+  "rInvalidRepositoryUrl56": "Invalid repository URL",
+  "rRepositoryIndexSignatureVerificationFailed57": "Repository index signature verification failed",
+  "rRepositoryNotPublishedOrTemporarilyUnavailable58": "Repository not published or temporarily unavailable",
+  "rRepositoryResponseExceedsTheSizeLimit59": "Repository response exceeds the size limit",
+  "rOperationFailedTryAgainLater62": "Operation failed. Try again later",
+  "rCouldNotSaveActionState63": "Could not save action state",
+  "rCouldNotSaveActionStateTryAgain64": "Could not save action state. Try again",
+  "rPluginPackageExceedsTheSizeLimit67": "Plugin package exceeds the size limit",
+  "rPluginPackagesMayContainOnlyManifestJson68": "Plugin packages may contain only manifest.json and main.dart",
+  "rInvalidPluginIdVersionEntryOrPermission69": "Invalid plugin ID, version, entry or permission declaration",
+  "rPluginCodeExceedsTheSizeLimit70": "Plugin code exceeds the size limit",
+  "rInvalidPluginPath71": "Invalid plugin path",
+  "rPluginPathIsOutsideTheAllowedScope72": "Plugin path is outside the allowed scope",
+  "rPluginLacksPermissionForThisCapability73": "Plugin lacks permission for this capability",
+  "rPluginDigestVerificationFailed74": "Plugin digest verification failed",
+  "rPluginSignatureVerificationFailed75": "Plugin signature verification failed",
+  "rPluginRequestTimedOut76": "Plugin request timed out",
+  "rPluginRequestTimedOut77": "Plugin request timed out: {p0}",
+  "@rPluginRequestTimedOut77": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rPluginRequestCancelled78": "Plugin request cancelled",
+  "rPluginCapabilityDescriptionIsMissing79": "Plugin capability description is missing",
+  "rPluginRequestedAnUnknownHostCapability80": "Plugin requested an unknown host capability",
+  "rPluginIdentityDoesNotMatchTheRepository81": "Plugin identity does not match the repository index",
+  "rPluginHostArgumentsCannotBeSerialized82": "Plugin host arguments cannot be serialized",
+  "rPluginIndexIsTooLarge83": "Plugin index is too large",
+  "rPluginNotInstalled84": "Plugin not installed",
+  "rPluginHasNotDeclaredWebviewSignIn85": "Plugin has not declared WebView sign-in permission",
+  "rPluginFileIsDamagedUsingAnAvailable86": "Plugin file is damaged; using an available authorized version",
+  "rPluginResponseExceedsTheSizeLimit87": "Plugin response exceeds the size limit",
+  "rPluginExecutionFailed88": "Plugin execution failed: {p0}",
+  "@rPluginExecutionFailed88": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rCouldNotSavePluginState89": "Could not save plugin state",
+  "rView90": "View",
+  "rThisActionIsReadOnly100": "This action is read-only",
+  "rThisPluginHasNotDeclaredVideoPlayback101": "This plugin has not declared video playback support",
+  "rUpdateTheAppForThisPluginMissing102": "Update the app for this plugin: Missing {p0}",
+  "@rUpdateTheAppForThisPluginMissing102": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rPluginDisabledConfigurationAndDownloadsRetained103": "Plugin disabled; configuration and downloads retained",
+  "rThisEntityIsBeingProcessed105": "This entity is being processed",
+  "rThisSourceCannotResolveACreatorFrom107": "This source cannot resolve a creator from a profile link. Add them from the original creator page",
+  "rThisSourceDoesNotSupportReplyVerification108": "This source does not support reply verification",
+  "rThisSourceHasNotProvidedControlledVideo109": "This source has not provided controlled video transport yet",
+  "rThisSourceIsDisabled110": "This source is disabled",
+  "rThisContentIsNotInLocalFavorites113": "This content is not in local favorites",
+  "rThisContentIsBeingProcessedPleaseWait114": "This content is being processed. Please wait",
+  "rThisPlatformDoesNotSupportThisText116": "This platform does not support this text validation rule yet",
+  "rThisRequestDoesNotAllowRedirectsCheck117": "This request does not allow redirects. Check the source protocol",
+  "rThisVideoFormatCannotBePlayedYet120": "This video format cannot be played yet",
+  "rThisVideoIsUnauthorizedOrItsUrl121": "This video is unauthorized or its URL has expired",
+  "rThisVideoHasExpired123": "This video has expired",
+  "rThisAccountIsLinkedToAnotherCreator126": "This account is linked to another creator. Resolve the conflict",
+  "rThisResourceIsNotInADeclared128": "This resource is not in a declared playback format",
+  "rAccountLinkConflictsExistResolveThemOn130": "Account-link conflicts exist. Resolve them on the site page",
+  "rThePendingVerificationRecordChangedReloadIt131": "The pending verification record changed. Reload it",
+  "rSavingThisMediaIsUnavailableViewIt136": "Saving this media is unavailable. View it on the original site",
+  "rAudioFocusIsUnavailableTryPlayingLater140": "Audio focus is unavailable. Try playing later",
+  "rThisPageHasNoAdditionalFilters141": "This page has no additional filters.",
+  "rThisPageUsesAFixedDisplayLayout142": "This page uses a fixed display layout.",
+  "rThisAccountIsNotPermittedToPerform144": "This account is not permitted to perform this action.",
+  "rSignInTimedOutStartAgain151": "Sign-in timed out. Start again",
+  "rSessionExpiredSignInAgain152": "Session expired. Sign in again.",
+  "rCouldNotSaveSignInState153": "Could not save sign-in state",
+  "rAnimationZipContainsUnsupportedEntries156": "Animation ZIP contains unsupported entries",
+  "rAnimationZipDirectoryIsAmbiguous157": "Animation ZIP directory is ambiguous",
+  "rAnimationZipDirectoryIsInvalidOrToo158": "Animation ZIP directory is invalid or too large",
+  "rAnimationVideoFormat159": "Animation (video format)",
+  "rAnimationExceedsPlaybackOrExportLimits160": "Animation exceeds playback or export limits",
+  "rAnimationExceedsExportLimitsMbFrames161": "Animation exceeds export limits (80 MB / 2000 frames)",
+  "rExpandedAnimationIsTooLarge162": "Expanded animation is too large",
+  "rExpandedAnimationDataExceedsTheLimit163": "Expanded animation data exceeds the limit",
+  "rAnimationPixelsExceedTheLimitExportZip164": "Animation pixels exceed the limit. Export ZIP instead",
+  "rTooManyAnimationPixelsExportZipInstead165": "Too many animation pixels. Export ZIP instead",
+  "rAnimationFrameDimensionsDiffer166": "Animation frame dimensions differ",
+  "rAnimationFrameIsMissing167": "Animation frame is missing",
+  "rAnimationFrameValidationFailed168": "Animation frame validation failed",
+  "rInvalidAnimationFrameDelay169": "Invalid animation frame delay",
+  "rPublisherKeyIsPinnedSignWithThe172": "Publisher key is pinned. Sign with the original key",
+  "rInvalidPublisher173": "Invalid publisher",
+  "rCouldNotSavePublisherTrust174": "Could not save publisher trust",
+  "rCategoryNamesRequireCharacters177": "Category names require 1–64 characters",
+  "rInvalidCategory178": "Invalid category",
+  "rCategoryWasDeletedSelectAgain179": "Category was deleted. Select again",
+  "rCategoryNoLongerExists180": "Category no longer exists",
+  "rPageCursorDidNotAdvanceUpdateThe181": "Page cursor did not advance. Update the plugin or retry",
+  "rServerAddressMustBeACompleteHttp183": "Server address must be a complete HTTP or HTTPS URL",
+  "rServerAddressCannotContainCredentialsQueryParameters184": "Server address cannot contain credentials, query parameters or fragments",
+  "rServerReturnedAnError185": "Server returned an error: {p0}",
+  "@rServerReturnedAnError185": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rServerReturnedAnError186": "Server returned an error: {p0}.",
+  "@rServerReturnedAnError186": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rServerCouldNotFindTheRequestedResource187": "Server could not find the requested resource.",
+  "rServerCertificateValidationFailed188": "Server certificate validation failed.",
+  "rServerAuthenticationFailed192": "Server authentication failed",
+  "rServerGallery194": "Server gallery",
+  "rUpdateSigningKeyDoesNotMatchThe200": "Update signing key does not match the installed publisher",
+  "rCloseBrowsingOptions206": "Close browsing options",
+  "rFilterRulesAreTooLarge219": "Filter rules are too large",
+  "rInvalidFilterFieldOrOperation220": "Invalid filter field or operation",
+  "rInvalidFilterCombination221": "Invalid filter combination",
+  "rInvalidInteractionDeclaration227": "Invalid interaction declaration",
+  "rUnsupportedInteractionAccountField228": "Unsupported interaction account field",
+  "r237": "简体中文",
+  "rMatchNamesInTheCurrentDirectoryOnly244": "Match names in the current directory only; images in subdirectories are excluded",
+  "rLegacyDownloadReferencesAnUnknownSource249": "Legacy download references an unknown source",
+  "rInvalidSourceId255": "Invalid source ID",
+  "rSourceUnavailable256": "Source unavailable",
+  "rSourcePluginNotInstalled258": "Source plugin not installed",
+  "rSourcePluginDisabled259": "Source plugin disabled",
+  "rInvalidSourceNavigationDeclaration260": "Invalid source navigation declaration",
+  "rSourceBottomNavigationRequiresOneToFive261": "Source bottom navigation requires one to five destinations",
+  "rSourceOrAccountChangedSaveWasRevoked262": "Source or account changed; save was revoked",
+  "rSourceOrAccountChangedSaveAgain263": "Source or account changed. Save again",
+  "rSourceOrAccountChangedReopenTheVideo264": "Source or account changed. Reopen the video",
+  "rDuplicateSourceDestinationId265": "Duplicate source destination ID",
+  "rCouldNotSaveSourceConfiguration266": "Could not save source configuration",
+  "rCouldNotSaveSourceMigrationMarker267": "Could not save source migration marker",
+  "rInvalidSourceRequestUrl268": "Invalid source request URL",
+  "rSourceRequestFailedCheckNetworkAndSign269": "Source request failed. Check network and sign-in state",
+  "rSourceRequestFailed270": "Source request failed ({p0})",
+  "@rSourceRequestFailed270": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rSourceInstanceDisabled271": "Source instance disabled",
+  "rServerConnectionTimedOutCheckTheAddress279": "Server connection timed out. Check the address, port 8818 and LAN connection.",
+  "rTemporaryFileCleanupFailed280": "Temporary file cleanup failed",
+  "rCouldNotSaveBrowsingHistory281": "Could not save browsing history",
+  "rBrowsingOptions284": "Browsing options",
+  "rManga285": "Manga",
+  "rNoPluginVersionIsAvailableToRoll287": "No plugin version is available to roll back to",
+  "rNoDecodableVideoFramesRetryOrChoose289": "No decodable video frames. Retry or choose another version",
+  "rMediaExceedsTheCurrentReadLimit292": "Media exceeds the current read limit",
+  "rMediaExceedsTheReadLimit293": "Media exceeds the read limit",
+  "rMediaReadFailed294": "Media read failed ({p0})",
+  "@rMediaReadFailed294": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rMediaPermissionsOrAccountChanged295": "Media permissions or account changed",
+  "rMediaAccessRevokedOpenAgain296": "Media access revoked. Open again",
+  "rMediaTypeExceedsPluginPermissions297": "Media type exceeds plugin permissions",
+  "rMediaAuthorizationExpiredTryAgain300": "Media authorization expired. Try again",
+  "rTooManyMediaRedirects301": "Too many media redirects",
+  "rMediaRedirectHasNoLocation302": "Media redirect has no location",
+  "rTargetSourceDoesNotSupportThisAction316": "Target source does not support this action currently",
+  "rTargetSourceDisabled317": "Target source disabled",
+  "rTargetAccountOrConnectionChangedReopenThe318": "Target account or connection changed. Reopen the action form",
+  "rDirectoryIsOutsideThisSourceSGranted320": "Directory is outside this source''s granted scope",
+  "rDirectoryAuthorizationExpiredChooseAFolderAgain321": "Directory authorization expired. Choose a folder again",
+  "rBundledPluginDigestIsIncorrect326": "Bundled plugin digest is incorrect",
+  "rSort333": "Sort",
+  "rCredentialsMustBeKeptInSecureStorage345": "Credentials must be kept in secure storage",
+  "rInvalidCredentialId346": "Invalid credential ID",
+  "rCredentialFieldIsOutsideTheSdkScope348": "Credential field is outside the SDK scope",
+  "rAnotherPublisherCannotReplaceAnExistingPlugin349": "Another publisher cannot replace an existing plugin",
+  "rConfigureSmbHostAndShareName352": "Configure SMB host and share name",
+  "rConfigureAValidWebdavUrl354": "Configure a valid WebDAV URL",
+  "rTooManyRequestsTryAgainLater356": "Too many requests. Try again later",
+  "rRequestFailedCheckTheServerStatusAnd357": "Request failed. Check the server status and try again.",
+  "rRequestCancelled358": "Request cancelled",
+  "rRequestCancelled359": "Request cancelled.",
+  "rRequestDomainExceedsPluginPermissions360": "Request domain exceeds plugin permissions",
+  "rAuthorizePhotoAccessLimitedAuthorizationShowsOnly362": "Authorize photo access; limited authorization shows only selected photos",
+  "rEnterServerAddress363": "Enter server address",
+  "rEnterTheServerRootUrlWithoutApi364": "Enter the server root URL without /api/v1 or any other path",
+  "rEnterContentToBlock365": "Enter content to block",
+  "rEnterCreatorName368": "Enter creator name",
+  "rEnterAPublicCreatorProfileLinkWithout369": "Enter a public creator profile link without credentials",
+  "rEnableASourceThatSupportsCreatorMappings378": "Enable a source that supports creator mappings first",
+  "rCollectTheWorkFirst379": "Collect the work first",
+  "rChooseAndAuthorizeAFolderFirst380": "Choose and authorize a folder first",
+  "rSelectSomeAccountsToSplitAndEnter386": "Select some accounts to split and enter a name",
+  "rVerifyOnOriginalSite388": "Verify on original site",
+  "rInvalidBlockIdOrDataKey390": "Invalid block ID or data key",
+  "rFilter404": "Filter",
+  "rUnsupportedFilterOrSortScope405": "Unsupported filter or sort scope",
+  "rPreviousActionNeedsVerificationReloadFirstOr410": "Previous action needs verification. Reload first or check the original site",
+  "rCreatorAccountIsUnverifiedSignInAnd411": "Creator account is unverified. Sign in and try again",
+  "rSettingsImportsCannotIncludeCredentialsServerAddresses413": "Settings imports cannot include credentials, server addresses or device authorization paths",
+  "rUnsupportedSettingsFileVersion414": "Unsupported settings file version",
+  "rSettingsFileContainsDuplicateSources415": "Settings file contains duplicate sources",
+  "rVideoSavingDidNotReturnAComplete417": "Video saving did not return a complete file",
+  "rVideoUrlRedirectFailed418": "Video URL redirect failed",
+  "rVideoSessionExpiredAuthorizeAgain419": "Video session expired. Authorize again",
+  "rVideoReadFailed420": "Video read failed ({p0})",
+  "@rVideoReadFailed420": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rVideoFormatChangedChooseAVersionAgain421": "Video format changed. Choose a version again to save",
+  "rVideoFailedToLoadTryAgain422": "Video failed to load. Try again",
+  "rVideoDecodingFailedRetryOrChooseAnother423": "Video decoding failed. Retry or choose another available version",
+  "rVideoResolutionReturnedAMismatchedFileType424": "Video resolution returned a mismatched file type",
+  "rVideoRequestRateLimitedTryAgainLater425": "Video request rate limited. Try again later",
+  "rCouldNotSaveVideoSettings426": "Could not save video settings",
+  "rInvalidVideoSetting427": "Invalid video setting",
+  "rVideoNetworkReadFailedTryAgain428": "Video network read failed. Try again",
+  "rVideoResponseFormatMismatchTryAgain429": "Video response format mismatch. Try again",
+  "rVideoResponseFormatOrRangeViolatesThe430": "Video response format or range violates the protocol",
+  "rVideoResponseHeadersViolateTheProtocol431": "Video response headers violate the protocol",
+  "rInvalidFavoriteCoverRecord433": "Invalid favorite cover record",
+  "rFavoriteRecordIsDamaged436": "Favorite record is damaged",
+  "rUnsupportedFavoriteDataVersionUpdateTheApp440": "Unsupported favorite data version. Update the app",
+  "rCollapse450": "Collapse",
+  "rDeviceGallery451": "Device gallery",
+  "rInvalidAuthorizedRootDirectory454": "Invalid authorized root directory",
+  "rInvalidSearchTargetDeclaration462": "Invalid search target declaration",
+  "rCouldNotSaveSearchPreferencesTryAgain464": "Could not save search preferences. Try again",
+  "rInvalidSearchInputDeclaration465": "Invalid search input declaration",
+  "rFollowDensity467": "Follow density",
+  "rBundledPluginUpdateFailedCurrentVersionRetained468": "Bundled plugin update failed; current version retained",
+  "rCouldNotReadThumbnail469": "Could not read thumbnail",
+  "rSelectedVideoVersionCannotBeSaved471": "Selected video version cannot be saved",
+  "rOneAccountIdPointsToDifferentIdentities482": "One account ID points to different identities. Resolve the backup conflict first",
+  "rHeaderImage485": "Header image",
+  "rAvatar486": "Avatar",
+  "rLibraryBackupStructureIsDamaged494": "Library backup structure is damaged",
+  "rInvalidLibraryRecordOrLimitExceeded495": "Invalid library record or limit exceeded",
+  "rImageExceedsTheReadLimit496": "Image exceeds the read limit",
+  "rInvalidExternalEntityActionDeclaration505": "Invalid external entity action declaration",
+  "rNetworkRequestFailedCheckConnectionAndProxy507": "Network request failed. Check connection and proxy",
+  "rWebpageExceedsTheReadSizeLimit509": "Webpage exceeds the read size limit",
+  "rWebpageTypeOrSizeExceedsTheAllowed512": "Webpage type or size exceeds the allowed scope",
+  "rCouldNotVerifyCurrentAccountIdentity519": "Could not verify current account identity",
+  "rNoUniqueCreatorFoundCheckTheProfile526": "No unique creator found. Check the profile link",
+  "rUnknownCryptoHelperAction530": "Unknown crypto helper action",
+  "rUnknownSource531": "Unknown source",
+  "rUnknownMedia532": "Unknown media",
+  "rUnknownPlatformCapability533": "Unknown platform capability",
+  "rUnknownFileResourceType535": "Unknown file resource type",
+  "rInvalidTextValidationParameters536": "Invalid text validation parameters",
+  "rFileExceedsTheCurrentSaveSizeLimit537": "File exceeds the current save size limit",
+  "rFileServerReturnedAnInvalidName538": "File server returned an invalid name",
+  "rFileServerConnectionFailedCheckNetwork539": "File server connection failed. Check network",
+  "rCouldNotReadAuthorizedFile544": "Could not read authorized file",
+  "rCouldNotReadPhoto545": "Could not read photo",
+  "rCouldNotDecodeAnimationFrame546": "Could not decode animation frame",
+  "rCouldNotConnectToServerCheckThat547": "Could not connect to server. Check that the address is http://<LAN-IP>:8818.",
+  "rCouldNotRecognizeAnimationFrame550": "Could not recognize animation frame",
+  "rSystemSaveCancellationFailed552": "System save cancellation failed",
+  "rSystemSaveTaskCleanupFailed553": "System save task cleanup failed",
+  "rSystemDidNotReturnASavedUri554": "System did not return a saved URI",
+  "rCouldNotSaveDownloadRecordsCheckDevice556": "Could not save download records. Check device storage",
+  "rDownloadRecordReferencesAnUnknownSource557": "Download record references an unknown source",
+  "rCouldNotSaveDownloadMigrationMarker558": "Could not save download migration marker",
+  "rCouldNotSaveDownloadTaskCheckDevice559": "Could not save download task. Check device storage and try again",
+  "rDownloadFailedTryAgain560": "Download failed. Try again",
+  "rDownloadNotificationCleanupFailed562": "Download notification cleanup failed",
+  "rDownloadCancelled563": "Download cancelled",
+  "rCouldNotSaveDownloadState564": "Could not save download state",
+  "rCouldNotSaveDownloadStateCheckDevice565": "Could not save download state. Check device storage and try again",
+  "rDisplay566": "Display",
+  "rAlbumDoesNotExistOrAuthorizationChanged568": "Album does not exist or authorization changed",
+  "rNewPluginNeedsApprovalForAccessScopes574": "New plugin needs approval for access scopes; current version retained",
+  "rInvalidPageBlockDeclaration583": "Invalid page block declaration",
+  "rInstalledPluginDigestMismatch589": "Installed plugin digest mismatch",
+  "rAnExistingSourceSPluginIdentityCannot599": "An existing source''s plugin identity cannot change",
+  "rACategoryWithThisNameAlreadyExists600": "A category with this name already exists",
+  "rAudio601": "Audio",
+  "rMappingIsMissingDeletedOrUnverifiableExisting606": "Mapping is missing, deleted or unverifiable; existing accounts retained",
+  "rMappingIsLinkedToCreatorMergeOr607": "Mapping is linked to creator “{p0}”. Merge or keep as a shared account",
+  "@rMappingIsLinkedToCreatorMergeOr607": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rUser608": "User",
+  "rSearchThroughSource612": "Search through source",
+  "rNoContentYet627": "No content yet",
+  "rDigestInputExceedsTheSizeLimit628": "Digest input exceeds the size limit",
+  "rAccountIdConflictResolveTheBackupConflict636": "Account ID conflict. Resolve the backup conflict first",
+  "rAccountBlacklistReadFailedCurrentRulesAre639": "Account blacklist read failed. Current rules are unchanged; retry in settings",
+  "rAccountIsNotPermittedToPerformThis643": "Account is not permitted to perform this action",
+  "rCouldNotSaveAccountMediaAccessState644": "Could not save account media access state. Try again",
+  "rAccountAuthorizationExpiredSignInAgain645": "Account authorization expired. Sign in again",
+  "rDuplicateOrInvalidAccountIdentity646": "Duplicate or invalid account identity",
+  "rAccountChangedReload647": "Account changed. Reload",
+  "rAccountChangedSelectAgain648": "Account changed. Select again",
+  "rMultipleCreatorCandidatesFoundSearchAndSelect650": "Multiple creator candidates found. Search and select a mapping manually",
+  "rPhotos651": "Photos",
+  "rPhotoAuthorizationExpired653": "Photo authorization expired",
+  "rPhotoDeletedOrOutsideTheGrantedScope654": "Photo deleted or outside the granted scope",
+  "rFrameAnimation657": "Frame animation",
+  "rTooManyRedirects662": "Too many redirects",
+  "rProfileNowPointsToADifferentAccount666": "Profile now points to a different account. Original link retained; resolve the identity change",
+  "rWorkActions676": "Work actions",
+  "rInvalidWorkSourceReference677": "Invalid work source reference",
+  "rWorkHasNoExportableAnimation679": "Work has no exportable animation",
+  "rDuplicateWorkOrDamagedCategoryLink684": "Duplicate work or damaged category link",
+  "rDuplicateCreatorUuid687": "Duplicate creator UUID",
+  "rCreatorRecordLacksIdentityOrName689": "Creator record lacks identity or name",
+  "rUnsupportedCreatorLibraryVersionUpdateTheApp690": "Unsupported creator library version. Update the app",
+  "rCreatorLibraryRecordIsDamaged691": "Creator library record is damaged",
+  "rInvalidCreatorIdentityOrName693": "Invalid creator identity or name",
+  "rInvalidCreatorIdentity694": "Invalid creator identity",
+  "rInvalidCreatorWorksDestinationDeclaration698": "Invalid creator works destination declaration",
+  "rGifEncodingFailed717": "GIF encoding failed",
+  "rGifEncodingInterrupted718": "GIF encoding interrupted",
+  "rExportedGifIsTooLargeExportZip719": "Exported GIF is too large. Export ZIP instead",
+  "rHtmlParsingExceedsTheSizeLimit720": "HTML parsing exceeds the size limit",
+  "rHtmlSelectorExceedsTheLimit721": "HTML selector exceeds the limit",
+  "rSmbConnectionOrReadFailedCheckShare757": "SMB connection or read failed. Check share, account and network",
+  "rExtraCreatorSearchUnsupported0": " · Creator search unsupported",
+  "rExtraSharedAccount1": " · Shared account",
+  "rExtraHoldForSettings2": " · Hold for settings",
+  "rExtraWorks3": " works",
+  "rExtraTryAgainLater4": ". Try again later",
+  "rExtraRetryAfterSeconds5": ". Retry after {p0} seconds",
+  "@rExtraRetryAfterSeconds5": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "rExtraAlreadyIncluded6": "(already included)",
+  "rExtraLoadedResults7": "(loaded results)",
+  "rExtraBackupIncludesHistoryMergeWithinExistingLimits8": "Backup includes history; merge within existing limits.",
+  "rExtraHistoryRemainsUnchanged9": "History remains unchanged.",
+  "rExtraResultNeedsVerificationReloadOrCheckThe10": "Result needs verification. Reload or check the original site",
+  "rExtraThisVideoHasNoAvailableMpFile11": "This video has no available MP4 file",
+  "rExtraVerificationPending12": "Verification pending",
+  "rExtraSignInAuthorize13": "Sign in / authorize",
+  "rExtraSubscriptionStateUnknown14": "Subscription state unknown",
+  "rExtraSendComment15": "Send comment",
+  "rExtraBookmarks16": "bookmarks",
+  "rExtraManageAccountRulesForThisSource17": "Manage account rules for this source",
+  "rExtraReplyResultNeedsVerificationDoNotSend18": "Reply result needs verification; do not send again",
+  "rExtraInvalidReplyContent19": "Invalid reply content",
+  "rExtraReplyToComment20": "Reply to comment",
+  "rExtraResultNeedsVerificationCheckTheOriginalSite21": "Result needs verification. Check the original site; do not submit again",
+  "rExtraTime22": "Time",
+  "rExtraSourceNotLinked23": "Source not linked",
+  "rExtraNotSubscribed24": "Not subscribed",
+  "rExtraUnknown25": "Unknown",
+  "rExtraWriteAComment26": "Write a comment",
+  "rExtraFavorited27": "Favorited",
+  "rExtraUninstalled28": "Uninstalled",
+  "rExtraOriginalSiteStateDoesNotMatchThis29": "Original site state does not match this submission yet. Verify on the original site",
+  "rExtraNoDescriptionYet30": "No description yet",
+  "hReplyToAuthor": "To {p0}",
+  "@hReplyToAuthor": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBrowseFollowGlobal": "Follow global settings",
+  "hBrowseSourceOverride": "Source override",
+  "hBrowseResetInheritance": "Restore inheritance",
+  "hBrowseResetGroup": "Restore this group to global settings",
+  "hBrowseInvalidPreference": "Invalid browsing or reading preference",
+  "hBrowsePreferenceSaveFailed": "Could not save browsing and reading settings",
+  "hBrowseLayoutGroup": "Layout",
+  "hBrowseCardGroup": "Card information",
+  "hBrowsePreviewGroup": "Preview settings",
+  "hVideoLongPressPreview": "Video long-press preview",
+  "hVideoPreviewCover": "Cover only",
+  "hVideoPreviewPlayback": "Loop preview (up to 5 seconds, muted)",
+  "hBrowseQualityGroup": "Image quality",
+  "hBrowseReadingGroup": "Pages and gestures",
+  "hBrowseSharingGroup": "Sharing",
+  "hBrowseSourceQuery": "Source query",
+  "hBrowseLoadedScope": "Loaded results only",
+  "hBrowseLibraryScope": "Personal library",
+  "hBrowseIgnore": "Any",
+  "hBrowseInclude": "Include",
+  "hBrowseExclude": "Exclude",
+  "hBrowseResetFilters": "Reset filters",
+  "hBrowseResetSort": "Reset sorting",
+  "hBrowseActiveConditions": "Selected conditions",
+  "hBrowseRemoveCondition": "Remove condition",
+  "hBrowseMediaBadges": "Media information",
+  "hBrowseSourceBadge": "Source label",
+  "hBrowseLocalStatus": "Library and saved status",
+  "hBrowseCoverFit": "Cover fit",
+  "hBrowseCoverCrop": "Fill and crop",
+  "hBrowseCoverContain": "Show full image",
+  "hBrowseTime": "Show available timestamps",
+  "hBrowseInLibrary": "In library",
+  "hBrowseStarred": "Starred",
+  "hBrowseSaved": "Saved to device",
+  "hBrowseReaderMode": "Reading mode",
+  "hBrowseReaderLtr": "Paged: left to right",
+  "hBrowseReaderRtl": "Paged: right to left",
+  "hBrowseReaderVertical": "Paged: vertical",
+  "hBrowseReaderContinuous": "Continuous vertical",
+  "hBrowseReaderFit": "Image fit",
+  "hBrowseReaderScreen": "Fit screen",
+  "hBrowseReaderWidth": "Fit width",
+  "hBrowseReaderHeight": "Fit height",
+  "hBrowseReaderDoubleTap": "Double tap to zoom",
+  "hBrowseReaderPageNumber": "Show page number",
+  "hBrowseReaderBackground": "Reader background",
+  "hBrowseReaderBlack": "Black",
+  "hBrowseReaderTheme": "Follow theme",
+  "hBrowseReaderRemember": "Remember reading position",
+  "hBrowseReaderClear": "Clear reading positions",
+  "hBrowseReaderJump": "Go to page",
+  "hBrowseReaderPage": "Page",
+  "hBrowseReaderSettings": "Reading options",
+  "hBrowseReaderProgressGroup": "Reading progress",
+  "hBrowseReaderImageOnly": "Reading modes apply to static image works. Mixed media uses horizontal pages.",
+  "hBrowseGroupDepth": "Browse groups are too deeply nested",
+  "hBrowseGroupChildren": "Browse group children must be a list",
+  "hBrowseLeafKeys": "Browse leaf keys must be unique",
+  "hBrowseChoiceValues": "Browse choices need unique stable values",
+  "hBrowseTriStates": "Tri-state choices must declare ignore, include and exclude",
+  "hBrowseLibraryAdded": "Added to library",
+  "hBrowseReaderOpen": "Start or continue reading",
+  "hBrowseReaderRetention": "Keeps up to 500 positions for 30 days. Saving stops when history is off.",
+  "hBrowseReaderClearConfirm": "Clear reading positions? The library and saved files will be retained.",
+  "hBrowseReaderPermissionRevoked": "Media access was revoked. Check this source permissions.",
+  "hCompactInheritanceHint": "Settings follow the app defaults. A dot marks a source override; hold a row to restore it.",
+  "hCardPreviewTitle": "Card preview",
+  "hCardPreviewLongTitle": "Sample {p0} · a long title with more details",
+  "@hCardPreviewLongTitle": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCardPreviewShortTitle": "Sample {p0}",
+  "@hCardPreviewShortTitle": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCardPreviewCreator": "Sample creator",
+  "hCardPreviewLongCreator": "A creator with a longer display name",
+  "hCardPreviewSource": "Source",
+  "hPluginEnabledToggle": "Enable {p0}",
+  "@hPluginEnabledToggle": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCompactHostInheritanceHint": "Settings follow the app defaults. A dot marks a page override; hold a row to restore it.",
+  "hCreatorBatchImport": "Import creators",
+  "hSelectLoadedCreators": "Select all loaded",
+  "hImportSelectedCreators": "Import selected",
+  "hSelectedCreatorCount": "{p0} selected",
+  "@hSelectedCreatorCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCreatorImportSummary": "Added {p0}, already imported {p1}, unavailable {p2}, failed {p3}",
+  "@hCreatorImportSummary": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      },
+      "p3": {
+        "type": "Object"
+      }
+    }
+  },
+  "hCreatorNotImportable": "Creator information is incomplete",
+  "hNoEligibleCreators": "No creators available to import",
+  "hCreatorOperationBusy": "Some creators are being processed. Try again shortly.",
+  "hSelectCreator": "Select {p0}",
+  "@hSelectCreator": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hMixedDisplay": "Mixed display",
+  "hMixedParticipation": "Include in mixed display",
+  "hMixedSourceDefaultsHint": "Default participation for this source in the home and creator mixed feeds.",
+  "hMixedAuthorSettings": "Mixed display for this creator",
+  "hMixedAuthorOverridesHint": "Applies to home and this creator page. Inherited entries follow source defaults.",
+  "hMixedInherit": "Follow source default",
+  "hMixedInclude": "Include",
+  "hMixedExclude": "Exclude",
+  "hMixedParticipating": "Currently included in mixed display",
+  "hMixedNotParticipating": "Currently excluded from mixed display",
+  "hMixedRestoreDefaults": "Restore defaults",
+  "hMixedPaused": "No new matching works yet. You can keep looking.",
+  "hMixedRefreshFailed": "Update failed. Previously loaded content is retained.",
+  "hMixedCreatorLabel": "Mixed",
+  "hCreatorSiteAccounts": "Creator site accounts",
+  "hCreatorNoSiteAccounts": "No linked site accounts",
+  "hCreatorSelectAvatarSource": "Choose avatar source",
+  "hCreatorSelectHeaderSource": "Choose header source",
+  "hCreatorFollowPrimaryImage": "Follow the primary display account",
+  "hCreatorDetailsUnsupported": "This source does not support creator details",
+  "hCreatorLinkChanged": "The account link has changed. Please choose again.",
+  "hCreatorImageHoldHint": "Hold to change source",
+  "hCreatorProfileLoading": "Loading creator profile",
+  "hCreatorNoAvatar": "This source has no avatar",
+  "hCreatorNoHeader": "This source has no header image",
+  "hCreatorImageAvailable": "Image available",
+  "hCreatorImageFailed": "Failed",
+  "hCreatorImageReadFailed": "Could not read the image",
+  "hCreatorImageDecodeFailed": "Could not decode the image",
+  "hNoActionsAvailable": "No actions available",
+  "hHoldToEditSiteLink": "Hold to edit link",
+  "hDeleteSiteLink": "Delete link for {p0}",
+  "@hDeleteSiteLink": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPlayerSpeed": "Speed",
+  "hDanmakuShow": "Show danmaku",
+  "hDanmakuHide": "Hide danmaku",
+  "hDanmakuEmpty": "No danmaku for this video",
+  "hDanmakuUnavailable": "Danmaku unavailable",
+  "hCommunitySegments": "Community segments",
+  "hPlayerSubtitles": "Subtitles",
+  "hPlayerNoSubtitles": "No subtitles for this video",
+  "hPlayerSubtitlesUnavailable": "Unable to load subtitles",
+  "hPlayerExpandVideo": "Expand video",
+  "hPlayerMiniWindow": "In-app mini player",
+  "hPlayerPictureInPicture": "Picture-in-picture",
+  "hPlayerAutoPictureInPicture": "Automatically enter picture-in-picture",
+  "hCommunityLoading": "Loading community segments",
+  "hCommunityEmpty": "No community segments",
+  "hCommunityUnavailable": "Community segments unavailable",
+  "hCommunitySkip": "Skip segment",
+  "hCommunityRange": "Segment",
+  "hCommunityHighlight": "Highlight",
+  "hCommunitySeekFailed": "Unable to jump to this time",
+  "hPlayerReplay": "Replay",
+  "hPlayerBack10": "Back 10 seconds",
+  "hPlayerForward10": "Forward 10 seconds",
+  "hPlayerLock": "Lock controls",
+  "hPlayerUnlock": "Unlock controls",
+  "hPlayerBrightness": "Brightness",
+  "hPlayerVolume": "Player volume",
+  "hPlayerTemporarySpeed": "Hold to play at 2×",
+  "hPlayerGestures": "Tap for controls, double-tap to play or pause; hold for 2× speed. In fullscreen, swipe horizontally to seek, or vertically for brightness and volume.",
+  "hMediaDescriptorInvalid": "Invalid media description",
+  "hMediaFormatUnsupported": "This media format is not supported",
+  "hImageAltDescription": "Image description (ALT)",
+  "hCopyAltDescription": "Copy description",
+  "hAltDescriptionCopied": "Description copied",
+  "hCardPreviewStopped": "Preview ended. Open details to continue.",
+  "hCardPreviewReplay": "Replay preview",
+  "hCardPreviewUnavailable": "No supported preview is available.",
+  "hCardPreviewNoMedia": "No media to preview.",
+  "hCardPreviewPrevious": "Previous media",
+  "hCardPreviewNext": "Next media",
+  "hCardPreviewOpen": "Open details",
+  "hCardPreviewTransportUnsupported": "This transport does not support bounded clip previews.",
+  "hCardPreviewPlaybackFailed": "Clip preview failed. Please retry.",
+  "hCardPreviewIdentityMismatch": "The returned work identity does not match.",
+  "hMixedSchemeLibrary": "Mixed browsing schemes",
+  "hMixedSchemeDefault": "Default mixed browsing",
+  "hMixedSchemeNew": "New mixed scheme",
+  "hMixedSchemeEdit": "Edit mixed scheme",
+  "hMixedSchemeName": "Scheme name",
+  "hMixedSchemeNameRequired": "Enter a name of 1–80 characters.",
+  "hMixedSchemeRun": "Run scheme",
+  "hMixedSchemeFixedMembers": "Fixed selection: new creators, accounts and streams are not included automatically.",
+  "hMixedSchemeLocalHint": "Saved on this device. Editing does not load content; run a scheme to apply changes. Deleting a scheme keeps your creators and sources.",
+  "hMixedSchemeUnavailable": "Some references or streams are unavailable or have not been loaded. Choices are retained; current permissions still apply.",
+  "hMixedSchemeEditHint": "Use Mixed browsing schemes to edit this selection and its loaded-result order.",
+  "hOpsDiagnostics": "Developer diagnostics",
+  "hOpsDiagnosticsHint": "Read-only, local request summaries. Disabled by default; raw payloads, credentials and addresses are never recorded. Turning off clears this session.",
+  "hOpsDiagnosticsOn": "Collect diagnostic summaries",
+  "hOpsExport": "Export sanitized report",
+  "hOpsClear": "Clear session",
+  "hOpsEmpty": "No records yet",
+  "hOpsLocalOnly": "Local data only; refresh does not scan remote sources.",
+  "hOpsStorage": "Storage ledger",
+  "hOpsStorageHint": "Physical file usage and logical records are measured separately. Shared database bytes cannot be divided accurately by source.",
+  "hOpsStatistics": "Library and runtime overview",
+  "hOpsActivity": "Personal statistics",
+  "hOpsActivityHint": "View of retained history, not a lifetime counter: up to 1,000 distinct works per source and their last visit. Reading progress: 30 days, up to 500 positions. No dwell time or total open counts are inferred.",
+  "hOpsActivityOn": "Show personal statistics",
+  "hOpsLastVisits": "Last-visit distribution",
+  "hOpsContinue": "Continue reading",
+  "hOpsUnknown": "Unknown or shared attribution",
+  "hOpsPartial": "Some files could not be measured or attributed. Unknown sizes are not zero.",
+  "hOpsDatabase": "Shared database and indexes",
+  "hOpsCreatorFiles": "Creator metadata files",
+  "hOpsWorkFiles": "Work metadata files",
+  "hOpsCovers": "Library covers",
+  "hOpsPlugins": "Installed plugin files",
+  "hOpsTemporary": "Temporary files",
+  "hOpsLogical": "Logical records",
+  "hOpsCreators": "Creators",
+  "hOpsAccounts": "Site accounts",
+  "hOpsWorks": "Works",
+  "hOpsMedia": "Media items",
+  "hOpsStars": "Starred works",
+  "hOpsCategories": "Categories",
+  "hOpsDownloads": "Download records",
+  "hOpsHistory": "Retained work history",
+  "hOpsBudget": "Manual temporary cache budget",
+  "hOpsBudgetHint": "Preview the oldest eligible files above this budget, then choose whether to remove them. Nothing is removed automatically. Active files, databases, credentials, plugins and saved media are protected.",
+  "hOpsBudgetOff": "No budget",
+  "hOpsPreviewClear": "Preview cleanup",
+  "hOpsClearPreview": "Review temporary cache cleanup",
+  "hOpsClearConfirm": "Remove listed temporary files",
+  "hOpsSettingsSearch": "Search settings and capabilities",
+  "hOpsSearchHint": "Search English or Chinese labels",
+  "hOpsCapabilities": "Plugin capability index",
+  "hOpsCapabilitiesHint": "Uses declarations cached in this session. Unused sources remain unknown until you open them. Capability and sign-in requirements may change with the account; this page does not refresh them remotely.",
+  "hOpsNotInspected": "No current declaration; open the source to inspect",
+  "hOpsSupported": "Declared operations",
+  "hOpsNotDeclared": "Not currently declared",
+  "hOpsAuthNote": "Account requirements follow the source’s sign-in page. Availability beyond the current declaration is unknown.",
+  "hOpsRuntimeHint": "Runtime collection is controlled separately in Developer diagnostics.",
+  "hOpsBackupContents": "Contains creator links, work metadata, categories and stars; history is optional. Excludes credentials, permissions, source connections, original media, cover files, reading positions and durable seen marks.",
+  "hOpsBackupHealth": "Restore health report",
+  "hOpsBackupHealthHint": "Missing sources remain inactive. Sign-in, directory grants and media access must be restored separately; no permissions or downloads are activated. Covers are refreshed when accessible works are opened.",
+  "hOpsBackupLegacy": "Legacy backup: no content manifest",
+  "hOpsMissingCovers": "Missing cover references",
+  "hOpsEvents": "Recorded request summaries",
+  "hOpsCacheHit": "Cache hit",
+  "hOpsSavedMediaLink": "Saved media and cache categories",
+  "hOpsUnavailable": "Unavailable in the current account context",
+  "hOpsProgressStorageHint": "Retained positions across local accounts. Stored in shared preferences; physical bytes cannot be attributed precisely. 30 days, up to 500 positions.",
+  "hOpsBackupVersion": "Backup format version",
+  "hOpsBackupTime": "Backup created",
+  "hOpsLocalAuthCheck": "Local authorization snapshot (no network or new permission requests)",
+  "hOpsAuthUnknown": "Authorization not checked; verify in source settings",
+  "hOpsSourceMissing": "Source missing",
+  "hOpsSourceDisabled": "Source or plugin disabled",
+  "hOpsSignInRequired": "Sign-in required",
+  "hOpsNoAuth": "No sign-in declared",
+  "hOpsSavedReferences": "Saved files referenced by download records",
+  "hOpsSavedReferenceHint": "Counts current completed download references, deduplicated across sources. Files with deleted download records cannot be attributed here; the saved-media overview also checks app-owned media.",
+  "hOpsPreferenceFailed": "Could not save settings. Try again.",
+  "hOpsBackupCorrupt": "The backup content manifest is damaged.",
+  "hSeen": "Seen",
+  "hSeenHistoryPolicy": "History and seen marks",
+  "hSeenMenu": "Local seen mark…",
+  "hSeenMark": "Mark as seen",
+  "hSeenUndo": "Undo seen mark",
+  "hSeenUnknown": "No seen mark recorded",
+  "hOnlyUnseen": "Only unseen",
+  "hSeenFilterHint": "Unseen means this app has no seen record. Apply updated marks when you are ready to change the reading list.",
+  "hApplySeenFilter": "Apply seen filter",
+  "hHistorySeenHint": "Opening a work’s detail also records a local seen mark. Turning this off stops automatic marks; manual marks remain available. Clearing history also clears this source’s seen marks and reading positions. Old history only confirms its retained records.",
+  "hClearHistorySeen": "Clear history, seen marks and reading positions",
+  "hOpsPartialSave": "Some local data was saved, but the remaining settings could not be saved. Please retry.",
+  "hOpsDiagnosticSource": "Source alias",
+  "hOpsDiagnosticOperation": "Operation",
+  "hOpsDiagnosticOutcome": "Result",
+  "hOpsDiagnosticSummary": "Selected samples",
+  "hOpsSamples": "Samples",
+  "hOpsFailed": "Failed",
+  "hOpsCancelled": "Cancelled",
+  "hOpsFrameCapture": "Local frame recording",
+  "hOpsFrameHint": "Records up to 600 frames on this page. Counts update when stopped. UI / Raster / total count frames above the display budget. Debug timings do not represent release performance; timing association does not prove a cause.",
+  "hOpsRecordFrames": "Start recording",
+  "hOpsStopFrames": "Stop recording",
+  "hOpsInteraction": "Group",
+  "hOpsMeasuredAt": "Measured at",
+  "hOpsSourceDistribution": "Works by source instance",
+  "hOpsCategoryDistribution": "Works by category",
+  "hOpsDistributionHint": "Counts saved work references, not unique images across websites. A work may belong to several categories. Tap a count to open the same library selection.",
+  "hOpsStorageAttributionHint": "File sizes and logical record counts are separate measurements. Database files, indexes, WAL and free space are shared totals, not exact bytes per source. Unknown sizes remain unknown. Unreferenced saved files cannot be attributed from download records.",
+  "hOpsByPlugin": "Plugin → instance → data category",
+  "hOpsMissingInstance": "Instance no longer configured",
+  "hOpsShared": "Confirmed shared",
+  "hOpsUnattributed": "Unattributed files",
+  "hOpsUnknownCount": "Unknown",
+  "hSearchHelpTitle": "Search scope and participation",
+  "hSearchHelpBoundary": "Creator keyword search differs from ID/link navigation. Directory filename matching is not a whole-disk index or semantic search. Only declared syntax is shown.",
+  "hSearchHelpObjects": "Keyword search objects",
+  "hSearchHelpConfig": "Required configuration fields (values hidden)",
+  "hSearchHelpAuthUnknown": "Login and connectivity remain unknown unless observed by this search session.",
+  "hSearchHelpAuth": "Declared authentication",
+  "hSearchHelpCreatorDirect": "Creator navigation (not keyword search)",
+  "hSearchHelpWorkDirect": "Work navigation",
+  "hSearchHelpLoaded": "Only loaded results",
+  "hSearchHelpRemote": "Native source filter/sort",
+  "hSearchCoverageUnsupported": "Does not declare this keyword search object",
+  "hSearchCoverageNotSelected": "Not selected",
+  "hSearchCoverageMissing": "Required configuration missing",
+  "hSearchCoverageUnknown": "Selected; no search result observed yet",
+  "hSearchCoverageQueued": "Participating: queued",
+  "hSearchCoverageLoading": "Participating: loading",
+  "hSearchCoverageSuccess": "Participating: results returned",
+  "hSearchCoverageEmpty": "Participating: no matches in this batch",
+  "hSearchCoveragePermission": "Account or permission unavailable; see error",
+  "hSearchCoverageFailed": "Observed failure (not an empty result); see error",
+  "hSearchHelpNumeric": "Numeric ID",
+  "hSearchHelpHandle": "Account handle",
+  "hSearchHelpUrl": "Declared URL formats",
+  "hMediaWorkQualityUnverified": "Image quality could not be verified. Update the source plugin and try again.",
+  "hMediaWorkQualityUnavailable": "The requested image quality is unavailable. Explicitly select another quality.",
+  "hMediaWorkCancelled": "The media working session was cancelled.",
+  "hMediaWorkPluginChanged": "The source plugin changed.",
+  "hMediaWorkInputIncomplete": "The image input is incomplete.",
+  "hMediaWorkSpaceInsufficient": "There is not enough temporary workspace, or the image exceeds the size limit.",
+  "hSearchPreferencesRecovered": "Some search preferences could not be read and were reset. The original is kept locally; your library is unchanged.",
+  "hDownloadEnqueueCounts": "Added {p0} · Already queued {p1} · Saved files {p2} · Could not check {p3}",
+  "@hDownloadEnqueueCounts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      },
+      "p3": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDownloadResaveUnchecked": "Save again anyway",
+  "hLibrarySelect": "Select works",
+  "hLibraryExitSelection": "Exit selection",
+  "hLibrarySelectLoaded": "Select loaded results",
+  "hLibraryClearSelection": "Clear selection",
+  "hLibrarySelectedCount": "Selected {p0} · In current results {p1}",
+  "@hLibrarySelectedCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLibraryBatchActions": "Batch actions",
+  "hLibraryBatchAddCategory": "Add category to selection",
+  "hLibraryBatchRemoveCategory": "Remove category from selection",
+  "hLibraryBatchRemove": "Remove library records",
+  "hLibraryBatchRemoveCount": "Remove {p0} library records?",
+  "@hLibraryBatchRemoveCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLibraryBatchRemoveExplanation": "Only local library records will be removed. Site favorites and files on your phone are kept.",
+  "hLibraryBatchChanged": "Updated {p0} library records",
+  "@hLibraryBatchChanged": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hLibraryBatchStale": "Some selected works changed. Select them again.",
+  "hLibraryBatchCategoryStale": "The selected category no longer exists. Select another category.",
+  "hLibrarySelectedStars": "Starred {p0} of {p1}",
+  "@hLibrarySelectedStars": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDownloadTemplateDiscard": "Discard changes?",
+  "hDownloadTemplateKeepEditing": "Keep editing",
+  "hDownloadTemplateDiscardAction": "Discard changes",
+  "hDownloadTemplateEmpty": "Enter a filename or a supported variable.",
+  "hDownloadTemplateUnknown": "Use only the source, workId, page and title variables listed below.",
+  "hDownloadTemplateUnclosed": "Close each variable with a matching pair of braces.",
+  "hDownloadTemplateNoPath": "Use a filename template without directories or line breaks.",
+  "hDownloadTemplateUnusable": "Add a name or a variable instead of only unsupported characters.",
+  "hDownloadTemplateExampleTitle": "Sample illustration",
+  "hDownloadTemplateSingle": "Single image",
+  "hDownloadTemplateMulti": "Page 7 · Long title",
+  "hDownloadTemplateVideo": "Video · Asset 3",
+  "hDownloadTemplateVariable_source": "Source plugin identifier",
+  "hDownloadTemplateVariable_workId": "Original work identifier",
+  "hDownloadTemplateVariable_page": "Original asset position, starting at 1",
+  "hDownloadTemplateVariable_title": "Work title",
+  "hDownloadTemplateTruncated": "Long filenames are shortened to 140 characters before the extension. This example is shortened.",
+  "hDownloadTemplateExtension": "The template already contains an extension. The media format still appends its own extension, as shown above.",
+  "hDownloadTemplateNewTasksOnly": "Applies to new tasks. Existing queue names and files on your phone are kept. The system handles filename collisions; the saved name may differ.",
+  "hBackupPreviewChanged": "Local records or sources changed. This preview is updated. Count changes appear below; names, stars or categories may change even when counts stay the same. Review the details before confirming again.",
+  "hBackupMergeRules": "Merge example: current author names take priority. A work stays starred if either record is starred. Categories are combined; current names win for matching category IDs. Expand a work to inspect its result.",
+  "hBackupBlockedExplanation": "The same account ID points to different identities, so this backup cannot be restored. Resolve the conflict in author management or the backup, then import again.",
+  "hBackupSection_newCreators": "New authors",
+  "hBackupSection_existingCreators": "Existing authors",
+  "hBackupSection_newWorks": "New works",
+  "hBackupSection_existingWorks": "Existing works and merge results",
+  "hBackupSection_accounts": "Existing identities and shared accounts",
+  "hBackupSection_missingSources": "Missing source references",
+  "hBackupSection_blockedAccounts": "Account ID conflicts blocking restore",
+  "hBackupSection_history": "History included in the merge",
+  "hBackupNoDetails": "No records in this section",
+  "hBackupAccount_existing": "Identity already exists; current decisions are retained",
+  "hBackupAccount_conflict": "Shared account needs review in author management",
+  "hBackupAccount_ignored": "Current rejection takes priority; this link is skipped",
+  "hBackupNotStarred": "Not starred",
+  "hBackupWorkOutcome": "After merge: {p0} · {p1} categories",
+  "@hBackupWorkOutcome": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupHistoryCount": "Retains {p0} history entries after merge; query contents are hidden",
+  "@hBackupHistoryCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupPreviousPage": "Previous page",
+  "hBackupNextPage": "Next page",
+  "hBackupPageRange": "{p0}–{p1} of {p2}",
+  "@hBackupPageRange": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupIncomingName": "Name in backup: {p0}",
+  "@hBackupIncomingName": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupExistingIdentity": "Current identity: {p0}",
+  "@hBackupExistingIdentity": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupIncomingIdentity": "Identity in backup: {p0}",
+  "@hBackupIncomingIdentity": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hBackupMissingSourceExplanation": "Keeps source references for these records. Restore does not create an instance, sign in, change an address or grant directory access.",
+  "hWebSearchTitle": "Search on the web",
+  "hWebSearchCurrentPage": "Current image · page {p0}",
+  "@hWebSearchCurrentPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWebSearchManualOnly": "After opening an official website, you still need to choose an image manually. The app does not upload or attach this image or read browser results. Confirm the recipient on the website before uploading.",
+  "hWebSearchManage": "Manage websites",
+  "hWebSearchDoneManaging": "Finish managing websites",
+  "hWebSearchOpenAndChoose": "Open official website · choose an image manually",
+  "hWebSearchOpened": "Website opened. You still need to choose an image manually. If uploading is unavailable, use the official browser or app for that service.",
+  "hWebSearchBrowserUnavailable": "Could not open the website. Check that a browser is installed, or try again later.",
+  "hWebSearchAllHidden": "All websites are hidden. Enable one in Manage websites.",
+  "hWebSearchSaveCurrent": "Save the current image first",
+  "hWebSearchSaveExplanation": "Queues the current page at original quality only when selected. You can then choose the saved file on the website. This does not bookmark it or open a website automatically.",
+  "hWebSearchMoveUp": "Move {p0} up",
+  "@hWebSearchMoveUp": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hWebSearchMoveDown": "Move {p0} down",
+  "@hWebSearchMoveDown": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDownloadFilenameQuery": "Search file names",
+  "hDownloadFilterAll": "All statuses",
+  "hDownloadFilterActive": "Active",
+  "hDownloadFilteredCount": "{p0} of {p1} records",
+  "hDownloadRecordOnly": "Record actions never delete saved files from your phone. Bulk actions apply to this source scope.",
+  "hDownloadNoMatches": "No matching download records",
+  "hDownloadOpenWork": "Open work",
+  "hDownloadLocateMedia": "Locate this media",
+  "hDownloadOpenFile": "Open saved file",
+  "hDownloadShareFile": "Share saved file",
+  "hDownloadRemoveRecord": "Remove record only",
+  "hDownloadSourceUnavailable": "Source instance is missing or disabled; the record is retained.",
+  "hDownloadTargetChanged": "The source, record or page changed. Try again from the current page.",
+  "hDownloadAssetUnavailable": "This media is no longer present in the work. The record is retained.",
+  "hDownloadVariantUnavailable": "The recorded video version is no longer playable. Select another version explicitly from the work.",
+  "hDownloadFileUnsupported": "This record has no supported local destination. Open the work to save again.",
+  "hDownloadFileUnavailable": "The saved file is missing, unreadable or access was revoked. The record is retained; open the work to save again.",
+  "hDownloadNoReceiver": "No installed app can handle this file.",
+  "hDownloadOpenRequested": "Requested the system to open the saved file.",
+  "hDownloadShareSelected": "A receiving app was selected. Complete sharing in that app.",
+  "hDownloadShareCancelled": "Sharing cancelled",
+  "hDownloadShareUnknown": "The system did not report a sharing result.",
+  "hDownloadStopBeforeRemove": "Cancel this task before removing its record.",
+  "@hDownloadFilteredCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hImageEditorRootImportStateHistoryMsg": "Initialize Editor",
+  "hImageEditorFilters": "Filters",
+  "hImageEditorFilterStrength": "Filter strength",
+  "hImageEditorFilterNone": "None",
+  "hImageEditorFilterVivid": "Vivid",
+  "hImageEditorFilterWarm": "Warm",
+  "hImageEditorFilterSoft": "Soft",
+  "hImageEditorFilterVintage": "Vintage",
+  "hImageEditorFilterMono": "Monochrome",
+  "hImageEditorWallpaperRatio": "Wallpaper",
+  "hImageEditorHorizontalPerspective": "Horizontal perspective",
+  "hImageEditorVerticalPerspective": "Vertical perspective",
+  "hImageEditorExportDetails": "Export details",
+  "hImageEditorExportOptions": "Export options",
+  "hImageEditorSaveCopy": "Save a PNG copy",
+  "hImageEditorPngOutputNote": "Lossless encoding of the edited SDR image. Keeps transparency.",
+  "hImageEditorJpegOutputNote": "Lossy quality 95. Fills transparent areas with white.",
+  "hImageEditorRootCancel": "Cancel",
+  "hImageEditorRootUndo": "Undo",
+  "hImageEditorRootRedo": "Redo",
+  "hImageEditorRootDone": "Done",
+  "hImageEditorRootRemove": "Remove",
+  "hImageEditorRootDoneLoadingMsg": "Changes are being applied",
+  "hImageEditorLayerInteractionRemove": "Remove",
+  "hImageEditorLayerInteractionEdit": "Edit",
+  "hImageEditorLayerInteractionRotateScale": "Rotate and Scale",
+  "hImageEditorPaintEditorMoveAndZoom": "Zoom",
+  "hImageEditorPaintEditorBottomNavigationBarText": "Paint",
+  "hImageEditorPaintEditorFreestyle": "Freestyle",
+  "hImageEditorPaintEditorFreestyleArrowStart": "Freestyle arrow start",
+  "hImageEditorPaintEditorFreestyleArrowEnd": "Freestyle arrow end",
+  "hImageEditorPaintEditorFreestyleArrowStartEnd": "Freestyle arrow start-end",
+  "hImageEditorPaintEditorArrow": "Arrow",
+  "hImageEditorPaintEditorLine": "Line",
+  "hImageEditorPaintEditorRectangle": "Rectangle",
+  "hImageEditorPaintEditorCircle": "Circle",
+  "hImageEditorPaintEditorDashLine": "Dash line",
+  "hImageEditorPaintEditorDashDotLine": "Dash-dot line",
+  "hImageEditorPaintEditorHexagon": "Hexagon",
+  "hImageEditorPaintEditorPolygon": "Polygon",
+  "hImageEditorPaintEditorBlur": "Blur",
+  "hImageEditorPaintEditorPixelate": "Pixelate",
+  "hImageEditorPaintEditorCustom1": "Custom 1",
+  "hImageEditorPaintEditorCustom2": "Custom 2",
+  "hImageEditorPaintEditorCustom3": "Custom 3",
+  "hImageEditorPaintEditorLineWidth": "Line width",
+  "hImageEditorPaintEditorEraser": "Eraser",
+  "hImageEditorPaintEditorToggleFill": "Toggle fill",
+  "hImageEditorPaintEditorChangeOpacity": "Change opacity",
+  "hImageEditorPaintEditorUndo": "Undo",
+  "hImageEditorPaintEditorRedo": "Redo",
+  "hImageEditorPaintEditorDone": "Done",
+  "hImageEditorPaintEditorBack": "Back",
+  "hImageEditorPaintEditorSmallScreenMoreTooltip": "More",
+  "hImageEditorPaintEditorOpacity": "Opacity",
+  "hImageEditorPaintEditorColor": "Color",
+  "hImageEditorPaintEditorStrokeWidth": "Stroke Width",
+  "hImageEditorPaintEditorFill": "Fill",
+  "hImageEditorPaintEditorCancel": "Cancel",
+  "hImageEditorTextEditorInputHintText": "Enter text",
+  "hImageEditorTextEditorBottomNavigationBarText": "Text",
+  "hImageEditorTextEditorBack": "Back",
+  "hImageEditorTextEditorDone": "Done",
+  "hImageEditorTextEditorTextAlign": "Align text",
+  "hImageEditorTextEditorFontScale": "Font scale",
+  "hImageEditorTextEditorBackgroundMode": "Background mode",
+  "hImageEditorTextEditorSmallScreenMoreTooltip": "More",
+  "hImageEditorCropRotateEditorBottomNavigationBarText": "Crop/ Rotate",
+  "hImageEditorCropRotateEditorRotate": "Rotate",
+  "hImageEditorCropRotateEditorFlip": "Flip",
+  "hImageEditorCropRotateEditorTilt": "Tilt",
+  "hImageEditorCropRotateEditorStraighten": "Straighten",
+  "hImageEditorCropRotateEditorTiltRotate": "Rotate",
+  "hImageEditorCropRotateEditorTiltHorizontal": "Horizontal",
+  "hImageEditorCropRotateEditorTiltVertical": "Vertical",
+  "hImageEditorCropRotateEditorRatio": "Ratio",
+  "hImageEditorCropRotateEditorBack": "Back",
+  "hImageEditorCropRotateEditorDone": "Done",
+  "hImageEditorCropRotateEditorCancel": "Cancel",
+  "hImageEditorCropRotateEditorUndo": "Undo",
+  "hImageEditorCropRotateEditorRedo": "Redo",
+  "hImageEditorCropRotateEditorSmallScreenMoreTooltip": "More",
+  "hImageEditorCropRotateEditorReset": "Reset",
+  "hImageEditorTuneEditorBottomNavigationBarText": "Tune",
+  "hImageEditorTuneEditorBack": "Back",
+  "hImageEditorTuneEditorDone": "Done",
+  "hImageEditorTuneEditorBrightness": "Brightness",
+  "hImageEditorTuneEditorContrast": "Contrast",
+  "hImageEditorTuneEditorSaturation": "Saturation",
+  "hImageEditorTuneEditorExposure": "Exposure",
+  "hImageEditorTuneEditorHue": "Hue",
+  "hImageEditorTuneEditorTemperature": "Temperature",
+  "hImageEditorTuneEditorFade": "Fade",
+  "hImageEditorTuneEditorTint": "Tint",
+  "hImageEditorTuneEditorUndo": "Undo",
+  "hImageEditorTuneEditorRedo": "Redo",
+  "hImageEditorVariousLoadingDialogMsg": "Please wait...",
+  "hImageEditorVariousCloseEditorWarningTitle": "Close Image Editor?",
+  "hImageEditorVariousCloseEditorWarningMessage": "Are you sure you want to close the Image Editor? Your changes will not be saved.",
+  "hImageEditorVariousCloseEditorWarningConfirmBtn": "OK",
+  "hImageEditorVariousCloseEditorWarningCancelBtn": "Cancel",
+  "hImageEditorTitle": "Edit current image",
+  "hImageEditorPreparing": "Preparing the original image…",
+  "hImageEditorLimits": "Static PNG, JPEG and WebP. HEIC and AVIF depend on device decoding. Up to 32 MiB and 24 Mi pixels on input. Original-pixel export supports up to 12 megapixels and 4096 px per edge. Larger eligible images require a smaller working copy. Edits are saved in SDR sRGB.",
+  "hImageEditorCompareOriginal": "Compare with original",
+  "hImageEditorTonalRange": "Highlights and shadows",
+  "hImageEditorHighlights": "Highlights",
+  "hImageEditorShadows": "Shadows",
+  "hImageEditorUsePreviewSize": "Use smaller working size",
+  "hImageEditorResizeTitle": "Choose a working size",
+  "hImageEditorResizeBody": "The original exceeds this editor’s pixel budget. Choose a smaller working copy or cancel. The source remains unchanged.",
+  "hImageEditorResize2560": "Longest edge: 2560 px",
+  "hImageEditorResize2048": "Longest edge: 2048 px",
+  "hImageEditorFreeRatio": "Free",
+  "hImageEditorOriginalRatio": "Original ratio",
+  "hImageEditorPreview": "Edited copy",
+  "hImageEditorContinue": "Continue editing",
+  "hImageEditorSave": "Save a copy to Pictures/WowGallery",
+  "hImageEditorShare": "Share edited copy",
+  "hImageEditorFormat": "Output format",
+  "hImageEditorPng": "PNG · keeps transparency",
+  "hImageEditorJpeg": "JPEG · white background, quality 95",
+  "hImageEditorPrivacy": "Images are converted to sRGB before editing and exports identify that color space. Colors outside sRGB are clipped. Source EXIF, GPS, ICC and text metadata are removed. JPEG is lossy and flattens transparency on white. Untagged images are treated as sRGB. Native decoding can round translucent colors.",
+  "hImageEditorSaved": "Saved a separate image copy",
+  "hImageEditorSavedCleanup": "The copy was saved, but temporary-job cleanup failed. Avoid saving it again until you check the album.",
+  "hImageEditorShared": "Share sheet closed. This does not confirm that another app received the image.",
+  "hImageEditorSharingInfo": "Sharing gives the selected app access to an independent edited copy. Its retained copies and system access are outside this editor’s control.",
+  "hImageEditorBusy": "Finishing the current operation…",
+  "hImageEditorRetry": "Retry original image",
+  "hImageEditorExpired": "Editing access ended. Close this page and reopen the image to start a new session.",
+  "hImageEditorInvalid": "The image could not be decoded completely.",
+  "hImageEditorUnsupported": "This image format or variant is unavailable in the editor.",
+  "hImageEditorUltraHdrBody": "This is an Ultra HDR JPEG. You can edit its SDR version and save an SDR copy. The original HDR file stays intact.",
+  "hImageEditorUltraHdrEditSdr": "Edit in SDR",
+  "hImageEditorAnimated": "Animation and video cannot be converted into a still image here.",
+  "hImageEditorColorProfile": "This image has a damaged, oversized or unsupported color profile. No edited copy was saved.",
+  "hImageEditorPrecision": "HDR and images above 8-bit precision are unsupported.",
+  "hImageEditorInputBytes": "The original exceeds the 32 MiB input limit.",
+  "hImageEditorInputPixels": "The original exceeds the 24 Mi-pixel or 32768 px source limit.",
+  "hImageEditorOutputSize": "The result exceeds the 12-megapixel, 4096 px or 48 MiB output limit. Return to editing and reduce the crop.",
+  "hImageEditorExportFailed": "Saving or sharing failed. If access is still valid, you can retry without discarding your edits.",
+  "hImageEditorRollbackFailed": "The operation failed and its saved copy could not be removed. Check Pictures/WowGallery before retrying.",
+  "hImageEditorCleanupFailed": "Temporary copy cleanup failed. Close this page; cache cleanup can remove the leftover file later.",
+  "hImageEditorPreparingFailed": "The original could not be prepared. Check source access, selected quality and available storage, then retry.",
+  "hImageEditorPreviewFit": "Preview fits the screen. The pixel dimensions above are the exported image size.",
+  "hImageEditorLayoutChanged": "The editor layout changed during capture. Wait for it to settle, then tap Done again.",
+  "hImageEditorAccessChanged": "Source or account access changed. Close the editor and reopen this image before exporting again.",
+  "hImageEditorDimensions": "{p0} × {p1} px",
+  "@hImageEditorDimensions": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hOrderedEntryHidden": "This entry is hidden by your blocking rules; its position is preserved",
+  "hVideoParts": "Video parts",
+  "hVideoEpisodes": "Episodes",
+  "hVideoAllEpisodes": "All episodes",
+  "hVideoDefaultResolution": "Default resolution limit",
+  "hVideoDefaultAudio": "Default audio track",
+  "hVideoPreferAac": "Prefer AAC",
+  "hMediaFormatsTitle": "Video and audio",
+  "hMediaVideoTrack": "Video track",
+  "hMediaAudioTrack": "Audio track",
+  "hMediaProfile": "Source quality",
+  "hMediaProfilesNote": "Listed qualities depend on the tracks actually returned by the source.",
+  "hMediaNoAudio": "No audio track (confirmed by source)",
+  "hMediaNoAudioAvailable": "The source has not returned a selectable audio track.",
+  "hMediaSupportUnknown": "Device support unknown",
+  "hMediaUnsupported": "Unsupported on this device",
+  "hMediaDynamicRangeUnknown": "Dynamic range unknown",
+  "hMediaDimensionsUnknown": "Dimensions unknown",
+  "hMediaProfileUnavailable": "The source did not return the selected quality. Choose another option.",
+  "hMediaApplySelection": "Apply selection",
+  "hMediaSelectionUnavailable": "The previously selected track is unavailable or has changed. Choose a replacement.",
+  "hVideoSaveCheckTitle": "Check before saving",
+  "hVideoSaveChooseFormats": "Choose video and audio",
+  "hVideoSaveConfirm": "Add to save queue",
+  "hVideoSaveCheckNotice": "Save after checking completeness and encryption. Each item becomes a separate file.",
+  "hVideoSaveSizeUnknown": "Size unknown",
+  "hVideoSaveCatalogUnknown": "Saving conditions are unconfirmed. Reload the format information.",
+  "hVideoSaveDownloadDenied": "The source has not allowed downloading this content.",
+  "hVideoSavePreviewDenied": "This is a preview and cannot be saved in full.",
+  "hVideoSavePreviewUnknown": "Preview restrictions have not been ruled out. Complete saving is unavailable.",
+  "hVideoSaveEncrypted": "This content is encrypted and cannot be saved in full.",
+  "hVideoSaveDurationUnknown": "The full duration is unconfirmed. Complete saving is unavailable.",
+  "hVideoSaveCapabilityUnsupported": "This source does not yet provide complete-saving checks.",
+  "hVideoSaveBatchLimit": "Select at most 128 items at a time. Reduce this selection.",
+  "hVideoSavePickVideo": "Select only the items to save now. Seasons and collections are never selected automatically.",
+  "hVideoSaveLoadedOnly": "Only loaded entries are shown. Select each part or episode separately.",
+  "hVideoSaveNoVideos": "No selectable video items were found.",
+  "hVideoSaveFormatsChanged": "The previous formats have changed. Choose video and audio again.",
+  "hVideoSaveSeparatePlayback": "Saving preserves the original codecs, including formats this device cannot play.",
+  "hVideoSaveSelectLoaded": "Select videos to save",
+  "hVideoSaveSelectParts": "Select parts to save",
+  "hVideoSaveFormatReview": "Confirm selected formats",
+  "hImageSearchTitle": "Image search",
+  "hImageSearchInput": "Page {p0} · input quality: {p1}",
+  "@hImageSearchInput": {"placeholders":{"p0":{"type":"Object"},"p1":{"type":"Object"}}},
+  "hImageSearchCandidateValidation": "Candidate validation: this service is awaiting verification. Send authorizes one test query and does not enable it for normal search.",
+  "hImageSearchPrivacy": "Only the selected services receive an image when you press Send. A separate copy is resized to their limits and stripped of metadata. Previewing, cropping, changing services and leaving do not upload. Cancelling cannot recall bytes already received.",
+  "hImageSearchRecipients": "Choose recipients (up to 8)",
+  "hImageSearchNoServices": "No image search services are configured. Install a compatible signed service package, then add a service instance.",
+  "hImageSearchManage": "Image search services",
+  "hImageSearchServiceInfo": "Each service has its own account, credentials and permissions. Search services are separate from browsing sources.",
+  "hImageSearchServiceUnavailable": "Service package unavailable; check plugins and permissions",
+  "hImageSearchAddService": "Add a service instance",
+  "hImageSearchPreview": "Image that will be sent",
+  "hImageSearchEncoding": "{p0} × {p1} · {p2} · {p3}",
+  "@hImageSearchEncoding": {"placeholders":{"p0":{"type":"Object"},"p1":{"type":"Object"},"p2":{"type":"Object"},"p3":{"type":"Object"}}},
+  "hImageSearchSendTo": "Recipients: {p0}",
+  "@hImageSearchSendTo": {"placeholders":{"p0":{"type":"Object"}}},
+  "hImageSearchSubmit": "Send to selected services",
+  "hImageSearchCrop": "Crop, rotate or flip",
+  "hImageSearchCancel": "Cancel this service",
+  "hImageSearchResultPage": "Page {p0}",
+  "@hImageSearchResultPage": {"placeholders":{"p0":{"type":"Object"}}},
+  "hImageSearchStatusidle": "Ready; not sent",
+  "hImageSearchStatusqueued": "Queued",
+  "hImageSearchStatussearching": "Searching",
+  "hImageSearchStatuscancelling": "Cancelling; waiting for the request to stop",
+  "hImageSearchStatussuccess": "Results",
+  "hImageSearchStatusempty": "No matches",
+  "hImageSearchStatuslimited": "Service rate limit; retry explicitly when available",
+  "hImageSearchStatusfailed": "Search failed",
+  "hImageSearchStatuscancelled": "Cancelled",
+  "hImageSearchStatusinvalidated": "Access or service changed; review again",
+  "hImageSearchExpired": "This image input has expired. Open image search again.",
+  "hImageSearchAccess": "Access or account changed. Check settings and reopen image search.",
+  "hImageSearchInputLimits": "The selected services have incompatible image formats or limits. Change your selection.",
+  "hImageSearchUnsupported": "This image exceeds the supported size or static image formats. Choose another image or quality.",
+  "hImageSearchBusy": "Image processing or search is still running. Try again after it finishes.",
+  "hImageSearchResponse": "The service response could not be read. Check its settings and retry explicitly.",
+  "hImageSearchServiceDisabled": "Service disabled; enable it in settings",
+  "hImageSearchQualityoriginal": "original",
+  "hImageSearchQualitylarge": "large image",
+  "hImageSearchQualitymedium": "medium image",
+  "hImageSearchQualitythumbnail": "thumbnail",
+  "hImageSearchQualitypreview": "preview",
+  "hImageSearchRecipientGone": "Recipient removed or unavailable. Uncheck it to continue.",
+  "hImageSearchReview": "Preview image for selected services",
+  "hImageSearchMerged": "Combined artwork view",
+  "hImageSearchMergeExplanation": "Only identical source URLs with a known page are combined. Scores stay with each service.",
+  "hImageSearchResendRetry": "Send image again to retry (may use credits)",
+  "hImageSearchRetryExplicit": "Retry this service",
+  "hImageSearchResendCost": "This page sends the image again and may use account credits.",
+  "hImageSearchPageCost": "The next page uses the query ID. It may be empty and may use account credits.",
+  "hImageSearchResendPage": "Send image for next page",
+  "hImageSearchNextPage": "Request next page",
+  "hImageSearchUncertain": "Low confidence: identification may be wrong",
+  "hImageSearchCharacterBox": "Character region: {p0}",
+  "@hImageSearchCharacterBox": {"placeholders":{"p0":{"type":"Object"}}},
+  "hImageSearchEpisode": "Episode {p0}",
+  "hImageSearchEpisodeRange": "Episode range: {p0}",
+  "@hImageSearchEpisodeRange": {"placeholders":{"p0":{"type":"Object"}}},
+  "hImageSearchSelectedInput": "One image chosen from your device",
+  "hImageSearchPick": "Choose one image",
+  "hImageSearchCategoryartwork": "Artwork sources",
+  "hImageSearchCategorygeneral": "General images",
+  "hImageSearchCategoryscene": "Animation scenes",
+  "hImageSearchCategorycharacter": "Character identification",
+  "hImageSearchPending": "Awaiting verification",
+  "hImageSearchWebOnly": "Website assistance",
+  "hImageSearchInApp": "In-app results",
+  "hImageSearchNotConfigured": "Not configured",
+  "hImageSearchOpenWebsite": "Open official website",
+  "hImageSearchOriginalPage": "Open original webpage",
+  "hActionMore": "More actions",
+  "hActionGroupPrimary": "Quick actions",
+  "hActionGroupSite": "Source interactions",
+  "hActionGroupLibrary": "Library",
+  "hActionGroupExternal": "Cross-source",
+  "hActionGroupModeration": "Manage & hide",
+  "hTimelineToday": "Today",
+  "hTimelineYesterday": "Yesterday",
+  "hTimelineUndated": "Other dates",
+  "hTimelineColumns": "{p0} columns",
+  "@hTimelineColumns": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPhotoInspectorTitle": "Photo info",
+  "hPhotoInspectorHint": "Swipe up for details",
+  "hPhotoInspectorResolution": "Dimensions",
+  "hPhotoInspectorFormat": "Format",
+  "hPhotoInspectorDuration": "Duration",
+  "hPhotoInspectorTakenAt": "Date",
+  "hPhotoInspectorOrigin": "Original source work",
+  "hEditImage": "Edit image",
+  "hFloatingNavBar": "Floating navigation bar",
+  "hFloatingNavBarHint": "Use a unified translucent floating pill bar across host pages and sources; disable for a standard docked bar",
+  "hTimelineLayout": "Timeline",
+  "hSelectionContinueMultiSelect": "Select more",
+  "hSelectionPreviewStack": "Preview selected",
+  "hSelectionFlickUpToRemove": "Flick up to remove · Swipe to browse · Pull down to close",
+  "hSelectionSingleHint": "Tap for detail · Pull down to close",
+  "hSelectionSingleMultiPageHint": "Swipe pages · Tap to open page · Pull down to close",
+  "hSelectionMultiPageCardHint": "Tap to expand pages · Flick up to remove · Pull down to close",
+  "hSelectionExpandedMultiPageHint": "Swipe pages · Flick up to return · Tap to open page",
+  "hSelectionReturnToStack": "Back to selection",
+  "hSelectionMultiPageBadge": "{p0} pages, tap to expand",
+  "@hSelectionMultiPageBadge": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSelectionDetail": "Detail",
+  "hSelectionMore": "More",
+  "hSelectionSaveToLibrary": "Save to library",
+  "hSelectionSavedToLibraryCount": "Saved {p0} items to library",
+  "@hSelectionSavedToLibraryCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSelectionSelectedCount": "{p0} selected",
+  "@hSelectionSelectedCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAlbumItemCount": "{p0} items",
+  "@hAlbumItemCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hSourceUserBackup": "Source account backup",
+  "hSourceUserBackupPageHint": "Save the selected remote account lists on this device",
+  "hSourceUserBackupAutomatic": "Back up the source account automatically",
+  "hSourceUserBackupAutomaticHint": "While the app is open, save selected remote lists such as favorites and follows at the chosen interval.",
+  "hSourceUserBackupScope": "Backup scope",
+  "hSourceUserBackupScopeUnavailable": "Could not load the available backup scope.",
+  "hSourceUserBackupNoCategories": "This source offers no remote lists for backup.",
+  "hSourceUserBackupNoCollections": "No folders or groups are available.",
+  "hSourceUserBackupChooseCollections": "Choose folders or groups",
+  "hSourceUserBackupSelectAll": "All categories",
+  "hSourceUserBackupFavoriteWorks": "Favorite works",
+  "hSourceUserBackupVideoFolders": "Video favorite folders",
+  "hSourceUserBackupFollowGroups": "Following groups",
+  "hSourceUserBackupFavoriteGroups": "Favorite groups",
+  "hSourceUserBackupBookmarkTags": "Bookmark tags",
+  "hSourceUserBackupPublic": "Public",
+  "hSourceUserBackupPrivate": "Private",
+  "hSourceUserBackupFrequency": "Backup frequency",
+  "hSourceUserBackupDaily": "Daily",
+  "hSourceUserBackupEveryThreeDays": "Every 3 days",
+  "hSourceUserBackupWeekly": "Weekly",
+  "hSourceUserBackupEveryThirtyDays": "Every 30 days",
+  "hSourceUserBackupRun": "Back up now",
+  "hSourceUserBackupPreparing": "Preparing backup",
+  "hSourceUserBackupCheckingAccount": "Checking the source account",
+  "hSourceUserBackupFindingLists": "Checking what this source can back up",
+  "hSourceUserBackupReadingFavorites": "Reading favorites",
+  "hSourceUserBackupReadingFollows": "Reading followed accounts",
+  "hSourceUserBackupReadingLikes": "Reading likes",
+  "hSourceUserBackupReadingSubscriptions": "Reading subscriptions",
+  "hSourceUserBackupReadingProfile": "Reading account details",
+  "hSourceUserBackupWaitingToSave": "Waiting to save the backup",
+  "hSourceUserBackupSaving": "Saving the backup",
+  "hSourceUserBackupPagesRead": "Pages read: {p0}",
+  "@hSourceUserBackupPagesRead": {"placeholders":{"p0":{"type":"Object"}}},
+  "hSourceUserBackupCancel": "Cancel backup",
+  "hSourceUserBackupTimedOut": "A backup step timed out. You can still export the last complete backup.",
+  "hSourceUserBackupExport": "Export source account snapshot",
+  "hSourceUserBackupEmpty": "No backup for this account and source yet",
+  "hSourceUserBackupVerification": "Automatic backup paused. Complete verification on the source website, then select Back up now.",
+  "hSourceUserBackupFailed": "Backup did not finish. You can still export a previous backup.",
+  "hCardViewCount": "Views",
+  "hCardBookmarkCount": "Bookmarks",
+  "hCardLikeCount": "Likes",
+  "hSourceAppearance": "Plugin appearance",
+  "hSourceAppearanceHint": "Customize avatar and theme color for this plugin",
+  "hSourceAppearanceAvatar": "Plugin avatar",
+  "hSourceAppearanceChooseAvatar": "Choose custom avatar",
+  "hSourceAppearanceChooseAvatarHint": "Crop a local image and save it as the plugin avatar",
+  "hSourceAppearanceUseAutoAvatar": "Use automatic avatar",
+  "hSourceAppearanceUseAutoAvatarHint": "Remove custom avatar and generate one from the theme color (or default grey if none)",
+  "hSourceAppearanceThemeColor": "Plugin theme color",
+  "hSourceAppearanceThemeColorHint": "When only a theme color is set, the tinted avatar is generated and saved inside plugin storage so the source switcher never recomputes or flashes",
+  "hSourceAppearanceHexLabel": "Custom hex color (#RRGGBB)",
+  "hSourceAppearanceApplyColor": "Apply",
+  "hSourceAppearanceInvalidHex": "Enter a 6-digit hex color such as #0096FA",
+  "hSourceAppearanceClearColor": "Clear theme color",
+  "hSourceAppearanceClearColorHint": "Reverts to the neutral grey default avatar when no custom avatar is set",
+  "hSourceAppearanceResetDefault": "Reset to plugin defaults",
+  "hSourceAppearanceAvatarCustom": "Using custom avatar",
+  "hSourceAppearanceAvatarTinted": "Themed avatar saved locally",
+  "hSourceAppearanceAvatarDefaultGrey": "Using default grey avatar",
+  "@hImageSearchEpisode": {"placeholders":{"p0":{"type":"Object"}}},
+  "hSelectionDeselectRecord": "Deselect record",
+  "hLocalBackupScopeHint": "Choose plugins for works and authors saved in this library. Exports include metadata and links.",
+  "hLocalBackupPluginCount": "{p0} of {p1} plugin groups selected",
+  "hLocalBackupUnknownPlugin": "Local or unknown plugin",
+  "hLocalBackupEmpty": "There are no saved works or authors in the selected groups.",
+  "@hLocalBackupPluginCount": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "hDownloadAuthorizeThumbnail": "Allow access to the saved media preview",
+  "hPrivacy": "Privacy and security",
+  "hPrivacyHint": "App lock, screenshot protection, incognito mode, and exit guard",
+  "hPrivacyAppLock": "App lock",
+  "hPrivacyAppLockHint": "Require device biometrics or screen lock when opening or returning to the app",
+  "hPrivacyAppLockUnavailable": "No system screen lock or biometrics configured on this device.",
+  "hPrivacyAppLockPromptTitle": "Unlock WowGallery",
+  "hPrivacyAppLockPromptSubtitle": "Verify your identity to continue",
+  "hPrivacyAppLockFailed": "Authentication cancelled or failed",
+  "hPrivacyAppLockLockedTitle": "App locked",
+  "hPrivacyAppLockLockedBody": "Verify with your device biometrics or screen lock to access your gallery.",
+  "hPrivacyAppLockUnlock": "Unlock",
+  "hPrivacyAppLockTimeout": "Re-lock delay",
+  "hPrivacyAppLockTimeoutImmediate": "Immediately",
+  "hPrivacyAppLockTimeout1Min": "After 1 minute",
+  "hPrivacyAppLockTimeout5Min": "After 5 minutes",
+  "hPrivacyAppLockTimeout15Min": "After 15 minutes",
+  "hPrivacySecureScreen": "Block screenshots and recents preview",
+  "hPrivacySecureScreenHint": "Prevent screenshots, screen recordings, and app-switcher thumbnails on Android",
+  "hPrivacyIncognito": "Global incognito mode",
+  "hPrivacyIncognitoHint": "Pause recording browsing history, search history, video resume points, and manga reading progress",
+  "hPrivacyDoubleBackExit": "Double-back to exit",
+  "hPrivacyDoubleBackExitHint": "Press Back twice within 2 seconds on the home screen to avoid accidental exits",
+  "hPrivacyDoubleBackExitToast": "Press back again to exit",
+  "hVideoResolutionCellular": "Cellular resolution limit",
+  "hVideoResolutionCellularHint": "Cap default resolution on metered mobile networks",
+  "hVideoResolutionSameAsWifi": "Same as default",
+  "hVideoCodec": "Preferred video codec",
+  "hVideoCodecAuto": "Auto",
+  "hVideoCodecAvc": "H.264 / AVC",
+  "hVideoCodecHevc": "HEVC / H.265",
+  "hVideoCodecAv1": "AV1",
+  "hVideoPreferHdr": "Prefer HDR streams",
+  "hVideoPreferHdrHint": "Choose HDR tracks when both source and device support them",
+  "hVideoDanmakuGroup": "Danmaku",
+  "hVideoDanmakuDefaultOn": "Show danmaku by default",
+  "hVideoDanmakuDefaultOnHint": "Automatically show danmaku overlay when a video provides danmaku",
+  "hVideoDanmakuSettings": "Danmaku style and keyword filter",
+  "hVideoDanmakuSettingsHint": "Configure default opacity, font size, speed, display area, and blocked keywords",
+  "hVideoDanmakuBlockedKeywords": "Blocked keywords",
+  "hVideoDanmakuBlockedKeywordsHint": "Hide danmaku containing any of these words (case-insensitive)",
+  "hVideoDanmakuAddKeyword": "Add blocked keyword",
+  "hVideoDanmakuAddKeywordHint": "Enter keyword…",
+  "hVideoCommunityMode": "Community segment action",
+  "hVideoCommunityModePrompt": "Show skip prompt",
+  "hVideoCommunityModeAutoSkip": "Auto-skip with undo",
+  "hVideoCommunityModeOff": "Disabled",
+  "hVideoSeekStep": "Double-tap seek step",
+  "hVideoSeekStepSeconds": "{p0} seconds",
+  "@hVideoSeekStepSeconds": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hVideoLongPressSpeed": "Long-press speed boost",
+  "hVideoVerticalFeed": "Open portrait videos in swipe feed",
+  "hVideoBackgroundAudio": "Background audio",
+  "hVideoPlayOrder": "Play order",
+  "hVideoSubtitleScale": "Subtitle size",
+  "hVideoSubtitleBackground": "Subtitle background",
+  "hVideoRepeatAll": "Repeat all",
+  "hVideoAudible": "Manual audible playback",
+  "hVideoManual": "Enable each time",
+  "hVideoDisabled": "Off",
+  "hVideoForward": "Forward",
+  "hVideoReverse": "Reverse",
+  "hVideoShuffle": "Shuffle",
+  "hVideoEndAction": "When playback ends",
+  "hVideoEndPause": "Pause at end",
+  "hVideoEndLoop": "Loop current video",
+  "hVideoEndNext": "Play next part or episode",
+  "hViewerGeneralGroup": "Image viewer (all image works)",
+  "hViewerDoubleTapScale": "Double-tap zoom scale",
+  "hMangaReaderGroup": "Manga reading (manga works only)",
+  "hMangaReaderScopeNote": "These layout, progress, and navigation controls apply only to works explicitly declared as manga. Illustrations and multi-image artworks keep standard image viewing.",
+  "hMangaVolumeKeys": "Volume keys turn pages",
+  "hMangaVolumeKeysHint": "Use physical volume up/down buttons to turn pages while reading manga",
+  "hMangaTapZones": "Edge tap zones turn pages",
+  "hMangaTapZonesHint": "Tap the left or right edge to turn pages in paged manga mode; tap center to toggle controls",
+  "hMangaKeepScreenOn": "Keep screen on while reading manga",
+  "hMangaKeepScreenOnHint": "Prevent the screen from dimming or sleeping while a manga work is open",
+  "hSourceDefaultStartPage": "Default start page",
+  "hSourceDefaultStartPageHint": "Choose which tab opens first when switching to this source",
+  "hSourceDefaultStartPageAuto": "Follow plugin default",
+  "hSourceSettingsAddTag": "Add item",
+  "hSourceSettingsAddTagHint": "Enter tag or keyword…",
+  "hSettingsIngestionTitle": "Ingestion settings",
+  "hSettingsIngestionHint": "Configure per-source automatic offline ingestion and public gallery links",
+  "hIngestionQueueTitle": "Ingestion queue",
+  "hIngestionOpenLocalWork": "Open local library work",
+  "hIngestionOpenSourceWork": "Open source work",
+  "hIngestionLocateSourceMedia": "Locate this part in source",
+  "hIngestionOpenExternalFile": "Open with another app",
+  "hIngestionDeleteLocalFiles": "Also delete local media files",
+  "hIngestionDeleteLocalFilesHint": "Deletes only bound MediaStore files owned by this app; unchecked by default to keep files.",
+  "hIngestionOfflineBadge": "Offline"
+}

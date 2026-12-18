@@ -1,0 +1,296 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import '../../core/host_strings.dart';
+import '../../plugins/source_registry.dart';
+import 'source_widgets.dart';
+import 'gallery_viewer.dart';
+
+String creatorImageFailureReason(Object error) => error is SourceImageFailure
+    ? '${ht(error.phase == SourceImageFailurePhase.decode ? 'hCreatorImageDecodeFailed' : 'hCreatorImageReadFailed')} · ${sourceError(error.cause)}'
+    : sourceError(error);
+
+/// Each image keeps the source that owns its media and viewing action.
+class GalleryCreatorImage {
+  const GalleryCreatorImage(
+    this.ref,
+    this.data, {
+    this.status,
+    this.sourceName,
+    this.requestContext,
+  });
+  final CreatorRef? ref;
+  final Map<String, dynamic> data;
+  final String? status, sourceName, requestContext;
+  bool hasMedia(String kind) {
+    final url = data['${kind}Url'];
+    return ref != null &&
+        ((url is String && url.trim().isNotEmpty) ||
+            jsonMap(data['${kind}Resource']).isNotEmpty);
+  }
+}
+
+/// Keep a supplied cover visible independently of the creator's work filters.
+class GalleryCreatorHeader extends StatelessWidget {
+  const GalleryCreatorHeader(
+    this.registry,
+    this.creator,
+    this.data, {
+    this.avatarImage,
+    this.headerImage,
+    this.onAvatarLongPress,
+    this.onHeaderLongPress,
+    this.onAvatarImageResult,
+    this.onHeaderImageResult,
+    this.preserveImageSpace = false,
+    super.key,
+  });
+  final SourceRegistry registry;
+  final CreatorRef creator;
+  final Map<String, dynamic> data;
+  final GalleryCreatorImage? avatarImage, headerImage;
+  final VoidCallback? onAvatarLongPress, onHeaderLongPress;
+  final ValueChanged<Object?>? onAvatarImageResult, onHeaderImageResult;
+  final bool preserveImageSpace;
+
+  Widget _image(
+    BuildContext context,
+    String kind,
+    GalleryCreatorImage image,
+    VoidCallback? onLongPress,
+    ValueChanged<Object?>? onImageResult,
+  ) {
+    final avatar = kind == 'avatar';
+    final label = ht(avatar ? 'hCreatorAvatar705' : 'hCreatorHeaderImage704');
+    final hint = onLongPress == null ? null : ht('hCreatorImageHoldHint');
+    final hasMedia = image.hasMedia(kind);
+    final status =
+        image.status ?? ht(avatar ? 'hCreatorNoAvatar' : 'hCreatorNoHeader');
+    final action = jsonMap(image.data['mediaActions'])[kind];
+    final assetId = action is Map ? action['assetId'] : action;
+    final source = image.ref;
+    final canView =
+        hasMedia && source != null && assetId is String && assetId.isNotEmpty;
+    final viewerWork = canView
+        ? SourceWork.fromJson(source.instanceId, {
+            'id': action is Map ? action['workId'] ?? source.id : source.id,
+            'title':
+                '${image.data['name'] ?? data['name'] ?? ''} · ${ht(avatar ? 'rAvatar486' : 'rHeaderImage485')}',
+            'assets': [
+              {'id': assetId},
+            ],
+          })
+        : null;
+    final viewHint = ht('hViewAndSave108', [
+      ht(avatar ? 'rAvatar486' : 'rHeaderImage485'),
+    ]);
+    final tooltip = [
+      if (image.status != null) image.status!,
+      if (canView)
+        viewHint
+      else if (hasMedia)
+        label
+      else if (image.status == null)
+        status,
+      if (image.sourceName != null) image.sourceName!,
+      if (hint != null) hint,
+    ].join(' · ');
+    final content = hasMedia
+        ? SourceImage(
+            key: ValueKey(
+              jsonEncode([
+                source!.toJson(),
+                image.requestContext,
+                kind,
+                image.data['${kind}Url'],
+                image.data['${kind}Resource'],
+              ]),
+            ),
+            registry: registry,
+            ref: AssetRef(source, kind, quality: 'thumbnail'),
+            asset: {
+              'thumbnailUrl': image.data['${kind}Url'],
+              'thumbnailResource': image.data['${kind}Resource'],
+            },
+            fit: BoxFit.cover,
+            onImageResult: onImageResult,
+            failureBuilder: onLongPress == null
+                ? null
+                : (error) => _CreatorImagePlaceholder(
+                    avatar,
+                    creatorImageFailureReason(error),
+                    failed: true,
+                  ),
+          )
+        : _CreatorImagePlaceholder(avatar, status);
+    Widget interactive(Widget content, VoidCallback? onTap) => Semantics(
+      label: label,
+      value: image.sourceName,
+      hint: [
+        if (canView) viewHint,
+        if (!hasMedia || image.status != null) status,
+        if (hint != null) hint,
+      ].join(' · '),
+      image: hasMedia,
+      onLongPress: onLongPress,
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: InkWell(
+          excludeFromSemantics: onLongPress != null,
+          onLongPress: onLongPress,
+          onTap: onTap,
+          child: content,
+        ),
+      ),
+    );
+    if (viewerWork == null) return interactive(content, null);
+    return GalleryViewerLink(
+      registry: registry,
+      work: viewerWork,
+      index: 0,
+      media: content,
+      applyBookmark: false,
+      builder: interactive,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final header = headerImage ?? GalleryCreatorImage(creator, data);
+    final avatar = avatarImage ?? GalleryCreatorImage(creator, data);
+    final hasCover =
+        header.hasMedia('background') ||
+        preserveImageSpace ||
+        onHeaderLongPress != null ||
+        header.status != null;
+    final hasAvatar =
+        avatar.hasMedia('avatar') ||
+        preserveImageSpace ||
+        onAvatarLongPress != null ||
+        avatar.status != null;
+    if (!hasCover && !hasAvatar) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        height: hasCover ? (hasAvatar ? 224 : 192) : 88,
+        child: Stack(
+          children: [
+            if (hasCover)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: hasAvatar ? 32 : 0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: _image(
+                    context,
+                    'background',
+                    header,
+                    onHeaderLongPress,
+                    onHeaderImageResult,
+                  ),
+                ),
+              ),
+            if (hasAvatar)
+              Positioned(
+                bottom: 0,
+                left: hasCover ? 16 : null,
+                right: hasCover ? null : 16,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(
+                    child: _image(
+                      context,
+                      'avatar',
+                      avatar,
+                      onAvatarLongPress,
+                      onAvatarImageResult,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CreatorImagePlaceholder extends StatelessWidget {
+  const _CreatorImagePlaceholder(
+    this.avatar,
+    this.status, {
+    this.failed = false,
+  });
+  final bool avatar;
+  final String status;
+  final bool failed;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: status,
+      child: ColoredBox(
+        color: colors.primaryContainer,
+        child: Center(
+          child: avatar
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      failed
+                          ? Icons.broken_image_outlined
+                          : Icons.person_outline,
+                      size: failed ? 28 : 40,
+                      color: colors.onPrimaryContainer,
+                    ),
+                    if (failed)
+                      Text(
+                        ht('hCreatorImageFailed'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.panorama_outlined,
+                        size: 32,
+                        color: colors.onPrimaryContainer,
+                      ),
+                      const SizedBox(height: 8),
+                      Flexible(
+                        child: Text(
+                          status,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colors.onPrimaryContainer),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}

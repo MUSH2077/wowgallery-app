@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Synthetic profile fixtures can render while the device keyguard stays
+         locked. Normal builds and arbitrary QA targets do not enable this. -->
+    <application>
+        <activity
+            android:name=".MainActivity"
+            android:turnScreenOn="${wowgallerySyntheticQaWindow}"
+            android:showWhenLocked="${wowgallerySyntheticQaWindow}" />
+    </application>
+</manifest>
