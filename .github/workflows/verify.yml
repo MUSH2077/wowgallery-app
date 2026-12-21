@@ -36,6 +36,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             test "v$(sed -n 's/^version: \(.*\)+[0-9]*$/\1/p' pubspec.yaml)" = "$GITHUB_REF_NAME"
           fi
+          # Keep Gradle on the documented JDK when the runner default changes.
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          flutter config --jdk-dir "$JAVA_HOME"
           flutter build apk --release
       - name: Check actual APK
         run: |
