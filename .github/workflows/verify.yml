@@ -14,6 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
+      # A fresh hosted VM can run out of space while merging all three ABIs.
+      # Reclaim unused preinstalled toolchains before any checkout or SDK setup.
+      - name: Reserve disk for Flutter, the Android NDK and native libraries
+        if: runner.environment == 'github-hosted' && runner.os == 'Linux'
+        run: |
+          df -h .
+          sudo rm -rf --one-file-system -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
