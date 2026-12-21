@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,13 @@ Map<String, dynamic>? galleryLongPressAction(
           SourceActionBinding(action).declaredBy(description),
     )
     .firstOrNull;
+
+// Read-backed settings edit existing remote values. Commands such as create
+// and delete can legitimately have no editable differences.
+bool _editsSettings(Map<String, dynamic> action) =>
+    action['settingsPage'] == true &&
+    action['read'] is String &&
+    !(action['parameters'] is Map && action['parameters']['delete'] == true);
 
 Future<bool> showGalleryAction(
   BuildContext context,
@@ -113,7 +121,7 @@ Future<bool> showGalleryAction(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        showDragHandle: true,
+        showDragHandle: !_editsSettings(action),
         builder: (_) =>
             _ActionForm(registry, ref, action, initialValues, isCurrent),
       ) ??
@@ -139,7 +147,55 @@ class _ActionForm extends StatefulWidget {
 
 class _ActionFormState extends State<_ActionForm> {
   Map<String, dynamic> _values = {};
+  Map<String, dynamic> _loaded = const {};
   bool _busy = false, _ready = false;
+
+  // Compare the values shown by GalleryFields. If an edit is reverted,
+  // restore the original wire value (including absence) so saving a different
+  // field cannot change the payload type, order, or default of this one.
+  void _change(String key, dynamic value) {
+    if (!_editsSettings(widget.action)) {
+      _values[key] = value;
+      return;
+    }
+    final field = BrowseControls.leafFields(
+      _rawFields,
+    ).where((field) => field['key'] == key).firstOrNull;
+    Object? comparable(dynamic raw) {
+      final v = raw ?? field?['default'];
+      return switch (field?['type']) {
+        'multiselect' => v is List ? v.toSet() : const <Object?>{},
+        'orderedIds' =>
+          v is List ? v.map((id) => '$id').toList() : const <String>[],
+        'select' => v?.toString(),
+        'boolean' => v == true,
+        'tristate' => v,
+        _ => v == null ? '' : '$v',
+      };
+    }
+
+    if (!const DeepCollectionEquality().equals(
+      comparable(_loaded[key]),
+      comparable(value),
+    )) {
+      _values[key] = value;
+    } else if (_loaded.containsKey(key)) {
+      _values[key] = _loaded[key];
+    } else {
+      _values.remove(key);
+    }
+  }
+
+  bool get _hasChanges =>
+      !const DeepCollectionEquality().equals(_loaded, _values);
+
+  bool get _canSave =>
+      !_busy &&
+      _ready &&
+      _pending == null &&
+      _current &&
+      (!_editsSettings(widget.action) || _hasChanges);
+
   Object? _error;
   late final int _account;
   late final String _context, _proxy;
@@ -226,6 +282,8 @@ class _ActionFormState extends State<_ActionForm> {
             ...values,
             ...widget.initialValues,
           };
+          // GalleryFields replaces whole field values on each edit.
+          _loaded = Map.of(_values);
           _ready = true;
           _pending = pending;
           _rawFields = values['fields'] is List
@@ -274,6 +332,8 @@ class _ActionFormState extends State<_ActionForm> {
   }
 
   Future<void> _save() async {
+    // A tap can arrive before the previous state change has rebuilt the button.
+    if (!_canSave) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -311,6 +371,10 @@ class _ActionFormState extends State<_ActionForm> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final title = Text(
+      '${widget.registry.presentUi(widget.ref.instanceId, widget.action)['label']}',
+      style: Theme.of(context).textTheme.titleLarge,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -322,10 +386,21 @@ class _ActionFormState extends State<_ActionForm> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '${widget.registry.presentUi(widget.ref.instanceId, widget.action)['label']}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            if (_editsSettings(widget.action))
+              Row(
+                children: [
+                  Expanded(child: title),
+                  CloseButton(
+                    onPressed: () {
+                      if (_route?.isCurrent == true) {
+                        Navigator.pop(context, false);
+                      }
+                    },
+                  ),
+                ],
+              )
+            else
+              title,
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) SourceFailure(_error!, retry: _load),
             if (_values['warning'] != null)
@@ -343,12 +418,10 @@ class _ActionFormState extends State<_ActionForm> {
               GalleryFields(
                 fields: _fields,
                 values: _values,
-                onChanged: (key, value) => setState(() => _values[key] = value),
+                onChanged: (key, value) => setState(() => _change(key, value)),
               ),
             FilledButton(
-              onPressed: _busy || !_ready || _pending != null || !_current
-                  ? null
-                  : _save,
+              onPressed: _canSave ? _save : null,
               child: Text(
                 widget.action['parameters'] is Map &&
                         widget.action['parameters']['delete'] == true
