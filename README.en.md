@@ -4,12 +4,16 @@
 
 A Flutter gallery for Android. Start with local photos and system folders, or connect your own WebDAV and SMB servers. Only `device`, `webdav` and `smb` ship with the host.
 
-In plugin management, you can enable the separately maintained WowGallery team catalog. It is off by default. Enabling it contacts GitHub for a signed index. Version comparisons stay on the device. Install each plugin manually and review the publisher, permissions and domains. You can disable automatic checks, unsubscribe without removing installations, or revoke trust to disable a publisher's plugins. Verify custom publishers independently.
+**The team catalog is not available yet.** You can use the three bundled plugins. The site source repository is for development and verification. It has no signed index to subscribe to. Check custom publishers, permissions and domains independently.
 
-This is a local candidate. Online delivery has not been verified. The new release signer cannot directly replace the old development-signed application. Preserve the existing installation and data.
+Once available, the team catalog will be opt-in under plugin management. A legacy address never enrolls you automatically. Enabling the catalog fetches a signed index from GitHub and compares versions locally. Install each plugin individually. Review the first install, publisher changes and increased permissions. Unsubscribing preserves installations and accounts. Revoking publisher trust disables its plugins.
+
+A local build may use a different signing certificate. Preserve your installation and data. Do not uninstall an existing app to try a build.
 
 See [building and relinking](REBUILD.md) for Flutter 3.47.7 and the Android toolchain. Run `flutter test` and `flutter build apk --release` from `client`. Local release builds are unsigned. Read the [privacy information](PRIVACY.md), [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 Original work is [Apache-2.0](LICENSE). See [NOTICE](NOTICE), [runtime licenses](client/assets/licenses/) and [modified Photo View](packages/photo_view/README.wowgallery.md).
 
 See [declarative plugins and compatibility](PLUGIN_CONTRACT.md) before adding or upgrading a plugin.
+
+[Icon reuse terms](client/assets/icon/README.md) permit builds, modifications and redistribution with the project and its forks. Brand and endorsement rights are reserved.

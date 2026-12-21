@@ -10,6 +10,32 @@ import '../client/lib/plugins/distribution_policy.dart';
 
 const _assets = 'assets/flutter_assets/assets/source_plugins/';
 
+// Check the bytes packaged by Android, including the minimal DCE/RPC
+// implementation. Update these pins only alongside reviewed notices.
+const smbNotices = <String, String>{
+  'dart_smb2-BSD-3-Clause.txt':
+      '3d980201ca4f6c78fb1a79e85485cd956151b4fdc1275ef196370d97f1b61e6e',
+  'libsmb2-COPYING.txt':
+      '137e82ca45e22ffeb830326673ed469234732a0573feef0457dccadfe3e15146',
+  'libsmb2-DCE-RPC-BSD-2-Clause.txt':
+      'd7e7006a651b28ec3bb1c920710194593cce668c13d26532d5fa01d6c3c1abac',
+  'libsmb2-LGPL-2.1.txt':
+      'dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551',
+};
+
+List<String> smbNoticeViolations(Archive archive) {
+  final issues = <String>[];
+  for (final entry in smbNotices.entries) {
+    final path = 'assets/flutter_assets/assets/licenses/${entry.key}';
+    final files = archive.files.where((f) => f.isFile && f.name == path);
+    if (files.length != 1 ||
+        sha256.convert(files.single.content).toString() != entry.value) {
+      issues.add('Missing, duplicate or changed SMB notice ${entry.key}');
+    }
+  }
+  return issues;
+}
+
 /// Verify the APK itself, including fallback packages. A correct generated
 /// tree cannot rule out stale files in the Android build cache.
 Future<void> verifyLibraryPackages(Archive archive) async {
@@ -245,6 +271,7 @@ Future<void> main(List<String> args) async {
       definedClasses: classes,
       manifest: manifest,
     );
+    issues.addAll(smbNoticeViolations(archive));
     await verifyLibraryPackages(archive);
     final report = {
       'schema': 1,
@@ -253,6 +280,7 @@ Future<void> main(List<String> args) async {
       'applicationId': id,
       'debuggable': flag == 'true',
       'definedClassCount': classes.length,
+      'expectedSmbNotices': smbNotices,
       'sdkTestSupportClassCount': classes
           .where((name) => name.contains('.integration_test.'))
           .length,
