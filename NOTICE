@@ -8,3 +8,13 @@ See client/assets/licenses for runtime notices, packages/photo_view/LICENSE
 for the modified Photo View library and scripts/flutter_patches/Flutter-LICENSE
 for the Flutter framework backport. Retain the native library materials in
 third_party/libsmb2 and the FFmpeg source kit with binary distributions.
+
+The launcher artwork and generated Android icons have separate project and
+fork reuse terms in client/assets/icon/README.md. No permission to imply
+official status, sponsorship or endorsement is granted.
+
+libsmb2 includes a minimal DCE/RPC implementation for share enumeration.
+See client/assets/licenses/libsmb2-COPYING.txt for the component breakdown,
+libsmb2-LGPL-2.1.txt for the library and libsmb2-DCE-RPC-BSD-2-Clause.txt
+for the BSD notices and disclaimers. The Dart wrapper has a separate
+dart_smb2-BSD-3-Clause.txt notice in the same directory.

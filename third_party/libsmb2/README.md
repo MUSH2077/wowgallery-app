@@ -16,3 +16,19 @@ For offline builds use the supplied upstream tarball. Check both input hashes in
 4. Check each packaged `lib/<abi>/libsmb2.so` in the APK against the corresponding Gradle stripped library. If the bytes differ from the input, check the ELF build ID and exported symbols before testing on an isolated installation. Do not use real credentials to test a replacement.
 
 These sources, patches, instructions, LGPL-2.1 and notices must accompany redistributed APK artifacts. Runtime license text is in `client/assets/licenses`. A source URL alone does not provide the source distribution.
+
+## Notices in the app
+
+The minimal share-enumeration implementation includes code from
+`libdcerpc/dcerpc.c` and `libdcerpc/dcerpc-srvsvc.c` through the two
+`lib/libsmb2-dcerpc*.c` files even when the full DCE/RPC stack is disabled.
+Keep the [component breakdown](../../client/assets/licenses/libsmb2-COPYING.txt),
+[LGPL text](../../client/assets/licenses/libsmb2-LGPL-2.1.txt),
+[DCE/RPC BSD notices](../../client/assets/licenses/libsmb2-DCE-RPC-BSD-2-Clause.txt)
+and [Dart wrapper notice](../../client/assets/licenses/dart_smb2-BSD-3-Clause.txt)
+together. The BSD file groups identical headers from the pinned source tree.
+
+On a native dependency change, review the source headers again, update the
+notices and their hashes in `scripts/verify_apk_isolation.dart`, run the
+Flutter license registry test and check the finished APK. Keep the source
+archives and build instructions with the corresponding release materials.
