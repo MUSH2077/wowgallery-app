@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/gallery_actions.dart';
+import 'package:wowgallery/features/source_host/gallery_controls.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 
@@ -115,6 +116,87 @@ Future<void> checkSettingsDismissal(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('restores a nested default omitted by the server', (t) async {
+    final r = _Rules();
+    await _open(
+      t,
+      r,
+      action: {
+        ..._action,
+        'fields': [
+          {
+            'type': 'group',
+            'label': 'General',
+            'children': [
+              {'key': 'mode', 'type': 'text', 'default': 'standard'},
+            ],
+          },
+        ],
+      },
+    );
+    final save = find.byType(FilledButton);
+    final field = find.byType(TextFormField);
+    expect(find.text('standard'), findsOneWidget);
+    await t.enterText(field, 'custom');
+    await t.pumpAndSettle();
+    final stale = t.widget<FilledButton>(save).onPressed!;
+    await t.enterText(field, 'standard');
+    await t.pumpAndSettle();
+    expect(t.widget<FilledButton>(save).onPressed, isNull);
+    stale();
+    await t.pumpAndSettle();
+    expect(r.writes, isEmpty);
+  });
+
+  for (final (type, before, edit, restored)
+      in <(String, Object?, Object, Object)>[
+        ('multiselect', ['a', 'b'], ['b'], ['b', 'a']),
+        ('multiselect', null, ['a'], <String>[]),
+        ('select', 1, '2', '1'),
+        ('boolean', null, true, false),
+        ('orderedIds', [1, 2], ['2', '1'], ['1', '2']),
+      ]) {
+    testWidgets('reverting $type ($before) restores the original payload', (
+      t,
+    ) async {
+      final r = _Rules();
+      await _open(
+        t,
+        r,
+        action: {
+          ..._action,
+          'defaults': {if (before != null) 'value': before},
+          'fields': [
+            {
+              'key': 'value',
+              'type': type,
+              'options': [
+                {'value': 1, 'label': 'one'},
+                {'value': 2, 'label': 'two'},
+              ],
+            },
+            {'key': 'text', 'type': 'text'},
+          ],
+        },
+      );
+      final save = find.byType(FilledButton);
+      GalleryFields fields() =>
+          t.widget<GalleryFields>(find.byType(GalleryFields));
+      expect(t.widget<FilledButton>(save).onPressed, isNull);
+      fields().onChanged('value', edit);
+      await t.pumpAndSettle();
+      expect(t.widget<FilledButton>(save).onPressed, isNotNull);
+      fields().onChanged('value', restored);
+      await t.pumpAndSettle();
+      expect(t.widget<FilledButton>(save).onPressed, isNull);
+      fields().onChanged('text', 'another edit');
+      await t.pumpAndSettle();
+      expect(t.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(fields().values['value'], before);
+      expect(fields().values.containsKey('value'), before != null);
+      expect(r.writes, isEmpty);
+    });
+  }
   testWidgets(
     'untouched remote settings dismiss without writing',
     checkSettingsDismissal,

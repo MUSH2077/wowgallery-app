@@ -150,16 +150,44 @@ class _ActionFormState extends State<_ActionForm> {
   Map<String, dynamic> _loaded = const {};
   bool _busy = false, _ready = false;
 
-  // GalleryQueryText reports an empty text field as null, including when the
-  // value was loaded as an empty string and the user reverted their edit.
-  bool get _hasChanges => _values.entries.any((entry) {
-    final before = _loaded[entry.key];
-    final after = entry.value;
-    if ((before == null || before == '') && (after == null || after == '')) {
-      return false;
+  // Compare the values shown by GalleryFields. If an edit is reverted,
+  // restore the original wire value (including absence) so saving a different
+  // field cannot change the payload type, order, or default of this one.
+  void _change(String key, dynamic value) {
+    if (!_editsSettings(widget.action)) {
+      _values[key] = value;
+      return;
     }
-    return !const DeepCollectionEquality().equals(before, after);
-  });
+    final field = BrowseControls.leafFields(
+      _rawFields,
+    ).where((field) => field['key'] == key).firstOrNull;
+    Object? comparable(dynamic raw) {
+      final v = raw ?? field?['default'];
+      return switch (field?['type']) {
+        'multiselect' => v is List ? v.toSet() : const <Object?>{},
+        'orderedIds' =>
+          v is List ? v.map((id) => '$id').toList() : const <String>[],
+        'select' => v?.toString(),
+        'boolean' => v == true,
+        'tristate' => v,
+        _ => v == null ? '' : '$v',
+      };
+    }
+
+    if (!const DeepCollectionEquality().equals(
+      comparable(_loaded[key]),
+      comparable(value),
+    )) {
+      _values[key] = value;
+    } else if (_loaded.containsKey(key)) {
+      _values[key] = _loaded[key];
+    } else {
+      _values.remove(key);
+    }
+  }
+
+  bool get _hasChanges =>
+      !const DeepCollectionEquality().equals(_loaded, _values);
 
   bool get _canSave =>
       !_busy &&
@@ -390,7 +418,7 @@ class _ActionFormState extends State<_ActionForm> {
               GalleryFields(
                 fields: _fields,
                 values: _values,
-                onChanged: (key, value) => setState(() => _values[key] = value),
+                onChanged: (key, value) => setState(() => _change(key, value)),
               ),
             FilledButton(
               onPressed: _canSave ? _save : null,
