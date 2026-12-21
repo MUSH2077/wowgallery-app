@@ -64,7 +64,10 @@ jobs:
           done &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
-          flutter build apk --release --no-pub
+          # Flutter regenerates the Android registrant for release mode during
+          # the build's pub step. The test registrant includes integration_test.
+          flutter build apk --release
+          git diff --exit-code -- pubspec.lock
       - name: Check actual APK
         run: |
           dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
