@@ -455,9 +455,11 @@ class _GalleryQueryTextState extends State<GalleryQueryText> {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: _text,
-      keyboardType: widget.field['type'] == 'number'
-          ? TextInputType.number
-          : TextInputType.text,
+      keyboardType: switch (widget.field['type']) {
+        'number' => TextInputType.number,
+        'multiline' => TextInputType.multiline,
+        _ => TextInputType.text,
+      },
       minLines: widget.field['type'] == 'multiline' ? 5 : 1,
       maxLines: widget.field['type'] == 'multiline' ? 12 : 1,
       decoration: InputDecoration(

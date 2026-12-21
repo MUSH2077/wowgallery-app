@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,13 @@ Map<String, dynamic>? galleryLongPressAction(
           SourceActionBinding(action).declaredBy(description),
     )
     .firstOrNull;
+
+// Read-backed settings edit existing remote values. Commands such as create
+// and delete can legitimately have no editable differences.
+bool _editsSettings(Map<String, dynamic> action) =>
+    action['settingsPage'] == true &&
+    action['read'] is String &&
+    !(action['parameters'] is Map && action['parameters']['delete'] == true);
 
 Future<bool> showGalleryAction(
   BuildContext context,
@@ -113,7 +121,7 @@ Future<bool> showGalleryAction(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        showDragHandle: true,
+        showDragHandle: !_editsSettings(action),
         builder: (_) =>
             _ActionForm(registry, ref, action, initialValues, isCurrent),
       ) ??
@@ -139,7 +147,27 @@ class _ActionForm extends StatefulWidget {
 
 class _ActionFormState extends State<_ActionForm> {
   Map<String, dynamic> _values = {};
+  Map<String, dynamic> _loaded = const {};
   bool _busy = false, _ready = false;
+
+  // GalleryQueryText reports an empty text field as null, including when the
+  // value was loaded as an empty string and the user reverted their edit.
+  bool get _hasChanges => _values.entries.any((entry) {
+    final before = _loaded[entry.key];
+    final after = entry.value;
+    if ((before == null || before == '') && (after == null || after == '')) {
+      return false;
+    }
+    return !const DeepCollectionEquality().equals(before, after);
+  });
+
+  bool get _canSave =>
+      !_busy &&
+      _ready &&
+      _pending == null &&
+      _current &&
+      (!_editsSettings(widget.action) || _hasChanges);
+
   Object? _error;
   late final int _account;
   late final String _context, _proxy;
@@ -226,6 +254,8 @@ class _ActionFormState extends State<_ActionForm> {
             ...values,
             ...widget.initialValues,
           };
+          // GalleryFields replaces whole field values on each edit.
+          _loaded = Map.of(_values);
           _ready = true;
           _pending = pending;
           _rawFields = values['fields'] is List
@@ -274,6 +304,8 @@ class _ActionFormState extends State<_ActionForm> {
   }
 
   Future<void> _save() async {
+    // A tap can arrive before the previous state change has rebuilt the button.
+    if (!_canSave) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -311,6 +343,10 @@ class _ActionFormState extends State<_ActionForm> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final title = Text(
+      '${widget.registry.presentUi(widget.ref.instanceId, widget.action)['label']}',
+      style: Theme.of(context).textTheme.titleLarge,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -322,10 +358,21 @@ class _ActionFormState extends State<_ActionForm> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '${widget.registry.presentUi(widget.ref.instanceId, widget.action)['label']}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            if (_editsSettings(widget.action))
+              Row(
+                children: [
+                  Expanded(child: title),
+                  CloseButton(
+                    onPressed: () {
+                      if (_route?.isCurrent == true) {
+                        Navigator.pop(context, false);
+                      }
+                    },
+                  ),
+                ],
+              )
+            else
+              title,
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) SourceFailure(_error!, retry: _load),
             if (_values['warning'] != null)
@@ -346,9 +393,7 @@ class _ActionFormState extends State<_ActionForm> {
                 onChanged: (key, value) => setState(() => _values[key] = value),
               ),
             FilledButton(
-              onPressed: _busy || !_ready || _pending != null || !_current
-                  ? null
-                  : _save,
+              onPressed: _canSave ? _save : null,
               child: Text(
                 widget.action['parameters'] is Map &&
                         widget.action['parameters']['delete'] == true

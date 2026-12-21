@@ -8,6 +8,8 @@ A Flutter gallery for Android. Start with local photos and system folders, or co
 
 Once available, the team catalog will be opt-in under plugin management. A legacy address never enrolls you automatically. Enabling the catalog fetches a signed index from GitHub and compares versions locally. Install each plugin individually. Review the first install, publisher changes and increased permissions. Unsubscribing preserves installations and accounts. Revoking publisher trust disables its plugins.
 
+When editing settings loaded from a plugin, Save becomes available after a change. Reverting the edit or closing the sheet leaves the remote settings unchanged.
+
 A local build may use a different signing certificate. Preserve your installation and data. Do not uninstall an existing app to try a build.
 
 See [building and relinking](REBUILD.md) for Flutter 3.47.7 and the Android toolchain. Run `flutter test` and `flutter build apk --release` from `client`. Local release builds are unsigned. Read the [privacy information](PRIVACY.md), [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).
