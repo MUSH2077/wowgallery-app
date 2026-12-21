@@ -14,6 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
+      # A fresh hosted VM can run out of space while merging all three ABIs.
+      # Reclaim unused preinstalled toolchains before any checkout or SDK setup.
+      - name: Reserve disk for Flutter, the Android NDK and native libraries
+        if: runner.environment == 'github-hosted' && runner.os == 'Linux'
+        run: |
+          df -h .
+          sudo rm -rf --one-file-system -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -36,7 +44,30 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             test "v$(sed -n 's/^version: \(.*\)+[0-9]*$/\1/p' pubspec.yaml)" = "$GITHUB_REF_NAME"
           fi
+          # Keep Gradle on the documented JDK when the runner default changes.
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          flutter config --jdk-dir "$JAVA_HOME"
+          # Leave room for the Flutter compiler, Android tooling and the OS on
+          # the two-core, 8 GiB private runner. Keep local Gradle defaults intact.
+          export GRADLE_USER_HOME="$RUNNER_TEMP/wowgallery-gradle"
+          mkdir -p "$GRADLE_USER_HOME"
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx3584m -XX:MaxMetaspaceSize=1024m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+          while true; do
+            df -h .
+            free -h
+            sleep 60
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          # Flutter regenerates the Android registrant for release mode during
+          # the build's pub step. The test registrant includes integration_test.
           flutter build apk --release
+          git diff --exit-code -- pubspec.lock
       - name: Check actual APK
         run: |
           dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
