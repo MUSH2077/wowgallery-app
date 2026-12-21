@@ -40,7 +40,23 @@ jobs:
           export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
           export PATH="$JAVA_HOME/bin:$PATH"
           flutter config --jdk-dir "$JAVA_HOME"
-          flutter build apk --release
+          # Leave room for the Flutter compiler, Android tooling and the OS on
+          # the two-core, 8 GiB private runner. Keep local Gradle defaults intact.
+          export GRADLE_USER_HOME="$RUNNER_TEMP/wowgallery-gradle"
+          mkdir -p "$GRADLE_USER_HOME"
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx3584m -XX:MaxMetaspaceSize=1024m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+          while true; do
+            df -h .
+            free -h
+            sleep 60
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          flutter build apk --release --no-pub
       - name: Check actual APK
         run: |
           dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
