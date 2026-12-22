@@ -51,55 +51,69 @@ class GalleryCreatorPages extends StatelessWidget {
           'profile',
         ],
         onChanged: onVisiblePageChanged,
-        child: NestedScrollView(
-          headerSliverBuilder: (context, innerScrolled) => [
-            SliverToBoxAdapter(child: header),
-            SliverOverlapAbsorber(
-              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-              sliver: SliverLayoutBuilder(
-                builder: (context, constraints) => SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _CreatorTabHeader(
-                    Theme.of(context).colorScheme.surface,
-                    innerScrolled ||
-                        (collapsedLeadingInset != null &&
-                            constraints.remainingPaintExtent >=
-                                constraints.viewportMainAxisExtent - extent),
-                    extent,
-                    collapsedLeadingInset,
-                    tabs,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          body: TabBarView(
-            children: [
-              if (pageBodies != null)
-                ...pageBodies!
-              else
-                for (final page in pages)
-                  _CreatorBrowser(
-                    creator,
-                    page,
-                    key: ValueKey('${page['operation']}/${page['parameters']}'),
-                  ),
-              Builder(
-                builder: (context) => CustomScrollView(
-                  key: PageStorageKey('profile/${creator.toJson()}'),
-                  slivers: [
-                    SliverOverlapInjector(
-                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                        context,
+        child: pages.isEmpty
+            ? CustomScrollView(
+                key: PageStorageKey('profile/${creator.toJson()}'),
+                slivers: [
+                  SliverToBoxAdapter(child: header),
+                  SliverToBoxAdapter(child: profile),
+                ],
+              )
+            : NestedScrollView(
+                headerSliverBuilder: (context, innerScrolled) => [
+                  SliverToBoxAdapter(child: header),
+                  SliverOverlapAbsorber(
+                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                      context,
+                    ),
+                    sliver: SliverLayoutBuilder(
+                      builder: (context, constraints) => SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _CreatorTabHeader(
+                          Theme.of(context).colorScheme.surface,
+                          innerScrolled ||
+                              (collapsedLeadingInset != null &&
+                                  constraints.remainingPaintExtent >=
+                                      constraints.viewportMainAxisExtent -
+                                          extent),
+                          extent,
+                          collapsedLeadingInset,
+                          tabs,
+                        ),
                       ),
                     ),
-                    SliverToBoxAdapter(child: profile),
+                  ),
+                ],
+                body: TabBarView(
+                  children: [
+                    if (pageBodies != null)
+                      ...pageBodies!
+                    else
+                      for (final page in pages)
+                        _CreatorBrowser(
+                          creator,
+                          page,
+                          key: ValueKey(
+                            '${page['operation']}/${page['parameters']}',
+                          ),
+                        ),
+                    Builder(
+                      builder: (context) => CustomScrollView(
+                        key: PageStorageKey('profile/${creator.toJson()}'),
+                        slivers: [
+                          SliverOverlapInjector(
+                            handle:
+                                NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                  context,
+                                ),
+                          ),
+                          SliverToBoxAdapter(child: profile),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }

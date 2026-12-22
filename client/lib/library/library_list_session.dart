@@ -17,6 +17,46 @@ class LibraryListSession extends ChangeNotifier {
   bool _disposed = false;
   List<LocalFavorite> items = const [];
   int total = 0;
+  int? groupTotal;
+  (String, int)? _scope;
+  int? _cachedCount;
+
+  // Search, temporary source/author filters and exclusions do not redefine
+  // the selected group. Cache only its count, never a second list of works.
+  Future<int> _groupSize(
+    LibraryListQuery query,
+    int count,
+    int generation,
+    int request,
+  ) async {
+    final scope = LibraryListQuery(
+      instanceId: query.instanceId,
+      categories: query.categories,
+      starred:
+          query.categories.isEmpty && query.starred == LibraryStarFilter.include
+          ? LibraryStarFilter.include
+          : LibraryStarFilter.ignore,
+    );
+    final key = (scope.key, generation);
+    final filtered =
+        query.text.isNotEmpty ||
+        query.author != null ||
+        query.sourceId != null ||
+        query.starred != scope.starred;
+    var size = count;
+    if (filtered) {
+      if (_scope == key && _cachedCount != null) return _cachedCount!;
+      final page = await store.page(scope, limit: 1);
+      if (page.generation != generation) throw const StaleLibraryListCursor();
+      size = page.total;
+    }
+    if (_current(request)) {
+      _scope = key;
+      _cachedCount = size;
+    }
+    return size;
+  }
+
   bool loading = false, loadingMore = false, moreError = false;
   Object? error;
   bool get hasMore => _next != null;
@@ -44,6 +84,7 @@ class LibraryListSession extends ChangeNotifier {
       total = 0;
     }
     _next = null;
+    groupTotal = null;
     loading = true;
     loadingMore = false;
     moreError = false;
@@ -70,6 +111,10 @@ class LibraryListSession extends ChangeNotifier {
         unawaited(reload());
         return;
       }
+      final group = await _groupSize(query, count, generation, request);
+      if (!_current(request)) return;
+      if (generation != store.generation) throw const StaleLibraryListCursor();
+      groupTotal = group;
       items = List.unmodifiable(nextItems);
       total = count;
       _next = cursor;

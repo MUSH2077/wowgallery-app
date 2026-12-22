@@ -15,9 +15,6 @@ class GalleryOptionsButton extends StatelessWidget {
     this.displayBuilder,
     this.active = false,
     this.initialTab = 0,
-    this.filterHint = '当前页面没有额外筛选条件。',
-    this.sortHint = '按来源提供的顺序显示。',
-    this.displayHint = '当前页面使用固定显示方式。',
     super.key,
   });
 
@@ -26,13 +23,15 @@ class GalleryOptionsButton extends StatelessWidget {
   final GalleryOptionsBuilder? displayBuilder;
   final bool active;
   final int initialTab;
-  final String filterHint;
-  final String sortHint;
-  final String displayHint;
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    if (filterBuilder == null &&
+        sortBuilder == null &&
+        displayBuilder == null) {
+      return const SizedBox.shrink();
+    }
     return IconButton(
       tooltip: ht('rBrowsingOptions284'),
       color: active ? Theme.of(context).colorScheme.primary : null,
@@ -62,52 +61,75 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final options = widget.options;
+    final sections = [
+      if (options.filterBuilder case final builder?) (0, 'rFilter404', builder),
+      if (options.sortBuilder case final builder?) (1, 'rSort333', builder),
+      if (options.displayBuilder case final builder?)
+        (2, 'rDisplay566', builder),
+    ];
+    final initial = sections.indexWhere((s) => s.$1 == options.initialTab);
     return DefaultTabController(
-      length: 3,
-      initialIndex: options.initialTab,
-      child: WowFormSheet(
-        title: ht('rBrowsingOptions284'),
-        closeTooltip: ht('rCloseBrowsingOptions206'),
-        maxHeightFraction: 0.68,
-        body: Column(
-          children: [
-            TabBar(
-              tabs: [
-                Tab(text: ht('rFilter404')),
-                Tab(text: ht('rSort333')),
-                Tab(text: ht('rDisplay566')),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _page(options.filterBuilder, options.filterHint),
-                  _page(options.sortBuilder, options.sortHint),
-                  _page(options.displayBuilder, options.displayHint),
-                ],
+      length: sections.length,
+      initialIndex: initial < 0 ? 0 : initial,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .78,
+        ),
+        child: WowFormSheet(
+          title: ht('rBrowsingOptions284'),
+          closeTooltip: ht('rCloseBrowsingOptions206'),
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (sections.length > 1)
+                TabBar(
+                  tabs: [
+                    for (final section in sections) Tab(text: ht(section.$2)),
+                  ],
+                ),
+              Flexible(
+                child: Builder(
+                  builder: (context) {
+                    final controller = DefaultTabController.of(context);
+                    return ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) {
+                        final current = sections[controller.index];
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragEnd: sections.length == 1
+                              ? null
+                              : (details) {
+                                  final speed = details.primaryVelocity ?? 0;
+                                  if (speed.abs() < 100) return;
+                                  final next =
+                                      controller.index + (speed < 0 ? 1 : -1);
+                                  if (next >= 0 && next < sections.length) {
+                                    controller.animateTo(next);
+                                  }
+                                },
+                          child: SingleChildScrollView(
+                            key: PageStorageKey(('browse', current.$1)),
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              12,
+                              12,
+                              16 + MediaQuery.paddingOf(context).bottom,
+                            ),
+                            child: current.$3(context, _refresh),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
-
-  Widget _page(GalleryOptionsBuilder? builder, String hint) =>
-      SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          12,
-          16,
-          12,
-          20 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child:
-            builder?.call(context, _refresh) ??
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(hostLabel(hint)),
-            ),
-      );
 }
 
 class GalleryOptionChoice<T> extends StatelessWidget {

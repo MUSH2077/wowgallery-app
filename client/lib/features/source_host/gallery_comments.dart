@@ -1932,7 +1932,9 @@ class _GalleryCommentsState extends State<GalleryComments>
                                 ),
                                 child: WowAsyncSection(
                                   error: sourceError(_error!),
-                                  onRetry: _load,
+                                  onRetry: _items.isNotEmpty && _cursor != null
+                                      ? () => _load(more: true)
+                                      : _load,
                                   child: const SizedBox.shrink(),
                                 ),
                               ),
@@ -2000,7 +2002,14 @@ class _GalleryCommentsState extends State<GalleryComments>
                                 ),
                                 child: GalleryProgress(),
                               ),
-                            if (!_loading && _cursor != null)
+                            if (!_loading &&
+                                _cursor != null &&
+                                _error == null &&
+                                (widget.registry.dataSaver() ||
+                                    widget.shareScroll ||
+                                    !_scroll.hasClients ||
+                                    !_scroll.position.hasContentDimensions ||
+                                    _scroll.position.maxScrollExtent <= 0))
                               Center(
                                 child: TextButton(
                                   onPressed: () => _load(more: true),

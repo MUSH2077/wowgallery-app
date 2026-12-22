@@ -45,6 +45,7 @@ class MixedCreatorBrowser extends StatefulWidget {
     this.scheme,
     this.enabled = true,
     this.onSpecifications,
+    this.onManage,
     super.key,
   });
   final SourceRegistry registry;
@@ -54,6 +55,7 @@ class MixedCreatorBrowser extends StatefulWidget {
   final int activeTab;
   final MixedBrowseScheme? scheme;
   final bool enabled;
+  final VoidCallback? onManage;
   final void Function(Map<String, SourceDescription>)? onSpecifications;
   @override
   State<MixedCreatorBrowser> createState() => _MixedCreatorBrowserState();
@@ -1144,7 +1146,15 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
             children: [
               _seenOptions(refresh),
               MixedFeedSettings(widget.registry, widget.library),
-              ListTile(title: Text(ht('hMixedSchemeEditHint'))),
+              if (widget.onManage != null)
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: Text(ht('hMixedSchemeLibrary')),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    widget.onManage!();
+                  },
+                ),
             ],
           );
         }
@@ -1274,9 +1284,9 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
         );
       },
     ),
-    sortBuilder: (context, refresh) => widget.scheme != null
-        ? ListTile(title: Text(ht('hMixedSchemeEditHint')))
-        : Column(
+    sortBuilder: widget.scheme != null
+        ? null
+        : (context, refresh) => Column(
             children: [
               ListTile(
                 title: Text(ht('hSortLoadedWorksOnly280')),
@@ -1788,43 +1798,42 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                       },
                       child: _workGrid(works),
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-                          top: 8,
-                        ),
-                        child: Column(
-                          children: [
-                            if (_feed.hasMore)
-                              FilledButton.tonal(
-                                onPressed: _feed.busy ? null : _load,
-                                child: Text(
-                                  _feed.busy
-                                      ? ht('hLoading649')
-                                      : ht('hLoadMore266'),
+                    SliverLayoutBuilder(
+                      builder: (context, bounds) => SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                            top: 8,
+                          ),
+                          child: Column(
+                            children: [
+                              if (_feed.busy)
+                                Text(ht('hLoading649'))
+                              else if (_feed.hasMore &&
+                                  (widget.registry.dataSaver() ||
+                                      works.isEmpty ||
+                                      bounds.precedingScrollExtent <=
+                                          bounds.viewportMainAxisExtent))
+                                FilledButton.tonal(
+                                  onPressed: _load,
+                                  child: Text(ht('hLoadMore266')),
                                 ),
-                              ),
-                            if (!_feed.hasMore &&
-                                !_feed.busy &&
-                                _feed.streams.any((s) => s.paused))
-                              TextButton(
-                                onPressed: () async {
-                                  for (final s in _feed.streams.where(
-                                    (s) => s.paused,
-                                  )) {
-                                    _feed.retry(s);
-                                  }
-                                  await _load();
-                                },
-                                child: Text(ht('hFindMoreImages263')),
-                              ),
-                            if (!_feed.hasMore &&
-                                !_feed.busy &&
-                                _feed.streams.isNotEmpty &&
-                                _feed.streams.every((s) => s.done))
-                              Text(ht('hAllAvailableDestinationsLoaded582')),
-                          ],
+                              if (!_feed.hasMore &&
+                                  !_feed.busy &&
+                                  _feed.streams.any((s) => s.paused))
+                                TextButton(
+                                  onPressed: () async {
+                                    for (final s in _feed.streams.where(
+                                      (s) => s.paused,
+                                    )) {
+                                      _feed.retry(s);
+                                    }
+                                    await _load();
+                                  },
+                                  child: Text(ht('hFindMoreImages263')),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

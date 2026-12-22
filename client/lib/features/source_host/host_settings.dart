@@ -245,7 +245,18 @@ class HostSettings extends ConsumerWidget {
                   key: ValueKey('host-settings:${section.name}'),
                   icon: icons[section]!,
                   title: labels[section]!,
-                  subtitle: descriptions[section],
+                  subtitle: switch (section) {
+                    HostSettingsSection.appearance => ht(
+                      switch (preferences.theme) {
+                        WowThemePreference.system => 'hFollowSystem217',
+                        WowThemePreference.light => 'hLight378',
+                        WowThemePreference.dark => 'hDark436',
+                        WowThemePreference.amoled => 'hPureBlack125',
+                      },
+                    ),
+                    HostSettingsSection.browsing => ht('hLayoutShort'),
+                    _ => descriptions[section],
+                  },
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => HostSettings(section: section),

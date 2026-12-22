@@ -258,22 +258,27 @@ class GalleryFields extends StatelessWidget {
       return Column(
         children: [
           Text(ht('hText32', [label, items.length])),
-          SizedBox(
-            height: 280,
-            child: ReorderableListView.builder(
-              itemCount: items.length,
-              itemBuilder: (context, index) => ListTile(
-                key: ValueKey(items[index]),
-                title: Text(ht('hWork687', [items[index]])),
-                trailing: const Icon(Icons.drag_handle),
+          if (items.length == 1)
+            ListTile(title: Text(ht('hWork687', [items.single])))
+          else if (items.length > 1)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                primary: false,
+                itemCount: items.length,
+                itemBuilder: (context, index) => ListTile(
+                  key: ValueKey(items[index]),
+                  title: Text(ht('hWork687', [items[index]])),
+                  trailing: const Icon(Icons.drag_handle),
+                ),
+                onReorderItem: (oldIndex, newIndex) {
+                  final item = items.removeAt(oldIndex);
+                  items.insert(newIndex, item);
+                  onChanged(key, items);
+                },
               ),
-              onReorderItem: (oldIndex, newIndex) {
-                final item = items.removeAt(oldIndex);
-                items.insert(newIndex, item);
-                onChanged(key, items);
-              },
             ),
-          ),
         ],
       );
     }

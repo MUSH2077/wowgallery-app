@@ -64,6 +64,8 @@ class SourceDownloadScreen extends ConsumerStatefulWidget {
       _SourceDownloadScreenState();
 }
 
+enum _QueueAction { retry, resume, clear }
+
 class _DownloadQuery {
   String query = '';
   DownloadFilter filter = DownloadFilter.all;
@@ -618,6 +620,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
     List<SourceDownload> tasks,
     bool selecting,
     bool reduceMotion,
+    Widget? queueActions,
   ) {
     final tokens = WowDesignTokens.of(context);
     Widget toolButton({
@@ -674,6 +677,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
             ),
           ),
           if (!selecting) ...[
+            if (queueActions != null) queueActions,
             const SizedBox(width: 6),
             toolButton(
               tooltip: ht('hDownloadSelectRecords'),
@@ -697,111 +701,86 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
     _DownloadQuery query,
     Map<DownloadFilter, int> filterCounts,
     int filteredCount,
-    int scopedCount,
     bool reduceMotion,
   ) {
-    final tokens = WowDesignTokens.of(context);
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          key: const ValueKey('download-status-filter'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Row(
-            children: [
-              for (final filter in DownloadFilter.values) ...[
-                _StatusFilterPill(
-                  key: ValueKey('download-filter-${filter.name}'),
-                  label: _filterLabel(filter),
-                  count: filterCounts[filter] ?? 0,
-                  selected: query.filter == filter,
-                  dotColor: _filterDotColor(context, filter),
-                  reduceMotion: reduceMotion,
-                  onTap: () {
-                    if (query.filter == filter) return;
-                    setState(() {
-                      query.filter = filter;
-                      _selectedIds.clear();
-                    });
-                  },
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-          child: Text(
-            ht('hDownloadFilteredCount', [filteredCount, scopedCount]),
-            key: const ValueKey('download-result-count'),
-            style: theme.textTheme.labelSmall?.copyWith(color: tokens.muted),
-          ),
-        ),
-      ],
+    return SingleChildScrollView(
+      key: const ValueKey('download-status-filter'),
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: Row(
+        children: [
+          for (final filter in DownloadFilter.values) ...[
+            _StatusFilterPill(
+              key: ValueKey('download-filter-${filter.name}'),
+              label: _filterLabel(filter),
+              count: filterCounts[filter] ?? 0,
+              matches: query.filter == filter && query.query.trim().isNotEmpty
+                  ? filteredCount
+                  : null,
+              selected: query.filter == filter,
+              dotColor: _filterDotColor(context, filter),
+              reduceMotion: reduceMotion,
+              onTap: () {
+                if (query.filter == filter) return;
+                setState(() {
+                  query.filter = filter;
+                  _selectedIds.clear();
+                });
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildContextualActions(
-    BuildContext context,
+  Widget? _buildContextualActions(
     SourceDownloadQueue queue,
     List<SourceDownload> scoped,
     String? instanceId,
     bool hasPaused,
     bool hasFailed,
     bool hasCompleted,
-    bool reduceMotion,
   ) {
-    final tokens = WowDesignTokens.of(context);
-    final visible = hasPaused || hasFailed || hasCompleted;
-    return AnimatedSize(
-      duration: reduceMotion ? Duration.zero : WowDesignTokens.standardMotion,
-      curve: WowDesignTokens.emphasizedDecelerate,
-      alignment: Alignment.topCenter,
-      child: visible
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  if (hasFailed)
-                    _QueueActionPill(
-                      icon: Icons.replay_rounded,
-                      label: ht('hRetryAllFailures661'),
-                      accent: tokens.danger,
-                      onPressed: () =>
-                          _run(() => queue.retryFailed(instanceId: instanceId)),
-                    ),
-                  if (hasPaused)
-                    _QueueActionPill(
-                      icon: Icons.play_arrow_rounded,
-                      label: ht('hResumePendingDownloads264'),
-                      accent: tokens.warning,
-                      onPressed: () => _run(() async {
-                        for (final task in scoped.where(
-                          (t) => t.status == 'paused',
-                        )) {
-                          await queue.action(task.id, 'retry');
-                        }
-                        await queue.pump();
-                      }),
-                    ),
-                  if (hasCompleted)
-                    _QueueActionPill(
-                      icon: Icons.cleaning_services_outlined,
-                      label: ht('hRemoveCompletedRecords385'),
-                      accent: null,
-                      onPressed: () => _run(
-                        () => queue.clearCompleted(instanceId: instanceId),
-                      ),
-                    ),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(),
+    if (!hasPaused && !hasFailed && !hasCompleted) return null;
+    return PopupMenuButton<_QueueAction>(
+      key: const ValueKey('download-queue-actions'),
+      tooltip: ht('hOptionsQueue'),
+      enabled: !_batchBusy,
+      onSelected: (value) {
+        if (!mounted || instanceId != _instanceId) return;
+        _run(() async {
+          switch (value) {
+            case _QueueAction.retry:
+              await queue.retryFailed(instanceId: instanceId);
+            case _QueueAction.resume:
+              for (final task in scoped.where((t) => t.status == 'paused')) {
+                await queue.action(task.id, 'retry');
+              }
+              await queue.pump();
+            case _QueueAction.clear:
+              await queue.clearCompleted(instanceId: instanceId);
+          }
+        });
+      },
+      itemBuilder: (_) => [
+        if (hasFailed)
+          PopupMenuItem(
+            value: _QueueAction.retry,
+            child: Text(ht('hRetryAllFailures661')),
+          ),
+        if (hasPaused)
+          PopupMenuItem(
+            value: _QueueAction.resume,
+            child: Text(ht('hResumePendingDownloads264')),
+          ),
+        if (hasCompleted)
+          PopupMenuItem(
+            value: _QueueAction.clear,
+            child: Text(ht('hRemoveCompletedRecords385')),
+          ),
+      ],
     );
   }
 
@@ -951,23 +930,20 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
                     tasks,
                     selecting,
                     reduceMotion,
+                    _buildContextualActions(
+                      queue,
+                      scoped,
+                      instanceId,
+                      pausedCount > 0,
+                      failedCount > 0,
+                      completedCount > 0,
+                    ),
                   ),
                   _buildFilterRow(
                     context,
                     query,
                     filterCounts,
                     tasks.length,
-                    scoped.length,
-                    reduceMotion,
-                  ),
-                  _buildContextualActions(
-                    context,
-                    queue,
-                    scoped,
-                    instanceId,
-                    pausedCount > 0,
-                    failedCount > 0,
-                    completedCount > 0,
                     reduceMotion,
                   ),
                   if (tasks.isEmpty)
@@ -1216,6 +1192,7 @@ class _StatusFilterPill extends StatelessWidget {
   const _StatusFilterPill({
     required this.label,
     required this.count,
+    this.matches,
     required this.selected,
     required this.dotColor,
     required this.reduceMotion,
@@ -1225,6 +1202,7 @@ class _StatusFilterPill extends StatelessWidget {
 
   final String label;
   final int count;
+  final int? matches;
   final bool selected;
   final Color? dotColor;
   final bool reduceMotion;
@@ -1281,7 +1259,15 @@ class _StatusFilterPill extends StatelessWidget {
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  HostStrings.number(count),
+                  matches == null
+                      ? HostStrings.number(count)
+                      : '${HostStrings.number(matches!)} / ${HostStrings.number(count)}',
+                  key: selected
+                      ? const ValueKey('download-result-count')
+                      : null,
+                  semanticsLabel: matches == null
+                      ? null
+                      : ht('hDownloadFilteredCount', [matches!, count]),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: selected ? fg.withValues(alpha: 0.9) : tokens.muted,
                     fontWeight: FontWeight.w600,
@@ -1289,64 +1275,6 @@ class _StatusFilterPill extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QueueActionPill extends StatelessWidget {
-  const _QueueActionPill({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color? accent;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = WowDesignTokens.of(context);
-    final bg = accent == null
-        ? tokens.surface
-        : accent!.withValues(alpha: 0.13);
-    final border = accent == null
-        ? tokens.border
-        : accent!.withValues(alpha: 0.38);
-    final fg = accent ?? tokens.text;
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
-        side: BorderSide(color: border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: fg),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

@@ -599,7 +599,7 @@ class _SelectionStackPreviewOverlayState
     HostStrings.bind(context);
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
-    final theme = Theme.of(context);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -783,15 +783,21 @@ class _SelectionStackPreviewOverlayState
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            _hint(work),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.white.withValues(alpha: .8),
+                          if (!widget.singleQuickMode)
+                            _DeckHint(
+                              key: ValueKey(_expanded),
+                              text: ht(
+                                _expanded
+                                    ? 'hDeckBack'
+                                    : workPreviewPageCount(work) > 1
+                                    ? 'hDeckExpand'
+                                    : 'hDeckLift',
+                              ),
                             ),
+                          Semantics(
+                            hint: _hint(work),
+                            child: _actions(work, works),
                           ),
-                          const SizedBox(height: WowDesignTokens.space12),
-                          _actions(work, works),
                         ],
                       ),
                     ),
@@ -1706,4 +1712,42 @@ class _DeckCardShadowPainter extends CustomPainter {
       oldDelegate.radius != radius ||
       oldDelegate.alpha != alpha ||
       oldDelegate.elevation != elevation;
+}
+
+class _DeckHint extends StatefulWidget {
+  const _DeckHint({required this.text, super.key});
+  final String text;
+  @override
+  State<_DeckHint> createState() => _DeckHintState();
+}
+
+class _DeckHintState extends State<_DeckHint> {
+  Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      const Duration(seconds: 2),
+      () => setState(() => _timer = null),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _timer == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            widget.text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Colors.white70),
+          ),
+        );
 }
