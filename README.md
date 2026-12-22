@@ -1,12 +1,37 @@
-# WowGallery
+<p align="center">
+  <a href="https://github.com/MUSH2077/wowgallery-app"><img src="client/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="108" height="108" alt="WowGallery"></a>
+</p>
+<h1 align="center">WowGallery</h1>
+<p align="center">在 Android 上，把本机照片、WebDAV 和 SMB 共享目录放进同一个图库。</p>
+<p align="center">
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MUSH2077/wowgallery-app?label=Release&amp;color=1464e5"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/MUSH2077/wowgallery-app/total?label=Downloads&amp;color=0d7493"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/actions/workflows/verify.yml"><img alt="Verify" src="https://img.shields.io/github/actions/workflow/status/MUSH2077/wowgallery-app/verify.yml?branch=main&amp;label=Verify"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2673c9"></a>
+</p>
+<p align="center"><a href="https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk"><strong>下载 APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><strong>发行说明</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-plugins"><strong>插件源码</strong></a> &nbsp;·&nbsp; <a href="PRIVACY.md"><strong>隐私说明</strong></a></p>
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
-[English](README.en.md)
+## 开始使用
 
-WowGallery 是面向 Android 的 Flutter 图库。可以从本机照片和系统文件夹开始，也可以配置自己的 WebDAV 或 SMB 服务器。基础插件 `device`、`webdav`、`smb` 随应用提供。
+| 你的照片在哪里 | 第一步 |
+| --- | --- |
+| 手机上 | 选择本机图库，授予所需的媒体访问权限 |
+| 某个文件夹 | 使用 Android 文件选择器，只授权要浏览的目录 |
+| 家庭服务器或 NAS | 从左上角切换来源，添加 WebDAV 或 SMB 实例 |
 
-## 使用网络插件
+**[下载 Android v0.2.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk.sha256) · [对应源码与 SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz) · [源码校验](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz.sha256)
 
-**团队签名目录尚未开放。** 当前可使用随应用提供的三个基础插件。站点源码仓用于开发和验证，不提供可订阅的签名索引。自建仓请独立核实发布者指纹、权限和域名。
+> [!IMPORTANT]
+> 此版面向全新安装。使用不同证书的开发版无法直接覆盖升级。请保留旧应用和数据，勿为试用而卸载或清除存储。
+
+## 从图库到站点插件
+
+内置插件为 `device`、`webdav` 和 `smb`。要了解站点浏览与搜图的实现，请查看[插件源码仓](https://github.com/MUSH2077/wowgallery-plugins)。**团队签名目录尚未开放**，请勿把源码仓地址填入订阅栏。使用自建仓前请核对发布者指纹、权限和域名。
+
+<details>
+<summary>订阅、更新和恢复到原发布者</summary>
 
 团队目录开放后，可在设置的插件管理页主动启用。默认关闭，旧地址不会自动切换到新仓。启用后从 GitHub 读取签名索引，在设备上比较版本。安装需逐项确认，首次安装、发布者迁移和权限扩大时检查权限及域名。取消订阅保留已装插件与账号，撤销发布者信任会禁用其插件。
 
@@ -16,14 +41,18 @@ WowGallery 是面向 Android 的 Flutter 图库。可以从本机照片和系统
 
 编辑从远端读取的插件设置时，只有修改内容后才能保存。恢复原值或直接关闭编辑页不会提交更改。
 
-自行构建的应用与现有安装可能使用不同签名。请保留旧安装和数据，不要为试用而卸载正式应用。
+</details>
 
-## 构建与反馈
+## 开发与反馈
 
-按 [构建和重新链接说明](REBUILD.md) 准备 Flutter 3.47.7 和 Android 工具链，再在 `client` 执行 `flutter test` 和 `flutter build apk --release`。默认构建不含正式签名。请阅读[隐私说明](PRIVACY.md)、[贡献指南](CONTRIBUTING.md)和[安全报告流程](SECURITY.md)。
+[声明式插件接入](PLUGIN_CONTRACT.md) · [构建与原生库重链接](REBUILD.md) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
+
+使用 Flutter 3.47.7，按构建说明准备工具链和生成文件，再在 `client` 目录运行 `flutter test` 和 `flutter build apk --release`。自行构建的 APK 不含正式签名。
 
 原创代码采用 [Apache-2.0](LICENSE)。第三方许可、修改和归属见 [NOTICE](NOTICE)、[运行时声明](client/assets/licenses/) 和 [Photo View](packages/photo_view/README.wowgallery.md)。
 
-新增插件和升级前请查阅[声明式接入与版本兼容](PLUGIN_CONTRACT.md)。
-
 [图标复用条款](client/assets/icon/README.md)允许随项目和衍生项目构建、修改及再分发。品牌和官方背书权利保留。
+
+## Star 趋势
+
+[![MUSH2077/wowgallery-app · GitHub Star History](https://api.star-history.com/svg?repos=MUSH2077/wowgallery-app&type=Date)](https://www.star-history.com/#MUSH2077/wowgallery-app&Date)
