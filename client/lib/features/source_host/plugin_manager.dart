@@ -19,6 +19,23 @@ import '../../shared/widgets/wow_containers.dart';
 import 'source_widgets.dart';
 import 'source_branding.dart';
 
+// Activation can outlive the settings route. Clear persistent state even
+// when the route is gone, and refresh only the still-live provider scope.
+final _afterActivationProvider = Provider((ref) {
+  return (SourceRegistry registry, PluginRepositories repositories) async {
+    try {
+      await repositories.invalidateUpdates();
+    } finally {
+      if (ref.mounted) {
+        registry.invalidateMedia();
+        ref.invalidate(sourceBrandingProvider);
+        ref.invalidate(sourceDescriptionProvider);
+        ref.invalidate(pluginUpdatesProvider);
+      }
+    }
+  };
+});
+
 class PluginManager extends ConsumerStatefulWidget {
   const PluginManager({super.key});
   @override
@@ -218,6 +235,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
 
   Future<void> _restorePublisher(String id) async {
     final packages = _registry!.packages;
+    final afterActivation = ref.read(_afterActivationProvider);
     final restored = await packages.restorePreviousPublisher(
       id,
       confirm: (target) => _confirm(
@@ -234,12 +252,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
         action: ht('hRestoreVersion'),
       ),
     );
-    if (!restored) return;
-    _registry!.invalidateMedia();
-    ref.invalidate(sourceBrandingProvider);
-    ref.invalidate(sourceDescriptionProvider);
-    await _repositories!.invalidateUpdates();
-    ref.invalidate(pluginUpdatesProvider);
+    if (restored) await afterActivation(_registry!, _repositories!);
   }
 
   Future<void> _install(
@@ -247,6 +260,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     PluginRepositoryIndex index,
     Map<String, dynamic> item,
   ) async {
+    final afterActivation = ref.read(_afterActivationProvider);
     final attempt = _repositories!.prepareInstall(url, index, item);
     try {
       await attempt(false);
@@ -279,10 +293,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
       }
       await attempt(true);
     }
-    _registry!.invalidateMedia();
-    ref.invalidate(sourceBrandingProvider);
-    await _repositories!.invalidateUpdates();
-    ref.invalidate(pluginUpdatesProvider);
+    await afterActivation(_registry!, _repositories!);
     if (mounted) {
       setState(
         () => _message = ht('hPluginInstalledNewRequestsUseTheUpdated102'),
@@ -403,7 +414,14 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                 } else if (value == 'update') {
                                   await _installBundled(id);
                                 } else if (value == 'rollback') {
+                                  final afterActivation = ref.read(
+                                    _afterActivationProvider,
+                                  );
                                   await _registry!.packages.rollback(id);
+                                  return afterActivation(
+                                    _registry!,
+                                    _repositories!,
+                                  );
                                 } else {
                                   await _disable(id, false);
                                   await _registry!.packages.uninstall(id);

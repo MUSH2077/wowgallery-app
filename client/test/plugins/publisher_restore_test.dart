@@ -1,12 +1,25 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/core/host_strings.dart';
+import 'package:wowgallery/core/preference_store.dart';
+import 'package:wowgallery/features/source_host/plugin_manager.dart';
 import 'package:wowgallery/plugins/distribution_policy.dart';
+import 'package:wowgallery/plugins/host_bridge.dart';
+import 'package:wowgallery/plugins/platform_bridge.dart';
 import 'package:wowgallery/plugins/plugin_packages.dart';
+import 'package:wowgallery/plugins/plugin_repositories.dart';
+import 'package:wowgallery/plugins/plugin_updates.dart';
+import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:wowgallery/plugins/source_store.dart';
 
 // Simulate a restart after migration, using only public keys and synthetic
 // installation receipts. No private package or external service is involved.
@@ -172,4 +185,158 @@ void main() {
     await packages.revokePublisher(old);
     expect(packages.hasPublisherRecovery(id), isFalse);
   });
+  for (final leave in [false, true]) {
+    testWidgets(
+      'restore refreshes cached updates after leaving the screen = $leave',
+      (tester) async {
+        await prefs.setString(
+          PluginPackages.installedKey,
+          jsonEncode({id: site}),
+        );
+        await prefs.setString(
+          PluginRepositories.checkedKey,
+          DateTime.now().toUtc().toIso8601String(),
+        );
+        await prefs.setString(PluginRepositories.updatesKey, '[]');
+        await prefs.setBool(PluginRepositories.checkKey, true);
+        await prefs.setStringList(PluginRepositories.key, [
+          'https://test.invalid/index.json',
+        ]);
+        final ready = Completer<void>();
+        final release = Completer<void>();
+        final packages = PluginPackages(
+          dir,
+          prefs,
+          validate: (_) async {
+            ready.complete();
+            await release.future;
+          },
+        );
+        final store = SourceStore(
+          prefs,
+          SourceSecrets(
+            read: (_) async => null,
+            write: (_, _) async {},
+            delete: (_) async {},
+          ),
+        );
+        final platform = PlatformSourceBridge(store);
+        final bridge = SourceHostBridge(store, platformCall: platform.call);
+        var requests = 0;
+        bridge.http.interceptors.insert(
+          0,
+          InterceptorsWrapper(
+            onRequest: (o, h) {
+              requests++;
+              h.reject(DioException(requestOptions: o));
+            },
+          ),
+        );
+        final registry = SourceRegistry(
+          store,
+          packages,
+          bridge,
+          platform,
+          useHostPersistence: false,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sourceRegistryProvider.overrideWith((_) async => registry),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+            ],
+            child: MaterialApp(
+              initialRoute: '/plugins',
+              routes: {
+                '/': (_) => const Scaffold(body: Text('Outside')),
+                '/plugins': (_) => const PluginManager(),
+              },
+            ),
+          ),
+        );
+        Future<void> waitFor(bool Function() predicate) async {
+          for (var i = 0; i < 120 && !predicate(); i++) {
+            await tester.runAsync(() async {
+              await Future<void>.delayed(const Duration(milliseconds: 30));
+            });
+            await tester.pump(const Duration(milliseconds: 45));
+          }
+          expect(predicate(), isTrue);
+          await tester.pump(const Duration(milliseconds: 450));
+        }
+
+        Future<void> click(Finder f) async {
+          await tester.ensureVisible(f);
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.tap(f);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+
+        await waitFor(
+          () => find
+              .textContaining('1.1.0 · wowgallery.sites')
+              .evaluate()
+              .isNotEmpty,
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+          listen: false,
+        );
+        // Prime the provider as well as the persistent 24-hour cache.
+        var primed = false;
+        container.read(pluginUpdatesProvider.future).then((_) {
+          primed = true;
+        });
+        await waitFor(() => primed);
+        await click(find.byType(PopupMenuButton<String>));
+        await click(find.text(ht('hRestorePublisher')));
+        await waitFor(
+          () => find.text(ht('hRestoreVersion')).evaluate().isNotEmpty,
+        );
+        await click(find.text(ht('hRestoreVersion')));
+        await waitFor(() => ready.isCompleted);
+        if (leave) {
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          await waitFor(() => find.byType(PluginManager).evaluate().isEmpty);
+          expect(find.text('Outside'), findsOneWidget);
+        }
+        release.complete();
+        await waitFor(() => packages.installedPublisher(id) == old);
+        for (var n = 0; n < 3; n++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final cache = prefs.containsKey(PluginRepositories.updatesKey);
+        final checked = prefs.containsKey(PluginRepositories.checkedKey);
+        final revision = prefs.getInt(PluginRepositories.revisionKey) ?? 0;
+        expect(revision, 1);
+        final counts = requests;
+        final fresh = container.read(pluginUpdatesProvider.future);
+        var complete = false;
+        fresh.then((_) {
+          complete = true;
+        });
+        await waitFor(() => complete);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          await registry.disposeCache();
+          await store.pendingSaves;
+          store.dispose();
+        });
+        expect(
+          requests - counts,
+          1,
+          reason: 'The next check must not silently return outdated results.',
+        );
+        expect(
+          cache || checked,
+          isFalse,
+          reason:
+              'A successful recovery must invalidate pre-transfer update checks after leaving the page too.',
+        );
+      },
+    );
+  }
 }
