@@ -53,6 +53,8 @@
 
 [图标复用条款](client/assets/icon/README.md)允许随项目和衍生项目构建、修改及再分发。品牌和官方背书权利保留。
 
+公开主线接受短分支 PR。源码合并、平台接入、团队分发和用户启用分别确认。参见[开发与发布边界](CONTRIBUTING.md)。
+
 ## Star 趋势
 
 [![MUSH2077/wowgallery-app · GitHub Star History](https://api.star-history.com/svg?repos=MUSH2077/wowgallery-app&type=Date)](https://www.star-history.com/#MUSH2077/wowgallery-app&Date)

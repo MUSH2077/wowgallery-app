@@ -53,3 +53,5 @@ dart --packages=client/.dart_tool/package_config.json scripts/plugin_release_loc
 The reviewed `plugins/bundled/release.lock.json` covers both signed base indexes. Before updating the lock, use `--bundled --proposal` in a staging checkout and compare both generations. Production embeds exactly the three approved base IDs with the pinned publisher. Site packages stay outside the application.
 
 The default test suite includes random signed packages and opt-in cancellation without a site checkout. Set `WOWGALLERY_CATALOG` to the absolute directory of the local signed site distribution for a full loopback install, revocation, signature and opt-in test. Set `WOWGALLERY_PREVIOUS_CATALOG` as well to test signed upgrades, disabled states, rollback, restoration and index replay. Test servers and intercepted requests do not contact the live repository.
+
+For the coordinated local checks, native unit tests and guarded device suites, see [development and acceptance](docs/development.md).

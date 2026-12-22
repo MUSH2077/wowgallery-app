@@ -31,6 +31,20 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -I .github/check_readmes.py
+      - name: Read the reviewed SDK snapshot from the other public repository
+        if: steps.scope.outputs.full != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: MUSH2077/wowgallery-plugins
+          ref: fbcce5763baa9d8c9b5a2e9dcd6a5033d2e3ee36
+          path: .qa/sdk-peer
+          persist-credentials: false
+          sparse-checkout: |
+            packages/source_plugin_sdk
+            plugins/sdk
+      - name: Compare the SDK, templates and contract with the pinned revision
+        if: steps.scope.outputs.full != 'false'
+        run: python3 -I scripts/check_sdk_snapshot.py --peer .qa/sdk-peer
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         if: steps.scope.outputs.full != 'false'
         with:
@@ -48,8 +62,15 @@ jobs:
           dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
           dart --packages=client/.dart_tool/package_config.json scripts/generate_host_messages.dart
           git diff --exit-code
-      - run: cd client && flutter analyze --no-pub && flutter test --no-pub
+      - run: cd client && flutter analyze --no-pub && flutter test --no-pub --concurrency=2
         if: steps.scope.outputs.full != 'false'
+      - name: Android native regressions
+        if: steps.scope.outputs.full != 'false'
+        run: |
+          cd client
+          flutter build apk --debug
+          cd android
+          bash gradlew :app:testDebugUnitTest --max-workers=2
       - name: Build unsigned candidate
         if: steps.scope.outputs.full != 'false'
         run: |

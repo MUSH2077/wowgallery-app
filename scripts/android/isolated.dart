@@ -1,0 +1,104 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import '../dev_execution/resource_queue.dart';
+import 'run_qa_driver.dart';
+
+const _package = 'io.wowgallery.wowgallery.qa';
+
+Future<String> _revision() async {
+  Future<String> git(List<String> args) async {
+    final result = await Process.run('git',args);
+    if (result.exitCode != 0) throw StateError('Cannot establish checkout identity');
+    return (result.stdout as String).trim();
+  }
+  if (await git(['status','--porcelain','--untracked-files=all']) != '') {
+    throw StateError('Device QA requires a clean checkout');
+  }
+  return git(['rev-parse','HEAD']);
+}
+
+Future<String> _digest(File file) async => (await sha256.bind(file.openRead()).first).toString();
+
+Future<void> main(List<String> args) async {
+  final build = args.length == 2 && args.first == 'qa-build';
+  if (!build && (args.length != 3 || args.first != 'qa-run')) throw ArgumentError('Invalid device command');
+  final suite = args[1];
+  final (target,driver,report) = switch (suite) {
+    'smoke' => ('integration_test/qa_isolation_smoke_test.dart','test_driver/smoke_driver.dart','qa-isolation'),
+    'download-commit' => ('integration_test/download_commit_device_test.dart','test_driver/download_commit_driver.dart','download-commit'),
+    _ => throw ArgumentError('Unknown isolated suite'),
+  };
+  final sdk = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;
+  final version = jsonDecode(await File('$sdk/bin/cache/flutter.version.json').readAsString());
+  if (version['frameworkVersion'] != (await File('.flutter-version').readAsString()).trim()) {
+    throw StateError('Pinned Flutter required');
+  }
+  final revision = await _revision();
+  final output = await Directory('.qa/device/$revision/$suite').create(recursive:true);
+  final receipt = File('${output.path}/build.json');
+  final apk = File('${output.path}/candidate.apk');
+  final identity = {
+    'revision':revision,'target':target,'driver':driver,'package':_package,
+    'mode':'profile','sdk':version['frameworkRevision'],
+  };
+  if (build) {
+    final queue = await ResourceQueue.forRepository(Directory.current);
+    final lane = Platform.environment['WOWGALLERY_LANE'] ?? 'a';
+    if (!{'a','b'}.contains(lane)) throw ArgumentError('Expected lane a or b');
+    await queue.withResources({
+      'host:$lane','gradle-cache:shared',await ResourceQueue.checkoutResource(Directory.current),
+    },label:'public-$suite-build',action:(lease) async {
+      await lease.requireActive();
+      if (await _revision() != revision) throw StateError('Build input changed');
+      if (await receipt.exists()) await receipt.delete();
+      final child = await Process.start('$sdk/bin/flutter${Platform.isWindows ? ".bat" : ""}',[
+        'build','apk','--profile','--target=$target','--android-project-arg=wowgalleryQa=true',
+      ],workingDirectory:'client',runInShell:Platform.isWindows,mode:ProcessStartMode.inheritStdio);
+      if (await child.exitCode != 0) throw StateError('Device QA build failed');
+      await lease.requireActive();
+      await File('client/build/app/outputs/flutter-apk/app-profile.apk').copy(apk.path);
+      final hash = await _digest(apk);
+      if (await _revision() != revision) throw StateError('Build input changed');
+      await lease.requireActive();
+      await receipt.writeAsString(jsonEncode({...identity,'sha256':hash}),flush:true);
+      stdout.writeln('Built isolated $suite $revision $hash');
+    });
+    return;
+  }
+
+  final android = Platform.environment['ANDROID_HOME'] ?? Platform.environment['ANDROID_SDK_ROOT'];
+  if (android == null || android.isEmpty) throw StateError('Set ANDROID_HOME');
+  final hash = await _digest(apk);
+  final input = jsonEncode({...identity,'sha256':hash});
+  Future<void> validate() async {
+    if (await _revision() != revision || await receipt.readAsString() != input ||
+        await _digest(apk) != hash) throw StateError('Stale or changed QA candidate');
+  }
+  await validate();
+  final run = await output.createTemp('run-');
+  final protection = File('${run.path}/protection.json');
+  final log = File('${run.path}/driver.log').openWrite();
+  try {
+    final code = await executeQaDriver(
+      flutterRoot:sdk,androidSdk:android,serial:args.last,apk:apk,
+      expectedSha256:hash,package:_package,driver:driver,client:Directory('client').absolute.path,
+      log:log,protectionReceipt:protection,validateContext:validate,
+      environment:{'WOWGALLERY_QA_OUTPUT':run.absolute.path},
+    );
+    if (code != 0) throw StateError('Device QA driver exited with $code');
+    await validate();
+    final result = jsonDecode(await File('${run.path}/$report-results.json').readAsString());
+    final protected = jsonDecode(await protection.readAsString());
+    if (result['suite'] != report || result['completed'] != true ||
+        (suite == 'smoke' && result['creatorWorker'] != true) || protected['unchanged'] != true) {
+      throw StateError('Suite or protection proof incomplete');
+    }
+    await File('${run.path}/verified.json').writeAsString(input, flush:true);
+    stdout.writeln('Verified isolated $suite ${run.path}');
+  } finally {
+    await log.close();
+  }
+}
