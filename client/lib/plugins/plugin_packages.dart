@@ -66,7 +66,11 @@ class PluginPermissionRequired implements Exception {
 /// The foreground registry and repository views share one preferences object.
 /// Serialize short state changes only. Downloads, validation and prompts stay
 /// outside this queue so a pending request can still be invalidated.
-class _PluginWrites {
+class _PluginState {
+  int revision = 0;
+  final epochs = <String, int>{};
+  final changes = StreamController<int>.broadcast();
+
   Future<void>? _tail;
 
   Future<T> run<T>(Future<T> Function() write) async {
@@ -100,9 +104,10 @@ class PluginPackages {
   });
   final Directory root;
   final SharedPreferences preferences;
-  static final _writes = Expando<_PluginWrites>();
+  static final _states = Expando<_PluginState>();
+  late final _state = _states[preferences] ??= _PluginState();
   Future<T> writePluginState<T>(Future<T> Function() change) =>
-      (_writes[preferences] ??= _PluginWrites()).run(change);
+      _state.run(change);
 
   final Future<void> Function(SourcePackage) validate;
   final Map<String, SourcePackage> bundled;
@@ -110,20 +115,23 @@ class PluginPackages {
   static const installedKey = 'wowgallery_installed_plugins_v1';
   static const trustKey = 'wowgallery_plugin_publishers_v1';
   Map<String, dynamic>? _activation;
-  int _activationRevision = 0;
-  int get activationRevision => _activationRevision;
-  final _activationChanges = StreamController<int>.broadcast();
-  Stream<int> get activationChanges => _activationChanges.stream;
-  final _activationEpochs = <String, int>{};
+  int _snapshotRevision = -1;
+  int get activationRevision => _state.revision;
+  Stream<int> get activationChanges => _state.changes.stream;
+  int activationEpoch(String id) => _state.epochs[id] ?? 0;
 
-  /// Process-local revocation history for one plugin, including restore/toggle.
-  int activationEpoch(String id) => _activationEpochs[id] ?? 0;
+  // Managers sharing preferences also share activation epochs and notifications.
+  // Keep scalar reads cheap, but never reuse a snapshot after a peer commits.
+  Map<String, dynamic> get _persisted =>
+      jsonMap(jsonDecode(preferences.getString(installedKey) ?? '{}'));
+  Map<String, dynamic> get _activePackages {
+    if (_snapshotRevision != activationRevision) {
+      _activation = _persisted;
+      _snapshotRevision = activationRevision;
+    }
+    return _activation!;
+  }
 
-  // Scalar lookups only read this private snapshot. Mutating and exporting
-  // callers still receive a detached copy through _installed.
-  Map<String, dynamic> get _activePackages => _activation ??= jsonMap(
-    jsonDecode(preferences.getString(installedKey) ?? '{}'),
-  );
   Map<String, dynamic> get _installed =>
       jsonMap(jsonDecode(jsonEncode(_activePackages)));
 
@@ -408,29 +416,44 @@ class PluginPackages {
         ),
       )
       .toString();
-  Future<void> _commit(Map<String, dynamic> installed) async {
-    final before = _installed;
-    // Never overwrite an activation committed by another manager.
-    if (jsonEncode(jsonDecode(preferences.getString(installedKey) ?? '{}')) !=
-        jsonEncode(before)) {
+  void _publishActivation(
+    Map<String, dynamic> before,
+    Map<String, dynamic> current,
+  ) {
+    _activation = current;
+    _snapshotRevision = ++_state.revision;
+    for (final id in {...before.keys, ...current.keys}) {
+      if (jsonEncode(before[id]) != jsonEncode(current[id])) {
+        _state.epochs[id] = activationEpoch(id) + 1;
+      }
+    }
+    _state.changes.add(activationRevision);
+  }
+
+  // A preferences reload can also replace state outside the manager queue.
+  // Reject that operation, but let the next decision use the observed state.
+  void _checkSnapshot() {
+    final before = _activePackages;
+    final persisted = _persisted;
+    if (jsonEncode(persisted) != jsonEncode(before)) {
+      _publishActivation(before, persisted);
       throw StateError('插件状态已改变，请重新确认');
     }
+  }
+
+  Future<void> _commit(Map<String, dynamic> installed) async {
+    _checkSnapshot();
+    final before = _activePackages;
+    final encoded = jsonEncode(installed);
     try {
-      if (!await preferences.setString(installedKey, jsonEncode(installed))) {
+      if (!await preferences.setString(installedKey, encoded)) {
         throw StateError('插件状态保存失败');
       }
-      _activation = jsonMap(jsonDecode(jsonEncode(installed)));
-      _activationRevision++;
-      for (final id in {...before.keys, ...installed.keys}) {
-        if (jsonEncode(before[id]) != jsonEncode(installed[id])) {
-          _activationEpochs[id] = activationEpoch(id) + 1;
-        }
-      }
-      _activationChanges.add(_activationRevision);
     } catch (_) {
       await preferences.reload();
       rethrow;
     }
+    _publishActivation(before, jsonMap(jsonDecode(encoded)));
   }
 
   Future<SourcePackage> _verified(SignedPluginPackage signed) async {
@@ -492,6 +515,11 @@ class PluginPackages {
     String version, {
     bool previous = false,
   }) {
+    // A legacy pair has no per-slot archive metadata. Equal versions can
+    // still represent distinct builds, so neither archive hash is provable.
+    if (info['previous'] != null && info['previousVersion'] == null) {
+      return null;
+    }
     if (info[previous ? 'previousVersion' : 'version'] != version) return null;
     return info[previous ? 'previousPackageSha256' : 'packageSha256']
         as String?;
@@ -772,19 +800,18 @@ class PluginPackages {
     final info = jsonMap(_installed[id]);
     final original = jsonMap(info['publisherRecovery']);
     void checkCurrent() {
+      _checkSnapshot();
       if (epoch != activationEpoch(id) ||
           !_trustedInstallation(original, DistributionPolicy.legacy) ||
-          !_trustedInstallation(info, DistributionPolicy.sites) ||
-          jsonEncode(jsonDecode(preferences.getString(installedKey) ?? '{}')) !=
-              jsonEncode(_activePackages)) {
+          !_trustedInstallation(info, DistributionPolicy.sites)) {
         throw StateError('插件状态已改变，请重新确认');
       }
     }
 
     final target = await _recoveryTarget(id, original, info);
-    checkCurrent();
+    await writePluginState(() async => checkCurrent());
     if (!await confirm(target.manifest)) return false;
-    checkCurrent();
+    await writePluginState(() async => checkCurrent());
     await validate(await _recoveryTarget(id, original, info));
     final checked = await _recoveryTarget(id, original, info);
     await writePluginState(() async {
