@@ -61,11 +61,11 @@ void main() {
       await store.install(await package('1.0.0', 'good'));
       // A valid signature alone cannot extend the installed host's API,
       // transfer ownership or widen an instance's grants.
-      final valid = await package('1.1.0', 'next');
+      final candidate = await package('1.1.0', 'next');
       final damaged = SignedPluginPackage(
-        [...valid.bytes, 0],
-        valid.signature,
-        valid.publicKey,
+        [...candidate.bytes, 0],
+        candidate.signature,
+        candidate.publicKey,
       );
       for (final rejected in [
         damaged,
