@@ -64,14 +64,7 @@ jobs:
           git diff --exit-code
       - run: cd client && flutter analyze --no-pub && flutter test --no-pub --concurrency=2
         if: steps.scope.outputs.full != 'false'
-      - name: Android native regressions
-        if: steps.scope.outputs.full != 'false'
-        run: |
-          cd client
-          flutter build apk --debug
-          cd android
-          bash gradlew :app:testDebugUnitTest --max-workers=2
-      - name: Build unsigned candidate
+      - name: Build APKs and run Android native regressions with JDK 17
         if: steps.scope.outputs.full != 'false'
         run: |
           cd client
@@ -98,6 +91,8 @@ jobs:
           done &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          flutter build apk --debug
+          (cd android && bash gradlew :app:testDebugUnitTest --max-workers=2)
           # Flutter regenerates the Android registrant for release mode during
           # the build's pub step. The test registrant includes integration_test.
           flutter build apk --release
