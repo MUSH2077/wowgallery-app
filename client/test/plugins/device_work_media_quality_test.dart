@@ -341,7 +341,7 @@ void main() {
     () async {
       final f = await deviceFixture(_root);
       expect(f.manifest['version'], '1.1.1');
-      expect(f.manifest['publisher'], 'wowgallery');
+      expect(f.manifest['publisher'], 'wowgallery.base');
       expect(f.manifest['permissions'], ['media', 'documents', 'download']);
       expect(f.manifest['sdkMajor'], 1);
       expect(f.manifest['sdk'], {'min': '1.22.2', 'maxExclusive': '2.0.0'});

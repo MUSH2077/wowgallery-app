@@ -194,7 +194,7 @@ void main() {
         final description = await f.registry.call('nas', 'describe', {});
         expect(description['mediaQualities'], ['original']);
         expect(f.manifest['version'], '1.1.0');
-        expect(f.manifest['publisher'], 'wowgallery');
+        expect(f.manifest['publisher'], 'wowgallery.base');
         expect(f.manifest['permissions'], [plugin, 'secrets', 'download']);
         expect(f.manifest['sdkMajor'], 1);
         expect(f.manifest['sdk'], {'min': '1.22.0', 'maxExclusive': '2.0.0'});
