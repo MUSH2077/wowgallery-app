@@ -55,9 +55,40 @@ class PluginTrustRequired implements Exception {
 }
 
 class PluginPermissionRequired implements Exception {
-  const PluginPermissionRequired(this.permissions);
+  const PluginPermissionRequired(
+    this.permissions, {
+    this.recoveryUnavailable = false,
+  });
   final Set<String> permissions;
+  final bool recoveryUnavailable;
 }
+
+/// The foreground registry and repository views share one preferences object.
+/// Serialize short state changes only. Downloads, validation and prompts stay
+/// outside this queue so a pending request can still be invalidated.
+class _PluginWrites {
+  Future<void>? _tail;
+
+  Future<T> run<T>(Future<T> Function() write) async {
+    final previous = _tail;
+    final done = Completer<void>();
+    _tail = done.future;
+    if (previous != null) await previous;
+    try {
+      return await write();
+    } finally {
+      if (identical(_tail, done.future)) _tail = null;
+      done.complete();
+    }
+  }
+}
+
+typedef _HistorySlot = ({
+  String path,
+  String digest,
+  String version,
+  String? archive,
+});
 
 class PluginPackages {
   PluginPackages(
@@ -69,6 +100,10 @@ class PluginPackages {
   });
   final Directory root;
   final SharedPreferences preferences;
+  static final _writes = Expando<_PluginWrites>();
+  Future<T> writePluginState<T>(Future<T> Function() change) =>
+      (_writes[preferences] ??= _PluginWrites()).run(change);
+
   final Future<void> Function(SourcePackage) validate;
   final Map<String, SourcePackage> bundled;
   final Map<String, SignedPluginPackage> rollbackBundles;
@@ -99,20 +134,22 @@ class PluginPackages {
       jsonMap(jsonDecode(preferences.getString(trustKey) ?? '{}'));
   static String fingerprint(List<int> key) => sha256.convert(key).toString();
 
-  Future<void> trust(String publisher, List<int> key) async {
-    if (publisher.isEmpty || key.length != 32) {
-      throw const FormatException('发布者无效');
-    }
-    DistributionPolicy.verifyPublisher(publisher, key);
-    final values = _trusted;
-    if (values[publisher] != null && values[publisher] != base64Encode(key)) {
-      throw const FormatException('发布者密钥已固定；请使用原密钥签名');
-    }
-    values[publisher] = base64Encode(key);
-    if (!await preferences.setString(trustKey, jsonEncode(values))) {
-      throw StateError('发布者信任保存失败');
-    }
-  }
+  Future<void> trust(String publisher, List<int> key) => writePluginState(
+    () async {
+      if (publisher.isEmpty || key.length != 32) {
+        throw const FormatException('发布者无效');
+      }
+      DistributionPolicy.verifyPublisher(publisher, key);
+      final values = _trusted;
+      if (values[publisher] != null && values[publisher] != base64Encode(key)) {
+        throw const FormatException('发布者密钥已固定；请使用原密钥签名');
+      }
+      values[publisher] = base64Encode(key);
+      if (!await preferences.setString(trustKey, jsonEncode(values))) {
+        throw StateError('发布者信任保存失败');
+      }
+    },
+  );
 
   bool trusts(String publisher, List<int> key) =>
       _trusted[publisher] == base64Encode(key);
@@ -138,18 +175,22 @@ class PluginPackages {
 
   /// Stop execution without removing credentials or allowing an unverified
   /// replacement key for already installed packages.
-  Future<void> revokePublisher(String publisher) async {
+  Future<void> revokePublisher(String publisher) => writePluginState(() async {
     if (publisher == DistributionPolicy.base) throw StateError('无法撤销基础插件签名');
     final installed = _installed;
     for (final item in installed.values) {
       if (_owner(jsonMap(item)) == publisher) item['enabled'] = false;
+      if (publisher == DistributionPolicy.legacy ||
+          publisher == DistributionPolicy.sites) {
+        item.remove('publisherRecovery');
+      }
     }
     await _commit(installed);
     final trusted = _trusted..remove(publisher);
     if (!await preferences.setString(trustKey, jsonEncode(trusted))) {
       throw StateError('撤销发布者失败');
     }
-  }
+  });
 
   // These website-only packages were previously bundled and may still have
   // installed copies. Keep their stored settings inert after an app upgrade.
@@ -369,6 +410,11 @@ class PluginPackages {
       .toString();
   Future<void> _commit(Map<String, dynamic> installed) async {
     final before = _installed;
+    // Never overwrite an activation committed by another manager.
+    if (jsonEncode(jsonDecode(preferences.getString(installedKey) ?? '{}')) !=
+        jsonEncode(before)) {
+      throw StateError('插件状态已改变，请重新确认');
+    }
     try {
       if (!await preferences.setString(installedKey, jsonEncode(installed))) {
         throw StateError('插件状态保存失败');
@@ -439,7 +485,19 @@ class PluginPackages {
     return _fallback(id);
   }
 
-  Future<(String?, String?)> _previousPackage(
+  // Older hosts swapped only path and content digest. In that format a
+  // version mismatch also makes the ZIP hash unusable. Never relabel it.
+  String? _archiveFor(
+    Map<String, dynamic> info,
+    String version, {
+    bool previous = false,
+  }) {
+    if (info[previous ? 'previousVersion' : 'version'] != version) return null;
+    return info[previous ? 'previousPackageSha256' : 'packageSha256']
+        as String?;
+  }
+
+  Future<_HistorySlot?> _previousPackage(
     PluginManifest manifest,
     Map<String, dynamic> old,
   ) async {
@@ -486,22 +544,44 @@ class PluginPackages {
       consider(fallback, null);
     }
     final selected = best;
-    if (selected == null) return (null, null);
-    if (bestPath != null) return (bestPath, _digest(selected));
+    if (selected == null) return null;
+    final version = selected.manifest.version;
+    if (bestPath != null) {
+      return (
+        path: bestPath!,
+        digest: _digest(selected),
+        version: version,
+        archive: _archiveFor(
+          old,
+          version,
+          previous: bestPath == old['previous'],
+        ),
+      );
+    }
     await validate(selected);
-    return _storePackage(selected);
+    final (path, digest) = await _storePackage(selected);
+    return (
+      path: path,
+      digest: digest,
+      version: version,
+      archive: sha256.convert(signed!.bytes).toString(),
+    );
   }
 
   Future<SourcePackage> install(
     SignedPluginPackage signed, {
     bool allowNewPermissions = false,
     bool fromRepository = false,
+    void Function()? checkCurrent,
+    bool requirePublisherRecovery = false,
   }) async {
     final package = await _verified(signed);
     final manifest = package.manifest;
     if (retiredImageSearchIds.contains(manifest.id)) {
       throw const FormatException('此网页搜图插件已退役');
     }
+    checkCurrent?.call();
+    final epoch = activationEpoch(manifest.id);
     final previous = await _available(manifest.id);
     final oldInfo = jsonMap(_installed[manifest.id]);
     final granted = await _granted(manifest.id);
@@ -540,13 +620,52 @@ class PluginPackages {
       manifest,
       granted ?? (previous == null ? null : _scopes(previous.manifest)),
     );
+    final siteTransfer =
+        transfer && manifest.publisher == DistributionPolicy.sites;
+    final destination = <String, dynamic>{
+      'version': manifest.version,
+      'publisherKey': base64Encode(signed.publicKey),
+      'authorization': _scopes(manifest),
+    };
+    Map<String, dynamic>? recovery;
+    if (siteTransfer && previous != null) {
+      final version = previous.manifest.version;
+      final archive = _archiveFor(oldInfo, version);
+      final receipt = <String, dynamic>{
+        for (final key in [
+          'path',
+          'digest',
+          'publisherKey',
+          'authorization',
+          'removed',
+        ])
+          if (oldInfo.containsKey(key)) key: oldInfo[key],
+        'version': version,
+        if (archive != null) 'packageSha256': archive,
+      };
+      try {
+        final target = await _recoveryTarget(manifest.id, receipt, destination);
+        // The grant may cover both old rollback slots. Record the narrower
+        // scopes actually used by this predecessor, never the other slot's.
+        recovery = {...receipt, 'authorization': _scopes(target.manifest)};
+      } on FileSystemException {
+        // An unavailable file cannot be offered for recovery.
+      } on FormatException {
+        // Do not admit damaged or incompatible historical content.
+      } on StateError {
+        // Do not copy revoked trust or expand the new grant.
+      }
+    }
+    if (requirePublisherRecovery && recovery == null) {
+      throw StateError('插件状态已改变，请重新确认');
+    }
     if (fromRepository &&
         (previous == null || transfer) &&
         !allowNewPermissions) {
       throw PluginPermissionRequired({
         'publisher:${manifest.publisher}',
         ..._expanded(manifest, null),
-      });
+      }, recoveryUnavailable: siteTransfer && recovery == null);
     }
     if ((previous != null || oldInfo.isNotEmpty) &&
         expanded.isNotEmpty &&
@@ -555,25 +674,37 @@ class PluginPackages {
     }
     // Loading is checked before persisting an activation pointer.
     await validate(package);
-    final (previousPath, previousDigest) = await _previousPackage(
-      manifest,
-      oldInfo,
-    );
-    final (relative, digest) = await _storePackage(package);
-    final installed = _installed;
-    final old = jsonMap(installed[manifest.id]);
-    installed[manifest.id] = {
-      'path': relative,
-      'previous': previousPath,
-      'digest': digest,
-      'previousDigest': previousDigest,
-      'enabled': old['enabled'] != false,
-      'version': manifest.version,
-      'publisherKey': base64Encode(signed.publicKey),
-      'packageSha256': sha256.convert(signed.bytes).toString(),
-      'authorization': _scopes(manifest),
-    };
-    await _commit(installed);
+    checkCurrent?.call();
+    final history = await _previousPackage(manifest, oldInfo);
+    if (recovery != null) {
+      await _recoveryTarget(manifest.id, recovery, destination);
+    }
+    await writePluginState(() async {
+      checkCurrent?.call();
+      if (epoch != activationEpoch(manifest.id) ||
+          !trusts(manifest.publisher, signed.publicKey) ||
+          (recovery != null &&
+              !_trustedInstallation(recovery, DistributionPolicy.legacy))) {
+        throw StateError('插件状态已改变，请重新确认');
+      }
+      final (relative, digest) = await _storePackage(package);
+      checkCurrent?.call();
+      final entry = <String, dynamic>{
+        ...destination,
+        'path': relative,
+        'digest': digest,
+        'previous': history?.path,
+        'previousDigest': history?.digest,
+        if (history != null) 'previousVersion': history.version,
+        if (history?.archive != null) 'previousPackageSha256': history!.archive,
+        'enabled': oldInfo['enabled'] != false,
+        'packageSha256': sha256.convert(signed.bytes).toString(),
+        if (recovery != null) 'publisherRecovery': recovery,
+      };
+      final installed = _installed;
+      installed[manifest.id] = entry;
+      await _commit(installed);
+    });
     final pending = pendingBundled[manifest.id];
     if (pending != null &&
         Version.parse(SourcePackage.decode(pending.bytes).manifest.version) <=
@@ -585,45 +716,172 @@ class PluginPackages {
     return package;
   }
 
+  // Keep the verified installation receipt separate from 'previous'. Automatic
+  // recovery must never change a plugin's publisher, even after a read error.
+  bool _trustedInstallation(Map<String, dynamic> info, String publisher) {
+    final key = info['publisherKey'];
+    return _owner(info) == publisher &&
+        key is String &&
+        _trusted[publisher] == key &&
+        fingerprint(base64Decode(key)) ==
+            DistributionPolicy.fingerprints[publisher];
+  }
+
+  Future<SourcePackage> _recoveryTarget(
+    String id,
+    Map<String, dynamic> original,
+    Map<String, dynamic> destination,
+  ) async {
+    final path = original['path'];
+    final digest = original['digest'];
+    if (!DistributionPolicy.legacySites.contains(id) ||
+        original['removed'] == true ||
+        destination['removed'] == true ||
+        !_trustedInstallation(original, DistributionPolicy.legacy) ||
+        !_trustedInstallation(destination, DistributionPolicy.sites) ||
+        path is! String ||
+        digest is! String ||
+        !path.startsWith('$id/')) {
+      throw StateError('无法验证先前发布者的安装记录');
+    }
+    final package = await _read(path, digest: digest);
+    final manifest = package.manifest;
+    if (manifest.id != id ||
+        manifest.publisher != DistributionPolicy.legacy ||
+        original['version'] != manifest.version ||
+        !path.startsWith('$id/${manifest.version}-') ||
+        Version.parse(manifest.version) >=
+            Version.parse(destination['version'] as String) ||
+        _expanded(manifest, jsonMap(original['authorization'])).isNotEmpty ||
+        _expanded(manifest, jsonMap(destination['authorization'])).isNotEmpty) {
+      throw StateError('先前版本的身份或权限不符');
+    }
+    return package;
+  }
+
+  bool hasPublisherRecovery(String id) =>
+      jsonMap(_activePackages[id])['publisherRecovery'] is Map;
+
+  /// Restore only the local predecessor recorded at the last site transfer.
+  /// The confirmation is specific to this installation, not a repository grant.
+  Future<bool> restorePreviousPublisher(
+    String id, {
+    required Future<bool> Function(PluginManifest target) confirm,
+  }) async {
+    final epoch = activationEpoch(id);
+    final info = jsonMap(_installed[id]);
+    final original = jsonMap(info['publisherRecovery']);
+    void checkCurrent() {
+      if (epoch != activationEpoch(id) ||
+          !_trustedInstallation(original, DistributionPolicy.legacy) ||
+          !_trustedInstallation(info, DistributionPolicy.sites) ||
+          jsonEncode(jsonDecode(preferences.getString(installedKey) ?? '{}')) !=
+              jsonEncode(_activePackages)) {
+        throw StateError('插件状态已改变，请重新确认');
+      }
+    }
+
+    final target = await _recoveryTarget(id, original, info);
+    checkCurrent();
+    if (!await confirm(target.manifest)) return false;
+    checkCurrent();
+    await validate(await _recoveryTarget(id, original, info));
+    final checked = await _recoveryTarget(id, original, info);
+    await writePluginState(() async {
+      checkCurrent();
+      final installed = _installed;
+      installed[id] = {
+        'path': original['path'],
+        'digest': original['digest'],
+        'version': checked.manifest.version,
+        'publisherKey': original['publisherKey'],
+        if (original['packageSha256'] != null)
+          'packageSha256': original['packageSha256'],
+        'authorization': _scopes(checked.manifest),
+        'enabled': info['enabled'] != false,
+      };
+      await _commit(installed);
+    });
+    updateFailures.remove(id);
+    return true;
+  }
+
   Future<void> rollback(String id) async {
     if (!_isAuthorized(id)) throw StateError('发布者尚未受信任');
-    final installed = _installed;
-    final info = jsonMap(installed[id]);
+    final epoch = activationEpoch(id);
+    final info = jsonMap(_installed[id]);
     final previous = info['previous'] as String?;
+    String? version;
     if (previous != null) {
-      await validate(
-        await _read(previous, digest: info['previousDigest'] as String?),
+      final candidate = await _read(
+        previous,
+        digest: info['previousDigest'] as String?,
       );
+      final owner = _owner(info);
+      if (candidate.manifest.id != id ||
+          (owner != null &&
+              (candidate.manifest.publisher != owner ||
+                  _expanded(
+                    candidate.manifest,
+                    jsonMap(info['authorization']),
+                  ).isNotEmpty))) {
+        throw StateError('回退包身份或授权不符');
+      }
+      await validate(candidate);
+      version = candidate.manifest.version;
     }
     if (previous == null && !bundled.containsKey(id)) {
       throw StateError('没有可回退的插件版本');
     }
-    installed[id] = {
-      ...info,
-      'path': previous,
-      'previous': info['path'],
-      'digest': info['previousDigest'],
-      'previousDigest': info['digest'],
-    };
-    await _commit(installed);
+    final targetVersion = version ?? bundled[id]!.manifest.version;
+    // The displaced path may itself be damaged. Preserve its old slot, but
+    // never associate an archive digest with the wrong version.
+    final path = info['path'] as String?;
+    final displaced = path?.split('/').last.split('-').first;
+    await writePluginState(() async {
+      if (epoch != activationEpoch(id) || !_isAuthorized(id)) {
+        throw StateError('插件状态已改变，请重新确认');
+      }
+      final installed = _installed;
+      installed[id] =
+          {
+            ...info,
+            'path': previous,
+            'previous': path,
+            'digest': info['previousDigest'],
+            'previousDigest': info['digest'],
+            'version': targetVersion,
+            'previousVersion': displaced,
+            'packageSha256': _archiveFor(info, targetVersion, previous: true),
+            'previousPackageSha256': displaced == null
+                ? null
+                : _archiveFor(info, displaced),
+          }..removeWhere(
+            (key, value) =>
+                value == null &&
+                (key == 'packageSha256' || key == 'previousPackageSha256'),
+          );
+      await _commit(installed);
+    });
   }
 
-  Future<void> setEnabled(String id, bool enabled) async {
-    final installed = _installed;
-    installed[id] = {...jsonMap(installed[id]), 'enabled': enabled};
-    await _commit(installed);
-  }
+  Future<void> setEnabled(String id, bool enabled) =>
+      writePluginState(() async {
+        final installed = _installed;
+        installed[id] = {...jsonMap(installed[id]), 'enabled': enabled};
+        await _commit(installed);
+      });
 
-  Future<void> uninstall(String id) async {
+  Future<void> uninstall(String id) => writePluginState(() async {
     // Preserve account settings and files; removal only deactivates the package.
     final installed = _installed;
     installed[id] = {
-      ...jsonMap(installed[id]),
+      ...(jsonMap(installed[id])..remove('publisherRecovery')),
       'enabled': false,
       'removed': true,
     };
     await _commit(installed);
-  }
+  });
 }
 
 class PluginRepositoryIndex {

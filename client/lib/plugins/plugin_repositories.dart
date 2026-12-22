@@ -29,14 +29,17 @@ class PluginRepositories {
   static const updatesKey = 'wowgallery_plugin_updates_available_v2';
   bool get autoCheck => packages.preferences.getBool(checkKey) ?? true;
   int get revision => packages.preferences.getInt(revisionKey) ?? 0;
-  Future<void> setAutoCheck(bool enabled) async {
-    if (!await packages.preferences.setBool(checkKey, enabled)) {
-      throw StateError('无法保存检查设置');
-    }
-    await invalidateUpdates();
-  }
+  Future<void> setAutoCheck(bool enabled) =>
+      packages.writePluginState(() async {
+        if (!await packages.preferences.setBool(checkKey, enabled)) {
+          throw StateError('无法保存检查设置');
+        }
+        await _invalidateUpdates();
+      });
 
-  Future<void> invalidateUpdates() async {
+  Future<void> invalidateUpdates() =>
+      packages.writePluginState(_invalidateUpdates);
+  Future<void> _invalidateUpdates() async {
     final prefs = packages.preferences;
     if (!await prefs.setInt(revisionKey, revision + 1) ||
         !await prefs.remove(checkedKey) ||
@@ -112,99 +115,130 @@ class PluginRepositories {
       Version.parse(item['version'] as String);
     }
     if (index.publisher == DistributionPolicy.sites) {
-      final prefs = packages.preferences;
-      const floorKey = 'wowgallery_sites_generation_v1';
-      final previous = prefs.getInt(floorKey) ?? 0;
-      if (index.generation < 1 || index.generation < previous) {
-        throw const FormatException('插件索引版本过旧');
-      }
-      if (index.generation > previous &&
-          !await prefs.setInt(floorKey, index.generation)) {
-        throw StateError('无法记录仓库版本');
-      }
+      await packages.writePluginState(() async {
+        final prefs = packages.preferences;
+        final previous = prefs.getInt(floorKey) ?? 0;
+        if (index.generation < 1 || index.generation < previous) {
+          throw const FormatException('插件索引版本过旧');
+        }
+        if (index.generation > previous &&
+            !await prefs.setInt(floorKey, index.generation)) {
+          throw StateError('无法记录仓库版本');
+        }
+      });
     }
     return index;
   }
 
-  Future<void> add(String url, PluginRepositoryIndex index) async {
-    if (!packages.trusts(index.publisher, index.publicKey)) {
-      throw PluginTrustRequired(
-        index.publisher,
-        PluginPackages.fingerprint(index.publicKey),
-        {},
-      );
-    }
-    await invalidateUpdates();
-    final updated = {...urls, url}.toList();
-    if (!await packages.preferences.setStringList(key, updated)) {
-      throw StateError('仓库保存失败');
-    }
-  }
+  Future<void> add(String url, PluginRepositoryIndex index) =>
+      packages.writePluginState(() async {
+        if (!packages.trusts(index.publisher, index.publicKey)) {
+          throw PluginTrustRequired(
+            index.publisher,
+            PluginPackages.fingerprint(index.publicKey),
+            {},
+          );
+        }
+        await _invalidateUpdates();
+        final updated = {...urls, url}.toList();
+        if (!await packages.preferences.setStringList(key, updated)) {
+          throw StateError('仓库保存失败');
+        }
+      });
 
   Future<SourcePackage> install(
     String repositoryUrl,
     PluginRepositoryIndex index,
     Map<String, dynamic> item, {
     bool allowNewPermissions = false,
-  }) async {
-    if (!packages.trusts(index.publisher, index.publicKey)) {
-      throw PluginTrustRequired(
-        index.publisher,
-        PluginPackages.fingerprint(index.publicKey),
-        {},
-      );
-    }
-    // Both the confirmation dialog and the download can outlive a subscription.
-    if (!urls.contains(repositoryUrl)) {
-      throw StateError('插件仓库已移除');
-    }
+  }) => prepareInstall(repositoryUrl, index, item)(allowNewPermissions);
+
+  static const floorKey = 'wowgallery_sites_generation_v1';
+
+  // A confirmation retry belongs to the original selection, including its
+  // subscription revision. Re-adding the same URL must not revive it.
+  Future<SourcePackage> Function(bool) prepareInstall(
+    String repositoryUrl,
+    PluginRepositoryIndex index,
+    Map<String, dynamic> item,
+  ) {
     final started = revision;
-    if (!index.plugins.contains(item) ||
-        DistributionPolicy.baseIds.contains(item['id']) ||
-        (repositoryUrl == official &&
-            index.publisher != DistributionPolicy.sites) ||
-        (index.publisher == DistributionPolicy.sites &&
-            index.generation !=
-                (packages.preferences.getInt(
-                      'wowgallery_sites_generation_v1',
-                    ) ??
-                    0))) {
-      throw const FormatException('插件不属于可安装的仓库版本');
+    final id = item['id'] as String;
+    final epoch = packages.activationEpoch(id);
+    final identity = jsonEncode(item);
+    final publisherKey = base64Encode(index.publicKey);
+    var requireRecovery = false;
+    void checkCurrent() {
+      if (!packages.trusts(index.publisher, index.publicKey)) {
+        throw PluginTrustRequired(
+          index.publisher,
+          PluginPackages.fingerprint(index.publicKey),
+          {},
+        );
+      }
+      // Both the confirmation dialog and the download can outlive a subscription.
+      if (started != revision ||
+          epoch != packages.activationEpoch(id) ||
+          !urls.contains(repositoryUrl)) {
+        throw StateError('插件或仓库已变更，请重新确认');
+      }
+      if (identity != jsonEncode(item) ||
+          publisherKey != base64Encode(index.publicKey) ||
+          !index.plugins.contains(item) ||
+          DistributionPolicy.baseIds.contains(item['id']) ||
+          (repositoryUrl == official &&
+              index.publisher != DistributionPolicy.sites) ||
+          (index.publisher == DistributionPolicy.sites &&
+              index.generation != packages.preferences.getInt(floorKey))) {
+        throw const FormatException('插件不属于可安装的仓库版本');
+      }
     }
-    final bytes = await _get(
-      packageUri(repositoryUrl, item['url'] as String),
-      4 * 1024 * 1024,
-    );
-    if (started != revision || !urls.contains(repositoryUrl)) {
-      throw StateError('插件仓库已变更');
-    }
-    if (sha256.convert(bytes).toString() != item['sha256']) {
-      throw const FormatException('插件内容摘要校验失败');
-    }
-    final package = SourcePackage.decode(bytes);
-    if (package.manifest.publisher != index.publisher ||
-        package.manifest.id != item['id'] ||
-        package.manifest.version != item['version']) {
-      throw const FormatException('插件身份与仓库索引不一致');
-    }
-    return packages.install(
-      SignedPluginPackage(
-        bytes,
-        base64Decode(item['signature'] as String),
-        index.publicKey,
-      ),
-      allowNewPermissions: allowNewPermissions,
-      fromRepository: true,
-    );
+
+    return (allowNewPermissions) async {
+      checkCurrent();
+      final bytes = await _get(
+        packageUri(repositoryUrl, item['url'] as String),
+        4 * 1024 * 1024,
+      );
+      checkCurrent();
+      if (sha256.convert(bytes).toString() != item['sha256']) {
+        throw const FormatException('插件内容摘要校验失败');
+      }
+      final package = SourcePackage.decode(bytes);
+      if (package.manifest.publisher != index.publisher ||
+          package.manifest.id != item['id'] ||
+          package.manifest.version != item['version']) {
+        throw const FormatException('插件身份与仓库索引不一致');
+      }
+      try {
+        return await packages.install(
+          SignedPluginPackage(
+            bytes,
+            base64Decode(item['signature'] as String),
+            index.publicKey,
+          ),
+          allowNewPermissions: allowNewPermissions,
+          fromRepository: true,
+          checkCurrent: checkCurrent,
+          requirePublisherRecovery: requireRecovery,
+        );
+      } on PluginPermissionRequired catch (error) {
+        checkCurrent();
+        requireRecovery =
+            packages.canTransfer(id, index.publisher) &&
+            !error.recoveryUnavailable;
+        rethrow;
+      }
+    };
   }
 
-  Future<void> remove(String url) async {
-    await invalidateUpdates();
+  Future<void> remove(String url) => packages.writePluginState(() async {
+    await _invalidateUpdates();
     if (!await packages.preferences.setStringList(
       key,
       urls.where((item) => item != url).toList(),
     )) {
       throw StateError('仓库保存失败');
     }
-  }
+  });
 }
