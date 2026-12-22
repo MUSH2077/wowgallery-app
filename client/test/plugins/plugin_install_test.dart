@@ -76,10 +76,33 @@ void main() {
         throwsStateError,
       );
       expect((await store.active('example'))?.manifest.version, '1.0.0');
+      Map<String, dynamic> receipt() =>
+          jsonDecode(prefs.getString(PluginPackages.installedKey)!)['example'];
+      final firstReceipt = receipt();
       await store.install(await package('1.1.0', 'better'));
+      final secondReceipt = receipt();
       expect((await store.active('example'))?.source, 'better');
       await store.rollback('example');
       expect((await store.active('example'))?.source, 'good');
+      void checkHistory(
+        Map<String, dynamic> current,
+        Map<String, dynamic> previous,
+      ) {
+        final installed = receipt();
+        for (final key in ['path', 'digest', 'version', 'packageSha256']) {
+          expect(installed[key], current[key], reason: key);
+        }
+        expect(installed['previous'], previous['path']);
+        expect(installed['previousDigest'], previous['digest']);
+        expect(installed['previousVersion'], previous['version']);
+        expect(installed['previousPackageSha256'], previous['packageSha256']);
+      }
+
+      checkHistory(firstReceipt, secondReceipt);
+      await store.rollback('example');
+      checkHistory(secondReceipt, firstReceipt);
+      await store.rollback('example');
+      checkHistory(firstReceipt, secondReceipt);
       await store.seedBundled(await package('1.1.0', 'shipped'));
       expect((await store.active('example'))?.source, 'shipped');
       await store.seedBundled(await package('1.2.0', 'broken'));
