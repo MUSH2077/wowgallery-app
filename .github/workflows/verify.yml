@@ -25,20 +25,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Check landing pages and classify the complete change
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 -I .github/check_readmes.py
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        if: steps.scope.outputs.full != 'false'
         with:
           flutter-version: '3.47.7'
       - run: test "$(cat .flutter-version)" = 3.47.7
+        if: steps.scope.outputs.full != 'false'
       - run: cd client && flutter pub get --enforce-lockfile
+        if: steps.scope.outputs.full != 'false'
       - uses: ./.github/actions/prepare-flutter-semantics
+        if: steps.scope.outputs.full != 'false'
       - name: Verify generated assets
+        if: steps.scope.outputs.full != 'false'
         run: |
           dart --packages=client/.dart_tool/package_config.json scripts/build_source_plugins.dart
           dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
           dart --packages=client/.dart_tool/package_config.json scripts/generate_host_messages.dart
           git diff --exit-code
       - run: cd client && flutter analyze --no-pub && flutter test --no-pub
+        if: steps.scope.outputs.full != 'false'
       - name: Build unsigned candidate
+        if: steps.scope.outputs.full != 'false'
         run: |
           cd client
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -69,6 +82,7 @@ jobs:
           flutter build apk --release
           git diff --exit-code -- pubspec.lock
       - name: Check actual APK
+        if: steps.scope.outputs.full != 'false'
         run: |
           dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
           sha256sum client/build/app/outputs/flutter-apk/app-release.apk > unsigned.sha256
