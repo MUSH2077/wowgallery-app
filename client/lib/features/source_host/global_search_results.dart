@@ -339,9 +339,9 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
         ),
       ],
     ),
-    sortBuilder: (context, refresh) => _controls.sorts.isEmpty
-        ? ListTile(title: Text(ht('hUseTheOrderProvidedByTheSource40')))
-        : Column(
+    sortBuilder: _controls.sorts.isEmpty
+        ? null
+        : (context, refresh) => Column(
             children: [
               TextButton(
                 onPressed: () {
@@ -674,7 +674,12 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
                     ],
                   ),
                 if (_visible.isNotEmpty)
-                  SourceWorkSliver(widget.registry, group.id, _visible),
+                  SourceWorkSliver(
+                    widget.registry,
+                    group.id,
+                    _visible,
+                    previewContext: group.previewContext,
+                  ),
                 if (group.error != null)
                   SliverToBoxAdapter(
                     child: SourceFailure(
@@ -708,27 +713,43 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
                   SliverToBoxAdapter(
                     child: WowEmptyState(
                       icon: Icons.search_off_rounded,
-                      title: ht('hNoMatchesInThisBatch158'),
-                      subtitle: ht('hYouCanKeepSearchingWhenMorePages591'),
+                      title: ht(
+                        page?.cursor == null
+                            ? 'hFlowNoResults'
+                            : 'hNoMatchesInThisBatch158',
+                      ),
                     ),
                   ),
                 if (!group.pending && page?.cursor != null)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Center(
-                        child: FilledButton.tonal(
-                          onPressed: _creatorSelection.running
-                              ? null
-                              : () => widget.controller.more(group.id),
-                          child: Text(
-                            _visible.isEmpty
-                                ? ht('hKeepLooking262')
-                                : ht('hContinueLoading265'),
+                  SliverLayoutBuilder(
+                    builder: (context, bounds) {
+                      if (group.error != null ||
+                          (_visible.isNotEmpty &&
+                              !_creatorSelection.active &&
+                              !_creatorSelection.running &&
+                              !widget.registry.dataSaver() &&
+                              bounds.precedingScrollExtent >
+                                  bounds.viewportMainAxisExtent)) {
+                        return const SliverToBoxAdapter();
+                      }
+                      return SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Center(
+                            child: FilledButton.tonal(
+                              onPressed: _creatorSelection.running
+                                  ? null
+                                  : () => widget.controller.more(group.id),
+                              child: Text(
+                                _visible.isEmpty
+                                    ? ht('hKeepLooking262')
+                                    : ht('hContinueLoading265'),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 SliverToBoxAdapter(
                   child: SizedBox(

@@ -106,7 +106,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
           {...parameters, 'inputMode': 'keyword'}..remove('searchObject'),
           cancellation: token,
         );
-      });
+      }, previewContextFor: registry.browseSessionContext);
       _prepare(
         SourceSearchProvider(
           registry.store.find(widget.instanceId),
