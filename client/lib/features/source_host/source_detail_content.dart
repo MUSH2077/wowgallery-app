@@ -587,7 +587,10 @@ class _WorkDetailContent {
     changed();
   }
 
-  Future<void> load({bool preserveImage = false}) async {
+  Future<void> load({
+    bool preserveImage = false,
+    SourceRegistry? previewRegistry,
+  }) async {
     _detailRead?.cancel();
     final detailRead = _detailRead = PluginCancellation();
     _clearEpisodeDirectory();
@@ -622,6 +625,19 @@ class _WorkDetailContent {
       registry = video!.registry;
       preview = routePreview()?.resolve(registry!, workRef);
       _transitionPreview = preview;
+    }
+    // A settled neighbor already has a decoded poster. Keep its subtree
+    // mounted on this first frame, before either asynchronous session read.
+    if (!_previewDiscarded &&
+        visual == null &&
+        video == null &&
+        previewRegistry != null) {
+      final snapshot = routePreview()?.resolve(previewRegistry, workRef);
+      if (snapshot != null && !previewRegistry.hidden(snapshot)) {
+        registry = previewRegistry;
+        preview = snapshot;
+        _transitionPreview = snapshot;
+      }
     }
     changed();
     try {

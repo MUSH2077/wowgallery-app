@@ -192,6 +192,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
   @override
   void initState() {
     super.initState();
+    widget.flow?.menu?._owner = this;
     WidgetsBinding.instance.addObserver(this);
     player.addListener(_changed);
     _wasPlaying = player.value?.isPlaying == true;
@@ -219,6 +220,8 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         if (mounted && !_popup) _popupChanged(false);
       });
     }
+    if (identical(old.flow?.menu?._owner, this)) old.flow?.menu?._owner = null;
+    widget.flow?.menu?._owner = this;
     if (old.player != player) {
       _restoreSpeed(old.player);
       _resetWindow();
@@ -646,37 +649,37 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     if (_popup || entries.isEmpty) return;
     final owner = player;
     _popupChanged(true);
-    final action = await Navigator.of(context).push(
-      galleryPlayerPanel<String>(
-        context,
-        (panelContext) => Column(
-          key: const ValueKey('video-options-panel'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-              title: Text(
-                title,
-                style: Theme.of(panelContext).textTheme.titleMedium,
-              ),
+    final panel = galleryPlayerPanel<String>(
+      context,
+      (panelContext) => Column(
+        key: const ValueKey('video-options-panel'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            title: Text(
+              title,
+              style: Theme.of(panelContext).textTheme.titleMedium,
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Semantics(
-                  role: SemanticsRole.menu,
-                  container: true,
-                  explicitChildNodes: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: entries,
-                  ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Semantics(
+                role: SemanticsRole.menu,
+                container: true,
+                explicitChildNodes: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: entries,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    final action = await Navigator.of(context).push(panel);
+    if (action == 'change-mode') await panel.completed;
     // Detail save owns its popup interval until the following sheet closes.
     if (!mounted || action == _detailSaveAction) return;
     _popupChanged(false);
@@ -690,6 +693,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
       if (action == 'sleep') await widget.onSleep?.call();
       if (action == 'listen') widget.onListening?.call();
       if (action == 'feed') widget.onOpenFeed?.call();
+      if (action == 'change-mode') widget.flow?.changeMode();
       if (action == 'detail') widget.onDetails?.call();
       if (action == 'parts') await widget.onEpisodes?.call();
       if (action == 'crop') setState(() => _crop = !_crop);
@@ -755,24 +759,35 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     if (widget.onOpenFeed != null)
       PopupMenuItem(
         value: 'feed',
-        child: _actionLabel(Icons.swipe_vertical_rounded, '上下滑看'),
+        child: _actionLabel(Icons.swipe_vertical_rounded, ht('hFlowSwipe')),
       ),
-    if (widget.flow != null) ...[
-      PopupMenuItem(
-        value: 'detail',
-        child: _actionLabel(Icons.article_outlined, '完整详情'),
-      ),
-      if (widget.onEpisodes != null)
+    if (widget.flow case final flow? when !flow.regular) ...[
+      if (flow.canFilter) ...[
+        PopupMenuItem(enabled: false, child: Text(ht('hFlowRange'))),
+        for (final portrait in [true, false])
+          CheckedPopupMenuItem(
+            value: portrait == flow.portrait ? 'current-mode' : 'change-mode',
+            enabled: !flow.loading,
+            checked: portrait == flow.portrait,
+            child: Text(ht(portrait ? 'hFlowPortrait' : 'hFlowAll')),
+          ),
+      ],
+      if (!_isVertical)
         PopupMenuItem(
-          value: 'parts',
-          child: _actionLabel(Icons.playlist_play, '选集'),
+          value: 'detail',
+          child: _actionLabel(Icons.article_outlined, ht('hFlowDetails')),
         ),
       CheckedPopupMenuItem(
         value: 'crop',
         checked: _crop,
-        child: const Text('裁切铺满'),
+        child: Text(ht('hFlowCrop')),
       ),
     ],
+    if (widget.flow != null && widget.onEpisodes != null)
+      PopupMenuItem(
+        value: 'parts',
+        child: _actionLabel(Icons.playlist_play, ht('hFlowEpisode')),
+      ),
     if (widget.pageLabel != null)
       PopupMenuItem(enabled: false, child: Text(widget.pageLabel!)),
     if (!player.seekable)
@@ -1378,7 +1393,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final child = Semantics(
       container: true,
       explicitChildNodes: true,
-      child: widget.flow == null
+      child: widget.flow == null || widget.flow!.regular
           ? _buildControls(context)
           : _flowControls(widget.flow!),
     );
@@ -1635,6 +1650,8 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                         ),
                         child: Row(
                           children: [
+                            if (widget.flow?.regular == true)
+                              const SizedBox(width: 48),
                             if (widget.onClose != null || widget.fullscreen)
                               WowPressScale(
                                 child: IconButton(
@@ -1675,6 +1692,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                 ),
                               ),
                             ),
+                            if (widget.flow?.regular == true) _detailsButton(),
                             if (widget.fullscreen)
                               WowPressScale(
                                 child: IconButton(
@@ -2462,6 +2480,9 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
 
   @override
   void dispose() {
+    if (identical(widget.flow?.menu?._owner, this)) {
+      widget.flow?.menu?._owner = null;
+    }
     _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _restoreSpeed();

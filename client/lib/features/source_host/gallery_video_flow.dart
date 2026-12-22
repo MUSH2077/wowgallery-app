@@ -15,9 +15,29 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
   GalleryWorkSequence? get sequence => widget.data.sequence;
   late WorkRef current = widget.initial;
   late bool portrait = widget.data.portraitOnly;
+  late bool regular = widget.data.openPlayer;
+  late bool deciding = widget.data.resolveOrientation;
+  final menu = VideoFlowMenu();
+  // Keep the same decoded thumbnail when a neighbour becomes the active page.
+  final _covers = <(String, String), GlobalKey>{};
+  GlobalKey _cover(WorkRef ref) => _covers.putIfAbsent(key(ref), GlobalKey.new);
+  double pull = 0;
+  bool startedAtEnd = false;
+  int gesture = 0;
+  GalleryDetailPreview? settledPreview;
+
+  // Commit the presentation once, before the user begins interacting.
+  void resolveRatio(double ratio) {
+    if (!mounted || !deciding || !initial || ratio <= 0 || !ratio.isFinite) {
+      return;
+    }
+    deciding = false;
+    if (ratio < 1 && valid(current)) setState(() => regular = false);
+  }
+
   bool initial = true, fetching = false;
   late PageController pages;
-  final activeKey = GlobalKey();
+  GlobalKey activeKey = GlobalKey();
   List<WorkRef> items = [];
   final summaries = <(String, String), SourceWork>{};
   final sessions = <String, String>{};
@@ -85,6 +105,14 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
     super.dispose();
   }
 
+  bool get canFilter =>
+      hasMore ||
+      summaries.values
+              .where((work) => videoFeedCandidate(work, portraitOnly: false))
+              .take(2)
+              .length >
+          1;
+
   bool get hasMore =>
       sequence?.loadMore != null &&
       sequence!.status.state != GalleryContinuationState.ended &&
@@ -93,18 +121,25 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
   Future<void> extend({bool switchToPortrait = false}) async {
     final list = sequence;
     if (list == null) {
-      showWowToast(context, '当前没有其他视频');
+      showWowToast(context, ht('hFlowEnd'));
       return;
     }
     if (fetching || !valid(current)) return;
     final origin = current;
+    final intent = gesture;
     setState(() => fetching = true);
     try {
       if (list.status.state == GalleryContinuationState.paused ||
           list.status.state == GalleryContinuationState.failed) {
         await list.retryContinuation();
       }
-      if (!mounted || !valid(origin) || !identical(origin, current)) return;
+      if (!mounted ||
+          intent != gesture ||
+          !valid(origin) ||
+          !identical(origin, current) ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
       final target = await list.move(
         origin,
         1,
@@ -114,20 +149,70 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
           return matches(item, switchToPortrait || portrait);
         },
       );
-      if (!mounted || !valid(origin) || !identical(origin, current)) return;
+      if (!mounted ||
+          intent != gesture ||
+          !valid(origin) ||
+          !identical(origin, current) ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
       readSummaries();
       if (target == null ||
           !valid(target) ||
           !matches(target, switchToPortrait || portrait)) {
+        final failed = list.status.state == GalleryContinuationState.failed;
+        final more = failed || hasMore;
         showWowToast(
           context,
-          list.status.state == GalleryContinuationState.failed
-              ? '列表加载失败，点按重试'
-              : '后面没有找到匹配的视频',
+          ht(
+            failed
+                ? 'hFlowFailed'
+                : more
+                ? 'hFlowNoMatch'
+                : 'hFlowEnd',
+          ),
+          actionLabel: more
+              ? ht(failed ? 'hRetry659' : 'hKeepLooking262')
+              : null,
+          onAction: !more
+              ? null
+              : () {
+                  if (mounted &&
+                      valid(origin) &&
+                      identical(current, origin) &&
+                      ModalRoute.isCurrentOf(context) != false) {
+                    unawaited(extend(switchToPortrait: switchToPortrait));
+                  }
+                },
         );
         return;
       }
-      replace(target, switchToPortrait || portrait);
+      if (!switchToPortrait && pages.hasClients && index == items.length - 1) {
+        setState(() {
+          final seen = items.map(key).toSet();
+          for (final item in list.refs) {
+            if (matches(item, portrait) && valid(item) && seen.add(key(item))) {
+              items.add(item);
+            }
+          }
+        });
+        final controller = pages;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              !identical(controller, pages) ||
+              intent != gesture ||
+              !valid(origin) ||
+              !identical(current, origin) ||
+              ModalRoute.isCurrentOf(context) == false) {
+            return;
+          }
+          if (index + 1 < items.length && same(items[index + 1], target)) {
+            step(1);
+          }
+        });
+      } else {
+        replace(target, switchToPortrait || portrait);
+      }
     } finally {
       if (mounted) setState(() => fetching = false);
     }
@@ -135,15 +220,36 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
 
   final timer = FlowSleep();
 
+  void select(WorkRef next) {
+    if (same(next, current)) return;
+    activeKey = GlobalKey();
+    initial = false;
+    current = next;
+    final work = summaries[key(next)];
+    settledPreview = work != null && valid(next) && !registry!.hidden(work)
+        ? GalleryDetailPreview.capture(
+            registry!,
+            work,
+            sessions[next.instanceId],
+          )
+        : null;
+  }
+
   void replace(WorkRef next, bool only) {
     final previous = pages;
+    final keepIndex = same(current, next) ? index : -1;
     setState(() {
-      if (!same(next, current)) initial = false;
-      current = next;
+      select(next);
       portrait = only;
       rebuildPages();
+      if (index == keepIndex) {
+        pages.dispose();
+        pages = previous;
+      }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    if (!identical(pages, previous)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    }
   }
 
   void changeMode() {
@@ -191,8 +297,7 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
       return;
     }
     setState(() {
-      initial = false;
-      current = items[page];
+      select(items[page]);
     });
   }
 
@@ -204,70 +309,156 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
       bindRegistry(activeRegistry);
     }
     if (registry == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              const VideoFlowProgress(),
+              BackButton(
+                color: Colors.white,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     final data = widget.data;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: NotificationListener<ScrollEndNotification>(
-        onNotification: (notice) {
-          if (notice.depth == 0) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => settle());
-          }
-          return false;
-        },
-        child: PageView.builder(
-          key: ObjectKey(pages),
-          controller: pages,
-          scrollDirection: Axis.vertical,
-          itemCount: items.length + (hasMore ? 1 : 0),
-          itemBuilder: (context, i) {
-            if (i == items.length) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final item = items[i];
-            if (i != index) {
-              final summary = summaries[key(item)];
-              return summary == null ||
-                      !valid(item) ||
-                      registry!.hidden(summary)
-                  ? const SizedBox.shrink()
-                  : GalleryRestrictedPreview(
-                      registry!,
-                      summary,
-                      child: Center(
-                        child: GalleryVideoPoster(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: (notice) {
+              if (notice.depth != 0) return false;
+              if (notice is ScrollStartNotification) {
+                pull = 0;
+                startedAtEnd = index == items.length - 1 && !regular;
+                if (notice.dragDetails != null) gesture++;
+              } else if (startedAtEnd &&
+                  notice is OverscrollNotification &&
+                  notice.dragDetails != null &&
+                  notice.overscroll > 0) {
+                pull += notice.overscroll;
+              } else if (notice is ScrollUpdateNotification &&
+                  (notice.scrollDelta ?? 0) < 0) {
+                pull = 0;
+              } else if (notice is ScrollEndNotification) {
+                final extendTail = startedAtEnd && pull >= 36 && hasMore;
+                startedAtEnd = false;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  settle();
+                  if (extendTail && index == items.length - 1) {
+                    unawaited(extend());
+                  }
+                });
+              }
+              return false;
+            },
+            child: PageView.builder(
+              key: ObjectKey(pages),
+              controller: pages,
+              physics: regular || (items.length < 2 && !hasMore)
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+              scrollDirection: Axis.vertical,
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final item = items[i];
+                if (i != index) {
+                  final summary = summaries[key(item)];
+                  return summary == null ||
+                          !valid(item) ||
+                          registry!.hidden(summary)
+                      ? const SizedBox.shrink()
+                      : GalleryRestrictedPreview(
                           registry!,
                           summary,
-                          summary.assets.first,
-                          onPlay: () {},
-                          showPlayControl: false,
-                        ),
-                      ),
-                    );
-            }
-            return KeyedSubtree(
-              key: activeKey,
-              child: SourceWorkDetail(
-                item,
-                key: ValueKey(key(item)),
-                sequence: sequence,
-                initialAssetId: initial ? data.initialAssetId : null,
-                videoHandoff: initial ? data.videoHandoff : null,
-                preview: initial ? data.preview : null,
-                transition: initial ? data.transition : null,
-                flow: VideoFlowChrome(
-                  portrait: portrait,
-                  changeMode: changeMode,
-                  timer: timer,
-                  loading: fetching,
-                  previous: i > 0 ? () => step(-1) : null,
-                  next: i + 1 < items.length || hasMore ? () => step(1) : null,
-                ),
+                          child: Center(
+                            child: GalleryVideoPoster(
+                              registry!,
+                              summary,
+                              summary.assets.first,
+                              key: _cover(item),
+                              onPlay: () {},
+                              cinema: true,
+                              showPlayControl: false,
+                            ),
+                          ),
+                        );
+                }
+                return KeyedSubtree(
+                  key: activeKey,
+                  child: SourceWorkDetail(
+                    item,
+                    key: ValueKey(key(item)),
+                    sequence: sequence,
+                    initialAssetId: initial ? data.initialAssetId : null,
+                    videoHandoff: initial ? data.videoHandoff : null,
+                    preview: initial ? data.preview : settledPreview,
+                    transition: initial ? data.transition : null,
+                    flow: VideoFlowChrome(
+                      portrait: portrait,
+                      regular: regular,
+                      resolveRatio: deciding ? resolveRatio : null,
+                      menu: menu,
+                      coverKey: _cover(item),
+                      canFilter: canFilter,
+                      fromDetail: initial && data.fromDetail,
+                      originAsset: data.initialAssetId,
+                      changeMode: changeMode,
+                      timer: timer,
+                      loading: fetching,
+                      previous: i > 0 ? () => step(-1) : null,
+                      next: i + 1 < items.length || hasMore
+                          ? () => step(1)
+                          : null,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Row(
+                children: [
+                  BackButton(
+                    key: const ValueKey('video-route-back'),
+                    color: Colors.white,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const Spacer(),
+                  if (!regular)
+                    menu.button(
+                      context,
+                      portrait: portrait,
+                      canFilter: canFilter,
+                    ),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          ),
+          if (fetching)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -300,18 +491,45 @@ class _FlowWorkState extends State<_FlowWork> {
   SourceWork get work => widget.work;
   SourceMediaItem get media => SourceMediaItem.fromJson(widget.asset);
   SourceRegistry get registry => widget.registry;
+  bool opening = false;
+  bool get returning =>
+      widget.flow.fromDetail && widget.flow.originAsset == media.id;
   Future<void> details() async {
-    final loan = handle.capture(forFullscreen: true);
-    if (loan == null) await handle.pause();
-    if (!mounted) return;
-    await context.push(
-      workPath(work.ref),
-      extra: GalleryDetailRouteData(
-        sequence: widget.sequence,
-        initialAssetId: media.id,
-        videoHandoff: loan,
-      ),
-    );
+    if (opening ||
+        ModalRoute.isCurrentOf(context) == false ||
+        registry.hidden(work)) {
+      return;
+    }
+    if (returning && Navigator.canPop(context)) {
+      await Navigator.of(context).maybePop();
+      return;
+    }
+    opening = true;
+    final session = registry.browseSessionContext(work.instanceId);
+    final id = media.id;
+    try {
+      final loan = handle.capture(forFullscreen: true);
+      if (loan == null) await handle.pause();
+      if (!mounted ||
+          media.id != id ||
+          session != registry.browseSessionContext(work.instanceId) ||
+          registry.hidden(work) ||
+          ModalRoute.isCurrentOf(context) == false) {
+        loan?.close();
+        return;
+      }
+      await context.push(
+        workPath(work.ref),
+        extra: GalleryDetailRouteData(
+          sequence: widget.sequence,
+          initialAssetId: media.id,
+          videoHandoff: loan,
+          returnToPlayer: true,
+        ),
+      );
+    } finally {
+      opening = false;
+    }
   }
 
   Future<void> parts() async {
@@ -426,8 +644,21 @@ class _FlowWorkState extends State<_FlowWork> {
         active: true,
         autoPlay: true,
         detailControls: true,
-        compact: true,
+        compact: !widget.flow.regular,
+        onAspectRatio: widget.flow.resolveRatio,
         handle: handle,
+        posterPlaceholder: widget.content.transition()?.placeholder(
+          work,
+          widget.asset,
+        ),
+        onPosterImageResult: (result) {
+          final visual = widget.content.transition();
+          if (result != null && widget.content.accessFailure(result)) {
+            visual?.retire();
+          } else {
+            visual?.imageResult(result);
+          }
+        },
         loadedDetail: widget.content.work,
         handoff:
             widget.content.videoHandoff()?.matches(

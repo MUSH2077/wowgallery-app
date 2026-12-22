@@ -236,7 +236,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               : null;
           final child = SourceSessionHost(
             state.pathParameters['instance']!,
-            data?.openFeed == true
+            data?.openFeed == true || data?.openPlayer == true
                 ? GalleryVideoFlow(
                     WorkRef(
                       state.pathParameters['instance']!,
@@ -252,6 +252,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     key: ValueKey(
                       '${state.pathParameters['instance']}/${state.pathParameters['id']}',
                     ),
+                    returnToPlayer: data?.returnToPlayer ?? false,
                     onOpened: state.extra is InboxDetailReceipt
                         ? (state.extra as InboxDetailReceipt).opened
                         : null,
@@ -272,17 +273,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             key: ValueKey(state.pathParameters['instance']),
           );
           final transition = data?.transition;
+          final player = data?.openFeed == true || data?.openPlayer == true;
           return CustomTransitionPage<void>(
             key: state.pageKey,
             child: child,
             transitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 280),
+                : Duration(milliseconds: player ? 140 : 280),
             reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 180),
             transitionsBuilder: (_, animation, _, child) =>
                 GalleryDetailTransitionSurface(
+                  animatePreview: !player,
                   transition: transition,
                   animation: animation,
                   child: child,

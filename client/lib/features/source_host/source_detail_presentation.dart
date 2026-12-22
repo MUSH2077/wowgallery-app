@@ -18,8 +18,10 @@ class _WorkDetailPresentation {
     this._actions,
     this.sequence, {
     this.flow,
+    this.returnToPlayer = false,
   });
   final VideoFlowChrome? flow;
+  final bool returnToPlayer;
   final BuildContext context;
   final WidgetRef ref;
   final _WorkDetailContent _content;
@@ -40,6 +42,53 @@ class _WorkDetailPresentation {
     final description =
         _content.description ??
         (preview == null ? null : registry?.cachedDescription(ref.instanceId));
+    if (flow != null && work == null) {
+      final error = _content.error;
+      final asset = preview?.assets.firstOrNull;
+      return ColoredBox(
+        key: const ValueKey('video-flow-loading'),
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (preview != null &&
+                registry != null &&
+                asset != null &&
+                !registry.hidden(preview))
+              GalleryRestrictedPreview(
+                registry,
+                preview,
+                child: Center(
+                  child:
+                      _content.videoHandoff()?.placeholder(preview, asset) ??
+                      GalleryVideoPoster(
+                        registry,
+                        preview,
+                        asset,
+                        key: flow!.coverKey,
+                        loadingPlaceholder: _content.transition()?.placeholder(
+                          preview,
+                          asset,
+                        ),
+                        onPlay: () {},
+                        showPlayControl: false,
+                        cinema: true,
+                      ),
+                ),
+              ),
+            if (error == null)
+              const VideoFlowProgress()
+            else
+              Theme(
+                data: ThemeData.dark(),
+                child: Center(
+                  child: SourceFailure(error, retry: _content.load),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     if (flow != null &&
         work != null &&
         registry != null &&
@@ -953,6 +1002,10 @@ class _WorkDetailPresentation {
             onOpenFeed: !videoDetail || readonly || media.loop
                 ? null
                 : () {
+                    if (returnToPlayer && Navigator.canPop(context)) {
+                      Navigator.of(context).maybePop();
+                      return;
+                    }
                     final loan = GalleryInlineVideo.capture(
                       registry,
                       work,
@@ -962,6 +1015,7 @@ class _WorkDetailPresentation {
                       workPath(work.ref),
                       extra: GalleryDetailRouteData(
                         openFeed: true,
+                        fromDetail: true,
                         initialAssetId: media.id,
                         videoHandoff: loan,
                         portraitOnly: _content.videoRatio(asset) < 1,
