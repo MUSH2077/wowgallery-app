@@ -59,10 +59,7 @@ void main() {
     expect(media.variantId, '80-avc-30280-aac');
     expect(media.video.codecs, 'avc1.640028');
     expect(media.audio!.resource.mimeType, 'audio/mp4');
-    expect(
-      media.video.resource.headers['Referer'],
-      'https://player.example/',
-    );
+    expect(media.video.resource.headers['Referer'], 'https://player.example/');
     expect(media.video.initializationRange, '0-999');
     expect(media.video.indexRange, '1000-1099');
   });

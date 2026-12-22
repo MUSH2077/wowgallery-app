@@ -64,21 +64,32 @@ class ResourceQueue {
     // Each trusted checkout opts in locally. Never start a second queue when
     // a shared checkout is missing or its configuration cannot be read.
     final config = await Process.run('git', [
-      'config', '--local', '--get-all', 'wowgallery.queueRepository',
+      'config',
+      '--local',
+      '--get-all',
+      'wowgallery.queueRepository',
     ], workingDirectory: checkout.path);
     final root = config.stdout.toString().trim();
-    if (config.exitCode != 0 || !Directory(root).isAbsolute ||
-        root.contains('\n') || root.contains('\r')) {
-      throw StateError('Configure a single absolute wowgallery.queueRepository');
+    if (config.exitCode != 0 ||
+        !Directory(root).isAbsolute ||
+        root.contains('\n') ||
+        root.contains('\r')) {
+      throw StateError(
+        'Configure a single absolute wowgallery.queueRepository',
+      );
     }
     final anchor = await Directory(root).resolveSymbolicLinks();
     final result = await Process.run('git', [
-      'rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel',
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-common-dir',
+      '--show-toplevel',
     ], workingDirectory: anchor);
     if (result.exitCode != 0)
       throw StateError('Cannot identify repository resource scope');
     final paths = const LineSplitter().convert(result.stdout as String);
-    if (paths.length != 2 || !await FileSystemEntity.identical(paths.last, anchor)) {
+    if (paths.length != 2 ||
+        !await FileSystemEntity.identical(paths.last, anchor)) {
       throw StateError('The resource anchor must be a checkout root');
     }
     final common = await Directory(paths.first).resolveSymbolicLinks();
@@ -354,9 +365,15 @@ class ResourceLease {
 
   Future<void> requireActive() async {
     final snapshot = await _queue.readOnlySnapshot();
-    if (_released || _quarantined || snapshot == null ||
-        !snapshot.jobs.any((job) => job.value['id'] == id &&
-          job.value['pid'] == pid && job.status == 'running')) {
+    if (_released ||
+        _quarantined ||
+        snapshot == null ||
+        !snapshot.jobs.any(
+          (job) =>
+              job.value['id'] == id &&
+              job.value['pid'] == pid &&
+              job.status == 'running',
+        )) {
       throw StateError('Resource lease is no longer active');
     }
   }

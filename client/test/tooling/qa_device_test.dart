@@ -11,11 +11,23 @@ void main() {
   const normal = 'io.wowgallery.wowgallery';
   const qa = '$normal.qa';
 
-  test('device requests require a known suite and an explicit serial', () async {
-    await expectLater(isolated.main(['qa-run', 'smoke']), throwsArgumentError);
-    await expectLater(isolated.main(['qa-run', '../main.dart', 'device']), throwsArgumentError);
-    await expectLater(isolated.main(['qa-build', 'release']), throwsArgumentError);
-  });
+  test(
+    'device requests require a known suite and an explicit serial',
+    () async {
+      await expectLater(
+        isolated.main(['qa-run', 'smoke']),
+        throwsArgumentError,
+      );
+      await expectLater(
+        isolated.main(['qa-run', '../main.dart', 'device']),
+        throwsArgumentError,
+      );
+      await expectLater(
+        isolated.main(['qa-build', 'release']),
+        throwsArgumentError,
+      );
+    },
+  );
 
   test('test gateway refuses production and undeclared identities', () {
     for (final id in [normal, '$qa.other', '$normal.unknown']) {

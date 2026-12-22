@@ -263,35 +263,47 @@ void main() {
     final lease = await queue.acquire({'pixel'}, label: 'original');
     await File('${temporary.path}/state.json').delete();
     await expectLater(lease.requireActive(), throwsStateError);
-    await expectLater(queue.acquire({'pixel'}, label: 'replacement'), throwsFormatException);
+    await expectLater(
+      queue.acquire({'pixel'}, label: 'replacement'),
+      throwsFormatException,
+    );
   });
 
   test('two repositories use the same two host lanes and one device', () async {
     final first = await Directory('${temporary.path}/host').create();
     final second = await Directory('${temporary.path}/plugins').create();
-    for (final dir in [first,second]) {
-      expect((await Process.run('git', ['init',dir.path])).exitCode, 0);
+    for (final dir in [first, second]) {
+      expect((await Process.run('git', ['init', dir.path])).exitCode, 0);
       await expectLater(ResourceQueue.forRepository(dir), throwsStateError);
-      await _shareQueue(dir,first);
+      await _shareQueue(dir, first);
     }
     final host = await ResourceQueue.forRepository(first);
     final plugins = await ResourceQueue.forRepository(second);
-    final a = await host.acquire({'host:a','pixel'}, label:'host');
-    final b = await plugins.acquire({'host:b'}, label:'plugins');
+    final a = await host.acquire({'host:a', 'pixel'}, label: 'host');
+    final b = await plugins.acquire({'host:b'}, label: 'plugins');
     try {
       await a.requireActive();
       expect((await plugins.snapshot()).running, hasLength(2));
       for (final resource in ['pixel', 'host:a', 'host:b']) {
-        await expectLater(plugins.acquire({resource}, label:'conflict',
-          waitTimeout:const Duration(milliseconds:120)), throwsA(isA<TimeoutException>()));
+        await expectLater(
+          plugins.acquire(
+            {resource},
+            label: 'conflict',
+            waitTimeout: const Duration(milliseconds: 120),
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
       }
       await host.pause();
-      await expectLater(plugins.acquire({'other'},label:'paused'),throwsA(isA<QueuePaused>()));
+      await expectLater(
+        plugins.acquire({'other'}, label: 'paused'),
+        throwsA(isA<QueuePaused>()),
+      );
     } finally {
       await b.release();
       await a.release();
     }
-    await expectLater(a.requireActive(),throwsStateError);
+    await expectLater(a.requireActive(), throwsStateError);
   });
 
   test(
@@ -341,5 +353,13 @@ Future<void> _until(Future<bool> Function() condition) async {
 }
 
 Future<void> _shareQueue(Directory checkout, Directory anchor) async {
-  expect((await Process.run('git', ['config','--local','wowgallery.queueRepository',anchor.absolute.path],workingDirectory:checkout.path)).exitCode, 0);
+  expect(
+    (await Process.run('git', [
+      'config',
+      '--local',
+      'wowgallery.queueRepository',
+      anchor.absolute.path,
+    ], workingDirectory: checkout.path)).exitCode,
+    0,
+  );
 }

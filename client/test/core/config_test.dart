@@ -3,10 +3,7 @@ import 'package:wowgallery/core/config.dart';
 
 void main() {
   test('normalizes LAN base URLs', () {
-    expect(
-      normalizeBaseUrl('192.0.2.100:8818/'),
-      'http://192.0.2.100:8818',
-    );
+    expect(normalizeBaseUrl('192.0.2.100:8818/'), 'http://192.0.2.100:8818');
     expect(normalizeBaseUrl('https://gallery.test/'), 'https://gallery.test');
     expect(normalizeBaseUrl(''), '');
   });

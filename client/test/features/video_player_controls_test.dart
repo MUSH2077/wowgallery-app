@@ -1046,7 +1046,11 @@ class _SegmentRegistry extends FixtureRegistry {
   }
 }
 
-Future<void> until(WidgetTester tester, bool Function() ready, {Duration timeout = const Duration(seconds: 60)}) async {
+Future<void> until(
+  WidgetTester tester,
+  bool Function() ready, {
+  Duration timeout = const Duration(seconds: 60),
+}) async {
   const frame = Duration(milliseconds: 100);
   for (var elapsed = Duration.zero; !ready(); elapsed += frame) {
     if (elapsed >= timeout) fail('Timed out waiting for playback controls');

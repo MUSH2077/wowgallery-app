@@ -407,7 +407,6 @@ class GuardedQaAdb {
       }
     }
   }
-
 }
 
 typedef QaCommand = Future<ProcessResult> Function(
@@ -457,7 +456,7 @@ Future<int> runQaDriver({
   } finally {
     try {
       if (installAttempted) {
-          await device._cleanup();
+        await device._cleanup();
       }
     } finally {
       try {

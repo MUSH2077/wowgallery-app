@@ -36,7 +36,9 @@ void main() {
       final manifest = loginManifest(), policy = loginPolicy();
       expect(manifest.domains, isEmpty);
       expect(
-        policy.skips(Uri.parse('https://passport.identity.example/api?q=private')),
+        policy.skips(
+          Uri.parse('https://passport.identity.example/api?q=private'),
+        ),
         isTrue,
       );
       for (final url in [

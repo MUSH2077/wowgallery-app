@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-
 import 'qa_device.dart';
 import '../dev_execution/resource_queue.dart';
 
@@ -31,7 +30,11 @@ Future<int> executeQaDriver({
   Duration timeout = const Duration(minutes: 30),
   required Future<void> Function() validateContext,
 }) async {
-  if (!const {'test_driver/smoke_driver.dart', 'test_driver/download_commit_driver.dart'}.contains(driver) || package != '$productionPackage.qa')
+  if (!const {
+        'test_driver/smoke_driver.dart',
+        'test_driver/download_commit_driver.dart',
+      }.contains(driver) ||
+      package != '$productionPackage.qa')
     throw ArgumentError('Only registered isolated suites are supported');
   return withPixelLease(
     checkout: Directory(client).parent,
@@ -128,7 +131,7 @@ Future<int> _executeQaDriver({
     package: package,
     execute: (arguments) async {
       await lease.requireActive();
-        final result = await Process.run(adb, ['-s', serial, ...arguments]);
+      final result = await Process.run(adb, ['-s', serial, ...arguments]);
       if (arguments.length == 3 &&
           arguments[0] == 'shell' &&
           arguments[1] == 'pidof' &&
@@ -159,7 +162,7 @@ Future<int> _executeQaDriver({
   await networkReceipt?.writeAsString(jsonEncode(networkPolicy), flush: true);
   return runQaDriver(
     apk: apk,
-        expectedSha256: expectedSha256,
+    expectedSha256: expectedSha256,
     package: package,
     aapt: aapt.path,
     device: device,
