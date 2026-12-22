@@ -267,11 +267,13 @@ class GalleryDetailTransitionSurface extends StatefulWidget {
   const GalleryDetailTransitionSurface({
     required this.transition,
     required this.animation,
+    this.animatePreview = true,
     required this.child,
     super.key,
   });
   final GalleryDetailTransition? transition;
   final Animation<double> animation;
+  final bool animatePreview;
   final Widget child;
   @override
   State<GalleryDetailTransitionSurface> createState() =>
@@ -392,7 +394,8 @@ class _GalleryDetailTransitionSurfaceState
               child: widget.child,
             ),
           ),
-          if ((forward || returning || visual?.reversingEntry == true) &&
+          if (widget.animatePreview &&
+              (forward || returning || visual?.reversingEntry == true) &&
               visual?.current == true &&
               !widget.animation.isCompleted)
             IgnorePointer(

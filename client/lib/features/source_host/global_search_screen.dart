@@ -265,7 +265,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
         final request = {...params}..remove('searchObject');
         request['inputMode'] = 'keyword';
         return registry.call(id, 'search', request, cancellation: token);
-      });
+      }, previewContextFor: registry.browseSessionContext);
       _search!.addListener(_changed);
       preferences.addListener(_changed);
       final directory = await SourceInstanceDirectory.resolve(

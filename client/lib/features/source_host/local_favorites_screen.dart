@@ -497,7 +497,6 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
   late String _starred =
       widget.initialQuery?.starred.name ??
       (widget.initialStarredOnly ? 'include' : 'ignore');
-  bool get _starredOnly => _starred == 'include';
   late String _sort = widget.initialQuery?.sort.name ?? 'newest';
   final _scroll = ScrollController();
   LibraryListSession? _session;
@@ -908,6 +907,17 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
                   ? kStarredGroupId
                   : null);
 
+        final groupTotal = session.groupTotal;
+        final filtered =
+            _query.isNotEmpty ||
+            _author != null ||
+            _source != null ||
+            (_starred != 'ignore' && activeBreadcrumbId != kStarredGroupId);
+        final number = groupTotal == null
+            ? '…'
+            : filtered
+            ? '${HostStrings.number(session.total)} / ${HostStrings.number(groupTotal)}'
+            : HostStrings.number(groupTotal);
         return Column(
           children: [
             Padding(
@@ -920,6 +930,19 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
             GroupBreadcrumbBar(
               tree: tree,
               activeGroupId: activeBreadcrumbId,
+              allLabel: _categories.length > 1 ? ht('hSelectedGroups') : null,
+              activeCount: ActiveGroupCount(
+                key: ValueKey((
+                  _fixedInstance,
+                  activeBreadcrumbId,
+                  (_categories.toList()..sort()).join(','),
+                )),
+                textKey: const Key('library-group-count'),
+                text: number,
+                semanticLabel: groupTotal == null
+                    ? null
+                    : ht('hWorks14', [number, '']),
+              ),
               defaultGroupId: store.defaultCategoryId,
               onSelect: (id) => setState(() {
                 _categories.clear();
@@ -970,18 +993,6 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
                 onPickRetention: () => _pickRecycleBinRetention(store),
                 onEmpty: () => _emptyRecycleBin(store),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  ht('hWorks14', [
-                    session.total,
-                    _starredOnly ? ht('rStarredOnly0') : '',
-                  ]),
-                ),
-              ),
-            ),
             if (session.loading && works.isNotEmpty)
               const LinearProgressIndicator(),
             if (_batchCommitting) const LinearProgressIndicator(),

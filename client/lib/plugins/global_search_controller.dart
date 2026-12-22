@@ -38,6 +38,9 @@ class SearchGroup {
       provider.description.searchEntry(object, conditions['entry']);
   SearchGroupStatus status = SearchGroupStatus.queued;
   SourcePage? page;
+
+  /// Authority of the loaded cards, including any cursor used for appending.
+  String? previewContext;
   Object? error;
   Map<String, dynamic> conditions = {};
   Map<String, dynamic> loadedConditions = {};
@@ -69,18 +72,21 @@ class _SearchJob {
     this.revision,
     this.parameters,
     this.append,
+    this.context,
   );
   final SearchGroup group;
   final int generation, revision;
   final Map<String, dynamic> parameters;
   final bool append;
+  final String? context;
   final cancellation = PluginCancellation();
 }
 
 /// A bounded queue owns the entire registry call, including metadata and auth waits.
 class GlobalSearchController extends ChangeNotifier {
-  GlobalSearchController(this.request);
+  GlobalSearchController(this.request, {this.previewContextFor});
   final SearchRequest request;
+  final String Function(String id)? previewContextFor;
   final _queue = Queue<_SearchJob>();
   final _active = <String, _SearchJob>{};
   final List<SearchGroup> _groups = [];
@@ -167,6 +173,7 @@ class GlobalSearchController extends ChangeNotifier {
     for (final group in _groups) {
       group.revision++;
       group.page = null;
+      group.previewContext = null;
       group.error = null;
       if (_validateSaved(group)) _enqueue(group, false);
     }
@@ -284,6 +291,7 @@ class GlobalSearchController extends ChangeNotifier {
     if (group == null) return;
     group.revision++;
     group.page = null;
+    group.previewContext = null;
     group.error = error;
     group.status = SearchGroupStatus.permission;
     _active[id]?.cancellation.cancel();
@@ -311,6 +319,7 @@ class GlobalSearchController extends ChangeNotifier {
     }
     group.revision++;
     group.page = null;
+    group.previewContext = null;
     group.error = null;
     _active[id]?.cancellation.cancel();
     _queue.removeWhere((job) => job.group.id == id);
@@ -342,10 +351,14 @@ class GlobalSearchController extends ChangeNotifier {
     );
     group.status = SearchGroupStatus.queued;
     _queue.add(
-      _SearchJob(group, _generation, group.revision, {
-        ...parameters,
-        if (append) 'cursor': group.page!.cursor,
-      }, append),
+      _SearchJob(
+        group,
+        _generation,
+        group.revision,
+        {...parameters, if (append) 'cursor': group.page!.cursor},
+        append,
+        append ? group.previewContext : previewContextFor?.call(group.id),
+      ),
     );
   }
 
@@ -369,7 +382,10 @@ class GlobalSearchController extends ChangeNotifier {
   }
 
   Future<void> _execute(_SearchJob job) async {
+    bool changed() => job.context != previewContextFor?.call(job.group.id);
+    const stale = PluginExecutionException('账号已变化，请重新加载', code: 'auth_changed');
     try {
+      if (changed()) throw stale;
       final result = await request(
         job.group.id,
         job.parameters,
@@ -377,23 +393,25 @@ class GlobalSearchController extends ChangeNotifier {
       );
       if (!_current(job)) return;
       job.cancellation.check();
+      if (changed()) throw stale;
       final page = SourcePage.fromJson(job.group.id, result);
       job.group.page = job.append ? _merge(job.group.page!, page) : page;
+      job.group.previewContext = job.context;
       job.group.error = null;
       job.group.status = job.group.page!.isEmpty
           ? SearchGroupStatus.empty
           : SearchGroupStatus.success;
     } catch (error) {
       if (!_current(job)) return;
+      if (changed() ||
+          error is PluginExecutionException && error.code == 'auth_changed') {
+        invalidate(job.group.id, stale);
+        return;
+      }
       job.group.error = error;
       job.group.status =
           error is PluginExecutionException &&
-              [
-                'auth',
-                'auth_changed',
-                'permission',
-                'disabled',
-              ].contains(error.code)
+              ['auth', 'permission', 'disabled'].contains(error.code)
           ? SearchGroupStatus.permission
           : SearchGroupStatus.failed;
     } finally {

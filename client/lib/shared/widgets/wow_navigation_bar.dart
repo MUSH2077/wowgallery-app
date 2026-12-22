@@ -113,14 +113,28 @@ class _WowNavigationScaffoldState extends State<WowNavigationScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final metrics = MediaQuery.of(context);
+    final keyboard = metrics.viewInsets.bottom > 0;
+    final nestedFloating =
+        context.dependOnInheritedWidgetOfExactType<_FloatingNavigation>() !=
+        null;
+    final aboveNavigation =
+        nestedFloating || widget.items.isNotEmpty && widget.floating;
+    final fab = widget.floatingActionButton == null || keyboard
+        ? null
+        : aboveNavigation
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: wowFloatingNavClearance),
+            child: widget.floatingActionButton,
+          )
+        : widget.floatingActionButton;
     if (widget.items.isEmpty) {
       return Scaffold(
         appBar: widget.appBar,
         body: widget.body,
-        floatingActionButton: widget.floatingActionButton,
+        floatingActionButton: fab,
       );
     }
-    final metrics = MediaQuery.of(context);
     final content = NotificationListener<ScrollNotification>(
       onNotification: _scroll,
       child: widget.body,
@@ -143,20 +157,33 @@ class _WowNavigationScaffoldState extends State<WowNavigationScaffold> {
           );
     return Scaffold(
       appBar: widget.appBar,
-      floatingActionButton: widget.floatingActionButton,
+      floatingActionButton: fab,
       bottomNavigationBar: widget.floating ? null : navigation,
       body: widget.floating
           ? Stack(
               children: [
                 Positioned.fill(
-                  child: MediaQuery(
-                    data: metrics.copyWith(
-                      padding: metrics.padding.copyWith(
-                        bottom:
-                            metrics.padding.bottom + wowFloatingNavClearance,
-                      ),
-                    ),
-                    child: content,
+                  child: Builder(
+                    builder: (inner) {
+                      // Scaffold already consumed the status bar with the app bar.
+                      final data = MediaQuery.of(inner);
+                      if (keyboard) {
+                        return _FloatingNavigation(
+                          child: MediaQuery(data: data, child: content),
+                        );
+                      }
+                      return _FloatingNavigation(
+                        child: MediaQuery(
+                          data: data.copyWith(
+                            padding: data.padding.copyWith(
+                              bottom:
+                                  data.padding.bottom + wowFloatingNavClearance,
+                            ),
+                          ),
+                          child: content,
+                        ),
+                      );
+                    },
                   ),
                 ),
                 if (navigation != null)
@@ -171,6 +198,12 @@ class _WowNavigationScaffoldState extends State<WowNavigationScaffold> {
           : content,
     );
   }
+}
+
+class _FloatingNavigation extends InheritedWidget {
+  const _FloatingNavigation({required super.child});
+  @override
+  bool updateShouldNotify(_FloatingNavigation oldWidget) => false;
 }
 
 class WowNavItem {

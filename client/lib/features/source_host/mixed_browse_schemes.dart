@@ -305,6 +305,7 @@ class _MixedBrowseSchemesState extends State<MixedBrowseSchemes> {
                     widget.registry,
                     widget.library,
                     scheme: entry.value,
+                    onManage: _manage,
                     enabled: !_managing && entry.key == _selected,
                     onSpecifications: (values) =>
                         _specifications.addAll(values),

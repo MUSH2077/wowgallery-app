@@ -94,6 +94,7 @@ class GalleryVideoPoster extends StatelessWidget {
     this.asset, {
     required this.onPlay,
     this.showPlayControl = true,
+    this.cinema = false,
     this.showThumbnail = true,
     this.loadingPlaceholder,
     this.onImageResult,
@@ -103,7 +104,7 @@ class GalleryVideoPoster extends StatelessWidget {
   final SourceWork work;
   final Map<String, dynamic> asset;
   final VoidCallback onPlay;
-  final bool showPlayControl;
+  final bool showPlayControl, cinema;
   final bool showThumbnail;
   final Widget? loadingPlaceholder;
   final ValueChanged<Object?>? onImageResult;
@@ -121,14 +122,19 @@ class GalleryVideoPoster extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            color: cinema
+                ? Colors.black
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
           if (showThumbnail && hint != null)
             SourceImage(
               registry: registry,
               ref: AssetRef(work.ref, media.id, quality: 'thumbnail'),
               asset: {'thumbnailResource': hint},
-              loadingPlaceholder: loadingPlaceholder,
+              loadingPlaceholder:
+                  loadingPlaceholder ??
+                  (cinema ? const SizedBox.shrink() : null),
+              failure: cinema ? const SizedBox.shrink() : null,
               onImageResult: onImageResult,
             )
           else if (loadingPlaceholder != null)
@@ -144,7 +150,7 @@ class GalleryVideoPoster extends StatelessWidget {
                 onPressed: onPlay,
               ),
             ),
-          if (media.durationMs != null && media.durationMs! > 0)
+          if (!cinema && media.durationMs != null && media.durationMs! > 0)
             Positioned(
               bottom: 8,
               right: 8,
@@ -1493,6 +1499,7 @@ class _GalleryVideoState extends State<GalleryVideo>
           widget.registry,
           widget.work,
           widget.asset,
+          cinema: widget.flow != null,
           onPlay: () {
             setState(() => _formatDismissed = false);
             widget.onPlayRequested?.call();
@@ -1539,14 +1546,20 @@ class _GalleryVideoState extends State<GalleryVideo>
         if (previewFrame != null)
           withSaveMenu(Center(child: previewFrame))
         else if (player == null)
-          withSaveMenu(_startupPoster(full: full))
+          withSaveMenu(
+            widget.flow == null
+                ? _startupPoster(full: full)
+                : Center(child: _startupPoster(full: full)),
+          )
         else
           SettingsMetadataBuilder(
             registry: widget.registry,
             builder: (context) => _controls(context, player, full: full),
           ),
         if (!full && (starting || player?.showProgress == true))
-          const GalleryProgress(),
+          widget.flow != null
+              ? const VideoFlowProgress()
+              : const GalleryProgress(),
       ],
     );
   }
@@ -1555,9 +1568,12 @@ class _GalleryVideoState extends State<GalleryVideo>
     widget.registry,
     widget.work,
     widget.asset,
-    key: full ? _fullscreenPosterKey : _inlinePosterKey,
+    key: full
+        ? _fullscreenPosterKey
+        : widget.flow?.coverKey ?? _inlinePosterKey,
     onPlay: () {},
     showPlayControl: false,
+    cinema: widget.flow != null,
     loadingPlaceholder: full ? null : widget.posterPlaceholder,
     onImageResult: full ? null : widget.onPosterImageResult,
   );

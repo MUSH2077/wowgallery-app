@@ -286,7 +286,9 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
         }
 
         final fullActionWidth =
-            labelWidth(ht('hAddCreatorToLibrary703')) +
+            labelWidth(
+              ht('hAddCreatorToLibrary703'),
+            ).clamp(labelWidth(ht('hInLibrary584')), double.infinity) +
             56 +
             (canFollow ? labelWidth(ht('hFollowing577')) + 48 : 0);
         final compactButtons =
@@ -294,7 +296,11 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
             textScale > 1.35 ||
             constraints.maxWidth < fullActionWidth + 220;
         final stackActionsBelow =
-            constraints.maxWidth < 440 || textScale > 1.35;
+            constraints.maxWidth <
+                (compactButtons
+                    ? 200 + (canFollow ? 180 : 96)
+                    : fullActionWidth + 220) ||
+            textScale > 1.35;
 
         void openCreator() {
           if (selectionActive) {
@@ -309,8 +315,10 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
           }
         }
 
-        final actionsRow = Row(
-          mainAxisSize: MainAxisSize.min,
+        final actionsRow = Wrap(
+          spacing: 8,
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             AuthorLibraryButton(
               registry,
@@ -324,7 +332,6 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
               enabled: !selectionActive,
             ),
             if (canFollow) ...[
-              const SizedBox(width: 8),
               GalleryInteractionScope(
                 ready:
                     !selectionActive &&
@@ -370,22 +377,19 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
+                                  Text(
+                                    displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
-                                  if (publicIdentity != null) ...[
-                                    const SizedBox(width: 8),
+                                  if (publicIdentity != null)
                                     SourceIdentityTag(
                                       instanceId,
                                       publicIdentity,
@@ -394,7 +398,6 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
                                       ),
                                       maxWidth: 152,
                                     ),
-                                  ],
                                 ],
                               ),
                               if (description.isNotEmpty) ...[

@@ -30,13 +30,18 @@ void main() {
         String version,
         String source, {
         List<String> domains = const [],
+        List<String> capabilities = const [],
+        String minimum = '1.0.0',
+        String publisher = 'test',
       }) async {
         final manifest = jsonEncode({
           'id': 'example',
           'name': 'Example',
           'version': version,
           'sdkMajor': 1,
-          'publisher': 'test',
+          'publisher': publisher,
+          'sdk': {'min': minimum, 'maxExclusive': '2.0.0'},
+          'requiredHostCapabilities': capabilities,
           'permissions': [],
           'domains': domains,
         });
@@ -54,6 +59,31 @@ void main() {
       );
       await store.trust('test', publicKey.bytes);
       await store.install(await package('1.0.0', 'good'));
+      // A valid signature alone cannot extend the installed host's API,
+      // transfer ownership or widen an instance's grants.
+      final candidate = await package('1.1.0', 'next');
+      final damaged = SignedPluginPackage(
+        [...candidate.bytes, 0],
+        candidate.signature,
+        candidate.publicKey,
+      );
+      for (final rejected in [
+        damaged,
+        await package('1.1.0', 'future', minimum: '1.22.4'),
+        await package('1.1.0', 'unknown', capabilities: ['fixture.future']),
+      ]) {
+        await expectLater(store.install(rejected), throwsFormatException);
+        expect((await store.active('example'))?.source, 'good');
+      }
+      await expectLater(
+        store.install(await package('1.1.0', 'foreign', publisher: 'foreign')),
+        throwsA(isA<PluginTrustRequired>()),
+      );
+      await expectLater(
+        store.install(await package('1.1.0', 'wider', domains: ['other.test'])),
+        throwsA(isA<PluginPermissionRequired>()),
+      );
+      expect((await store.active('example'))?.source, 'good');
       for (final version in ['0.9.0', '1.0.0']) {
         await expectLater(
           store.install(

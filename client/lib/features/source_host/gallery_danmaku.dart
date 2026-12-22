@@ -199,6 +199,8 @@ class DanmakuPreferences {
       fontSize: fontSize,
       duration: 8 / effectiveRate,
       staticDuration: 4 / effectiveRate,
+      // _VideoOverlayLayout already subtracts the measured subtitle box.
+      safeArea: false,
       hideScroll: hideScroll,
       hideTop: hideTop,
       hideBottom: hideBottom,
@@ -442,6 +444,61 @@ class GalleryDanmaku extends StatefulWidget {
 
 typedef _Cue = ({int atMs, String text, DanmakuContentItem<void> item});
 
+extension GalleryDanmakuTracks on DanmakuController<void> {
+  /// The painter allocates scrolling, top and bottom tracks independently.
+  /// Fit the newly measured item between the other tracks before it paints.
+  void addWithoutOverlap(DanmakuContentItem<void> cue) {
+    final scrolling = cue.type == DanmakuItemType.scroll;
+    final fromBottom = cue.type == DanmakuItemType.bottom;
+    final items = scrolling ? scrollDanmaku : staticDanmaku;
+    final count = items.length;
+    addDanmaku(cue);
+    if (items.length == count) return;
+    final added = items.last;
+    final blocked = <(double, double)>[];
+    for (final item in staticDanmaku.followedBy(scrollDanmaku)) {
+      if (identical(item, added) || item.expired) continue;
+      if (scrolling &&
+          item.content.type == DanmakuItemType.scroll &&
+          !item.suspend) {
+        // Both cross the screen in the same time. A longer line is faster,
+        // so also check the gap at the instant the earlier line exits.
+        final end = item.xPosition + item.width;
+        if (end + 2 <= viewWidth &&
+            end * (viewWidth + added.width) <=
+                (viewWidth - 2) * (viewWidth + item.width)) {
+          continue;
+        }
+      }
+      final sameEdge =
+          (item.content.type == DanmakuItemType.bottom) == fromBottom;
+      final start = sameEdge
+          ? item.yPosition
+          : viewHeight - item.yPosition - item.height;
+      blocked.add((start, start + item.height));
+    }
+    final limit = viewHeight * option.area;
+    const gap = 2.0;
+    var y = added.yPosition;
+    if (blocked.any(
+      (span) => y < span.$2 + gap && y + added.height + gap > span.$1,
+    )) {
+      blocked.sort((a, b) => a.$1.compareTo(b.$1));
+      y = 0;
+      for (final (top, bottom) in blocked) {
+        if (y + added.height + gap <= top) break;
+        if (bottom + gap > y) y = bottom + gap;
+      }
+    }
+    if (y + added.height <= limit) {
+      added.yPosition = y;
+    } else {
+      // Never evict an existing cue or draw beyond the selected area.
+      items.removeLast().dispose();
+    }
+  }
+}
+
 class _GalleryDanmakuState extends State<GalleryDanmaku> {
   final _read = PluginCancellation();
   late final String _context;
@@ -454,6 +511,14 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
   int _next = 0, _position = -1, _seekRevision = -1;
   double? _rate;
   bool _loaded = false, _failed = false;
+  Timer? _notice;
+  void _showStatus() {
+    _notice?.cancel();
+    _notice = Timer(
+      const Duration(seconds: 2),
+      () => setState(() => _notice = null),
+    );
+  }
 
   String get _instance => widget.asset.work.instanceId;
   bool get _current =>
@@ -515,9 +580,13 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
         ));
       }
       _cues.sort((a, b) => a.atMs.compareTo(b.atMs));
+      if (_cues.isEmpty) _showStatus();
       setState(() => _loaded = true);
     } catch (_) {
-      if (_current) setState(() => _failed = true);
+      if (_current) {
+        _showStatus();
+        setState(() => _failed = true);
+      }
     }
   }
 
@@ -540,6 +609,10 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
   void didUpdateWidget(GalleryDanmaku oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.preferences != widget.preferences) {
+      if (oldWidget.preferences.fontSize != widget.preferences.fontSize ||
+          oldWidget.preferences.area != widget.preferences.area) {
+        _canvas?.clear();
+      }
       _applyOption();
     }
   }
@@ -612,7 +685,7 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
       }
       _recentText[text] = cue.atMs;
       _count++;
-      canvas.addDanmaku(cue.item);
+      canvas.addWithoutOverlap(cue.item);
     }
   }
 
@@ -620,6 +693,7 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
   Widget build(BuildContext context) {
     if (!_current) return const SizedBox.shrink();
     if (_failed || (_loaded && _cues.isEmpty)) {
+      if (_notice == null) return const SizedBox.shrink();
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
@@ -645,6 +719,7 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
 
   @override
   void dispose() {
+    _notice?.cancel();
     _read.cancel(reason: PluginCancellationReason.disposed);
     widget.player.removeListener(_sync);
     super.dispose();

@@ -1274,3 +1274,64 @@ Future<void> showGroupMultiSelectSheet({
     ),
   );
 }
+
+/// Bring the active count into view when a nested breadcrumb replaces the row.
+class ActiveGroupCount extends StatefulWidget {
+  const ActiveGroupCount({
+    required this.text,
+    required this.textKey,
+    this.semanticLabel,
+    super.key,
+  });
+  final String text;
+  final Key textKey;
+  final String? semanticLabel;
+  @override
+  State<ActiveGroupCount> createState() => _ActiveGroupCountState();
+}
+
+class _ActiveGroupCountState extends State<ActiveGroupCount> {
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(ActiveGroupCount oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) _reveal(onlyIfClipped: true);
+  }
+
+  void _reveal({bool onlyIfClipped = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scrollable = Scrollable.maybeOf(context, axis: Axis.horizontal);
+      final target = context.findRenderObject();
+      if (scrollable != null && target != null) {
+        // Only follow changes if the previous label was still on screen.
+        if (onlyIfClipped && target is RenderBox) {
+          final parent = scrollable.context.findRenderObject();
+          if (parent is RenderBox) {
+            final left = target.localToGlobal(Offset.zero, ancestor: parent).dx;
+            if (left < 0 ||
+                left >= parent.size.width ||
+                left + target.size.width <= parent.size.width ||
+                scrollable.position.isScrollingNotifier.value) {
+              return;
+            }
+          }
+        }
+        scrollable.position.ensureVisible(target, alignment: 1);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    widget.text,
+    key: widget.textKey,
+    semanticsLabel: widget.semanticLabel,
+    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+  );
+}

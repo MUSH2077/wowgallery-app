@@ -1646,8 +1646,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     ),
     filterBuilder: (context, refresh) => Column(
       children: [
-        if (_controls.filters.isEmpty)
-          ListTile(title: Text(ht('hThisSourceHasNoAdditionalFilters157'))),
         GalleryScopedConditionSummary(
           fields: _controls.filters,
           values: _controls.normalize(_filters),
@@ -1704,9 +1702,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         ),
       ],
     ),
-    sortBuilder: (context, refresh) => _controls.sorts.isEmpty
-        ? ListTile(title: Text(ht('hUseTheOrderProvidedByTheSource40')))
-        : Column(
+    sortBuilder: _controls.sorts.isEmpty
+        ? null
+        : (context, refresh) => Column(
             children: [
               TextButton(
                 onPressed: () {
@@ -3341,22 +3339,48 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                             ),
                                           )
                                         else if (_cursor != null)
-                                          SliverToBoxAdapter(
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(12),
-                                              child: FilledButton.tonal(
-                                                onPressed:
-                                                    _creatorSelection.running
-                                                    ? null
-                                                    : () => _load(more: true),
-                                                child: Text(
+                                          SliverLayoutBuilder(
+                                            builder: (context, bounds) {
+                                              if (_error != null) {
+                                                return const SliverToBoxAdapter();
+                                              }
+                                              final manual =
+                                                  _creatorSelection.active ||
+                                                  _creatorSelection.running ||
+                                                  registry.dataSaver() ||
+                                                  _waitForUserScroll ||
                                                   _emptyPageFills >=
-                                                          _emptyPageLimit
-                                                      ? ht('hFindMoreImages263')
-                                                      : ht('hLoadMore266'),
+                                                      _emptyPageLimit ||
+                                                  bounds.precedingScrollExtent <=
+                                                      bounds
+                                                          .viewportMainAxisExtent;
+                                              if (!manual) {
+                                                return const SliverToBoxAdapter();
+                                              }
+                                              return SliverToBoxAdapter(
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    12,
+                                                  ),
+                                                  child: FilledButton.tonal(
+                                                    onPressed:
+                                                        _creatorSelection
+                                                            .running
+                                                        ? null
+                                                        : () =>
+                                                              _load(more: true),
+                                                    child: Text(
+                                                      _emptyPageFills >=
+                                                              _emptyPageLimit
+                                                          ? ht(
+                                                              'hFindMoreImages263',
+                                                            )
+                                                          : ht('hLoadMore266'),
+                                                    ),
+                                                  ),
                                                 ),
-                                              ),
-                                            ),
+                                              );
+                                            },
                                           )
                                         else if (_items.isEmpty &&
                                             _creators.isEmpty &&

@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "pillow": "11.1.0",
+  "lcms": "2.16",
+  "intent": "perceptual",
+  "measurement": "prepared pixels before edits; source JPEG loss included",
+  "sourceProfileSha256": "8ae25bd986ea0dc396540762a6aa8c7fbeab7ac777cfdf242fa7c35874f4b383",
+  "normalizedProfileSha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+  "cases": {
+    "baseline": {
+      "sha256": "e00478c202d46ce6ff3fd4de5586ea1818a6b001be49e0e589d11f8f237840df",
+      "width": 1200,
+      "height": 800,
+      "sourceProfileSha256": null,
+      "patches": [
+        {
+          "x": 100,
+          "y": 100,
+          "sourceRgba": [
+            250,
+            200,
+            20,
+            255
+          ],
+          "rgb": [
+            250,
+            200,
+            20
+          ]
+        },
+        {
+          "x": 300,
+          "y": 200,
+          "sourceRgba": [
+            250,
+            200,
+            20,
+            255
+          ],
+          "rgb": [
+            250,
+            200,
+            20
+          ]
+        },
+        {
+          "x": 600,
+          "y": 400,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            30,
+            90,
+            210
+          ]
+        },
+        {
+          "x": 1000,
+          "y": 600,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            30,
+            90,
+            210
+          ]
+        }
+      ]
+    },
+    "icc-png": {
+      "sha256": "859ce6ce91921eacf54771c2c0bb4ddcfbe1beabbd308b24696e5c57efa4bd1b",
+      "width": 1200,
+      "height": 800,
+      "sourceProfileSha256": "8ae25bd986ea0dc396540762a6aa8c7fbeab7ac777cfdf242fa7c35874f4b383",
+      "patches": [
+        {
+          "x": 100,
+          "y": 100,
+          "sourceRgba": [
+            250,
+            200,
+            20,
+            255
+          ],
+          "rgb": [
+            253,
+            229,
+            79
+          ]
+        },
+        {
+          "x": 300,
+          "y": 200,
+          "sourceRgba": [
+            250,
+            200,
+            20,
+            255
+          ],
+          "rgb": [
+            253,
+            229,
+            79
+          ]
+        },
+        {
+          "x": 600,
+          "y": 400,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            96,
+            160,
+            234
+          ]
+        },
+        {
+          "x": 1000,
+          "y": 600,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            96,
+            160,
+            234
+          ]
+        }
+      ]
+    },
+    "icc-jpeg": {
+      "sha256": "4d80a652eca018bb5e1fa8405cc81e3c29f61251851e81fff21c63ea5cd8d2cd",
+      "width": 1200,
+      "height": 800,
+      "sourceProfileSha256": "8ae25bd986ea0dc396540762a6aa8c7fbeab7ac777cfdf242fa7c35874f4b383",
+      "patches": [
+        {
+          "x": 100,
+          "y": 100,
+          "sourceRgba": [
+            250,
+            199,
+            20,
+            255
+          ],
+          "rgb": [
+            253,
+            229,
+            79
+          ]
+        },
+        {
+          "x": 300,
+          "y": 200,
+          "sourceRgba": [
+            250,
+            199,
+            20,
+            255
+          ],
+          "rgb": [
+            253,
+            229,
+            79
+          ]
+        },
+        {
+          "x": 600,
+          "y": 400,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            96,
+            160,
+            234
+          ]
+        },
+        {
+          "x": 1000,
+          "y": 600,
+          "sourceRgba": [
+            30,
+            90,
+            210,
+            255
+          ],
+          "rgb": [
+            96,
+            160,
+            234
+          ]
+        }
+      ]
+    }
+  }
+}

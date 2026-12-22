@@ -609,7 +609,8 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                           GroupBreadcrumbBar(
                             tree: tree,
                             activeGroupId: effectiveGroupId,
-                            activeCount: _CreatorGroupCount(
+                            activeCount: ActiveGroupCount(
+                              textKey: const Key('creator-group-count'),
                               key: ValueKey(effectiveGroupId),
                               text: filtering
                                   ? '${items.length} / ${group.length}'
@@ -746,48 +747,6 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
           },
         );
   }
-}
-
-/// Bring the active count into view when a nested breadcrumb replaces the row.
-class _CreatorGroupCount extends StatefulWidget {
-  const _CreatorGroupCount({required this.text, super.key});
-  final String text;
-  @override
-  State<_CreatorGroupCount> createState() => _CreatorGroupCountState();
-}
-
-class _CreatorGroupCountState extends State<_CreatorGroupCount> {
-  @override
-  void initState() {
-    super.initState();
-    _reveal();
-  }
-
-  @override
-  void didUpdateWidget(_CreatorGroupCount oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) _reveal();
-  }
-
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final scrollable = Scrollable.maybeOf(context, axis: Axis.horizontal);
-      final target = context.findRenderObject();
-      if (scrollable != null && target != null) {
-        // Discard the previous row's offset. End alignment keeps the entire
-        // path back to All visible whenever it fits, even after a long row.
-        scrollable.position.ensureVisible(target, alignment: 1);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Text(
-    widget.text,
-    key: const Key('creator-group-count'),
-    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-  );
 }
 
 class _CreatorLibraryTile extends StatefulWidget {

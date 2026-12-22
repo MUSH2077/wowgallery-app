@@ -112,6 +112,11 @@ class _PreviewSectionState extends State<_PreviewSection> {
     final rows = _expanded
         ? preview.details(section, offset: _page * pageSize, limit: pageSize)
         : <LibraryBackupDetail>[];
+    if (count == 0) {
+      return ListTile(
+        title: Text('${ht('hBackupSection_${section.name}')} (0)'),
+      );
+    }
     return ExpansionTile(
       title: Text('${ht('hBackupSection_${section.name}')} ($count)'),
       onExpansionChanged: (value) => setState(() => _expanded = value),
@@ -122,74 +127,78 @@ class _PreviewSectionState extends State<_PreviewSection> {
             child: Text(ht('hBackupNoDetails')),
           ),
         if (_expanded && rows.isNotEmpty) ...[
-          SizedBox(
-            height: 240,
-            child: ListView.builder(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: SingleChildScrollView(
               key: ValueKey('backup-rows-${section.name}-$_page'),
-              itemCount: rows.length,
-              itemBuilder: (context, index) {
-                final row = rows[index];
-                return ListTile(
-                  key: ValueKey(
-                    'backup-row-${section.name}-${_page * pageSize + index}',
-                  ),
-                  title: Text(
-                    row.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    [
-                      row.reference,
-                      if (row.disposition != null)
-                        ht('hBackupAccount_${row.disposition!.name}'),
-                      if (row.starred != null)
-                        ht('hBackupWorkOutcome', [
-                          row.starred!
-                              ? ht('hStarred556')
-                              : ht('hBackupNotStarred'),
-                          row.categoryNames.length,
-                        ]),
-                      if (row.count != null)
-                        ht('hBackupHistoryCount', [row.count!]),
-                    ].join('\n'),
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _detail(context, row),
-                );
-              },
+              primary: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(rows.length, (index) {
+                  final row = rows[index];
+                  return ListTile(
+                    key: ValueKey(
+                      'backup-row-${section.name}-${_page * pageSize + index}',
+                    ),
+                    title: Text(
+                      row.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      [
+                        row.reference,
+                        if (row.disposition != null)
+                          ht('hBackupAccount_${row.disposition!.name}'),
+                        if (row.starred != null)
+                          ht('hBackupWorkOutcome', [
+                            row.starred!
+                                ? ht('hStarred556')
+                                : ht('hBackupNotStarred'),
+                            row.categoryNames.length,
+                          ]),
+                        if (row.count != null)
+                          ht('hBackupHistoryCount', [row.count!]),
+                      ].join('\n'),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _detail(context, row),
+                  );
+                }),
+              ),
             ),
           ),
-          Row(
-            children: [
-              IconButton(
-                key: ValueKey('backup-prev-${section.name}'),
-                tooltip: ht('hBackupPreviousPage'),
-                onPressed: _page == 0 ? null : () => setState(() => _page--),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Expanded(
-                child: Text(
-                  ht('hBackupPageRange', [
-                    _page * pageSize + 1,
-                    (_page * pageSize + rows.length),
-                    count,
-                  ]),
-                  textAlign: TextAlign.center,
+          if (count > pageSize)
+            Row(
+              children: [
+                IconButton(
+                  key: ValueKey('backup-prev-${section.name}'),
+                  tooltip: ht('hBackupPreviousPage'),
+                  onPressed: _page == 0 ? null : () => setState(() => _page--),
+                  icon: const Icon(Icons.chevron_left),
                 ),
-              ),
-              IconButton(
-                key: ValueKey('backup-next-${section.name}'),
-                tooltip: ht('hBackupNextPage'),
-                onPressed: (_page + 1) * pageSize >= count
-                    ? null
-                    : () => setState(() => _page++),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
+                Expanded(
+                  child: Text(
+                    ht('hBackupPageRange', [
+                      _page * pageSize + 1,
+                      (_page * pageSize + rows.length),
+                      count,
+                    ]),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('backup-next-${section.name}'),
+                  tooltip: ht('hBackupNextPage'),
+                  onPressed: (_page + 1) * pageSize >= count
+                      ? null
+                      : () => setState(() => _page++),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
         ],
       ],
     );

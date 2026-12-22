@@ -19,6 +19,10 @@ class GalleryDetailRouteData {
   const GalleryDetailRouteData({
     this.sequence,
     this.openFeed = false,
+    this.openPlayer = false,
+    this.fromDetail = false,
+    this.resolveOrientation = false,
+    this.returnToPlayer = false,
     this.portraitOnly = true,
     this.preview,
     this.transition,
@@ -29,6 +33,9 @@ class GalleryDetailRouteData {
   });
   final GalleryWorkSequence? sequence;
   final bool openFeed, portraitOnly;
+
+  /// A regular, non-rotating player can also open without a list.
+  final bool openPlayer, resolveOrientation, fromDetail, returnToPlayer;
   final GalleryDetailPreview? preview;
   final GalleryDetailTransition? transition;
   final String? initialAssetId;
@@ -73,25 +80,36 @@ class GalleryDetailRouteData {
     } else {
       candidate?.close();
     }
+    final item = work.assets.firstOrNull;
+    final playable =
+        item != null &&
+        videoFeedCandidate(work, portraitOnly: false) &&
+        (assetId == null || assetId == item['id']) &&
+        !registry.hidden(work) &&
+        (registry
+                    .cachedDescription(work.instanceId)
+                    ?.playback
+                    .videoDetailPresentation ==
+                true ||
+            SourceMediaItem.fromJson(item).hasFormatCatalog ||
+            SourceMediaItem.fromJson(item).playableVariants.isNotEmpty);
+    final direction = item == null
+        ? VideoOrientation.unknown
+        : videoOrientation(item);
+    final allowFeed =
+        VideoState(
+          registry.store.preferences,
+        ).preferences(work.instanceId)['verticalFeed'] ==
+        true;
     return GalleryDetailRouteData(
       sequence: sequence,
-      openFeed:
-          sequence?.loadedWorks != null &&
-          videoFeedCandidate(work, portraitOnly: true) &&
-          (assetId == null || assetId == work.assets.first['id']) &&
-          !registry.hidden(work) &&
-          (registry
-                      .cachedDescription(work.instanceId)
-                      ?.playback
-                      .videoDetailPresentation ==
-                  true ||
-              SourceMediaItem.fromJson(
-                work.assets.first,
-              ).playableVariants.isNotEmpty) &&
-          VideoState(
-                registry.store.preferences,
-              ).preferences(work.instanceId)['verticalFeed'] ==
-              true,
+      openFeed: playable && allowFeed && direction == VideoOrientation.portrait,
+      openPlayer:
+          playable &&
+          (direction == VideoOrientation.landscape ||
+              direction == VideoOrientation.square ||
+              (direction == VideoOrientation.unknown && allowFeed)),
+      resolveOrientation: direction == VideoOrientation.unknown,
       preview: preview,
       transition: transition,
       initialAssetId: assetId,

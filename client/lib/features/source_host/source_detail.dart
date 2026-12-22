@@ -63,7 +63,8 @@ import '../../shared/widgets/wow_toast.dart';
 
 import 'gallery_action_bar.dart';
 import 'video_orientation.dart';
-import 'video_player_controls.dart' show VideoFlowChrome, FlowSleep;
+import 'video_player_controls.dart'
+    show VideoFlowChrome, FlowSleep, VideoFlowMenu, VideoFlowProgress;
 import '../../plugins/gallery_continuation.dart';
 
 part 'gallery_video_flow.dart';
@@ -76,6 +77,7 @@ class SourceWorkDetail extends ConsumerStatefulWidget {
     this.workRef, {
     this.sequence,
     this.flow,
+    this.returnToPlayer = false,
     this.preview,
     this.transition,
     this.initialAssetId,
@@ -90,6 +92,7 @@ class SourceWorkDetail extends ConsumerStatefulWidget {
   final VoidCallback? onOpened;
   final GalleryWorkSequence? sequence;
   final VideoFlowChrome? flow;
+  final bool returnToPlayer;
   final GalleryDetailPreview? preview;
   final GalleryDetailTransition? transition;
   final String? initialAssetId;
@@ -139,7 +142,11 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
     widget.transition?.addListener(_changed);
     widget.videoHandoff?.mount(reload: _content.load);
     widget.videoHandoff?.addListener(_changed);
-    _content.load();
+    _content.load(
+      previewRegistry: widget.flow == null
+          ? null
+          : ref.read(sourceRegistryProvider).asData?.value,
+    );
   }
 
   bool _notified = false;
@@ -197,6 +204,7 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
         _actions,
         widget.sequence,
         flow: widget.flow,
+        returnToPlayer: widget.returnToPlayer,
       ).build(),
     );
   }
