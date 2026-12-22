@@ -1,0 +1,125 @@
+import hashlib
+import io
+from pathlib import Path
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release as r
+
+
+class ChannelTest(unittest.TestCase):
+    old = r.Version.parse("0.2.0+2")
+    beta = r.Version.parse("0.3.0-beta.1+3")
+    stable = r.Version.parse("0.3.0+4")
+
+    def test_names(self):
+        self.assertEqual(self.stable.manifest()["apk"], "WowGallery-0.3.0-4-release.apk")
+        self.assertEqual(self.beta.manifest()["source"], "WowGallery-0.3.0-beta.1-3-source.tar.gz")
+        for bad in ["0.2.0", "01.0.0+1", "0.3.0-rc.1+4", "0.3.0-beta.0+3",
+                    "0.3.0-beta.01+3", "0.3.0+03", "0.3.0+2100000001", "0.3.0+0"]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                r.Version.parse(bad)
+
+    def test_channels(self):
+        for incoming, installed, opt_in, verified, result in [
+            (self.beta, self.old, True, True, True),
+            (self.beta, self.old, False, True, False),
+            (self.stable, self.beta, False, True, True),
+            (self.stable, self.old, False, True, True),
+            (self.stable, self.old, True, None, False),
+            (r.Version.parse("0.2.1+6"), self.beta, True, True, False),
+            (r.Version.parse("0.3.0-beta.2+3"), self.beta, True, True, False),
+            (r.Version.parse("0.3.0-beta.10+11"), self.beta, True, True, True),
+            (r.Version.parse("0.3.0-beta.10+12"), self.stable, True, True, False),
+            (r.Version.parse("0.3.0+8"), self.stable, True, True, False),
+        ]:
+            self.assertEqual(incoming.accepts(installed, previews=opt_in, compatible=verified), result)
+
+    def test_latest_and_compatibility_matrix(self):
+        r.check_latest(self.stable, self.stable.tag)
+        r.check_latest(self.beta, self.old.tag)
+        for v, tag in [(self.stable, self.old.tag), (self.beta, self.beta.tag)]:
+            with self.assertRaises(ValueError):
+                r.check_latest(v, tag)
+        self.assertFalse(r.compatible(self.beta, "0.2.0+2", True, []))
+        self.assertFalse(r.compatible(self.beta, "0.2.0+2", False, ["0.2.0+2"]))
+        self.assertTrue(r.compatible(self.beta, "0.2.0+2", True, ["0.2.0+2"]))
+
+    def test_tag(self):
+        v = r.checkout()
+        self.assertEqual(v, r.checkout(v.tag))
+        with self.assertRaises(ValueError):
+            r.checkout("v"+v.name+".1")
+
+    def test_package(self):
+        good = f"package: name='{r.PACKAGE}' versionCode='3' versionName='0.3.0-beta.1'"
+        r.identity(self.beta, good)
+        for bad in [good.replace("'3'", "'4'"), good.replace("-beta.1", ""),
+                    good.replace(r.PACKAGE, r.PACKAGE+".qa")]:
+            with self.assertRaises(ValueError):
+                r.identity(self.beta, bad)
+        with self.assertRaises(ValueError):
+            r.identity(self.beta, good, True)
+
+    def test_cert(self):
+        line = "Signer #1 certificate SHA-256 digest: "+r.CERT
+        r.certificate(line)
+        for bad in [line+"\n"+line, line[:-2]+"00", "Android Debug\n"+line, ""]:
+            with self.assertRaises(ValueError):
+                r.certificate(bad)
+
+    def test_draft_retry(self):
+        for v in [self.stable, self.beta]:
+            cmd = r.draft_args(v, [], "notes.md")
+            self.assertIn("--draft", cmd)
+            self.assertIn("--latest=false", cmd)
+            self.assertEqual("--prerelease" in cmd, bool(v.beta))
+            doc = f"# WowGallery {v.tag} (+{v.code}) [{v.channel}]\n\n## 中文\n内容\n## English\nNotes"
+            r.notes_text(v, doc)
+            with self.assertRaises(ValueError):
+                r.notes_text(v, doc.split("## English")[0])
+            files = {str(i): (1, "sha256:abc") for i in range(4)}
+            rows = [dict(name=k, size=size, digest=h, state="uploaded") for k, (size,h) in files.items()]
+            row = dict(name="WowGallery "+v.tag, tag_name=v.tag, draft=True,
+                       prerelease=bool(v.beta), assets=rows, body=doc)
+            r.readback(v, row, files, doc, draft=True)
+            for change in [dict(draft=False), dict(prerelease=not v.beta), dict(body="other"),
+                           dict(tag_name="v0.0.0"), dict(assets=rows[:-1]),
+                           dict(assets=rows+[rows[0]]), dict(assets=rows[1:]+[dict(rows[0], digest="bad")])]:
+                with self.assertRaises(ValueError):
+                    r.readback(v, row | change, files, doc, draft=True)
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"check.apk"
+            path.write_bytes(b"test")
+            side = Path(str(path)+".sha256")
+            side.write_text(r.digest(path)+"  check.apk\n")
+            r.checksum(path)
+            path.write_bytes(b"modified")
+            with self.assertRaises(ValueError):
+                r.checksum(path)
+            side.write_text(r.digest(path)+"  wrong.apk\n")
+            with self.assertRaises(ValueError):
+                r.checksum(path)
+
+    def test_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"kit.tar.gz"
+            oid = hashlib.sha1(b"blob 1\0a").hexdigest()
+            for name in ["../file", "README.md", "file"]:
+                with tarfile.open(path, "w:gz") as archive:
+                    item = tarfile.TarInfo(name)
+                    item.size = 1
+                    archive.addfile(item, io.BytesIO(b"b"))
+                with patch.object(r, "run", return_value=f"100644 blob {oid}\tfile"), self.assertRaises(ValueError):
+                    r.source(self.beta, path, "HEAD", "bad")
+
+
+if __name__ == "__main__":
+    unittest.main()

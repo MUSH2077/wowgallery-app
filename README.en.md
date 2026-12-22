@@ -23,6 +23,8 @@
 
 **[Download Android v0.2.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk.sha256) · [Matching source and SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz) · [Source checksum](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz.sha256)
 
+Stable is the default. Beta builds are opt-in prereleases on [Releases](https://github.com/MUSH2077/wowgallery-app/releases) and share the same data. Keep the installation when leaving Beta and wait for a compatible newer stable build. See [upgrade guidance](docs/release_channels.md).
+
 > [!IMPORTANT]
 > This release is for fresh installations. A development build with a different signing certificate cannot be updated in place. Keep the old installation and its data. Do not uninstall it or clear storage to try this build.
 

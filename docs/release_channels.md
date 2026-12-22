@@ -1,0 +1,81 @@
+# 更新与离线发行 / Updates and offline releases
+
+## 用户升级 / Installing an update
+
+默认使用[最新正式版](https://github.com/MUSH2077/wowgallery-app/releases/latest)。只有主动参加预览时才在[发行列表](https://github.com/MUSH2077/wowgallery-app/releases)选择标有 Pre-release 的 Beta。先核对版本、支持起点、已知风险和备份，再手动安装。应用不申请自动安装权限。
+
+- 公开版从 v0.2.0 开始沿用同一应用身份。Beta 与正式版共用数据库、下载和授权。退出预览时停止选择 Beta，保留当前应用并等待兼容且更高版本的正式版。
+- 不要通过卸载、清数据或强制降级排障。旧开发签名安装不适用本升级路径。出现签名不符时保留原安装，向维护者反馈版本、设备系统与脱敏错误。
+- 应用安装仅包含三个基础插件。站点目录的开放、订阅、安装和权限确认都有独立的决定流程。
+
+Use the [latest stable release](https://github.com/MUSH2077/wowgallery-app/releases/latest)
+by default. Only opt into a Beta by selecting a prerelease manually. Confirm
+your current version is supported and keep a backup. Beta and stable share
+one application ID, certificate and data. To leave Beta, keep your installation
+until a newer compatible stable build is available. Never uninstall, clear
+storage or downgrade to repair a signature mismatch. Development-signed
+builds require separate handling. Site distribution and consent remain separate.
+
+## 维护流程 / Maintainer procedure
+
+同一公开 main 开发，使用短分支和 PR。发行前单独决定精确的提交、渠道、版本、输入摘要、证书、允许的操作、有效期和失败处置。构建、签名、草稿、发布和回读分别执行。任何一步的批准都不能代替下一步。签名设备只使用受信任的审核后代码，凭据、账本和产物放在检出目录之外。
+
+1. Use Python 3.11+, PowerShell 7, JDK 17 and the [pinned toolchain](../REBUILD.md).
+   Update the single version in `client/pubspec.yaml`. Accept only `X.Y.Z+C`
+   or `X.Y.Z-beta.N+C`. Reserve increasing integer codes across both channels
+   on one designated offline signing station. Check all past official and
+   unreleased signed artifacts before choosing the previous high-water mark.
+   Never reuse an occupied code or a tag. Keep the ledger with the archive.
+2. Review the exact source and verified [development gates](development.md).
+   Set the expected tag from the approved record, independently of the checkout.
+   Check the build against a supported starting version. Supply each
+   `--compatible-from` only after an isolated upgrade test of that pair.
+   Omit `--previews` for stable-only users. A larger code alone is insufficient
+   for an older maintenance line. Missing compatibility evidence stops the check.
+3. Build unsigned Release using the documented process. Inspect its actual
+   Android manifest and isolation report. Record SHA-256 independently.
+   Verify the reviewed checkout again. Keep all source kits, recordings,
+   notes and logs outside the tree. Do not send secrets to CI.
+4. Run the separate signing command only with a specific local approval.
+   Verify the signed output and exercise upgrades on a designated blank
+   environment. Retain the exact signed bytes. A synthetic certificate pair
+   cannot satisfy a final production upgrade gate.
+5. Generate the four assets using the canonical names below. Supply matching
+   notes beginning with `# WowGallery vX.Y.Z-beta.N (+C) [beta]` or
+   `# WowGallery vX.Y.Z (+C) [stable]` and the two headings `## 中文` and
+   `## English` with content on subsequent lines. Include compatibility,
+   backup, exit steps, limitations and reporting instructions.
+6. Verify local assets first. Only when separately approved, confirm the
+   protected tag, run `-UploadDraft` on the same station and inspect the
+   remote draft. All drafts start with latest disabled. Keep Beta marked
+   prerelease and never promote it to latest. A stable release requires
+   explicit selection as latest at publication. The script cannot publish.
+   After an independently authorized publication, use `-AuditPublished`
+   to compare the release, latest status and anonymous downloads with the
+   exact approved local files. If state is ambiguous or an attachment is
+   missing, stop, inspect readback and keep the original. Never delete
+   the attempt marker, overwrite assets or repeat signing as a retry.
+
+```powershell
+$v = python -I scripts/distribution/release.py --tag $approvedTag | ConvertFrom-Json
+if ($LASTEXITCODE) { throw 'Version mismatch' }
+$apk = Join-Path $outputDirectory $v.apk
+$kit = Join-Path $outputDirectory $v.source
+# Example compatibility check for a separately verified preview path
+python -I scripts/distribution/release.py --previews --installed 0.2.0+2 --compatible-from 0.2.0+2
+if ($LASTEXITCODE) { throw 'Unsupported upgrade' }
+# Only after exact signing approval
+./scripts/distribution/sign_apk.ps1 -Apk $unsigned -Output $apk -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256 $approvedDigest -Revision $approvedCommit -Tag $approvedTag
+# Obtain the native inputs and classpath as described in REBUILD
+./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk $apk -Stage $newDirectory -Output $kit
+./scripts/distribution/create_draft.ps1 -Repository MUSH2077/wowgallery-app -Apk $apk -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
+```
+
+Use one trusted checkout and canonical filenames returned by the parser.
+The attachments are the APK, corresponding source archive and both checksum
+files. Keep signing claims, isolation reports and recovery material private.
+The Windows account vault is only a working copy. Maintain an independently
+encrypted, authenticated backup and keep its recovery material on separately
+controlled media. Restore in isolation, verify all three pinned identities
+and keep the legacy development certificate separate. Never commit recovery
+material. A same-machine drill cannot establish off-site availability.
