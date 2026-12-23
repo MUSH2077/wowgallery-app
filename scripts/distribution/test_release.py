@@ -132,7 +132,7 @@ class ChannelTest(unittest.TestCase):
 
         v = self.stable
         with tempfile.TemporaryDirectory() as d, patch.object(Path, "home", return_value=Path(d)), \
-                patch.dict(os.environ, {"CI": ""}):
+                patch.object(os, "environ", dict(os.environ, CI="")):
             root = Path(d).resolve()
             start = delivery.now().replace(microsecond=0)
             window = {"from": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "tier": "L2",

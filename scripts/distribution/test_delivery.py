@@ -24,7 +24,7 @@ class DeliveryTest(unittest.TestCase):
         self.clock = d.utc("2031-01-01T00:00:00Z")
         for stub in [patch.object(d, "BASE", self.repo), patch.object(d, "checkout", return_value="1"*40),
                      patch.object(Path, "home", return_value=self.root),
-                     patch.dict(os.environ, {"CI": ""}), patch.object(d, "now", lambda: self.clock)]:
+                     patch.object(os, "environ", dict(os.environ, CI="")), patch.object(d, "now", lambda: self.clock)]:
             stub.start()
             self.addCleanup(stub.stop)
         self.window = dict(tier="L3", **{"from": "2031-01-01T00:00:00Z"},
