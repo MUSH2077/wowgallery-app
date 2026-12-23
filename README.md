@@ -4,13 +4,13 @@
 <h1 align="center">WowGallery</h1>
 <p align="center">在 Android 上，把本机照片、WebDAV 和 SMB 共享目录放进同一个图库。</p>
 <p align="center">
-  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MUSH2077/wowgallery-app?label=Release&amp;color=1464e5"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MUSH2077/wowgallery-app?label=Release&amp;color=1464e5"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/MUSH2077/wowgallery-app/total?label=Downloads&amp;color=0d7493"></a>
-  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/actions/workflows/verify.yml"><img alt="Verify" src="https://img.shields.io/github/actions/workflow/status/MUSH2077/wowgallery-app/verify.yml?branch=main&amp;label=Verify"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2673c9"></a>
 </p>
-<p align="center"><a href="https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk"><strong>下载 APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><strong>发行说明</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-plugins"><strong>插件源码</strong></a> &nbsp;·&nbsp; <a href="PRIVACY.md"><strong>隐私说明</strong></a></p>
+<p align="center"><a href="https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk"><strong>下载 APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><strong>发行说明</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-plugins"><strong>插件源码</strong></a> &nbsp;·&nbsp; <a href="PRIVACY.md"><strong>隐私说明</strong></a></p>
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
 ## 开始使用
@@ -21,9 +21,9 @@
 | 某个文件夹 | 使用 Android 文件选择器，只授权要浏览的目录 |
 | 家庭服务器或 NAS | 从左上角切换来源，添加 WebDAV 或 SMB 实例 |
 
-**[下载 Android v0.2.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk.sha256) · [对应源码与 SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz) · [源码校验](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz.sha256)
+**[下载 Android v0.3.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk.sha256) · [对应源码与 SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-source.tar.gz) · [源码校验](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-source.tar.gz.sha256)
 
-默认使用正式版。Beta 在 [Releases](https://github.com/MUSH2077/wowgallery-app/releases) 中标为预发布，需要主动选择。两者共享数据。退出预览后请等待兼容且版本更高的正式版，保留现有安装。详情见[升级说明](docs/release_channels.md)。
+默认使用正式版。Beta 在 [Releases](https://github.com/MUSH2077/wowgallery-app/releases) 中标为预发布，需要主动选择。两者共享数据。官方 v0.2.0 和 v0.3.0-beta.1 可直接升级到 v0.3.0。请先备份重要数据，保留原安装，不要卸载或清除数据。详情见[升级说明](docs/release_channels.md)。
 
 > [!IMPORTANT]
 > 此版面向全新安装。使用不同证书的开发版无法直接覆盖升级。请保留旧应用和数据，勿为试用而卸载或清除存储。
