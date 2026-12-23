@@ -4,13 +4,13 @@
 <h1 align="center">WowGallery</h1>
 <p align="center">One gallery for local photos, WebDAV and SMB on Android.</p>
 <p align="center">
-  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MUSH2077/wowgallery-app?label=Release&amp;color=1464e5"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MUSH2077/wowgallery-app?label=Release&amp;color=1464e5"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/MUSH2077/wowgallery-app/total?label=Downloads&amp;color=0d7493"></a>
-  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288"></a>
+  <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/actions/workflows/verify.yml"><img alt="Verify" src="https://img.shields.io/github/actions/workflow/status/MUSH2077/wowgallery-app/verify.yml?branch=main&amp;label=Verify"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2673c9"></a>
 </p>
-<p align="center"><a href="https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk"><strong>Download APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.2.0"><strong>Release notes</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-plugins"><strong>Plugin sources</strong></a> &nbsp;·&nbsp; <a href="PRIVACY.md"><strong>Privacy</strong></a></p>
+<p align="center"><a href="https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk"><strong>Download APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0"><strong>Release notes</strong></a> &nbsp;·&nbsp; <a href="https://github.com/MUSH2077/wowgallery-plugins"><strong>Plugin sources</strong></a> &nbsp;·&nbsp; <a href="PRIVACY.md"><strong>Privacy</strong></a></p>
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
 ## Start with your photos
@@ -21,9 +21,9 @@
 | A specific folder | Select that directory with the Android system picker. |
 | Home server or NAS | Open the source switcher at the top left and add a WebDAV or SMB connection. |
 
-**[Download Android v0.2.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk.sha256) · [Matching source and SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz) · [Source checksum](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz.sha256)
+**[Download Android v0.3.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-release.apk.sha256) · [Matching source and SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-source.tar.gz) · [Source checksum](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.3.0/WowGallery-0.3.0-4-source.tar.gz.sha256)
 
-Stable is the default. Beta builds are opt-in prereleases on [Releases](https://github.com/MUSH2077/wowgallery-app/releases) and share the same data. Keep the installation when leaving Beta and wait for a compatible newer stable build. See [upgrade guidance](docs/release_channels.md).
+Stable is the default. Beta builds are opt-in prereleases on [Releases](https://github.com/MUSH2077/wowgallery-app/releases) and share the same data. Upgrade in place from official v0.2.0 or v0.3.0-beta.1 to v0.3.0. Back up important data first. Keep the app installed and do not clear its data. See [upgrade guidance](docs/release_channels.md).
 
 > [!IMPORTANT]
 > This release is for fresh installations. A development build with a different signing certificate cannot be updated in place. Keep the old installation and its data. Do not uninstall it or clear storage to try this build.
