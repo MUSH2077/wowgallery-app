@@ -19,11 +19,7 @@ $head=git rev-parse HEAD
 if($LASTEXITCODE -or (Test-Path $Stage) -or (Test-Path $Output) -or (Test-Path "$Stage.tar")){throw 'Use fresh paths'}
 $apkHash=(Get-FileHash -LiteralPath $Apk).Hash.ToLowerInvariant()
 if((Get-Content "$Apk.sha256" -Raw).Split(' ')[0] -ne $apkHash){throw 'APK digest mismatch'}
-git -c core.autocrlf=false archive HEAD --format=tar -o "$Stage.tar"
-if($LASTEXITCODE){throw 'Cannot archive HEAD'}
-New-Item -ItemType Directory $Stage|Out-Null
-tar.exe -xf "$Stage.tar" -C $Stage
-if($LASTEXITCODE){throw 'Cannot unpack sources'}
+& "$PSScriptRoot/export_source.ps1" -Revision $head -Stage $Stage
 foreach($inputFile in Get-Content -Raw "$Stage/third_party/libsmb2/sources.json"|ConvertFrom-Json){
  if((Get-FileHash -LiteralPath "$Stage/third_party/libsmb2/$($inputFile.file)").Hash -ne $inputFile.sha256){throw 'Invalid SMB inputs'}
 }

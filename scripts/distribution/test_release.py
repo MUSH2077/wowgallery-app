@@ -108,6 +108,20 @@ class ChannelTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.checksum(path)
 
+    def test_source_export_matches_committed_bytes(self):
+        head = r.run("git", "rev-parse", "HEAD")
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory) / "source"
+            r.run("pwsh", "-NoProfile", "-File", "scripts/distribution/export_source.ps1",
+                  "-Revision", head, "-Stage", str(stage))
+            for row in r.run("git", "ls-tree", "-r", "-z", head).split("\0"):
+                if not row:
+                    continue
+                meta, name = row.split("\t", 1)
+                data = (stage / name).read_bytes()
+                oid = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+                self.assertEqual(oid, meta.split()[2], name)
+
     def test_archive(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"kit.tar.gz"
