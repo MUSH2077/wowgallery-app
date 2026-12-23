@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+SCRIPT="$ROOT/scripts/check_leaks.py"
+
+if [ ! -f "$SCRIPT" ]; then
+  exit 0
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 -I "$SCRIPT" --staged --root "$ROOT"
+elif command -v python >/dev/null 2>&1; then
+  exec python -I "$SCRIPT" --staged --root "$ROOT"
+else
+  echo "ERROR: Python 3 is required to run pre-commit leak checks." >&2
+  exit 1
+fi
