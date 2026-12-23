@@ -42,13 +42,13 @@ catalog admission, user activation and delivery each have their own scope.
 | 新站点、上传、账号写入、扩大权限 / New access or data flow | 逐项核对平台依据、数据去向、用户授权、撤回和测试。Review each integration, consent flow, destination and stop condition separately. |
 | 换钥、发布权限、保护机制、不可逆操作 / Keys, publishing access, safeguards or irreversible changes | 独立专项复核与演练，缺少复核则暂缓。Require independent review and rehearsal. Defer when unavailable. |
 
-发布记录须绑定仓库、提交、渠道、版本、签名身份、输入摘要、预期附件、期限和失败处置。逐项列出允许的签发、标签、草稿、公开与可见性操作，未列出即停止。输入变化须重审。旧请求不能套用新规则，不得用另一账号冒充第二名审核人。工具仍有更严格要求时继续执行，直至单独完成切换。
+发布记录须绑定仓库、提交、渠道、版本、签名身份、输入摘要、预期附件、期限和失败处置。逐项列出允许的签发、标签、草稿、公开与可见性操作，未列出即停止。输入变化须重审。旧请求不能套用新规则，不得用另一账号冒充第二名审核人。旧授权与新申请分离。按[单维护者分级规则](scripts/distribution/POLICY.md)逐步核对，历史约束只用于历史记录。
 
 Record the repository, commit, channel, version, signing identity, input digests,
 expected outputs, expiry, approved actions and recovery plan. Recheck signed
 outputs and the destination. Stop on drift, missing evidence or unlisted
-actions. Existing requests and stricter release tools retain their original
-requirements. Another account does not constitute independent review.
+actions. Follow the [tiered release procedure](scripts/distribution/POLICY.md).
+Do not transfer old approvals. Another account does not constitute independent review.
 
 ## SDK 1.22.3
 

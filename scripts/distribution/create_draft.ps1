@@ -6,11 +6,15 @@ param(
  [Parameter(Mandatory)][string]$BuildTools,
  [Parameter(Mandatory)][string]$SourceKit,
  [Parameter(Mandatory)][string]$Notes,
+ [string]$Review,
+ [string]$ConfirmRequest,
  [Parameter(ParameterSetName='Upload')][switch]$UploadDraft,
  [Parameter(ParameterSetName='Audit')][switch]$AuditPublished
 )
 $ErrorActionPreference='Stop'
 $options=@('--repo',$Repository,'--apk',$Apk,'--tools',$BuildTools,'--source',$SourceKit,'--notes',$Notes)
+if ($Review){$options+=@('--review',$Review)}
+if ($ConfirmRequest){$options+=@('--confirm',$ConfirmRequest)}
 if ($UploadDraft){$options+='--upload'}
 if ($AuditPublished){$options+='--audit'}
 & python -I "$PSScriptRoot/release.py" @options

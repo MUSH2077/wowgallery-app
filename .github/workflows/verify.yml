@@ -31,6 +31,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -I .github/check_readmes.py
+      - name: Exercise offline delivery policy
+        if: steps.scope.outputs.full != 'false'
+        run: |
+          python3 -I scripts/distribution/test_delivery.py
+          pwsh -NoProfile -File scripts/distribution/test_delivery.ps1
       - name: Check release identity and retry policy
         if: steps.scope.outputs.full != 'false'
         run: |
