@@ -122,6 +122,72 @@ class ChannelTest(unittest.TestCase):
                 oid = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
                 self.assertEqual(oid, meta.split()[2], name)
 
+
+    def test_scoped_draft_and_publish_handoff(self):
+        import argparse
+        from contextlib import redirect_stdout
+        import json
+        import os
+        import delivery
+
+        v = self.stable
+        with tempfile.TemporaryDirectory() as d, patch.object(Path, "home", return_value=Path(d)), \
+                patch.dict(os.environ, {"CI": ""}):
+            root = Path(d).resolve()
+            start = delivery.now().replace(microsecond=0)
+            window = {"from": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "tier": "L2",
+                      "until": (start+delivery.timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            (root/"review.json").write_text(json.dumps(window))
+            for topic in delivery.PROOFS:
+                (root/(topic+".md")).write_text("fixture")
+            apk, kit = (root/v.manifest()[k] for k in ("apk", "source"))
+            for asset in (apk, kit):
+                asset.write_bytes(b"fixture")
+                Path(str(asset)+".sha256").write_bytes(f"{r.digest(asset)}  {asset.name}\n".encode())
+            notes = root/"notes"
+            notes.write_text("# WowGallery v0.3.0 (+4) [stable]\n## 中文\n验证\n## English\nTest", encoding="utf-8")
+            opts = argparse.Namespace(repo=r.REPO, apk=apk, source=kit, notes=notes, tools=None,
+                                      review=root, upload=True, confirm=None, audit=False,
+                                      publish_handoff=False, tag_handoff=False)
+            head = r.clean()
+            rows = r.assets([*r.checksum(apk), *r.checksum(kit)])
+            draft = dict(id=123, tag_name=v.tag, draft=True, prerelease=False,
+                         name="WowGallery "+v.tag, body=notes.read_text(encoding="utf-8"),
+                         assets=[dict(name=k, size=s, digest=h, state="uploaded")
+                                 for k, (s, h) in rows.items()])
+
+            def api(*args):
+                if "commits/" in args[-1]:
+                    return json.dumps({"sha": head})
+                if "--slurp" in args:
+                    return json.dumps([[draft]] if upload.called else [[]])
+                return json.dumps(draft)
+
+            with patch.object(r, "source"), patch.object(r, "inspect"), \
+                    patch.object(r, "run", side_effect=api), patch.object(r, "clean", return_value=head), \
+                    patch.object(delivery, "checkout", return_value=head), \
+                    patch.object(r.subprocess, "run") as upload, redirect_stdout(io.StringIO()) as out:
+                r.draft(v, opts)
+                plan = json.loads(out.getvalue())
+                opts.confirm = plan["requestSha256"]
+                with self.assertRaises(FileNotFoundError):
+                    r.draft(v, opts)
+                decision = dict(operation="upload-draft", requestSha256=opts.confirm,
+                                decision="approve", schema=3)
+                (root/"decision.json").write_text(json.dumps(decision))
+                with patch.object(r, "assets", return_value={"other": [1, "bad"]}), \
+                        self.assertRaises(ValueError):
+                    r.draft(v, opts)
+                upload.assert_not_called()
+                r.draft(v, opts)
+                r.draft(v, opts)  # existing draft permits readback only
+                opts.upload = False
+                opts.publish_handoff = True
+                with self.assertRaises(ValueError):
+                    r.draft(v, opts)
+                upload.assert_called_once()
+                self.assertIn("--draft", upload.call_args.args[0])
+
     def test_archive(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"kit.tar.gz"
