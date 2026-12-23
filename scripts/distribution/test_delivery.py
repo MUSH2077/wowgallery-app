@@ -110,6 +110,25 @@ class DeliveryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "withdrawn"):
             gate.recheck(gate.key)
 
+    def test_parent_and_evidence_window(self):
+        review = self.repo/"review"
+        review.mkdir()
+        row = dict(id="test", distribution="approved", release=dict(expiresOn="2031-01-01"))
+        (review/"admission.json").write_bytes(d.encode(dict(plugins=[row])))
+        fields = dict(versions={"test": "1.0.0"})
+        with self.assertRaises(ValueError):
+            d.site_limits("publish-sites", fields, None)
+        d.site_limits("publish-sites", fields, "a"*40)
+        first = d.Gate(self.root, "publish-sites", fields)
+        self.approve(first)
+        d.site_limits("publish-sites", fields, "b"*40)
+        with self.assertRaises(ValueError):
+            d.Gate(self.root, "publish-sites", fields).verify(first.key)
+        (review/"migration.json").write_bytes(d.encode(dict(expiresOn="2030-12-31")))
+        d.site_limits("migrate-sites", fields, None)
+        with self.assertRaisesRegex(ValueError, "expires first"):
+            d.Gate(self.root, "migrate-sites", fields)
+
     def test_request_drift(self):
         gate = self.gate()
         self.approve(gate)
