@@ -1,0 +1,301 @@
+"""Shared identity, provenance and draft checks. Never publishes a release."""
+import argparse
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+import sys
+
+REPO = "MUSH2077/wowgallery-app"
+PACKAGE = "io.wowgallery.wowgallery"
+CERT = "fcdb45c985b4091e6061c0b45aa02e616cd593ad378927d31507fc032313ed92"
+NUM = r"(0|[1-9][0-9]*)"
+VERSION = re.compile(rf"{NUM}\.{NUM}\.{NUM}(?:-beta\.([1-9][0-9]*))?\+([1-9][0-9]*)")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class Version:
+    name: str
+    code: int
+    core: tuple
+    beta: int
+
+    @classmethod
+    def parse(cls, value):
+        match = VERSION.fullmatch(value)
+        require(match, "Expected X.Y.Z[‑beta.N]+C with canonical decimal numbers")
+        major, minor, patch, beta, code = (int(x or 0) for x in match.groups())
+        require(code <= 2100000000, "versionCode out of range")
+        return cls(value.split("+")[0], code, (major, minor, patch), beta)
+
+    @property
+    def tag(self):
+        return "v" + self.name
+
+    @property
+    def channel(self):
+        return "beta" if self.beta else "stable"
+
+    @property
+    def stem(self):
+        return f"WowGallery-{self.name}-{self.code}"
+
+    @property
+    def rank(self):
+        return self.core, not self.beta, self.beta
+
+    def accepts(self, installed, *, previews, compatible):
+        # A newer code alone cannot establish database compatibility.
+        return (compatible is True and (not self.beta or previews is True)
+                and self.code > installed.code and self.rank > installed.rank)
+
+    def manifest(self):
+        return dict(version=self.name, versionCode=self.code, tag=self.tag,
+                    channel=self.channel, package=PACKAGE, certificate=CERT,
+                    apk=self.stem+"-release.apk", source=self.stem+"-source.tar.gz")
+
+
+def checkout(tag=None):
+    lines = Path("client/pubspec.yaml").read_text(encoding="utf-8").splitlines()
+    versions = [s for s in lines if re.match(r"^version\s*:", s)]
+    require(len(versions) == 1 and versions[0].startswith("version: "), "Ambiguous version")
+    v = Version.parse(versions[0][9:])
+    require(tag is None or tag == v.tag, "Wrong release tag")
+    return v
+
+
+def run(*args):
+    return subprocess.check_output(args, encoding="utf-8").strip()
+
+
+def clean():
+    require(not run("git", "status", "--porcelain", "--untracked-files=all"),
+            "A clean committed checkout is required")
+    return run("git", "rev-parse", "HEAD")
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def identity(v, line, debug=False):
+    expected = f"package: name='{PACKAGE}' versionCode='{v.code}' versionName='{v.name}'"
+    require(not debug and (line == expected or line.startswith(expected+" ")), "Wrong APK identity")
+
+
+def certificate(text):
+    pins = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: (\S+)$", text, re.M)
+    require(pins == [CERT] and "Android Debug" not in text, "Wrong release signer")
+
+
+def inspect(v, apk, tools, signed=True):
+    lines = run(str(tools/("aapt2.exe" if sys.platform == "win32" else "aapt2")), "dump", "badging", str(apk)).splitlines()
+    identity(v, lines[0], any(s.startswith("application-debuggable") for s in lines))
+    if signed:
+        certificate(run("java", "-jar", str(tools/"lib/apksigner.jar"),
+                        "verify", "--print-certs", str(apk)))
+
+
+def checksum(path):
+    require(path.is_file() and not path.is_symlink(), "Missing or linked asset")
+    side = Path(str(path)+".sha256")
+    require(not side.is_symlink() and side.read_text(encoding="ascii") ==
+            f"{digest(path)}  {path.name}\n", "Invalid checksum or filename")
+    return path, side
+
+
+def source(v, kit, head, apk_hash):
+    tracked = {}
+    for row in run("git", "ls-tree", "-r", "-z", head).split("\0"):
+        if row:
+            meta, name = row.split("\t", 1)
+            mode, kind, oid = meta.split()
+            require(kind == "blob" and mode in {"100644", "100755"}, "Unsupported tree")
+            tracked[name] = oid
+    sums = Path("scripts/distribution/ffmpeg.sha256").read_text(encoding="ascii")
+    native = {"third_party/ffmpeg/"+line[66:]: line[:64] for line in sums.splitlines()}
+    native["third_party/ffmpeg/SHA256SUMS"] = hashlib.sha256(sums.encode()).hexdigest()
+    required = set(tracked) | set(native) | {"BUILD.json", "SBOM.cdx.json"}
+    received = set()
+    extra = {}
+    with tarfile.open(kit, "r:gz") as archive:
+        for item in archive:
+            name = item.name.removeprefix("./")
+            require(not name.startswith("/") and ".." not in name.split("/")
+                    and "\\" not in name, "Invalid archive path")
+            if item.isdir():
+                continue
+            require(item.isfile() and name in required and name not in received
+                    and item.size <= 256 * 1024**2, "Unexpected archive entry")
+            received.add(name)
+            data = archive.extractfile(item).read()
+            if name in tracked:
+                blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+                require(blob == tracked[name], "Source drift at "+name)
+            elif name in native:
+                require(hashlib.sha256(data).hexdigest() == native[name], "Native source drift")
+            else:
+                extra[name] = data
+    require(received == required, "Incomplete corresponding source")
+    record = json.loads(extra["BUILD.json"])
+    expected = dict(v.manifest(), revision=head, apkSha256=apk_hash,
+                    flutter=Path(".flutter-version").read_text().strip(),
+                    lock=digest(Path("client/pubspec.lock")),
+                    sbom=hashlib.sha256(extra["SBOM.cdx.json"]).hexdigest())
+    require(record == expected, "Source record mismatch")
+    inventory = json.loads(extra["SBOM.cdx.json"])
+    require(inventory.get("bomFormat") == "CycloneDX" and inventory.get("components"),
+            "Missing component inventory")
+
+
+def notes_text(v, text):
+    require(text.splitlines()[0] == f"# WowGallery {v.tag} (+{v.code}) [{v.channel}]"
+            and re.search(r"^## 中文\n+.*[\u4e00-\u9fff]", text, re.M)
+            and re.search(r"^## English\n+.*[A-Za-z]", text, re.M),
+            "Provide matching Chinese and English release notes")
+    return text.strip()
+
+
+def assets(files):
+    return {p.name: (p.stat().st_size, "sha256:"+digest(p)) for p in files}
+
+
+def readback(v, remote, files, notes, *, draft):
+    require(remote.get("tag_name") == v.tag and remote.get("draft") is draft
+            and remote.get("prerelease") is bool(v.beta)
+            and remote.get("name") == "WowGallery "+v.tag
+            and (remote.get("body") or "").replace("\r\n", "\n").strip() == notes,
+            "Unexpected draft, channel, title or notes")
+    rows = remote["assets"]
+    require(len(rows) == len(files) == 4 and all(r["state"] == "uploaded" for r in rows)
+            and {r["name"]: (r["size"], r["digest"]) for r in rows} == files,
+            "Remote assets incomplete or changed")
+
+
+def draft_args(v, paths, notes):
+    args = ["gh", "release", "create", v.tag, "--repo", "github.com/"+REPO, "--verify-tag",
+            "--draft", "--latest=false", "--title", "WowGallery "+v.tag,
+            "--notes-file", str(notes)]
+    if v.beta:
+        args.append("--prerelease")
+    return args + [str(p) for p in paths]
+
+
+def compatible(v, installed, previews, accepted):
+    before = Version.parse(installed)
+    return v.accepts(before, previews=previews, compatible=installed in accepted)
+
+
+def check_latest(v, latest):
+    require((latest == v.tag) == (not v.beta), "Unexpected latest channel")
+
+
+def download_check(v, expected):
+    # No GitHub credentials. Re-read every publicly served byte against the
+    # local, signed and source-verified originals, including the two sidecars.
+    import urllib.request
+    for name, (size, digest_value) in expected.items():
+        url = f"https://github.com/{REPO}/releases/download/{v.tag}/{name}"
+        h = hashlib.sha256()
+        count = 0
+        with urllib.request.urlopen(url, timeout=90) as response:
+            require(response.status == 200 and response.url.startswith("https://"),
+                    "Unexpected download response")
+            while block := response.read(1024 * 1024):
+                count += len(block)
+                require(count <= size, "Unexpected download size")
+                h.update(block)
+        require(count == size and "sha256:"+h.hexdigest() == digest_value,
+                "Published bytes differ from the approved local assets")
+
+
+def draft(v, args):
+    require(args.repo == REPO, "Wrong repository")
+    head = clean()
+    apk, kit = args.apk.resolve(), args.source.resolve()
+    require(apk.name == v.manifest()["apk"] and kit.name == v.manifest()["source"],
+            "Noncanonical file names")
+    paths = [*checksum(apk), *checksum(kit)]
+    files = assets(paths)
+    inspect(v, apk, args.tools)
+    source(v, kit, head, digest(apk))
+    notes = notes_text(v, args.notes.read_text(encoding="utf-8-sig"))
+    require(assets(paths) == files and clean() == head, "Inputs changed during preflight")
+    if not args.upload and not args.audit:
+        print("Offline preflight passed for", v.tag)
+        return
+
+    def api(path):
+        return json.loads(run("gh", "api", "--hostname", "github.com", f"repos/{REPO}/"+path))
+
+    def remote():
+        require(api("commits/"+v.tag)["sha"] == head, "Wrong tag target")
+        pages = json.loads(run("gh", "api", "--hostname", "github.com", "--paginate",
+                               "--slurp", f"repos/{REPO}/releases?per_page=100"))
+        matches = [row for page in pages for row in page if row["tag_name"] == v.tag]
+        require(len(matches) <= 1, "Ambiguous releases")
+        return api("releases/"+str(matches[0]["id"])) if matches else None
+
+    row = remote()
+    if args.audit:
+        require(row, "Release not found")
+        readback(v, row, files, notes, draft=False)
+        check_latest(v, api("releases/latest")["tag_name"])
+        download_check(v, files)
+        print("Published release and anonymous downloads verified.")
+        return
+    if not row:
+        # Persist the attempt before sending. Never blindly repeat an ambiguous POST.
+        marker = apk.with_suffix(".draft-attempt")
+        with marker.open("x", encoding="utf-8") as f:
+            json.dump(dict(revision=head, assets=files, notes=digest(args.notes)), f)
+        require(assets(paths) == files and args.notes.read_text(encoding="utf-8-sig").strip() == notes,
+                "Inputs changed before upload")
+        subprocess.run(draft_args(v, paths, args.notes), check=True)
+        row = remote()
+    require(row, "Draft not visible. Inspect manually without replay.")
+    readback(v, row, files, notes, draft=True)
+    print("Verified draft only. No publication.")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag")
+    parser.add_argument("--installed")
+    parser.add_argument("--compatible-from", action="append", default=[])
+    parser.add_argument("--previews", action="store_true")
+    parser.add_argument("--repo")
+    parser.add_argument("--tools", type=Path)
+    parser.add_argument("--apk", type=Path)
+    parser.add_argument("--unsigned", action="store_true")
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--notes", type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--upload", action="store_true")
+    group.add_argument("--audit", action="store_true")
+    args = parser.parse_args()
+    v = checkout(args.tag)
+    if args.installed:
+        require(compatible(v, args.installed, args.previews, args.compatible_from),
+                "No verified compatible upgrade for this channel and starting version")
+    if args.repo is not None:
+        require(not args.unsigned, "Signed inputs required")
+        draft(v, args)
+    else:
+        require(not args.upload and not args.audit, "Missing repository")
+        if args.apk:
+            inspect(v, args.apk, args.tools, signed=not args.unsigned)
+        print(json.dumps(v.manifest()))
+
+
+if __name__ == "__main__":
+    main()

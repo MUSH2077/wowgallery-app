@@ -31,6 +31,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -I .github/check_readmes.py
+      - name: Check release identity and retry policy
+        if: steps.scope.outputs.full != 'false'
+        run: |
+          python3 -I scripts/distribution/test_release.py
+          pwsh -NoProfile -File scripts/distribution/test_ledger.ps1
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 -I scripts/distribution/release.py --tag "$GITHUB_REF_NAME"
+          fi
       - name: Read the reviewed SDK snapshot from the other public repository
         if: steps.scope.outputs.full != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -68,9 +76,6 @@ jobs:
         if: steps.scope.outputs.full != 'false'
         run: |
           cd client
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            test "v$(sed -n 's/^version: \(.*\)+[0-9]*$/\1/p' pubspec.yaml)" = "$GITHUB_REF_NAME"
-          fi
           # Keep Gradle on the documented JDK when the runner default changes.
           export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 is required}"
           export PATH="$JAVA_HOME/bin:$PATH"
@@ -96,7 +101,9 @@ jobs:
           # Flutter regenerates the Android registrant for release mode during
           # the build's pub step. The test registrant includes integration_test.
           flutter build apk --release
-          git diff --exit-code -- pubspec.lock
+          cd ..
+          python3 -I scripts/distribution/release.py --unsigned --apk client/build/app/outputs/flutter-apk/app-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          git diff --exit-code -- client/pubspec.lock
       - name: Check actual APK
         if: steps.scope.outputs.full != 'false'
         run: |

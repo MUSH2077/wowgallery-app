@@ -23,6 +23,8 @@
 
 **[下载 Android v0.2.0](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk)** · [SHA-256](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-release.apk.sha256) · [对应源码与 SBOM](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz) · [源码校验](https://github.com/MUSH2077/wowgallery-app/releases/download/v0.2.0/WowGallery-0.2.0-2-source.tar.gz.sha256)
 
+默认使用正式版。Beta 在 [Releases](https://github.com/MUSH2077/wowgallery-app/releases) 中标为预发布，需要主动选择。两者共享数据。退出预览后请等待兼容且版本更高的正式版，保留现有安装。详情见[升级说明](docs/release_channels.md)。
+
 > [!IMPORTANT]
 > 此版面向全新安装。使用不同证书的开发版无法直接覆盖升级。请保留旧应用和数据，勿为试用而卸载或清除存储。
 

@@ -1,6 +1,6 @@
 # Build, check and replace native components
 
-Use Git, JDK 17, a configured Android SDK (including command line tools), Flutter 3.47.7 from `.flutter-version` and its Dart SDK. Use a separate disposable copy of that Flutter checkout as PATCHED. Retain the pristine SDK as ORIGINAL. The recorded [patch](scripts/flutter_patches/192724.json) changes framework semantics geometry. The [CI action](.github/actions/prepare-flutter-semantics/action.yml) shows the full Linux setup. Start from the repository root.
+Use Python 3.11+, PowerShell 7, Git, JDK 17, a configured Android SDK (including command line tools), Flutter 3.47.7 from `.flutter-version` and its Dart SDK. Use a separate disposable copy of that Flutter checkout as PATCHED. Retain the pristine SDK as ORIGINAL. The recorded [patch](scripts/flutter_patches/192724.json) changes framework semantics geometry. The [CI action](.github/actions/prepare-flutter-semantics/action.yml) shows the full Linux setup. Start from the repository root.
 
 ```sh
 (cd client && flutter pub get --enforce-lockfile)
@@ -25,7 +25,7 @@ Run the release build with dependency resolution enabled so Flutter regenerates 
 
 ## Maintainer releases
 
-Keep release keys outside the repository. The host, base packages and site packages have independent keys. Review the proposed changes to source, domains and permissions before signing. The base catalog uses `scripts/distribution/sign_catalog.ps1 -Role base -Source plugins -Output plugins/bundled -Dart <dart>`. Retain one compatible signed rollback index, embed again, and rerun verification before tagging. A protected `vX.Y.Z` tag builds an unsigned CI artifact. Verify the checkout, tag, previous version code, artifact provenance and SHA-256 independently. Use `scripts/distribution/sign_apk.ps1` from a Windows account with the protected release key. Verify the final APK, source kit and release notes with `create_draft.ps1`. Only an explicit `-UploadDraft` contacts GitHub. Inspect all attachments and notices before promoting a draft. Test recovery on a separate device before enabling public delivery.
+Keep release keys outside the repository. The host, base packages and site packages have independent keys. Review the proposed changes to source, domains and permissions before signing. The base catalog uses `scripts/distribution/sign_catalog.ps1 -Role base -Source plugins -Output plugins/bundled -Dart <dart>`. Retain one compatible signed rollback index, embed again, and rerun verification before tagging. A protected `vX.Y.Z` or `vX.Y.Z-beta.N` tag builds an unsigned CI artifact. Verify the checkout, tag, previous version code, artifact provenance and SHA-256 independently. Use `scripts/distribution/sign_apk.ps1` from a Windows account with the protected release key. Verify the final APK, source kit and release notes with `create_draft.ps1`. Follow [channel and signing checks](docs/release_channels.md). Only `-UploadDraft` can create a draft. `-AuditPublished` is read-only. Inspect all attachments and notices before promoting a draft. Test recovery on a separate device before enabling public delivery.
 
 ## Source kit and inventory
 
@@ -36,7 +36,7 @@ Push-Location client/android
 ./gradlew.bat --offline -q :app:dependencies --configuration releaseRuntimeClasspath > $classpath
 Pop-Location
 ./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk $apk -Stage $newDirectory -Output $kit
-./scripts/distribution/create_draft.ps1 -Repository $repo -Apk $apk -BuildTools $tools -SourceKit $kit -Notes CHANGELOG.md
+./scripts/distribution/create_draft.ps1 -Repository $repo -Apk $apk -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
 ```
 
 The kit contains the exact Git tree, dependency inventory, revision record and source materials. The inventory includes the full Pub lock (including development tools) and parsed Maven release coordinates. Verify the signed APK and archive hashes and compare BUILD.json with the reviewed revision. Complete a separate native relink test before distribution.
