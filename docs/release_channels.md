@@ -18,6 +18,20 @@ builds require separate handling. Site distribution and consent remain separate.
 
 ## 维护流程 / Maintainer procedure
 
+遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由一名维护者核对自动验证结果并确认，每次只批准列明的动作。修改发行流程和保护工具按 L4 执行所有者决定、AI 复审和自动验证。换钥、扩权等须另行决定。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
+
+Use a separate [private review](../scripts/distribution/POLICY.md) per operation.
+For signing, supply `-Review` alone first. After confirming the request and recording
+the decision, rerun with `-ConfirmRequest` and the approved digest. Apply this to
+both signers. The draft wrapper uses the same options with `-UploadDraft`.
+Offline checks and the published audit need no approval and do not write remotely.
+Use the Python CLI with the same repository, APK, tools, source and notes options
+plus `--tag-handoff` or `--publish-handoff` and `--review`. Inspect the plan before
+supplying `--confirm`. These record manual handoffs only. Before executing the
+manual step, verify the window, decision, exact tag or draft and target again.
+Record the actual remote result separately and run the read-only audit.
+
+
 同一公开 main 开发，使用短分支和 PR。发行前单独决定精确的提交、渠道、版本、输入摘要、证书、允许的操作、有效期和失败处置。构建、签名、草稿、发布和回读分别执行。任何一步的批准都不能代替下一步。签名设备只使用受信任的审核后代码，凭据、账本和产物放在检出目录之外。
 
 1. Use Python 3.11+, PowerShell 7, JDK 17 and the [pinned toolchain](../REBUILD.md).
@@ -65,7 +79,8 @@ $kit = Join-Path $outputDirectory $v.source
 python -I scripts/distribution/release.py --previews --installed 0.2.0+2 --compatible-from 0.2.0+2
 if ($LASTEXITCODE) { throw 'Unsupported upgrade' }
 # Only after exact signing approval
-./scripts/distribution/sign_apk.ps1 -Apk $unsigned -Output $apk -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256 $approvedDigest -Revision $approvedCommit -Tag $approvedTag
+./scripts/distribution/sign_apk.ps1 -Apk $unsigned -Output $apk -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256 $approvedDigest -Revision $approvedCommit -Tag $approvedTag -Review $signingReview
+# Repeat only after owner confirmation with -ConfirmRequest $approvedSignRequest
 # Obtain the native inputs and classpath as described in REBUILD
 ./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk $apk -Stage $newDirectory -Output $kit
 ./scripts/distribution/create_draft.ps1 -Repository MUSH2077/wowgallery-app -Apk $apk -BuildTools $tools -SourceKit $kit -Notes $releaseNotes

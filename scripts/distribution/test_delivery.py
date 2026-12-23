@@ -1,0 +1,227 @@
+"""Offline policy tests. No production key, account, network or user ledger."""
+import base64
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import delivery as d
+
+
+class DeliveryTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.repo = self.root/"repo"
+        self.repo.mkdir()
+        self.clock = d.utc("2031-01-01T00:00:00Z")
+        for stub in [patch.object(d, "BASE", self.repo), patch.object(d, "checkout", return_value="1"*40),
+                     patch.object(Path, "home", return_value=self.root),
+                     patch.object(os, "environ", dict(os.environ, CI="")), patch.object(d, "now", lambda: self.clock)]:
+            stub.start()
+            self.addCleanup(stub.stop)
+        self.window = dict(tier="L3", **{"from": "2031-01-01T00:00:00Z"},
+                           until="2031-01-02T00:00:00Z")
+        self.save()
+        for field in (*d.PROOFS, *d.SPECIAL, "continuity"):
+            (self.root/(field+".md")).write_text("synthetic")
+        self.inputs = dict(index="e"*64, version="1.0.0", target=d.TARGET)
+
+    def save(self):
+        (self.root/"review.json").write_bytes(d.encode(self.window))
+
+    def gate(self, op="first-sites"):
+        return d.Gate(self.root, op, self.inputs)
+
+    def approve(self, gate):
+        (self.root/"decision.json").write_bytes(d.encode(
+            dict(operation=gate.action, decision="approve", requestSha256=gate.key, schema=3)))
+
+    def test_selection(self):
+        for action in d.ACTIONS:
+            if d.ACTIONS[action][0] == d.HOST:
+                with self.assertRaises(ValueError):
+                    self.gate(action)
+        (self.repo/"client").mkdir()
+        (self.repo/"client/pubspec.yaml").touch()
+        for action in ("sign-apk", "sign-base", "upload-draft", "tag-host", "publish-host"):
+            with self.subTest(action=action):
+                gate = self.gate(action)
+                self.approve(gate)
+                gate.claim(gate.key)
+                gate.finish({"ok": True})
+        with self.assertRaises(ValueError):
+            self.gate("sign-sites")
+
+    def test_l2_l3_l4(self):
+        self.window["tier"] = "L2"
+        self.save()
+        (self.root/"privacy.md").unlink()
+        self.gate("sign-sites")
+        for action in ("migrate-sites", "first-sites"):
+            with self.assertRaises(ValueError):
+                self.gate(action)
+        with self.assertRaises(ValueError):
+            d.Gate(self.root, "publish-sites", self.inputs, minimum=3)
+        for tier in ("L1", "L3", "L4", 4):
+            self.window["tier"] = tier
+            self.save()
+            with self.assertRaises((ValueError, OSError)):
+                self.gate()
+
+    def test_missing_and_changed_evidence(self):
+        gate = self.gate()
+        self.approve(gate)
+        for field in (*d.PROOFS, *d.SPECIAL, "continuity"):
+            path = self.root/(field+".md")
+            with self.subTest(field=field):
+                path.write_text(" ")
+                with self.assertRaises(ValueError):
+                    self.gate()
+                path.write_text("changed")
+                with self.assertRaises(ValueError):
+                    self.gate().claim(gate.key)
+                path.write_text("synthetic")
+        self.assertFalse(gate.attempt.exists())
+
+    def test_locations_and_station_stop(self):
+        gate = self.gate()
+        self.approve(gate)
+        import shutil
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder).resolve()
+            for f in self.root.iterdir():
+                if f.is_file():
+                    shutil.copyfile(f, other/f.name)
+            with self.assertRaises(ValueError):
+                d.Gate(other, gate.action, self.inputs).verify(gate.key)
+            with patch.object(d, "BASE", other):
+                with self.assertRaises(ValueError):
+                    self.gate().verify(gate.key)
+        gate.claim(gate.key)
+        (gate.station/(gate.key+".STOP")).touch()
+        with self.assertRaisesRegex(ValueError, "withdrawn"):
+            gate.recheck(gate.key)
+
+    def test_parent_and_evidence_window(self):
+        review = self.repo/"review"
+        review.mkdir()
+        row = dict(id="test", distribution="approved", release=dict(expiresOn="2031-01-01"))
+        (review/"admission.json").write_bytes(d.encode(dict(plugins=[row])))
+        fields = dict(versions={"test": "1.0.0"})
+        with self.assertRaises(ValueError):
+            d.site_limits("publish-sites", fields, None)
+        d.site_limits("publish-sites", fields, "a"*40)
+        first = d.Gate(self.root, "publish-sites", fields)
+        self.approve(first)
+        d.site_limits("publish-sites", fields, "b"*40)
+        with self.assertRaises(ValueError):
+            d.Gate(self.root, "publish-sites", fields).verify(first.key)
+        (review/"migration.json").write_bytes(d.encode(dict(expiresOn="2030-12-31")))
+        d.site_limits("migrate-sites", fields, None)
+        with self.assertRaisesRegex(ValueError, "expires first"):
+            d.Gate(self.root, "migrate-sites", fields)
+
+    def test_request_drift(self):
+        gate = self.gate()
+        self.approve(gate)
+        for field in self.inputs:
+            with patch.dict(self.inputs, {field: "other"}), self.assertRaises(ValueError):
+                self.gate().claim(gate.key)
+        with patch.object(d, "checkout", return_value="2"*40), self.assertRaises(ValueError):
+            self.gate().claim(gate.key)
+        with self.assertRaises(ValueError):
+            self.gate("publish-sites").claim(gate.key)
+        self.assertFalse(gate.attempt.exists())
+
+    def test_time(self):
+        for expiry in ("2031-01-01T00:00:00Z", "2031-01-02T00:00:01Z", "2031-01-01T23:00:00"):
+            self.window["until"] = expiry
+            self.save()
+            with self.assertRaises(ValueError):
+                self.gate()
+        self.window.update({"from": "2031-01-01T00:00:01Z", "until": "2031-01-01T23:00:00Z"})
+        self.save()
+        with self.assertRaises(ValueError):
+            self.gate()
+
+    def test_no_implicit_grant(self):
+        gate = self.gate()
+        self.assertFalse(gate.proposal()["authorized"])
+        with self.assertRaises(FileNotFoundError):
+            gate.claim(gate.key)
+        for data in ('{"decision":"approve","decision":"approve"}', '{"schema":2}', '{}'):
+            (self.root/"decision.json").write_text(data)
+            with self.assertRaises(ValueError):
+                gate.claim(gate.key)
+        self.approve(gate)
+        with patch.dict(os.environ, {"CI": "true"}), self.assertRaises(ValueError):
+            gate.claim(gate.key)
+        self.assertFalse(gate.attempt.exists())
+
+    def test_revoke_and_expire(self):
+        gate = self.gate()
+        self.approve(gate)
+        gate.claim(gate.key)
+        path = self.root/"STOP"
+        path.touch()
+        with self.assertRaises(ValueError):
+            gate.recheck(gate.key)
+        path.unlink()
+        self.clock = gate.end
+        with self.assertRaises(ValueError):
+            gate.recheck(gate.key)
+
+    def test_one_use_after_interrupt(self):
+        gate = self.gate()
+        self.approve(gate)
+        gate.claim(gate.key)
+        with self.assertRaises(FileExistsError):
+            self.gate().claim(gate.key)
+        with self.assertRaises(ValueError):
+            d.finish(gate.key, "sign-sites", {})
+        gate.finish({"readback": "ok"})
+        with self.assertRaises(ValueError):
+            gate.recheck(gate.key)
+        with self.assertRaises(FileExistsError):
+            gate.finish({})
+
+    def test_catalog(self):
+        package = self.root/"packages/test.wgp"
+        package.parent.mkdir()
+        plugin = self.root/"test"
+        plugin.mkdir()
+        meta = dict(id="test", version="1.0.0", publisher="wowgallery.sites", permissions=["http"])
+        (plugin/"manifest.json").write_bytes(d.encode(meta))
+        (plugin/"main.dart").write_bytes(b"test\r\n")
+        (self.root/"catalog.json").write_text('["test"]')
+        with zipfile.ZipFile(package, "w") as z:
+            z.writestr("manifest.json", d.encode(meta))
+        index = dict(publisher=meta["publisher"], plugins=[
+            dict(id="test", sha256=d.digest(package), url="packages/test.wgp")])
+        (self.root/"index.json").write_bytes(d.encode(dict(
+            publicKey=base64.b64encode(b"test").decode(), payload=json.dumps(index))))
+        with patch.dict(d.PINS, {"sites": d.sha(b"test")}):
+            source, risk = d.catalog("sites", self.root, self.root)
+            self.assertEqual(risk, 2)
+            self.assertEqual(source["signingSha256"], d.sha(d.encode(
+                [["test", d.encode(meta).decode(), "test\n"]])))
+            for field in ("permissions", "domains", "role", "requiredHostCapabilities"):
+                (plugin/"manifest.json").write_bytes(d.encode(dict(meta, **{field: ["new"]})))
+                self.assertEqual(d.catalog("sites", self.root, self.root)[1], 3)
+            package.write_bytes(b"corrupt")
+            with self.assertRaises(ValueError):
+                d.catalog("sites", self.root, self.root)
+        with self.assertRaises(ValueError):
+            d.catalog("sites", self.root, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()

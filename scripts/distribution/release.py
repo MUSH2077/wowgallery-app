@@ -5,9 +5,15 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 import tarfile
 import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from delivery import Gate
 
 REPO = "MUSH2077/wowgallery-app"
 PACKAGE = "io.wowgallery.wowgallery"
@@ -218,6 +224,22 @@ def download_check(v, expected):
                 "Published bytes differ from the approved local assets")
 
 
+def upload_frozen(v, gate, args, paths, files, remote):
+    # Do not reopen operator-managed files from gh after a network round trip.
+    with tempfile.TemporaryDirectory(dir=gate.root, prefix="draft-") as temp:
+        frozen = [Path(temp)/p.name for p in paths]
+        description = Path(temp)/"notes.md"
+        for original, snapshot in zip(paths, frozen):
+            shutil.copyfile(original, snapshot)
+        shutil.copyfile(args.notes, description)
+        require(not remote(), "Changed tag or destination")
+        require(assets(paths) == files == assets(frozen)
+                and digest(args.notes) == gate.inputs["notesSha256"] == digest(description),
+                "Draft inputs changed during remote checks")
+        gate.recheck(args.confirm)
+        subprocess.run(draft_args(v, frozen, description), check=True)
+
+
 def draft(v, args):
     require(args.repo == REPO, "Wrong repository")
     head = clean()
@@ -228,9 +250,37 @@ def draft(v, args):
     files = assets(paths)
     inspect(v, apk, args.tools)
     source(v, kit, head, digest(apk))
+    notes_hash = digest(args.notes)
     notes = notes_text(v, args.notes.read_text(encoding="utf-8-sig"))
+    require(digest(args.notes) == notes_hash, "Changed release notes")
     require(assets(paths) == files and clean() == head, "Inputs changed during preflight")
-    if not args.upload and not args.audit:
+    def authorize(action):
+        require(digest(args.notes) == notes_hash and assets(paths) == files, "Changed release inputs")
+        request = dict(identity=v.manifest(), assets=files, notesSha256=notes_hash,
+                       target=REPO, latest=action == "publish-host" and not v.beta)
+        if action == "publish-host":
+            request["draftId"] = row["id"]
+        gate = Gate(args.review, action, request)
+        require(gate.request["revision"] == head, "Revision changed during review")
+        if not args.confirm:
+            print(json.dumps(gate.proposal()))
+            return None
+        gate.claim(args.confirm)
+        return gate
+
+    def handoff(action):
+        # This CLI never creates a tag or publishes. The receipt authorizes
+        # only a manual handoff and must not be reported as publication.
+        gate = authorize(action)
+        if gate:
+            gate.recheck(args.confirm)
+            gate.finish(dict(handoff=True, published=False, tag=v.tag))
+            print("Manual handoff recorded. No remote write.")
+
+    if args.tag_handoff:
+        handoff("tag-host")
+        return
+    if not args.upload and not args.audit and not args.publish_handoff:
         print("Offline preflight passed for", v.tag)
         return
 
@@ -253,17 +303,26 @@ def draft(v, args):
         download_check(v, files)
         print("Published release and anonymous downloads verified.")
         return
+    if args.publish_handoff:
+        require(row, "No existing draft")
+        readback(v, row, files, notes, draft=True)
+        handoff("publish-host")
+        return
+    gate = None
     if not row:
+        gate = authorize("upload-draft")
+        if not gate:
+            return
         # Persist the attempt before sending. Never blindly repeat an ambiguous POST.
         marker = apk.with_suffix(".draft-attempt")
         with marker.open("x", encoding="utf-8") as f:
             json.dump(dict(revision=head, assets=files, notes=digest(args.notes)), f)
-        require(assets(paths) == files and args.notes.read_text(encoding="utf-8-sig").strip() == notes,
-                "Inputs changed before upload")
-        subprocess.run(draft_args(v, paths, args.notes), check=True)
+        upload_frozen(v, gate, args, paths, files, remote)
         row = remote()
     require(row, "Draft not visible. Inspect manually without replay.")
     readback(v, row, files, notes, draft=True)
+    if gate:
+        gate.finish(dict(draftId=row["id"], published=False))
     print("Verified draft only. No publication.")
 
 
@@ -279,10 +338,19 @@ def main():
     parser.add_argument("--unsigned", action="store_true")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--notes", type=Path)
+    parser.add_argument("--review", type=Path)
+    parser.add_argument("--confirm")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--tag-handoff", action="store_true")
+    group.add_argument("--publish-handoff", action="store_true")
     group.add_argument("--upload", action="store_true")
     group.add_argument("--audit", action="store_true")
     args = parser.parse_args()
+    decision = args.upload or args.tag_handoff or args.publish_handoff
+    if decision:
+        require(args.review and args.repo, "Missing private review or repository")
+    else:
+        require(not args.review and not args.confirm, "Unexpected release authorization")
     v = checkout(args.tag)
     if args.installed:
         require(compatible(v, args.installed, args.previews, args.compatible_from),
