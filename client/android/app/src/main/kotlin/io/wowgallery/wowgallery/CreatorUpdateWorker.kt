@@ -28,11 +28,11 @@ import kotlinx.coroutines.sync.withLock
 class CreatorUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main.immediate) {
         val context = applicationContext
+        if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return@withContext Result.retry()
         if (context.packageName == "io.wowgallery.wowgallery.qa" && inputData.getBoolean("probe", false)) {
             return@withContext if (CreatorUpdates.run(context, probe = true)) Result.success() else Result.failure()
         }
-        if (!context.getSystemService(UserManager::class.java).isUserUnlocked ||
-            !CreatorUpdates.allowed(context)) return@withContext Result.success()
+        if (!CreatorUpdates.allowed(context)) return@withContext Result.success()
         try {
             val batch = inputData.getLong("batch", System.currentTimeMillis())
             val more = CreatorUpdates.run(context, batch = batch)
@@ -62,6 +62,7 @@ object CreatorUpdates {
     private var cold: MethodChannel? = null
     private var pendingOpen = false
     private var permission: MethodChannel.Result? = null
+    private var startup: WorkStartup? = null
     private val waiting = mutableListOf<MethodChannel.Result>()
 
     fun attach(activity: MainActivity, engine: FlutterEngine) {
@@ -75,6 +76,9 @@ object CreatorUpdates {
                     if (activity.packageName != "io.wowgallery.wowgallery.qa") {
                         result.notImplemented()
                     } else {
+                        if (!activity.getSystemService(UserManager::class.java).isUserUnlocked) {
+                            return@setMethodCallHandler result.success(false)
+                        }
                         // Only the isolated smoke entry point defines the synthetic callback.
                         val request = OneTimeWorkRequestBuilder<CreatorUpdateWorker>()
                             .setInputData(workDataOf("probe" to true)).build()
@@ -114,7 +118,10 @@ object CreatorUpdates {
                     result.success(null)
                 }
                 "schedule" -> {
-                    schedule(activity, call.argument<Int>("hours") ?: 0)
+                    val app = activity.applicationContext
+                    val gate = startup ?: app.creatorWorkStartup { schedule(app, it) }
+                        .also { startup = it }
+                    gate.request(call.argument<Int>("hours") ?: 0)
                     result.success(null)
                 }
                 else -> common(activity, call, result)
