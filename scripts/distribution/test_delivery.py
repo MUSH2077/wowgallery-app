@@ -91,6 +91,25 @@ class DeliveryTest(unittest.TestCase):
                 path.write_text("synthetic")
         self.assertFalse(gate.attempt.exists())
 
+    def test_locations_and_station_stop(self):
+        gate = self.gate()
+        self.approve(gate)
+        import shutil
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder).resolve()
+            for f in self.root.iterdir():
+                if f.is_file():
+                    shutil.copyfile(f, other/f.name)
+            with self.assertRaises(ValueError):
+                d.Gate(other, gate.action, self.inputs).verify(gate.key)
+            with patch.object(d, "BASE", other):
+                with self.assertRaises(ValueError):
+                    self.gate().verify(gate.key)
+        gate.claim(gate.key)
+        (gate.station/(gate.key+".STOP")).touch()
+        with self.assertRaisesRegex(ValueError, "withdrawn"):
+            gate.recheck(gate.key)
+
     def test_request_drift(self):
         gate = self.gate()
         self.approve(gate)

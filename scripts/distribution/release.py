@@ -5,7 +5,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 import tarfile
 import sys
 
@@ -222,6 +224,22 @@ def download_check(v, expected):
                 "Published bytes differ from the approved local assets")
 
 
+def upload_frozen(v, gate, args, paths, files, remote):
+    # Do not reopen operator-managed files from gh after a network round trip.
+    with tempfile.TemporaryDirectory(dir=gate.root, prefix="draft-") as temp:
+        frozen = [Path(temp)/p.name for p in paths]
+        description = Path(temp)/"notes.md"
+        for original, snapshot in zip(paths, frozen):
+            shutil.copyfile(original, snapshot)
+        shutil.copyfile(args.notes, description)
+        require(not remote(), "Changed tag or destination")
+        require(assets(paths) == files == assets(frozen)
+                and digest(args.notes) == gate.inputs["notesSha256"] == digest(description),
+                "Draft inputs changed during remote checks")
+        gate.recheck(args.confirm)
+        subprocess.run(draft_args(v, frozen, description), check=True)
+
+
 def draft(v, args):
     require(args.repo == REPO, "Wrong repository")
     head = clean()
@@ -232,10 +250,13 @@ def draft(v, args):
     files = assets(paths)
     inspect(v, apk, args.tools)
     source(v, kit, head, digest(apk))
+    notes_hash = digest(args.notes)
     notes = notes_text(v, args.notes.read_text(encoding="utf-8-sig"))
+    require(digest(args.notes) == notes_hash, "Changed release notes")
     require(assets(paths) == files and clean() == head, "Inputs changed during preflight")
     def authorize(action):
-        request = dict(identity=v.manifest(), assets=files, notesSha256=digest(args.notes),
+        require(digest(args.notes) == notes_hash and assets(paths) == files, "Changed release inputs")
+        request = dict(identity=v.manifest(), assets=files, notesSha256=notes_hash,
                        target=REPO, latest=action == "publish-host" and not v.beta)
         if action == "publish-host":
             request["draftId"] = row["id"]
@@ -296,12 +317,7 @@ def draft(v, args):
         marker = apk.with_suffix(".draft-attempt")
         with marker.open("x", encoding="utf-8") as f:
             json.dump(dict(revision=head, assets=files, notes=digest(args.notes)), f)
-        require(assets(paths) == files and args.notes.read_text(encoding="utf-8-sig").strip() == notes,
-                "Inputs changed before upload")
-        require(digest(args.notes) == gate.inputs["notesSha256"] and not remote(),
-                "Changed notes, tag or destination")
-        gate.recheck(args.confirm)
-        subprocess.run(draft_args(v, paths, args.notes), check=True)
+        upload_frozen(v, gate, args, paths, files, remote)
         row = remote()
     require(row, "Draft not visible. Inspect manually without replay.")
     readback(v, row, files, notes, draft=True)

@@ -112,7 +112,7 @@ class Gate:
                 "Unexpected review fields")
         tier = window["tier"]
         require(tier in ("L2", "L3") and int(tier[1]) >= max(floor, minimum),
-                "Insufficient scope or independent review required")
+                "Insufficient scope or separate change decision required")
         start, self.end = utc(window["from"]), utc(window["until"])
         require(start <= now() < self.end <= start + timedelta(hours=24), "Review window closed")
         topics = PROOFS + (SPECIAL if tier == "L3" else ())
@@ -126,7 +126,10 @@ class Gate:
         self.action = action
         self.inputs = json.loads(encode(inputs))
         self.minimum = minimum
-        self.request = dict(schema=3, repository=repo, revision=checkout(), operation=action,
+        # Bind both locations without exposing private paths in a preview.
+        locations = [os.path.normcase(str(path.resolve())) for path in (BASE, self.root)]
+        self.request = dict(schema=3, locationsSha256=sha(encode(locations)),
+                            repository=repo, revision=checkout(), operation=action,
                             inputs=self.inputs, review=window, evidence=evidence)
         self.key = sha(encode(self.request))
         self.station = Path.home()/".wowgallery"/"delivery-v3"
@@ -138,7 +141,8 @@ class Gate:
 
     def verify(self, confirmation):
         require(not os.environ.get("CI"), "CI cannot operate the release station")
-        require(confirmation == self.key and not os.path.lexists(self.root/"STOP"),
+        require(confirmation == self.key and not os.path.lexists(self.root/"STOP")
+                and not os.path.lexists(self.station/(self.key+".STOP")),
                 "Missing, withdrawn or mismatched confirmation")
         decision = load(self.root/"decision.json")
         require(decision == {"decision": "approve", "requestSha256": self.key,

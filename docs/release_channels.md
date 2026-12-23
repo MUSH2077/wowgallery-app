@@ -18,7 +18,7 @@ builds require separate handling. Site distribution and consent remain separate.
 
 ## 维护流程 / Maintainer procedure
 
-遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由一名维护者核对自动验证结果并确认，每次只批准列明的动作。修改保护机制仍需独立专项复核。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
+遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由一名维护者核对自动验证结果并确认，每次只批准列明的动作。修改发行流程和保护工具按 L4 执行所有者决定、AI 复审和自动验证。换钥、扩权等须另行决定。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
 
 Use a separate [private review](../scripts/distribution/POLICY.md) per operation.
 For signing, supply `-Review` alone first. After confirming the request and recording

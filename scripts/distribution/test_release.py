@@ -188,6 +188,42 @@ class ChannelTest(unittest.TestCase):
                 upload.assert_called_once()
                 self.assertIn("--draft", upload.call_args.args[0])
 
+    def test_draft_freezes_and_rechecks_after_lookup(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as folder, patch.object(r.subprocess, "run") as send:
+            root = Path(folder)
+            apk = root/"fixture.apk"
+            notes = root/"release.md"
+            apk.write_bytes(b"input")
+            notes.write_bytes(b"notes")
+            opts = SimpleNamespace(notes=notes, confirm="sample")
+            gate = Mock(root=root, inputs={"notesSha256": r.digest(notes)})
+            entries = r.assets([apk])
+
+            for file in (apk, notes):
+                before = file.read_bytes()
+                def modify():
+                    file.write_bytes(b"drift")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    r.upload_frozen(self.stable, gate, opts, [apk], entries, modify)
+                file.write_bytes(before)
+            send.assert_not_called()
+
+            def verify_snapshot(command, check):
+                package = Path(command[-1])
+                description = Path(command[command.index("--notes-file")+1])
+                self.assertNotEqual(package, apk)
+                self.assertNotEqual(description, notes)
+                apk.write_bytes(b"changed after verification")
+                self.assertEqual(package.read_bytes(), b"input")
+                self.assertEqual(description.read_bytes(), b"notes")
+                self.assertTrue(check)
+            send.side_effect = verify_snapshot
+            r.upload_frozen(self.stable, gate, opts, [apk], entries, lambda: None)
+            send.assert_called_once()
+            gate.recheck.assert_called_once_with("sample")
+
     def test_archive(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"kit.tar.gz"

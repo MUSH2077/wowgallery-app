@@ -40,7 +40,8 @@ catalog admission, user activation and delivery each have their own scope.
 | 常规源码 / Routine PR | 单人维护期可自审，检查最终差异、兼容性及持续集成结果。Self-review the final diff, resolve discussions, pass the current verify check and squash. |
 | 同权限修复、预览或稳定包 / Routine delivery | 每次单独人工决定，先验证精确输入，再核对输出。One maintainer decision per exact delivery, with automated validation and a receipt. |
 | 新站点、上传、账号写入、扩大权限 / New access or data flow | 逐项核对平台依据、数据去向、用户授权、撤回和测试。Review each integration, consent flow, destination and stop condition separately. |
-| 换钥、发布权限、保护机制、不可逆操作 / Keys, publishing access, safeguards or irreversible changes | 独立专项复核与演练，缺少复核则暂缓。Require independent review and rehearsal. Defer when unavailable. |
+| 发行流程变更 / Release process changes | 所有者明确决定，AI 复审最终差异，自动验证和演练通过。Owner decision, recorded AI technical review and passing automated checks on the exact revision. |
+| 换钥、变更信任根、扩大发布权限、不可逆操作 / Keys, trust roots, broader privileges or irreversible actions | 单独决定并专项复核。Require a separate decision and dedicated review. |
 
 发布记录须绑定仓库、提交、渠道、版本、签名身份、输入摘要、预期附件、期限和失败处置。逐项列出允许的签发、标签、草稿、公开与可见性操作，未列出即停止。输入变化须重审。旧请求不能套用新规则，不得用另一账号冒充第二名审核人。旧授权与新申请分离。按[单维护者分级规则](scripts/distribution/POLICY.md)逐步核对，历史约束只用于历史记录。
 
@@ -48,7 +49,7 @@ Record the repository, commit, channel, version, signing identity, input digests
 expected outputs, expiry, approved actions and recovery plan. Recheck signed
 outputs and the destination. Stop on drift, missing evidence or unlisted
 actions. Follow the [tiered release procedure](scripts/distribution/POLICY.md).
-Do not transfer old approvals. Another account does not constitute independent review.
+Do not transfer old approvals. Identify AI reviews accurately. Never manufacture a GitHub approval.
 
 ## SDK 1.22.3
 
