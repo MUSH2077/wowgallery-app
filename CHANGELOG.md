@@ -1,8 +1,14 @@
-# 0.3.0-beta.1+3 (unreleased)
+# 0.3.0+4 (unreleased)
 
-预览候选覆盖播放器首帧、横屏浏览、作者统计、翻页和返回搜索状态。正式下载仍为 v0.2.0。预览和正式版共用数据，退出预览需等待后续兼容的正式版。
+正式版候选包含下方预览改进。修复了设备重启后首次解锁前启动时，后台任务调度器过早访问应用存储引发的一处崩溃。调度请求在解锁后按最后一次设置处理。请先解锁再打开应用。
 
-This unreleased preview covers first-frame playback, landscape navigation, creator counts, paging and search restoration. The stable download remains v0.2.0. Both channels share data. Wait for a compatible newer stable release to leave Beta.
+This stable candidate includes the preview changes below. It fixes a startup crash caused by the background scheduler accessing app storage before the first unlock after reboot. Deferred scheduling uses the most recent setting after unlock. Unlock the device before opening the app.
+
+# 0.3.0-beta.1+3
+
+[公开预览版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0-beta.1)改进了播放器首帧、横屏浏览、作者统计、翻页和返回搜索状态。预览和正式版共用数据，退出预览需等待后续兼容的正式版。
+
+This [public preview](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0-beta.1) improves first-frame playback, landscape navigation, creator counts, paging and search restoration. Both channels share data. Wait for a compatible newer stable release to leave Beta.
 
 # 0.2.0+2
 
