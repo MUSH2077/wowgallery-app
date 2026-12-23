@@ -49,7 +49,38 @@
 
 [声明式插件接入](PLUGIN_CONTRACT.md) · [构建与原生库重链接](REBUILD.md) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
 
-使用 Flutter 3.47.7，按构建说明准备工具链和生成文件，再在 `client` 目录运行 `flutter test` 和 `flutter build apk --release`。自行构建的 APK 不含正式签名。
+### 第一次贡献
+
+| 你想做什么 | 从哪里开始 |
+| --- | --- |
+| 增加一个已有能力覆盖的站点 | 只 Fork [站点插件仓](https://github.com/MUSH2077/wowgallery-plugins)，用离线模板验证列表和详情。无需修改本仓或构建 APK。 |
+| 修改共享界面、Android、本机图库、WebDAV 或 SMB | Fork 本仓，按下方流程提交。修复缺陷时先用合成数据重现。 |
+| 增加协议没有的能力 | 先在本仓提 Issue，说明旧包兼容性和权限影响。SDK、模板和插件仓的固定版本需要配套审查。 |
+
+在 GitHub 上 Fork 后，将下面的 `YOUR_ACCOUNT` 换成你的用户名。已有写权限的协作者也可在本仓创建短分支。
+
+```sh
+git clone https://github.com/YOUR_ACCOUNT/wowgallery-app.git
+cd wowgallery-app
+git remote add upstream https://github.com/MUSH2077/wowgallery-app.git
+git fetch upstream main
+git switch --no-track -c fix/first-change upstream/main
+python -I scripts/check_sdk_snapshot.py
+```
+
+最后一条用 Python 3.11+ 校验公开 SDK 快照。只改双语 README 时运行 `git diff --check` 并检查两个页面的链接即可。代码贡献请先按 [REBUILD](REBUILD.md) 准备独立的 Flutter 3.47.7 补丁副本和 Android 工具链，再按[开发与验收](docs/development.md)配置这台机器共用的资源队列。
+
+```sh
+dart scripts/dev_execution.dart prepare
+# 修改代码，在 client/ 运行相关 flutter test，再回到仓库根目录
+git diff --check
+# 审查差异，暂存目标文件并提交到本地分支
+dart scripts/dev_execution.dart verify
+```
+
+`verify` 会检查工作区差异。请先审查生成文件并将预期改动提交到本地分支。完整验证已包含测试和未签名 Release 构建。无需另行打包、申请正式密钥或访问私有仓。
+
+用 `git push -u origin HEAD` 推送个人分支，向本仓 `main` 开 PR。附上复现步骤、脱敏检查结果和未测范围。首次贡献的 CI 可能等待维护者放行。解决讨论并通过最新 `verify` 后由维护者合并。签发和公开发行另行决定。
 
 原创代码采用 [Apache-2.0](LICENSE)。第三方许可、修改和归属见 [NOTICE](NOTICE)、[运行时声明](client/assets/licenses/) 和 [Photo View](packages/photo_view/README.wowgallery.md)。
 

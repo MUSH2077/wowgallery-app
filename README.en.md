@@ -49,7 +49,38 @@ When editing settings loaded from a plugin, Save becomes available after a chang
 
 [Plugin contract](PLUGIN_CONTRACT.md) · [Building and relinking](REBUILD.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Follow the build guide for Flutter 3.47.7 and the Android toolchain. After generating the required files, run `flutter test` and `flutter build apk --release` in `client`. Local release builds are unsigned.
+### Your first contribution
+
+| Goal | Start here |
+| --- | --- |
+| Add a site using existing capabilities | Fork only [the site plugin repository](https://github.com/MUSH2077/wowgallery-plugins). Try the offline starter for browsing and detail. No host edit or APK is needed. |
+| Change shared UI, Android, device photos, WebDAV or SMB | Fork this repository. For a bug, reproduce it first with synthetic data. |
+| Introduce a new protocol capability | Open an issue here describing compatibility and permissions. Coordinate the SDK, templates and pinned peer revisions across both repositories. |
+
+Fork on GitHub and replace `YOUR_ACCOUNT` with your username. Collaborators with write access can use a short branch here.
+
+```sh
+git clone https://github.com/YOUR_ACCOUNT/wowgallery-app.git
+cd wowgallery-app
+git remote add upstream https://github.com/MUSH2077/wowgallery-app.git
+git fetch upstream main
+git switch --no-track -c fix/first-change upstream/main
+python -I scripts/check_sdk_snapshot.py
+```
+
+The last command checks the public SDK snapshot with Python 3.11+. For a bilingual README-only change, check both pages' links and run `git diff --check`. For code, follow [REBUILD](REBUILD.md) for a dedicated patched Flutter 3.47.7 checkout and the Android toolchain. Configure the shared workstation queue in [Development](docs/development.md).
+
+```sh
+dart scripts/dev_execution.dart prepare
+# Edit, run targeted flutter test in client/, then return to the repository root.
+git diff --check
+# Review the diff, stage the intended files and commit locally.
+dart scripts/dev_execution.dart verify
+```
+
+`verify` checks for working tree differences. Review generated files and commit intended edits locally before running it. Full verification includes tests and the unsigned release build. No separate package build, release key or private checkout is needed.
+
+Run `git push -u origin HEAD` and open a PR to this repository's `main`. Include reproduction steps, sanitized results and untested scope. First-time contributors may need a maintainer to allow CI. Resolve discussions and pass the up-to-date `verify` check before maintainer merge. Signing and publication are separate decisions.
 
 Original work is [Apache-2.0](LICENSE). See [NOTICE](NOTICE), [runtime licenses](client/assets/licenses/) and [modified Photo View](packages/photo_view/README.wowgallery.md).
 
