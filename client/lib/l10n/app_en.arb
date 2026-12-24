@@ -93,11 +93,29 @@
   "hUpdatesCollapse": "Show less",
   "hUpdatesReminderHint": "Select work types per account, independently of the mixed feed.",
   "hUpdatesBell": "Creator messages · {p0} unread",
-  "@hUpdatesBell": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesBell": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesHours": "Every {p0} h",
-  "@hUpdatesHours": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesHours": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesCount": "{p0} works",
-  "@hUpdatesCount": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesStarred": "Manage starred creators",
   "hUpdatesNoStars": "No starred creators",
   "hUpdatesSilent": "No quiet hours",
@@ -116,15 +134,45 @@
   "hMixedFeedClearCache": "Clear mixed feed cache",
   "hMixedFeedCacheCleared": "Mixed feed cache cleared",
   "hMixedFeedMinutes": "Every {p0} minutes",
-  "@hMixedFeedMinutes": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedMinutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedSettingRange": "Enter 0 to {p0}. Zero turns this off.",
-  "@hMixedFeedSettingRange": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedSettingRange": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingTitle": "Mapping checks",
   "hMappingProgress": "Mappings {p0}/{p1}",
-  "@hMappingProgress": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingProgress": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingMatch": "Finding candidates",
   "hMappingVerify": "Checking links {p0}/{p1}",
-  "@hMappingVerify": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingVerify": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingSave": "Saving mappings",
   "hMappingMissing": "No match",
   "hMappingPartial": "Some sites unchecked",
@@ -141,16 +189,58 @@
   "hMappingHide": "Hide progress",
   "hMappingReview": "Needs attention",
   "hMappingFinished": "Checked {p0}/{p1} creators",
-  "@hMappingFinished": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingFinished": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingStats": "Verified {p0}  ·  No match {p1}",
-  "@hMappingStats": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingStats": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingWaiting": "Checking {p0}  ·  Queued {p1}",
-  "@hMappingWaiting": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingWaiting": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingDetails": "Review {p0}  ·  Unfinished {p1}",
-  "@hMappingDetails": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingDetails": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedAvailable": "Show available works",
   "hMixedFeedNewWorks": "{p0} new works",
-  "@hMixedFeedNewWorks": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedNewWorks": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedPartial": "Some sources are still loading or unavailable",
   "hMixedFeedIndexed": "Indexed time",
   "hMixedFeedHeadGap": "More pages are needed to reconnect refreshed results",
@@ -161,7 +251,13 @@
   "hWowPaperSettings": "WowPaper settings",
   "hWowPaperSettingsSubtitle": "Wallpaper queue, rotation policy and run status",
   "hWallpaperRotationPool": "{p0} images available for system rotation",
-  "@hWallpaperRotationPool": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hWallpaperRotationPool": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hWallpaperRotationAutoHint": "Periodically apply a queued still image as the home-screen wallpaper.",
   "hWallpaperRotationNoImages": "Add a still image to the queue to enable rotation.",
   "hWallpaperRotationRandomHint": "Choose from the queued images in random order.",
@@ -177,9 +273,21 @@
   "hWallpaperQueuePausePreview": "Pause timeline preview",
   "hWallpaperQueueTrim": "Preview clip duration",
   "hWallpaperQueueSeconds": "{p0} seconds",
-  "@hWallpaperQueueSeconds": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hWallpaperQueueSeconds": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hWallpaperQueueAddSelection": "Add {p0} selected items to timeline",
-  "@hWallpaperQueueAddSelection": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hWallpaperQueueAddSelection": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hWallpaperQueueSystemRotation": "System rotation for still images",
   "hWallpaperQueue": "Wallpaper queue",
   "hWallpaperQueueSaveChanges": "Save changes to the wallpaper queue?",
@@ -237,7 +345,13 @@
   "hWallpaperQueueApplyStaticLock": "Set as Lock screen wallpaper",
   "hWallpaperQueueCandidates": "Candidates",
   "hWallpaperQueueSelectedCount": "{p0} selected",
-  "@hWallpaperQueueSelectedCount": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hWallpaperQueueSelectedCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hWallpaperQueueMoveEarlier": "Move left",
   "hWallpaperQueueMoveLater": "Move right",
   "hWallpaperQueueDuplicateClip": "Duplicate",
@@ -2998,7 +3112,16 @@
   "hVideoSaveFormatReview": "Confirm selected formats",
   "hImageSearchTitle": "Image search",
   "hImageSearchInput": "Page {p0} · input quality: {p1}",
-  "@hImageSearchInput": {"placeholders":{"p0":{"type":"Object"},"p1":{"type":"Object"}}},
+  "@hImageSearchInput": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchCandidateValidation": "Candidate validation: this service is awaiting verification. Send authorizes one test query and does not enable it for normal search.",
   "hImageSearchPrivacy": "Only the selected services receive an image when you press Send. A separate copy is resized to their limits and stripped of metadata. Previewing, cropping, changing services and leaving do not upload. Cancelling cannot recall bytes already received.",
   "hImageSearchRecipients": "Choose recipients (up to 8)",
@@ -3009,14 +3132,41 @@
   "hImageSearchAddService": "Add a service instance",
   "hImageSearchPreview": "Image that will be sent",
   "hImageSearchEncoding": "{p0} × {p1} · {p2} · {p3}",
-  "@hImageSearchEncoding": {"placeholders":{"p0":{"type":"Object"},"p1":{"type":"Object"},"p2":{"type":"Object"},"p3":{"type":"Object"}}},
+  "@hImageSearchEncoding": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      },
+      "p3": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchSendTo": "Recipients: {p0}",
-  "@hImageSearchSendTo": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hImageSearchSendTo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchSubmit": "Send to selected services",
   "hImageSearchCrop": "Crop, rotate or flip",
   "hImageSearchCancel": "Cancel this service",
   "hImageSearchResultPage": "Page {p0}",
-  "@hImageSearchResultPage": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hImageSearchResultPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchStatusidle": "Ready; not sent",
   "hImageSearchStatusqueued": "Queued",
   "hImageSearchStatussearching": "Searching",
@@ -3051,10 +3201,22 @@
   "hImageSearchNextPage": "Request next page",
   "hImageSearchUncertain": "Low confidence: identification may be wrong",
   "hImageSearchCharacterBox": "Character region: {p0}",
-  "@hImageSearchCharacterBox": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hImageSearchCharacterBox": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchEpisode": "Episode {p0}",
   "hImageSearchEpisodeRange": "Episode range: {p0}",
-  "@hImageSearchEpisodeRange": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hImageSearchEpisodeRange": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hImageSearchSelectedInput": "One image chosen from your device",
   "hImageSearchPick": "Choose one image",
   "hImageSearchCategoryartwork": "Artwork sources",
@@ -3194,7 +3356,13 @@
   "hSourceUserBackupWaitingToSave": "Waiting to save the backup",
   "hSourceUserBackupSaving": "Saving the backup",
   "hSourceUserBackupPagesRead": "Pages read: {p0}",
-  "@hSourceUserBackupPagesRead": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hSourceUserBackupPagesRead": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hSourceUserBackupCancel": "Cancel backup",
   "hSourceUserBackupTimedOut": "A backup step timed out. You can still export the last complete backup.",
   "hSourceUserBackupExport": "Export source account snapshot",
@@ -3222,13 +3390,28 @@
   "hSourceAppearanceAvatarCustom": "Using custom avatar",
   "hSourceAppearanceAvatarTinted": "Themed avatar saved locally",
   "hSourceAppearanceAvatarDefaultGrey": "Using default grey avatar",
-  "@hImageSearchEpisode": {"placeholders":{"p0":{"type":"Object"}}},
+  "@hImageSearchEpisode": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hSelectionDeselectRecord": "Deselect record",
   "hLocalBackupScopeHint": "Choose plugins for works and authors saved in this library. Exports include metadata and links.",
   "hLocalBackupPluginCount": "{p0} of {p1} plugin groups selected",
   "hLocalBackupUnknownPlugin": "Local or unknown plugin",
   "hLocalBackupEmpty": "There are no saved works or authors in the selected groups.",
-  "@hLocalBackupPluginCount": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hLocalBackupPluginCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hDownloadAuthorizeThumbnail": "Allow access to the saved media preview",
   "hPrivacy": "Privacy and security",
   "hPrivacyHint": "App lock, screenshot protection, incognito mode, and exit guard",
@@ -3326,5 +3509,25 @@
   "hIngestionOpenExternalFile": "Open with another app",
   "hIngestionDeleteLocalFiles": "Also delete local media files",
   "hIngestionDeleteLocalFilesHint": "Deletes only bound MediaStore files owned by this app; unchecked by default to keep files.",
-  "hIngestionOfflineBadge": "Offline"
+  "hIngestionOfflineBadge": "Offline",
+  "hImageEditorSplitCompare": "Compare",
+  "hImageEditorProofPreview": "Preview",
+  "hImageEditorHoldOriginal": "Hold for original",
+  "hImageEditorViewingOriginal": "Viewing original",
+  "hImageEditorCenterDivider": "Center",
+  "hImageEditorZoomIn": "Zoom in",
+  "hImageEditorFitScreen": "Fit",
+  "hImageEditorOriginalLabel": "Original",
+  "hImageEditorEditedLabel": "Edited",
+  "hImageEditorApply": "Apply",
+  "hImageEditorSaveShort": "Save",
+  "hImageEditorDividerSemantics": "Original and edited divider",
+  "hImageEditorResetParam": "Reset {p0}",
+  "@hImageEditorResetParam": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  }
 }

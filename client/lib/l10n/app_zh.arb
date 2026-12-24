@@ -93,11 +93,29 @@
   "hUpdatesCollapse": "收起作品",
   "hUpdatesReminderHint": "每个账号可单独选择作品类型，不影响混合动态。",
   "hUpdatesBell": "新作消息 · {p0} 条未读",
-  "@hUpdatesBell": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesBell": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesHours": "每 {p0} 小时",
-  "@hUpdatesHours": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesHours": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesCount": "{p0} 个作品",
-  "@hUpdatesCount": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hUpdatesCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hUpdatesStarred": "为星标作者批量设置",
   "hUpdatesNoStars": "没有星标作者",
   "hUpdatesSilent": "关闭静默",
@@ -116,15 +134,45 @@
   "hMixedFeedClearCache": "清除混合动态缓存",
   "hMixedFeedCacheCleared": "已清除混合动态缓存",
   "hMixedFeedMinutes": "每 {p0} 分钟",
-  "@hMixedFeedMinutes": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedMinutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedSettingRange": "请输入 0 至 {p0}，0 表示关闭。",
-  "@hMixedFeedSettingRange": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedSettingRange": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingTitle": "映射检查",
   "hMappingProgress": "映射检查 {p0}/{p1}",
-  "@hMappingProgress": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingProgress": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingMatch": "查找候选账号",
   "hMappingVerify": "核对站点 {p0}/{p1}",
-  "@hMappingVerify": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingVerify": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingSave": "正在保存映射",
   "hMappingMissing": "未收录",
   "hMappingPartial": "部分站点未核对",
@@ -141,16 +189,58 @@
   "hMappingHide": "收起进度",
   "hMappingReview": "需要处理",
   "hMappingFinished": "已检查 {p0}/{p1} 位创作者",
-  "@hMappingFinished": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingFinished": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingStats": "核对完成 {p0}  ·  未收录 {p1}",
-  "@hMappingStats": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingStats": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingWaiting": "正在检查 {p0}  ·  排队 {p1}",
-  "@hMappingWaiting": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingWaiting": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMappingDetails": "待确认 {p0}  ·  未完成 {p1}",
-  "@hMappingDetails": {"placeholders": {"p0": {"type": "Object"}, "p1": {"type": "Object"}}},
+  "@hMappingDetails": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedAvailable": "显示已有作品",
   "hMixedFeedNewWorks": "有 {p0} 个新作品",
-  "@hMixedFeedNewWorks": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hMixedFeedNewWorks": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hMixedFeedPartial": "部分来源仍在加载或暂不可用",
   "hMixedFeedIndexed": "收录时间",
   "hMixedFeedHeadGap": "继续翻页会补齐本次刷新与历史作品之间的内容",
@@ -161,7 +251,13 @@
   "hWowPaperSettings": "WowPaper 设置",
   "hWowPaperSettingsSubtitle": "壁纸队列、轮播规则和运行状态",
   "hWallpaperRotationPool": "{p0} 张图片可用于系统轮播",
-  "@hWallpaperRotationPool": {"placeholders": {"p0": {"type": "Object"}}},
+  "@hWallpaperRotationPool": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
   "hWallpaperRotationAutoHint": "按间隔从队列选择静态图片并应用到桌面。",
   "hWallpaperRotationNoImages": "向队列加入静态图片后即可启用。",
   "hWallpaperRotationRandomHint": "随机选择队列中的静态图片。",
@@ -2597,5 +2693,25 @@
   "hIngestionOpenExternalFile": "用其他应用打开",
   "hIngestionDeleteLocalFiles": "同时删除本机媒体文件",
   "hIngestionDeleteLocalFilesHint": "仅删除本应用在系统图库中创建的已绑定文件；默认不勾选，仅移除图库记录。",
-  "hIngestionOfflineBadge": "已离线"
+  "hIngestionOfflineBadge": "已离线",
+  "hImageEditorSplitCompare": "对比",
+  "hImageEditorProofPreview": "预览",
+  "hImageEditorHoldOriginal": "按住看原图",
+  "hImageEditorViewingOriginal": "正在看原图",
+  "hImageEditorCenterDivider": "居中",
+  "hImageEditorZoomIn": "放大",
+  "hImageEditorFitScreen": "适应",
+  "hImageEditorOriginalLabel": "原图",
+  "hImageEditorEditedLabel": "成片",
+  "hImageEditorApply": "应用",
+  "hImageEditorSaveShort": "保存",
+  "hImageEditorDividerSemantics": "原图和成片分界线",
+  "hImageEditorResetParam": "复位 {p0}",
+  "@hImageEditorResetParam": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  }
 }
