@@ -32,40 +32,13 @@ Future<void> showSourceSwitcher(
         listenable: Listenable.merge([if (registry != null) registry.store]),
         builder: (context, _) {
           final tokens = WowDesignTokens.of(context);
-          final theme = Theme.of(context);
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  WowDesignTokens.space20,
-                  WowDesignTokens.space4,
-                  WowDesignTokens.space12,
-                  WowDesignTokens.space8,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        ht('hSwitchSource379'),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: ht('hPluginsAndRepositories103'),
-                      icon: const Icon(Icons.extension_outlined),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        router.push('/plugins');
-                      },
-                    ),
-                  ],
-                ),
-              ),
               if (currentInstance != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     WowDesignTokens.space16,
-                    0,
+                    WowDesignTokens.space4,
                     WowDesignTokens.space16,
                     WowDesignTokens.space8,
                   ),

@@ -289,7 +289,7 @@ void main() {
           primed = true;
         });
         await waitFor(() => primed);
-        await click(find.byType(PopupMenuButton<String>));
+        await click(find.byIcon(Icons.more_horiz_rounded).first);
         await click(find.text(ht('hRestorePublisher')));
         await waitFor(
           () => find.text(ht('hRestoreVersion')).evaluate().isNotEmpty,
