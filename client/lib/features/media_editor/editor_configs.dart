@@ -8,6 +8,7 @@ import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import 'editor_filters.dart';
 import 'editor_i18n.dart';
+import 'editor_proof_optics.dart';
 import 'editor_toolbars.dart';
 
 /// The recorder retains its initial config instance. A live getter keeps
@@ -42,6 +43,7 @@ ProImageEditorConfigs imageEditorConfigs({
   Widget Function(ProImageEditorState, Stream<void>, Widget)? wrapBody,
   ValueChanged<ProImageEditorState>? onTone,
   ValueChanged<ProImageEditorState>? onFilters,
+  bool hasTone = false,
   WowDesignTokens? tokens,
   double? wallpaperAspectRatio,
   bool enablePerspective = false,
@@ -59,7 +61,13 @@ ProImageEditorConfigs imageEditorConfigs({
             subEditorPage: SubEditorPageStyle(
               transitionsBuilder: (_, animation, _, child) => reduceMotion
                   ? child
-                  : FadeTransition(opacity: animation, child: child),
+                  : FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: child,
+                    ),
             ),
           ),
     tools: [
@@ -77,6 +85,7 @@ ProImageEditorConfigs imageEditorConfigs({
         key,
         onTone: onTone,
         onFilters: onFilters,
+        hasTone: hasTone,
       ),
       wrapBody: wrapBody,
     ),
@@ -105,6 +114,19 @@ ProImageEditorConfigs imageEditorConfigs({
       tiltRotateMax: 15,
     ),
     widgets: CropRotateEditorWidgets(
+      appBar: (editor, stream) => ReactiveAppbar(
+        stream: stream,
+        builder: (context) => editorFlowSubAppBar(
+          context,
+          title: ht('hImageEditorCropRotateEditorBottomNavigationBarText'),
+          icon: Icons.crop_rotate_rounded,
+          onClose: editor.close,
+          onDone: editor.done,
+          showHistory: true,
+          onUndo: editor.canUndo ? editor.undoAction : null,
+          onRedo: editor.canRedo ? editor.redoAction : null,
+        ),
+      ),
       bottomBar: (editor, stream) => editorCropTools(
         editor,
         stream,
@@ -141,9 +163,24 @@ ProImageEditorConfigs imageEditorConfigs({
   filterEditor: tokens == null
       ? const FilterEditorConfigs()
       : editorFilterConfigs(tokens),
-  paintEditor: const PaintEditorConfigs(
-    widgets: PaintEditorWidgets(bottomBar: editorPaintTools),
-    tools: [
+  paintEditor: PaintEditorConfigs(
+    widgets: PaintEditorWidgets(
+      appBar: (editor, stream) => ReactiveAppbar(
+        stream: stream,
+        builder: (context) => editorFlowSubAppBar(
+          context,
+          title: ht('hImageEditorPaintEditorBottomNavigationBarText'),
+          icon: Icons.draw_outlined,
+          onClose: editor.close,
+          onDone: editor.done,
+          showHistory: true,
+          onUndo: editor.canUndo ? editor.undoAction : null,
+          onRedo: editor.canRedo ? editor.redoAction : null,
+        ),
+      ),
+      bottomBar: editorPaintTools,
+    ),
+    tools: const [
       PaintMode.moveAndZoom,
       PaintMode.freeStyle,
       PaintMode.arrow,
@@ -153,8 +190,37 @@ ProImageEditorConfigs imageEditorConfigs({
       PaintMode.eraser,
     ],
   ),
-  tuneEditor: const TuneEditorConfigs(
-    widgets: TuneEditorWidgets(bottomBar: editorTuneTools),
+  tuneEditor: TuneEditorConfigs(
+    widgets: TuneEditorWidgets(
+      appBar: (editor, stream) => ReactiveAppbar(
+        stream: stream,
+        builder: (context) => editorFlowSubAppBar(
+          context,
+          title: ht('hImageEditorTuneEditorBottomNavigationBarText'),
+          icon: Icons.tune_rounded,
+          onClose: editor.close,
+          onDone: editor.done,
+          showHistory: true,
+          onUndo: editor.canUndo ? editor.undo : null,
+          onRedo: editor.canRedo ? editor.redo : null,
+        ),
+      ),
+      bottomBar: editorTuneTools,
+    ),
+  ),
+  textEditor: TextEditorConfigs(
+    widgets: TextEditorWidgets(
+      appBar: (editor, stream) => ReactiveAppbar(
+        stream: stream,
+        builder: (context) => editorFlowSubAppBar(
+          context,
+          title: ht('hImageEditorTextEditorBottomNavigationBarText'),
+          icon: Icons.title_rounded,
+          onClose: editor.close,
+          onDone: editor.done,
+        ),
+      ),
+    ),
   ),
   stateHistory: const StateHistoryConfigs(stateHistoryLimit: 25),
   imageGeneration: EditorPixelGenerationConfigs(pixelRatio),

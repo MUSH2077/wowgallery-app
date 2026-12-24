@@ -148,6 +148,7 @@ const hostParameterizedMessages = <String>{
   "hSourceUserBackupPagesRead",
   "hLocalBackupPluginCount",
   "hVideoSeekStepSeconds",
+  "hImageEditorResetParam",
 };
 const hostMessageKeys = <String, String>{
   "只看竖屏": "hFlowPortrait",
@@ -2409,6 +2410,16 @@ const hostMessageKeys = <String, String>{
   "同时删除本机媒体文件": "hIngestionDeleteLocalFiles",
   "仅删除本应用在系统图库中创建的已绑定文件；默认不勾选，仅移除图库记录。": "hIngestionDeleteLocalFilesHint",
   "已离线": "hIngestionOfflineBadge",
+  "对比": "hImageEditorSplitCompare",
+  "预览": "hImageEditorProofPreview",
+  "按住看原图": "hImageEditorHoldOriginal",
+  "正在看原图": "hImageEditorViewingOriginal",
+  "居中": "hImageEditorCenterDivider",
+  "放大": "hImageEditorZoomIn",
+  "适应": "hImageEditorFitScreen",
+  "成片": "hImageEditorEditedLabel",
+  "原图和成片分界线": "hImageEditorDividerSemantics",
+  "复位 {p0}": "hImageEditorResetParam",
 };
 String resolveHostMessage(
   AppLocalizations l,
@@ -5072,5 +5083,18 @@ String resolveHostMessage(
   'hIngestionDeleteLocalFiles' => l.hIngestionDeleteLocalFiles,
   'hIngestionDeleteLocalFilesHint' => l.hIngestionDeleteLocalFilesHint,
   'hIngestionOfflineBadge' => l.hIngestionOfflineBadge,
+  'hImageEditorSplitCompare' => l.hImageEditorSplitCompare,
+  'hImageEditorProofPreview' => l.hImageEditorProofPreview,
+  'hImageEditorHoldOriginal' => l.hImageEditorHoldOriginal,
+  'hImageEditorViewingOriginal' => l.hImageEditorViewingOriginal,
+  'hImageEditorCenterDivider' => l.hImageEditorCenterDivider,
+  'hImageEditorZoomIn' => l.hImageEditorZoomIn,
+  'hImageEditorFitScreen' => l.hImageEditorFitScreen,
+  'hImageEditorOriginalLabel' => l.hImageEditorOriginalLabel,
+  'hImageEditorEditedLabel' => l.hImageEditorEditedLabel,
+  'hImageEditorApply' => l.hImageEditorApply,
+  'hImageEditorSaveShort' => l.hImageEditorSaveShort,
+  'hImageEditorDividerSemantics' => l.hImageEditorDividerSemantics,
+  'hImageEditorResetParam' => l.hImageEditorResetParam(args[0]),
   _ => key,
 };

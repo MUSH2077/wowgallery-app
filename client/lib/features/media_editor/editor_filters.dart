@@ -7,6 +7,7 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
+import 'editor_proof_optics.dart';
 
 const _strengthKey = 'wowgalleryFilterStrength';
 final _presets = [
@@ -17,6 +18,62 @@ final _presets = [
   PresetFilters.gingham,
   PresetFilters.moon,
 ];
+
+typedef _FilterStep = ({FilterModel filter, double opacity});
+
+class _FilterHistory {
+  final undo = <_FilterStep>[];
+  final redo = <_FilterStep>[];
+  _FilterStep? pending;
+  _FilterStep? current;
+
+  _FilterStep read(FilterEditorState e) =>
+      (filter: e.selectedFilter, opacity: e.filterOpacity);
+
+  void sync(FilterEditorState e) {
+    final prev = current;
+    current = read(e);
+    if (prev != null && current != prev) {
+      undo.add(prev);
+      redo.clear();
+      pending = null;
+    }
+  }
+
+  void start(FilterEditorState e) {
+    pending = read(e);
+  }
+
+  void finish(FilterEditorState e) {
+    final prev = pending;
+    pending = null;
+    current = read(e);
+    if (prev == null || prev == current) return;
+    undo.add(prev);
+    redo.clear();
+  }
+
+  void change(FilterEditorState e, VoidCallback action) {
+    start(e);
+    action();
+    finish(e);
+  }
+
+  void move(FilterEditorState e, bool backwards) {
+    final source = backwards ? undo : redo;
+    if (source.isEmpty) return;
+    (backwards ? redo : undo).add(read(e));
+    final step = source.removeLast();
+    current = step;
+    pending = null;
+    e.setFilter(step.filter);
+    e.setFilterOpacity(step.opacity);
+  }
+}
+
+final _filterHistories = Expando<_FilterHistory>();
+_FilterHistory _filterHistoryFor(FilterEditorState e) =>
+    (_filterHistories[e] ??= _FilterHistory())..sync(e);
 
 FilterEditorConfigs editorFilterConfigs(WowDesignTokens tokens) =>
     FilterEditorConfigs(
@@ -30,6 +87,26 @@ FilterEditorConfigs editorFilterConfigs(WowDesignTokens tokens) =>
         filterListMargin: const EdgeInsets.all(WowDesignTokens.space8),
       ),
       widgets: FilterEditorWidgets(
+        appBar: (editor, stream) => ReactiveAppbar(
+          stream: stream,
+          builder: (context) {
+            final history = _filterHistoryFor(editor);
+            return editorFlowSubAppBar(
+              context,
+              title: ht('hImageEditorFilters'),
+              icon: Icons.filter_vintage_outlined,
+              onClose: editor.close,
+              onDone: editor.done,
+              showHistory: true,
+              onUndo: history.undo.isEmpty
+                  ? null
+                  : () => history.move(editor, true),
+              onRedo: history.redo.isEmpty
+                  ? null
+                  : () => history.move(editor, false),
+            );
+          },
+        ),
         bottomBar: (editor, stream) => ReactiveWidget(
           stream: stream,
           builder: (_) => _FilterControls(editor),
@@ -90,7 +167,7 @@ Future<void> openEditorFilters(
     ),
     duration: MediaQuery.disableAnimationsOf(editor.context)
         ? Duration.zero
-        : WowDesignTokens.fastMotion,
+        : const Duration(milliseconds: 300),
   );
   if (result == null || !editor.mounted || !canCommit()) return;
   final clear = result.name == PresetFilters.none.name;
@@ -123,7 +200,8 @@ class _FilterControlsState extends State<_FilterControls> {
   @override
   Widget build(BuildContext context) {
     final editor = widget.editor;
-    final tokens = WowDesignTokens.of(context);
+    final history = _filterHistoryFor(editor);
+    final c = EditorOptics(context);
     final theme = Theme.of(context);
     final label = ht('hImageEditorFilterStrength');
     final strength = editor.filterOpacity;
@@ -134,8 +212,8 @@ class _FilterControlsState extends State<_FilterControls> {
       context,
     ).scale(theme.textTheme.labelMedium?.fontSize ?? 12);
     // Keep the thumbnail subtree stable while dragging intensity. Only the
-    // live image and slider need the SDK's per-update filter notifications.
-    final height = 80 + textHeight * 1.4;
+    // live image and ruler need the SDK's per-update filter notifications.
+    final height = 76 + textHeight * 1.4;
     if (!identical(_selected, editor.selectedFilter) ||
         _stripHeight != height) {
       _selected = editor.selectedFilter;
@@ -149,16 +227,16 @@ class _FilterControlsState extends State<_FilterControls> {
         blurFactor: editor.appliedBlurFactor,
         transformConfigs: editor.initialTransformConfigs,
         selectedFilter: editor.selectedFilter.filters,
-        onSelectFilter: editor.setFilter,
-        previewImageSize: const Size.square(48),
+        onSelectFilter: (model) =>
+            history.change(editor, () => editor.setFilter(model)),
+        previewImageSize: const Size.square(44),
         listHeight: height,
       );
     }
-    final scheme = theme.colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surface,
-        border: Border(top: BorderSide(color: tokens.border)),
+        color: c.bed,
+        border: Border(top: BorderSide(color: c.edge, width: 0.6)),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -167,73 +245,25 @@ class _FilterControlsState extends State<_FilterControls> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: hasFilter
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: hasFilter
-                            ? scheme.primaryContainer
-                            : scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: hasFilter
-                              ? scheme.primary.withValues(alpha: 0.4)
-                              : tokens.border,
-                        ),
-                      ),
-                      child: Text(
-                        percent(strength),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: hasFilter
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 3.5,
-                  activeTrackColor: scheme.primary,
-                  inactiveTrackColor: scheme.outlineVariant.withValues(
-                    alpha: 0.55,
-                  ),
-                  thumbColor: scheme.primary,
-                  overlayColor: scheme.primary.withValues(alpha: 0.16),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7.5,
-                  ),
-                ),
-                child: Slider(
-                  key: const ValueKey('editor-filter-strength'),
-                  value: strength,
-                  divisions: 100,
-                  label: percent(strength),
-                  semanticFormatterCallback: (value) =>
-                      '$label ${percent(value)}',
-                  onChanged: hasFilter ? editor.setFilterOpacity : null,
-                ),
+              EditorPrecisionRuler(
+                sliderKey: const ValueKey('editor-filter-strength'),
+                label: label,
+                valueText: hasFilter ? percent(strength) : '—',
+                value: hasFilter ? strength : 0,
+                min: 0,
+                max: 1,
+                origin: 1,
+                divisions: 100,
+                semanticFormat: (value) => '$label ${percent(value)}',
+                onChangeStart: hasFilter ? (_) => history.start(editor) : null,
+                onChanged: hasFilter ? editor.setFilterOpacity : null,
+                onChangeEnd: hasFilter ? (_) => history.finish(editor) : null,
+                onReset: hasFilter && strength != 1.0
+                    ? () => history.change(
+                        editor,
+                        () => editor.setFilterOpacity(1.0),
+                      )
+                    : null,
               ),
               _strip!,
             ],
@@ -260,62 +290,58 @@ class _FilterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = WowDesignTokens.of(context);
+    final c = EditorOptics(context);
     return Semantics(
       selected: selected,
       child: WowPressScale(
-        child: TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(
-              horizontal: WowDesignTokens.space8,
-              vertical: WowDesignTokens.space4,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: selected
-                    ? colors.primary.withValues(alpha: 0.55)
-                    : Colors.transparent,
-              ),
-            ),
-            foregroundColor: selected
-                ? colors.onPrimaryContainer
-                : colors.onSurface,
-            backgroundColor: selected ? colors.primaryContainer : null,
-            textStyle: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-          onPressed: () {
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
             unawaited(HapticFeedback.selectionClick());
             onSelect();
           },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 160),
-                padding: const EdgeInsets.all(1.5),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: selected ? colors.primary : tokens.border,
-                    width: selected ? 2 : 1,
+          child: AnimatedContainer(
+            duration: editorMotion(context, 160),
+            constraints: const BoxConstraints(minWidth: 56, minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected ? c.capsuleFill : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? c.edge : Colors.transparent,
+                width: 0.7,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: editorMotion(context, 160),
+                  padding: const EdgeInsets.all(1.5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: selected ? c.ink : c.edge,
+                      width: selected ? 1.8 : 0.9,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: ExcludeSemantics(child: preview),
                   ),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: ExcludeSemantics(child: preview),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? c.ink : c.muted,
+                  ),
                 ),
-              ),
-              const SizedBox(height: WowDesignTokens.space4),
-              Text(label, maxLines: 1),
-            ],
+              ],
+            ),
           ),
         ),
       ),

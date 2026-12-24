@@ -12,13 +12,14 @@ import '../../core/host_strings.dart';
 import '../../shared/widgets/wow_toast.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_registry.dart';
-import '../../shared/widgets/wow_interactive_button.dart';
 import '../source_host/gallery_preview_origin.dart';
 import 'editor_configs.dart';
 import 'editor_capture_geometry.dart';
 import 'editor_filters.dart';
 import 'editor_image_policy.dart';
 import 'editor_output_artifact.dart';
+import 'editor_proof_optics.dart';
+import 'editor_proof_stage.dart';
 import 'editor_tone.dart';
 import 'source_image_editor_session.dart';
 
@@ -59,6 +60,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
   bool _renderOriginal = false;
   bool _allowUltraHdrSdr = false;
   bool _showOriginal = false;
+  bool _proofCompare = false;
   EditorTone _tone = neutralEditorTone;
   Size? _captureSourceSize;
   bool _canUseSmallerCopy = false;
@@ -221,7 +223,10 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
     }
   }
 
-  Future<void> _capture({bool saveCopy = false}) async {
+  Future<void> _capture({
+    bool saveCopy = false,
+    bool openCompare = false,
+  }) async {
     final state = _editorKey.currentState;
     if (state == null || !_canCapture(state)) return;
     setState(() {
@@ -268,6 +273,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
       setState(() {
         _output = output;
         _format = EditorOutputFormat.png;
+        _proofCompare = openCompare;
         _preview = true;
       });
     } catch (error) {
@@ -577,31 +583,56 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
       ReactiveAppbar(
         stream: stream,
         builder: (context) {
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          final tokens = WowDesignTokens.of(context);
+          final c = EditorOptics(context);
           final canCapture = _canCapture(editor);
           return AppBar(
-            backgroundColor: tokens.surface,
+            backgroundColor: c.bed,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            shape: Border(bottom: BorderSide(color: tokens.border)),
-            leading: IconButton(
+            toolbarHeight: kToolbarHeight,
+            shape: Border(bottom: BorderSide(color: c.edge, width: 0.6)),
+            leadingWidth: 56,
+            leading: editorHeaderCircleButton(
+              context: context,
               tooltip: ht('hImageEditorRootCancel'),
+              icon: Icons.close_rounded,
               onPressed: _busy ? null : editor.closeEditor,
-              icon: const Icon(Icons.close_rounded),
             ),
-            title: Text(
-              ht('hImageEditorTitle'),
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            titleSpacing: 0,
             actions: [
+              IconButton(
+                tooltip: ht('hImageEditorRootUndo'),
+                onPressed: !_busy && editor.stateManager.canUndo
+                    ? () {
+                        unawaited(HapticFeedback.selectionClick());
+                        editor.undoAction();
+                      }
+                    : null,
+                icon: Icon(
+                  Icons.undo_rounded,
+                  size: 21,
+                  color: !_busy && editor.stateManager.canUndo
+                      ? c.ink
+                      : c.muted.withValues(alpha: 0.35),
+                ),
+              ),
+              IconButton(
+                tooltip: ht('hImageEditorRootRedo'),
+                onPressed: !_busy && editor.stateManager.canRedo
+                    ? () {
+                        unawaited(HapticFeedback.selectionClick());
+                        editor.redoAction();
+                      }
+                    : null,
+                icon: Icon(
+                  Icons.redo_rounded,
+                  size: 21,
+                  color: !_busy && editor.stateManager.canRedo
+                      ? c.ink
+                      : c.muted.withValues(alpha: 0.35),
+                ),
+              ),
               Tooltip(
-                message: ht('hImageEditorCompareOriginal'),
+                message: ht('hImageEditorSplitCompare'),
                 triggerMode: TooltipTriggerMode.manual,
                 child: GestureDetector(
                   excludeFromSemantics: true,
@@ -612,77 +643,39 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                           _setCompare(true);
                         },
                   onLongPressEnd: _busy ? null : (_) => _setCompare(false),
-                  child: IconButton(
-                    isSelected: _showOriginal,
-                    style: _showOriginal
-                        ? IconButton.styleFrom(
-                            backgroundColor: scheme.primaryContainer,
-                            foregroundColor: scheme.onPrimaryContainer,
-                          )
-                        : null,
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            unawaited(HapticFeedback.selectionClick());
-                            _setCompare(!_showOriginal);
-                          },
-                    icon: const Icon(Icons.compare_outlined),
-                    selectedIcon: const Icon(Icons.compare_rounded),
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: ht('hImageEditorRootUndo'),
-                onPressed: !_busy && editor.stateManager.canUndo
-                    ? () {
-                        unawaited(HapticFeedback.selectionClick());
-                        editor.undoAction();
-                      }
-                    : null,
-                icon: const Icon(Icons.undo_rounded),
-              ),
-              IconButton(
-                tooltip: ht('hImageEditorRootRedo'),
-                onPressed: !_busy && editor.stateManager.canRedo
-                    ? () {
-                        unawaited(HapticFeedback.selectionClick());
-                        editor.redoAction();
-                      }
-                    : null,
-                icon: const Icon(Icons.redo_rounded),
-              ),
-              IconButton(
-                key: const ValueKey('editor-finish'),
-                tooltip: ht('hImageEditorExportOptions'),
-                onPressed: canCapture
-                    ? () {
-                        unawaited(HapticFeedback.selectionClick());
-                        _capture();
-                      }
-                    : null,
-                icon: const Icon(Icons.ios_share_rounded),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: WowPressScale(
-                  enabled: canCapture,
-                  child: IconButton.filled(
-                    key: const ValueKey('editor-save-copy'),
-                    tooltip: ht('hImageEditorSaveCopy'),
-                    style: IconButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                  onLongPressCancel: _busy ? null : () => _setCompare(false),
+                  child: editorHeaderCircleButton(
+                    key: const ValueKey('editor-split-compare'),
+                    context: context,
+                    tooltip: ht('hImageEditorSplitCompare'),
+                    icon: _showOriginal
+                        ? Icons.compare_rounded
+                        : Icons.compare_outlined,
+                    selected: _showOriginal,
                     onPressed: canCapture
-                        ? () {
-                            unawaited(HapticFeedback.lightImpact());
-                            _capture(saveCopy: true);
-                          }
+                        ? () => unawaited(_capture(openCompare: true))
                         : null,
-                    icon: const Icon(Icons.check_rounded),
                   ),
                 ),
+              ),
+              editorHeaderCircleButton(
+                key: const ValueKey('editor-finish'),
+                context: context,
+                tooltip: ht('hImageEditorProofPreview'),
+                icon: Icons.visibility_outlined,
+                onPressed: canCapture
+                    ? () => unawaited(_capture(openCompare: false))
+                    : null,
+              ),
+              editorHeaderPrimaryCapsule(
+                key: const ValueKey('editor-save-copy'),
+                context: context,
+                label: ht('hImageEditorSaveShort'),
+                tooltip: ht('hImageEditorSaveCopy'),
+                icon: Icons.check_rounded,
+                onPressed: canCapture
+                    ? () => unawaited(_capture(saveCopy: true))
+                    : null,
               ),
             ],
           );
@@ -713,6 +706,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
       appBar: _appBar,
       onTone: _openTone,
       onFilters: _openFilters,
+      hasTone: _tone != neutralEditorTone,
       enablePerspective: true,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       wallpaperAspectRatio: _wallpaperRatio(),
@@ -972,294 +966,30 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
 
   Widget _resultPage() {
     final output = _output;
-    if (output == null) return const SizedBox.shrink();
-    final tokens = WowDesignTokens.of(context);
-    final theme = Theme.of(context);
-    final previewWidth =
-        (MediaQuery.sizeOf(context).width *
-                MediaQuery.devicePixelRatioOf(context))
-            .ceil()
-            .clamp(1, output.width);
+    final input = _input;
+    if (output == null || input == null) return const SizedBox.shrink();
     // The IndexedStack also retains the SDK's sibling Scaffold. Export
     // feedback belongs only to this result, never both Scaffolds in one route.
     return ScaffoldMessenger(
       key: _resultMessengerKey,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: ht('hImageEditorContinue'),
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _preview = false;
-                    _error = null;
-                  }),
-            icon: const BackButtonIcon(),
-          ),
-          title: Text(ht('hImageEditorPreview')),
-        ),
-        body: SafeArea(
-          child: ListView(
-            key: const ValueKey('editor-result-scroll'),
-            padding: const EdgeInsets.all(WowDesignTokens.space16),
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: tokens.canvas,
-                  borderRadius: BorderRadius.circular(
-                    WowDesignTokens.cardRadius,
-                  ),
-                  border: Border.all(color: tokens.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: MediaQuery.sizeOf(context).height * .40,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: _preview ? 1 : 0),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : WowDesignTokens.fastMotion,
-                        curve: WowDesignTokens.standardEasing,
-                        builder: (_, opacity, child) =>
-                            Opacity(opacity: opacity, child: child),
-                        child: RepaintBoundary(
-                          child: Image.memory(
-                            output.bytes,
-                            fit: BoxFit.contain,
-                            cacheWidth: previewWidth < output.width
-                                ? previewWidth
-                                : null,
-                            semanticLabel: ht('hImageEditorPreview'),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.surface,
-                        border: Border(top: BorderSide(color: tokens.border)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.photo_size_select_large_rounded,
-                                size: 17,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  ht('hImageEditorDimensions', [
-                                    output.width,
-                                    output.height,
-                                  ]),
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  _format == EditorOutputFormat.png
-                                      ? 'PNG'
-                                      : 'JPEG',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onPrimaryContainer,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            ht('hImageEditorPreviewFit'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: tokens.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: WowDesignTokens.space12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: tokens.surface,
-                  borderRadius: BorderRadius.circular(
-                    WowDesignTokens.cardRadius,
-                  ),
-                  border: Border.all(color: tokens.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: ht('hImageEditorFormat'),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<EditorOutputFormat>(
-                          value: _format,
-                          isExpanded: true,
-                          itemHeight: null,
-                          items: [
-                            for (final format in EditorOutputFormat.values)
-                              DropdownMenuItem(
-                                value: format,
-                                child: Text(
-                                  ht(
-                                    format == EditorOutputFormat.png
-                                        ? 'hImageEditorPng'
-                                        : 'hImageEditorJpeg',
-                                  ),
-                                ),
-                              ),
-                          ],
-                          onChanged: _busy ? null : _selectFormat,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: WowDesignTokens.space8),
-                    Text(
-                      ht(
-                        _format == EditorOutputFormat.png
-                            ? 'hImageEditorPngOutputNote'
-                            : 'hImageEditorJpegOutputNote',
-                      ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: tokens.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: WowDesignTokens.space16),
-              if (_error != null)
-                Container(
-                  margin: const EdgeInsets.only(
-                    bottom: WowDesignTokens.space12,
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _errorText(_error!, exporting: _exportError),
-                    style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                  ),
-                ),
-              WowPressScale(
-                enabled: !_busy,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          unawaited(HapticFeedback.lightImpact());
-                          _export(share: false);
-                        },
-                  icon: const Icon(Icons.save_alt_rounded),
-                  label: Text(ht('hImageEditorSave')),
-                ),
-              ),
-              const SizedBox(height: WowDesignTokens.space8),
-              WowPressScale(
-                enabled: !_busy,
-                child: FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          unawaited(HapticFeedback.selectionClick());
-                          _export(share: true);
-                        },
-                  icon: const Icon(Icons.share_rounded),
-                  label: Text(ht('hImageEditorShare')),
-                ),
-              ),
-              const SizedBox(height: WowDesignTokens.space12),
-              Container(
-                decoration: BoxDecoration(
-                  color: tokens.surface,
-                  borderRadius: BorderRadius.circular(
-                    WowDesignTokens.cardRadius,
-                  ),
-                  border: Border.all(color: tokens.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ExpansionTile(
-                  title: Text(
-                    ht('hImageEditorExportDetails'),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-                  childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  shape: const Border(),
-                  collapsedShape: const Border(),
-                  children: [
-                    Text(
-                      ht('hImageEditorPrivacy'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: tokens.muted,
-                      ),
-                    ),
-                    const SizedBox(height: WowDesignTokens.space8),
-                    Text(
-                      ht('hImageEditorSharingInfo'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: tokens.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      child: EditorProofStage(
+        originalBytes: input.bytes,
+        originalWidth: input.width,
+        originalHeight: input.height,
+        output: output,
+        format: _format,
+        initialCompare: _proofCompare,
+        busy: _busy,
+        errorText: _error == null
+            ? null
+            : _errorText(_error!, exporting: _exportError),
+        onBack: () => setState(() {
+          _preview = false;
+          _error = null;
+        }),
+        onSelectFormat: (format) => unawaited(_selectFormat(format)),
+        onSave: () => unawaited(_export(share: false)),
+        onShare: () => unawaited(_export(share: true)),
       ),
     );
   }

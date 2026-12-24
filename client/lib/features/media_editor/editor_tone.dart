@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import 'editor_proof_optics.dart';
 
 typedef EditorTone = ({double highlights, double shadows});
 
@@ -100,188 +101,152 @@ class _EditorToneSheetState extends State<EditorToneSheet> {
     super.dispose();
   }
 
+  void _recordIfChanged() {
+    final previous = _history.lastOrNull ?? widget.initialTone;
+    if (previous != _tone) _history.add(_tone);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final tokens = WowDesignTokens.of(context);
+    final c = EditorOptics(context);
     final isModified = _tone != neutralEditorTone;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                Icon(Icons.tonality_rounded, size: 20, color: scheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    ht('hImageEditorTonalRange'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+    return Material(
+      color: c.bed,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: c.edge,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                if (isModified)
-                  TextButton.icon(
-                    onPressed: () {
-                      unawaited(HapticFeedback.selectionClick());
-                      setState(() => _tone = neutralEditorTone);
-                      if ((_history.lastOrNull ?? widget.initialTone) !=
-                          _tone) {
-                        _history.add(_tone);
-                      }
-                    },
-                    icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                    label: Text(ht('hImageEditorCropRotateEditorReset')),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              height: 176,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: tokens.canvas,
-                borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
-                border: Border.all(color: tokens.border),
               ),
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: widget.image.width / widget.image.height,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: CustomPaint(
-                      painter: _EditorTonePreview(
-                        widget.image,
-                        widget.shader,
-                        _tone,
+              Row(
+                children: [
+                  Icon(Icons.tonality_rounded, size: 19, color: c.muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      ht('hImageEditorTonalRange'),
+                      style: TextStyle(
+                        color: c.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
-                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                  if (isModified)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: c.ink),
+                      onPressed: () {
+                        unawaited(HapticFeedback.selectionClick());
+                        setState(() => _tone = neutralEditorTone);
+                        _recordIfChanged();
+                      },
+                      icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                      label: Text(ht('hImageEditorCropRotateEditorReset')),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                height: 184,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: c.canvas,
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.cardRadius,
+                  ),
+                  border: Border.all(color: c.edge),
+                ),
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: widget.image.width / widget.image.height,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: CustomPaint(
+                        painter: _EditorTonePreview(
+                          widget.image,
+                          widget.shader,
+                          _tone,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            _control('hImageEditorHighlights', _tone.highlights, (value) {
-              setState(
-                () => _tone = (highlights: value, shadows: _tone.shadows),
-              );
-            }),
-            const SizedBox(height: 6),
-            _control('hImageEditorShadows', _tone.shadows, (value) {
-              setState(
-                () => _tone = (highlights: _tone.highlights, shadows: value),
-              );
-            }),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+              const SizedBox(height: 10),
+              _control('hImageEditorHighlights', _tone.highlights, (value) {
+                setState(
+                  () => _tone = (highlights: value, shadows: _tone.shadows),
+                );
+              }),
+              const SizedBox(height: 2),
+              _control('hImageEditorShadows', _tone.shadows, (value) {
+                setState(
+                  () => _tone = (highlights: _tone.highlights, shadows: value),
+                );
+              }),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.ink,
+                  foregroundColor: c.bed,
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: () {
+                  unawaited(HapticFeedback.selectionClick());
+                  Navigator.of(context).pop(_history);
+                },
+                child: Text(
+                  ht('hImageEditorTuneEditorDone'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              onPressed: () {
-                unawaited(HapticFeedback.selectionClick());
-                Navigator.of(context).pop(_history);
-              },
-              child: Text(ht('hImageEditorTuneEditorDone')),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _control(String key, double value, ValueChanged<double> change) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final tokens = WowDesignTokens.of(context);
     final label = ht(key);
     final scaled = (value * 100).round();
     final modified = scaled != 0;
     final valueText = '${scaled > 0 ? '+' : ''}${HostStrings.number(scaled)}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: modified
-                    ? scheme.primaryContainer
-                    : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: modified
-                      ? scheme.primary.withValues(alpha: 0.4)
-                      : tokens.border,
-                ),
-              ),
-              child: Text(
-                valueText,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: modified
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ],
-        ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 3.5,
-            activeTrackColor: scheme.primary,
-            inactiveTrackColor: scheme.outlineVariant.withValues(alpha: 0.55),
-            thumbColor: scheme.primary,
-            overlayColor: scheme.primary.withValues(alpha: 0.16),
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.5),
-          ),
-          child: Slider(
-            key: ValueKey(key),
-            min: -1,
-            max: 1,
-            divisions: 200,
-            value: value,
-            semanticFormatterCallback: (value) =>
-                '$label ${HostStrings.number((value * 100).round())}',
-            onChanged: change,
-            onChangeEnd: (_) {
-              unawaited(HapticFeedback.selectionClick());
-              final previous = _history.lastOrNull ?? widget.initialTone;
-              if (previous != _tone) _history.add(_tone);
-            },
-          ),
-        ),
-      ],
+    return EditorPrecisionRuler(
+      sliderKey: ValueKey(key),
+      label: label,
+      valueText: valueText,
+      value: value,
+      min: -1,
+      max: 1,
+      origin: 0,
+      divisions: 200,
+      semanticFormat: (v) =>
+          '$label ${HostStrings.number((v * 100).round())}',
+      onChanged: change,
+      onChangeEnd: (_) => _recordIfChanged(),
+      onReset: modified
+          ? () {
+              change(0);
+              _recordIfChanged();
+            }
+          : null,
     );
   }
 }
