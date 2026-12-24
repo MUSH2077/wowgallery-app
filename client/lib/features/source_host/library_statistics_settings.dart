@@ -55,12 +55,15 @@ class _LibraryStatisticsSettingsState
   Widget _sectionCard(BuildContext context, {required Widget child}) {
     final tokens = WowDesignTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
       child: Material(
         color: tokens.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.border),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+          side: BorderSide(
+            color: tokens.border.withValues(alpha: 0.5),
+            width: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Theme(
@@ -107,6 +110,7 @@ class _LibraryStatisticsSettingsState
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: 4),
@@ -165,54 +169,45 @@ class _LibraryStatisticsSettingsState
                 ),
             ]),
             if (sortedInstances.isNotEmpty)
-              _sectionCard(
-                context,
-                child: SettingsGroup(
-                  ht('hOpsSourceDistribution'),
-                  children: [
-                    for (final scope in sortedInstances)
-                      _distribution(
-                        context,
-                        registry?.store.metadata(scope.key)?.name ?? scope.key,
-                        scope.value[LibraryMetric.works] ?? 0,
-                        totalWorks,
-                        LibraryListQuery(instanceId: scope.key),
-                        leading: SourceIdentityIcon(scope.key),
-                      ),
-                  ],
-                ),
+              SettingsGroup(
+                ht('hOpsSourceDistribution'),
+                children: [
+                  for (final scope in sortedInstances)
+                    _distribution(
+                      context,
+                      registry?.store.metadata(scope.key)?.name ?? scope.key,
+                      scope.value[LibraryMetric.works] ?? 0,
+                      totalWorks,
+                      LibraryListQuery(instanceId: scope.key),
+                      leading: SourceIdentityIcon(scope.key),
+                    ),
+                ],
               ),
             if (sortedCategories.isNotEmpty)
-              _sectionCard(
-                context,
-                child: SettingsGroup(
-                  ht('hOpsCategoryDistribution'),
-                  children: [
-                    for (final category in sortedCategories)
-                      _distribution(
-                        context,
-                        category.value.name,
-                        category.value.works,
-                        totalWorks,
-                        LibraryListQuery(categories: {category.key}),
-                        leading: const Icon(Icons.folder_outlined, size: 20),
-                      ),
-                  ],
-                ),
+              SettingsGroup(
+                ht('hOpsCategoryDistribution'),
+                children: [
+                  for (final category in sortedCategories)
+                    _distribution(
+                      context,
+                      category.value.name,
+                      category.value.works,
+                      totalWorks,
+                      LibraryListQuery(categories: {category.key}),
+                      leading: const Icon(Icons.folder_outlined, size: 20),
+                    ),
+                ],
               ),
             if (data.downloadStates.isNotEmpty)
-              _sectionCard(
-                context,
-                child: SettingsGroup(
-                  ht('hOpsDownloads'),
-                  children: [
-                    for (final state in data.downloadStates.entries)
-                      SettingsValueRow(
-                        downloadStatus(state.key),
-                        HostStrings.number(state.value),
-                      ),
-                  ],
-                ),
+              SettingsGroup(
+                ht('hOpsDownloads'),
+                children: [
+                  for (final state in data.downloadStates.entries)
+                    SettingsValueRow(
+                      downloadStatus(state.key),
+                      HostStrings.number(state.value),
+                    ),
+                ],
               ),
             _sectionCard(
               context,
@@ -451,12 +446,15 @@ class _PersonalStatisticsBodyState extends State<_PersonalStatisticsBody>
   Widget _activityCard(BuildContext context, {required Widget child}) {
     final tokens = WowDesignTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
       child: Material(
         color: tokens.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.border),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+          side: BorderSide(
+            color: tokens.border.withValues(alpha: 0.5),
+            width: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Theme(
@@ -542,6 +540,9 @@ class _PersonalStatisticsBodyState extends State<_PersonalStatisticsBody>
                                 HostStrings.number(day.value),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ],
@@ -552,54 +553,51 @@ class _PersonalStatisticsBodyState extends State<_PersonalStatisticsBody>
                     ],
                   ),
                 ),
-                _activityCard(
-                  context,
-                  child: SettingsGroup(
-                    ht('hOpsContinue'),
-                    children: [
-                      if (data.positions.isEmpty)
-                        ListTile(title: Text(ht('hOpsEmpty'))),
-                      for (final p in data.positions.take(20))
-                        ListTile(
-                          leading: SourceIdentityIcon(p.instance),
-                          title: Text(
-                            data.history.recent
-                                    .where(
-                                      (r) =>
-                                          r.instance == p.instance &&
-                                          r.work == p.work,
-                                    )
-                                    .firstOrNull
-                                    ?.title ??
-                                p.work,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${widget.registry.store.metadata(p.instance)?.name ?? ''} · ${HostStrings.date(p.savedAt)}',
-                              ),
-                              if (p.fraction > 0) ...[
-                                const SizedBox(height: 4),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    WowDesignTokens.pillRadius,
-                                  ),
-                                  child: LinearProgressIndicator(
-                                    minHeight: 4,
-                                    value: p.fraction.clamp(0.0, 1.0),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          trailing: const Icon(Icons.chevron_right, size: 18),
-                          onTap: () => _open(p.instance, p.work),
+                SettingsGroup(
+                  ht('hOpsContinue'),
+                  children: [
+                    if (data.positions.isEmpty)
+                      ListTile(title: Text(ht('hOpsEmpty'))),
+                    for (final p in data.positions.take(20))
+                      ListTile(
+                        leading: SourceIdentityIcon(p.instance),
+                        title: Text(
+                          data.history.recent
+                                  .where(
+                                    (r) =>
+                                        r.instance == p.instance &&
+                                        r.work == p.work,
+                                  )
+                                  .firstOrNull
+                                  ?.title ??
+                              p.work,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                    ],
-                  ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${widget.registry.store.metadata(p.instance)?.name ?? ''} · ${HostStrings.date(p.savedAt)}',
+                            ),
+                            if (p.fraction > 0) ...[
+                              const SizedBox(height: 4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  WowDesignTokens.pillRadius,
+                                ),
+                                child: LinearProgressIndicator(
+                                  minHeight: 4,
+                                  value: p.fraction.clamp(0.0, 1.0),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () => _open(p.instance, p.work),
+                      ),
+                  ],
                 ),
               ],
             );

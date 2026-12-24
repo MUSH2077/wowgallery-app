@@ -23,14 +23,17 @@ class WowSurfaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final tokens = WowDesignTokens.of(context);
-    final radius = BorderRadius.circular(WowDesignTokens.controlRadius);
+    final radius = BorderRadius.circular(WowDesignTokens.cardRadius);
     final content = Padding(padding: padding, child: child);
     return Padding(
       padding: margin,
       child: Material(
         color: tokens.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.border),
+          side: BorderSide(
+            color: tokens.border.withValues(alpha: 0.55),
+            width: 0.5,
+          ),
           borderRadius: radius,
         ),
         clipBehavior: Clip.antiAlias,
@@ -42,20 +45,24 @@ class WowSurfaceCard extends StatelessWidget {
 
 /// Surface for settings entries that open into nested options.
 class WowSettingsCard extends StatelessWidget {
-  const WowSettingsCard({required this.child, super.key});
+  const WowSettingsCard({required this.child, this.margin, super.key});
 
   final Widget child;
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
     final tokens = WowDesignTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: margin ?? const EdgeInsets.only(bottom: WowDesignTokens.space12),
       child: Material(
         color: tokens.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.border),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+          side: BorderSide(
+            color: tokens.border.withValues(alpha: 0.55),
+            width: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Theme(
@@ -255,16 +262,20 @@ class WowStatusBadge extends StatelessWidget {
                 Icon(icon, size: compact ? 12 : 16, color: resolved),
                 const SizedBox(width: 4),
               ],
-              Text(
-                label,
-                style:
-                    (compact
-                            ? Theme.of(context).textTheme.labelSmall
-                            : Theme.of(context).textTheme.labelMedium)
-                        ?.copyWith(
-                          color: resolved,
-                          fontWeight: FontWeight.w600,
-                        ),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (compact
+                              ? Theme.of(context).textTheme.labelSmall
+                              : Theme.of(context).textTheme.labelMedium)
+                          ?.copyWith(
+                            color: resolved,
+                            fontWeight: FontWeight.w600,
+                          ),
+                ),
               ),
             ],
           ),
@@ -573,6 +584,8 @@ class WowSearchBar extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.fieldKey,
+    this.clearKey,
+    this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
     this.onClear,
@@ -588,6 +601,8 @@ class WowSearchBar extends StatefulWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final Key? fieldKey;
+  final Key? clearKey;
+  final bool autofocus;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
   final VoidCallback? onClear;
@@ -635,6 +650,7 @@ class _WowSearchBarState extends State<WowSearchBar> {
           key: widget.fieldKey,
           controller: _controller,
           focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
           textInputAction: widget.textInputAction,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted == null
@@ -669,6 +685,7 @@ class _WowSearchBarState extends State<WowSearchBar> {
                     children: [
                       if (hasText)
                         IconButton(
+                          key: widget.clearKey,
                           tooltip: ht('hClearInput383'),
                           icon: Icon(
                             Icons.close_rounded,
