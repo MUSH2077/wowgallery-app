@@ -44,6 +44,7 @@ const hostCapabilityIds = {
   'auth.webviewAutoComplete',
   'auth.navigationPolicy',
   'auth.atomicSession',
+  'auth.callbackState',
   'auth.methods',
   'auth.publicReads',
   'auth.qr',
