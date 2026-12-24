@@ -2,6 +2,7 @@ import 'settings_metadata.dart';
 import '../../plugins/playback_capabilities.dart';
 import 'settings_location.dart';
 import 'settings_search_catalog.dart';
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import '../../plugins/source_registry.dart';
@@ -419,51 +420,65 @@ class _VideoSettingsState extends State<VideoSettings> {
                       ),
                     ],
                   ),
-                if (widget.instanceId != null)
-                  control(
-                    'video:inherit',
-                    child: TextButton(
-                      onPressed: () async {
-                        await DanmakuPreferences.inherit(
-                          widget.registry.store.preferences,
-                          widget.instanceId!,
-                        );
-                        for (final key in VideoState.defaults.keys) {
-                          await _save(key, null);
-                        }
-                      },
-                      child: Text(videoResetControl.title),
+                SettingsGroup(
+                  ht('hLocalManagement60'),
+                  footer: ht(
+                    'hExplicitInstanceSettingsOverrideAppDefaultsKeep441',
+                  ),
+                  children: [
+                    if (widget.instanceId != null)
+                      control(
+                        'video:inherit',
+                        child: ListTile(
+                          leading: const Icon(Icons.restore),
+                          title: Text(videoResetControl.title),
+                          onTap: () async {
+                            await DanmakuPreferences.inherit(
+                              widget.registry.store.preferences,
+                              widget.instanceId!,
+                            );
+                            for (final key in VideoState.defaults.keys) {
+                              await _save(key, null);
+                            }
+                          },
+                        ),
+                      ),
+                    control(
+                      'video:clearProgress',
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.delete_outline,
+                          color: WowDesignTokens.of(context).danger,
+                        ),
+                        title: Text(
+                          ht(videoSettingLabels['clearProgress']!),
+                          style: TextStyle(
+                            color: WowDesignTokens.of(context).danger,
+                          ),
+                        ),
+                        onTap: () async {
+                          try {
+                            await _settings.clearProgress(widget.instanceId);
+                            if (context.mounted) {
+                              showWowToast(
+                                context,
+                                ht('hPlaybackProgressCleared77'),
+                                tone: WowToastTone.success,
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              showWowToast(
+                                context,
+                                sourceError(e),
+                                tone: WowToastTone.error,
+                              );
+                            }
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                ListTile(
-                  subtitle: Text(
-                    ht('hExplicitInstanceSettingsOverrideAppDefaultsKeep441'),
-                  ),
-                ),
-                control(
-                  'video:clearProgress',
-                  child: TextButton(
-                    onPressed: () async {
-                      try {
-                        await _settings.clearProgress(widget.instanceId);
-                        if (context.mounted) {
-                          showWowToast(
-                            context,
-                            ht('hPlaybackProgressCleared77'),
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          showWowToast(
-                            context,
-                            sourceError(e),
-                            tone: WowToastTone.error,
-                          );
-                        }
-                      }
-                    },
-                    child: Text(ht(videoSettingLabels['clearProgress']!)),
-                  ),
+                  ],
                 ),
               ],
             ),

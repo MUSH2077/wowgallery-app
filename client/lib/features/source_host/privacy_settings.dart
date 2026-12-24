@@ -83,74 +83,89 @@ class PrivacySettings extends ConsumerWidget {
       showNavigation: false,
       body: SettingsPageBody(
         children: [
-          SettingAnchor(
-            'app.appLock',
-            child: SwitchListTile(
-              key: const ValueKey('privacy-app-lock'),
-              title: Text(hostSettingTitle('app.appLock')),
-              subtitle: Text(ht('hPrivacyAppLockHint')),
-              value: preferences.appLockEnabled,
-              onChanged: toggleAppLock,
-            ),
-          ),
-          SettingAnchor(
-            'app.appLockTimeout',
-            child: ConfirmedSettingsDropdown<int>(
-              key: const ValueKey('privacy-app-lock-timeout'),
-              value: preferences.appLockTimeoutSeconds,
-              decoration: InputDecoration(
-                labelText: hostSettingTitle('app.appLockTimeout'),
+          SettingsGroup(
+            hostSettingTitle('app.appLock'),
+            children: [
+              SettingAnchor(
+                'app.appLock',
+                child: SwitchListTile(
+                  key: const ValueKey('privacy-app-lock'),
+                  title: Text(hostSettingTitle('app.appLock')),
+                  subtitle: Text(ht('hPrivacyAppLockHint')),
+                  value: preferences.appLockEnabled,
+                  onChanged: toggleAppLock,
+                ),
               ),
-              items: [
-                for (final seconds in LocalAppPreferences.appLockTimeoutOptions)
-                  DropdownMenuItem(
-                    value: seconds,
-                    child: Text(_timeoutLabel(seconds)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: SettingAnchor(
+                  'app.appLockTimeout',
+                  child: ConfirmedSettingsDropdown<int>(
+                    key: const ValueKey('privacy-app-lock-timeout'),
+                    value: preferences.appLockTimeoutSeconds,
+                    decoration: InputDecoration(
+                      labelText: hostSettingTitle('app.appLockTimeout'),
+                    ),
+                    items: [
+                      for (final seconds
+                          in LocalAppPreferences.appLockTimeoutOptions)
+                        DropdownMenuItem(
+                          value: seconds,
+                          child: Text(_timeoutLabel(seconds)),
+                        ),
+                    ],
+                    onChanged: (value) => update(
+                      (current) =>
+                          current.copyWith(appLockTimeoutSeconds: value),
+                    ),
                   ),
-              ],
-              onChanged: (value) => update(
-                (current) => current.copyWith(appLockTimeoutSeconds: value),
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 8),
-          SettingAnchor(
-            'app.secureScreen',
-            child: SwitchListTile(
-              key: const ValueKey('privacy-secure-screen'),
-              title: Text(hostSettingTitle('app.secureScreen')),
-              subtitle: Text(ht('hPrivacySecureScreenHint')),
-              value: preferences.secureScreen,
-              onChanged: (value) async {
-                await update(
-                  (current) => current.copyWith(secureScreen: value),
-                );
-                unawaited(PrivacyChannel.setSecureScreen(value));
-              },
-            ),
-          ),
-          SettingAnchor(
-            'app.incognitoMode',
-            child: SwitchListTile(
-              key: const ValueKey('privacy-incognito-mode'),
-              title: Text(hostSettingTitle('app.incognitoMode')),
-              subtitle: Text(ht('hPrivacyIncognitoHint')),
-              value: preferences.incognitoMode,
-              onChanged: (value) =>
-                  update((current) => current.copyWith(incognitoMode: value)),
-            ),
-          ),
-          SettingAnchor(
-            'app.doubleBackToExit',
-            child: SwitchListTile(
-              key: const ValueKey('privacy-double-back-exit'),
-              title: Text(hostSettingTitle('app.doubleBackToExit')),
-              subtitle: Text(ht('hPrivacyDoubleBackExitHint')),
-              value: preferences.doubleBackToExit,
-              onChanged: (value) => update(
-                (current) => current.copyWith(doubleBackToExit: value),
+          SettingsGroup(
+            ht('hPrivacy'),
+            children: [
+              SettingAnchor(
+                'app.secureScreen',
+                child: SwitchListTile(
+                  key: const ValueKey('privacy-secure-screen'),
+                  title: Text(hostSettingTitle('app.secureScreen')),
+                  subtitle: Text(ht('hPrivacySecureScreenHint')),
+                  value: preferences.secureScreen,
+                  onChanged: (value) async {
+                    await update(
+                      (current) => current.copyWith(secureScreen: value),
+                    );
+                    unawaited(PrivacyChannel.setSecureScreen(value));
+                  },
+                ),
               ),
-            ),
+              SettingAnchor(
+                'app.incognitoMode',
+                child: SwitchListTile(
+                  key: const ValueKey('privacy-incognito-mode'),
+                  title: Text(hostSettingTitle('app.incognitoMode')),
+                  subtitle: Text(ht('hPrivacyIncognitoHint')),
+                  value: preferences.incognitoMode,
+                  onChanged: (value) => update(
+                    (current) => current.copyWith(incognitoMode: value),
+                  ),
+                ),
+              ),
+              SettingAnchor(
+                'app.doubleBackToExit',
+                child: SwitchListTile(
+                  key: const ValueKey('privacy-double-back-exit'),
+                  title: Text(hostSettingTitle('app.doubleBackToExit')),
+                  subtitle: Text(ht('hPrivacyDoubleBackExitHint')),
+                  value: preferences.doubleBackToExit,
+                  onChanged: (value) => update(
+                    (current) => current.copyWith(doubleBackToExit: value),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

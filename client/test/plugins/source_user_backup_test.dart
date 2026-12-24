@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/features/source_host/settings_template.dart';
 import 'package:wowgallery/features/source_host/source_user_backup_settings.dart';
 import 'package:wowgallery/library/host_database.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
@@ -354,9 +355,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final menu = find.byType(DropdownButton<SourceBackupFrequency>);
+    final menu = find.byType(SettingsChoiceTile<SourceBackupFrequency>);
     expect(
-      tester.widget<DropdownButton<SourceBackupFrequency>>(menu).value,
+      tester.widget<SettingsChoiceTile<SourceBackupFrequency>>(menu).value,
       SourceBackupFrequency.everyThirtyDays,
     );
     await tester.tap(menu);
@@ -364,7 +365,7 @@ void main() {
     await tester.tap(find.text('每周').last);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<DropdownButton<SourceBackupFrequency>>(menu).value,
+      tester.widget<SettingsChoiceTile<SourceBackupFrequency>>(menu).value,
       SourceBackupFrequency.weekly,
     );
     final restarted = SourceUserBackup(registry);

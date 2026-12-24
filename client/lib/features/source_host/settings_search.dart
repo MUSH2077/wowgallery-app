@@ -347,7 +347,16 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
         }
       }
     }
-    return [...rows, ...groups];
+    final sections = <Widget>[
+      if (rows.isNotEmpty)
+        SettingsGroup(
+          HostStrings.messages.hSettingsSearchAppDefaults,
+          children: rows,
+        ),
+      if (groups.isNotEmpty)
+        SettingsGroup(ht('hSettings433'), children: groups),
+    ];
+    return sections;
   }
 
   Widget _body(
@@ -368,33 +377,28 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: TextField(
-            key: const ValueKey('settings-search-query'),
+          padding: const EdgeInsets.fromLTRB(
+            WowDesignTokens.space16,
+            WowDesignTokens.space12,
+            WowDesignTokens.space16,
+            WowDesignTokens.space8,
+          ),
+          child: WowSearchBar(
+            fieldKey: const ValueKey('settings-search-query'),
+            clearKey: const ValueKey('settings-search-clear'),
             controller: _query,
             autofocus: true,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: ht('hOpsSearchHint'),
-              suffixIcon: _query.text.isEmpty
-                  ? null
-                  : IconButton(
-                      key: const ValueKey('settings-search-clear'),
-                      tooltip: ht('hClearInput383'),
-                      icon: const Icon(Icons.clear),
-                      onPressed: _query.clear,
-                    ),
-            ),
+            hintText: ht('hOpsSearchHint'),
+            onSubmitted: () => FocusScope.of(context).unfocus(),
           ),
         ),
         if (loading) const LinearProgressIndicator(),
         Expanded(
           child: rows.isEmpty
-              ? Center(
+              ? WowEmptyState(
                   key: const ValueKey('settings-search-empty'),
-                  child: Text(HostStrings.messages.hSettingsSearchEmpty),
+                  icon: Icons.search_off_rounded,
+                  title: HostStrings.messages.hSettingsSearchEmpty,
                 )
               : SettingsPageBody(controller: _scroll, children: rows),
         ),
@@ -436,7 +440,6 @@ class _PluginCapabilityIndexState extends ConsumerState<PluginCapabilityIndex> {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final isZh = HostStrings.locale.languageCode == 'zh';
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(ht('hSettingsCapabilitiesTitle')),
@@ -454,68 +457,39 @@ class _PluginCapabilityIndexState extends ConsumerState<PluginCapabilityIndex> {
               builder: (context) => SettingsPageBody(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final entry in <(CapabilityFilter, String)>[
-                                (CapabilityFilter.all, isZh ? '全部能力' : 'All'),
-                                (
-                                  CapabilityFilter.supportedOnly,
-                                  isZh ? '仅已支持' : 'Supported',
-                                ),
-                                (
-                                  CapabilityFilter.readOnly,
-                                  isZh ? '仅只读' : 'Read only',
-                                ),
-                                (
-                                  CapabilityFilter.writeOnly,
-                                  isZh ? '含写操作' : 'Write actions',
-                                ),
-                              ]) ...[
-                                ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(entry.$2),
-                                  selected: _filter == entry.$1,
-                                  onSelected: (_) =>
-                                      setState(() => _filter = entry.$1),
-                                ),
-                                const SizedBox(width: 6),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              isZh ? '权限标识：' : 'Access:',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                    padding: const EdgeInsets.only(
+                      bottom: WowDesignTokens.space12,
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final entry in <(CapabilityFilter, String)>[
+                            (CapabilityFilter.all, isZh ? '全部能力' : 'All'),
+                            (
+                              CapabilityFilter.supportedOnly,
+                              isZh ? '仅已支持' : 'Supported',
                             ),
-                            _CapabilityAccessPill(
-                              CapabilityAccess.read,
-                              isZh: isZh,
+                            (
+                              CapabilityFilter.readOnly,
+                              isZh ? '仅只读' : 'Read only',
                             ),
-                            _CapabilityAccessPill(
-                              CapabilityAccess.write,
-                              isZh: isZh,
+                            (
+                              CapabilityFilter.writeOnly,
+                              isZh ? '含写操作' : 'Write actions',
                             ),
-                            _CapabilityAccessPill(
-                              CapabilityAccess.readWrite,
-                              isZh: isZh,
+                          ]) ...[
+                            ChoiceChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(entry.$2),
+                              selected: _filter == entry.$1,
+                              onSelected: (_) =>
+                                  setState(() => _filter = entry.$1),
                             ),
+                            const SizedBox(width: WowDesignTokens.space8),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   ..._packageCards(registry, isZh),
@@ -538,8 +512,19 @@ class _PluginCapabilityIndexState extends ConsumerState<PluginCapabilityIndex> {
       final id = entry.key;
       if (entry.value.length > 1) {
         yield Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(id),
+          padding: const EdgeInsets.fromLTRB(
+            WowDesignTokens.space12,
+            WowDesignTokens.space8,
+            WowDesignTokens.space12,
+            WowDesignTokens.space4,
+          ),
+          child: Text(
+            id,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: WowDesignTokens.of(context).muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         );
       }
       for (final source in <_Instance?>[
@@ -837,18 +822,14 @@ class _CapabilityParentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = WowDesignTokens.of(context);
     final hasRead = group.supportedReadCount > 0;
     final hasWrite = group.supportedWriteCount > 0;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space8),
       child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-        ),
+        color: tokens.subtle,
+        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
         clipBehavior: Clip.antiAlias,
         child: ExpansionTile(
           initiallyExpanded: group.supportedCount > 0,
@@ -1058,14 +1039,15 @@ class _CapabilityAccessPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = WowDesignTokens.of(context);
     final Color accent;
     final String baseLabel;
     switch (access) {
       case CapabilityAccess.read:
-        accent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+        accent = tokens.accent;
         baseLabel = isZh ? '读' : 'R';
       case CapabilityAccess.write:
-        accent = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+        accent = tokens.warning;
         baseLabel = isZh ? '写' : 'W';
       case CapabilityAccess.readWrite:
         accent = isDark ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
@@ -1074,7 +1056,7 @@ class _CapabilityAccessPill extends StatelessWidget {
       case CapabilityAccess.permission:
       case CapabilityAccess.transfer:
       case CapabilityAccess.action:
-        accent = Theme.of(context).colorScheme.onSurfaceVariant;
+        accent = tokens.muted;
         baseLabel = switch (access) {
           CapabilityAccess.local => isZh ? '本机' : 'Local',
           CapabilityAccess.permission => isZh ? '权限' : 'Grant',
@@ -1084,20 +1066,21 @@ class _CapabilityAccessPill extends StatelessWidget {
     }
     final label = count == null ? baseLabel : '$baseLabel $count';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
         borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
         border: Border.all(
           color: accent.withValues(alpha: isDark ? 0.55 : 0.42),
-          width: 0.9,
+          width: 0.75,
         ),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           height: 1.2,
+          fontFeatures: const [FontFeature.tabularFigures()],
           fontWeight: FontWeight.w700,
           color: accent,
         ),

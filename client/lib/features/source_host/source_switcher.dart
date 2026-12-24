@@ -9,6 +9,7 @@ import '../../core/localization.dart';
 import '../../plugins/plugin_packages.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_instance_directory.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'source_identity_icon.dart';
 import 'source_widgets.dart';
@@ -29,52 +30,119 @@ Future<void> showSourceSwitcher(
       height: MediaQuery.sizeOf(sheetContext).height * .72,
       child: ListenableBuilder(
         listenable: Listenable.merge([if (registry != null) registry.store]),
-        builder: (context, _) => Column(
-          children: [
-            if (currentInstance != null) ...[
-              ListTile(
-                leading: const Icon(Icons.home_outlined),
-                title: Text(ht('hReturnHome196')),
-                subtitle: Text(ht('hMixedImages255')),
-                onTap: () =>
-                    Navigator.pop(sheetContext, _SourceSwitchAction.home),
+        builder: (context, _) {
+          final tokens = WowDesignTokens.of(context);
+          final theme = Theme.of(context);
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  WowDesignTokens.space20,
+                  WowDesignTokens.space4,
+                  WowDesignTokens.space12,
+                  WowDesignTokens.space8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ht('hSwitchSource379'),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: ht('hPluginsAndRepositories103'),
+                      icon: const Icon(Icons.extension_outlined),
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        router.push('/plugins');
+                      },
+                    ),
+                  ],
+                ),
               ),
-              const Divider(height: 1),
-            ],
-            Expanded(
-              child: registry == null
-                  ? const SizedBox.shrink()
-                  : StreamBuilder<int>(
-                      stream: registry.packages.activationChanges,
-                      builder: (_, _) => _ContentSourceInstances(
-                        registry,
-                        currentInstance,
-                        select: (source) =>
-                            Navigator.pop(sheetContext, source.id),
-                        settings: (source) {
-                          Navigator.pop(sheetContext);
-                          router.go('${sourcePath(source.id)}/settings');
-                        },
-                        footer: _UnconfiguredSources(
-                          registry: registry,
-                          onSelected: (package) =>
-                              Navigator.pop(sheetContext, package),
+              if (currentInstance != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    WowDesignTokens.space16,
+                    0,
+                    WowDesignTokens.space16,
+                    WowDesignTokens.space8,
+                  ),
+                  child: Material(
+                    color: tokens.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        WowDesignTokens.cardRadius,
+                      ),
+                      side: BorderSide(
+                        color: tokens.border.withValues(alpha: 0.5),
+                        width: 0.5,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: const Icon(Icons.home_outlined),
+                      title: Text(ht('hReturnHome196')),
+                      subtitle: Text(ht('hMixedImages255')),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: tokens.muted,
+                        size: 20,
+                      ),
+                      onTap: () =>
+                          Navigator.pop(sheetContext, _SourceSwitchAction.home),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: registry == null
+                    ? const SizedBox.shrink()
+                    : StreamBuilder<int>(
+                        stream: registry.packages.activationChanges,
+                        builder: (_, _) => _ContentSourceInstances(
+                          registry,
+                          currentInstance,
+                          select: (source) =>
+                              Navigator.pop(sheetContext, source.id),
+                          settings: (source) {
+                            Navigator.pop(sheetContext);
+                            router.go('${sourcePath(source.id)}/settings');
+                          },
+                          footer: _UnconfiguredSources(
+                            registry: registry,
+                            onSelected: (package) =>
+                                Navigator.pop(sheetContext, package),
+                          ),
+                        ),
+                      ),
+              ),
+              if (registry != null)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      WowDesignTokens.space16,
+                      WowDesignTokens.space8,
+                      WowDesignTokens.space16,
+                      WowDesignTokens.space12,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        icon: const Icon(Icons.add),
+                        label: Text(ht('hAddSourceInstance484')),
+                        onPressed: () => Navigator.pop(
+                          sheetContext,
+                          _SourceSwitchAction.add,
                         ),
                       ),
                     ),
-            ),
-            if (registry != null)
-              SafeArea(
-                top: false,
-                child: ListTile(
-                  leading: const Icon(Icons.add),
-                  title: Text(ht('hAddSourceInstance484')),
-                  onTap: () =>
-                      Navigator.pop(sheetContext, _SourceSwitchAction.add),
+                  ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -177,33 +245,81 @@ class _ContentSourceInstancesState extends State<_ContentSourceInstances> {
                 !directory.failures.containsKey(source.id) &&
                 source.enabled &&
                 registry.packages.isEnabled(source.pluginId);
+            final isCurrent = source.id == widget.current;
+            final tokens = WowDesignTokens.of(context);
             return ReorderableDelayedDragStartListener(
               key: ValueKey(source.id),
               index: index,
               enabled: !_saving,
-              child: ListTile(
-                leading: SourceIdentityIcon(source.id),
-                title: Text(source.name),
-                subtitle: !available
-                    ? Text(ht('hDisabledConfigurationAndDownloadsRetained583'))
-                    : source.id == widget.current
-                    ? Text(ht('hCurrentSource156'))
-                    : null,
-                enabled: available,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: ht('hSourceSettings310'),
-                      icon: const Icon(Icons.tune),
-                      onPressed: () => widget.settings(source),
-                    ),
-                    const ExcludeSemantics(
-                      child: Icon(Icons.drag_handle, size: 20),
-                    ),
-                  ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: WowDesignTokens.space16,
+                  vertical: 3,
                 ),
-                onTap: () => widget.select(source),
+                child: Material(
+                  color: isCurrent
+                      ? Color.alphaBlend(
+                          tokens.accent.withValues(alpha: 0.10),
+                          tokens.surface,
+                        )
+                      : tokens.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      WowDesignTokens.cardRadius,
+                    ),
+                    side: BorderSide(
+                      color: isCurrent
+                          ? tokens.accent.withValues(alpha: 0.45)
+                          : tokens.border.withValues(alpha: 0.5),
+                      width: isCurrent ? 1.0 : 0.5,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: SourceIdentityIcon(source.id),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            source.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: isCurrent
+                                ? const TextStyle(fontWeight: FontWeight.w600)
+                                : null,
+                          ),
+                        ),
+                        if (isCurrent) ...[
+                          const SizedBox(width: WowDesignTokens.space8),
+                          WowStatusBadge(
+                            label: ht('hCurrentSource156'),
+                            color: tokens.accent,
+                          ),
+                        ],
+                      ],
+                    ),
+                    subtitle: !available
+                        ? Text(
+                            ht('hDisabledConfigurationAndDownloadsRetained583'),
+                          )
+                        : null,
+                    enabled: available,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: ht('hSourceSettings310'),
+                          icon: const Icon(Icons.tune),
+                          onPressed: () => widget.settings(source),
+                        ),
+                        const ExcludeSemantics(
+                          child: Icon(Icons.drag_handle, size: 20),
+                        ),
+                      ],
+                    ),
+                    onTap: () => widget.select(source),
+                  ),
+                ),
               ),
             );
           },
@@ -271,19 +387,36 @@ class _UnconfiguredSourcesState extends State<_UnconfiguredSources> {
             retry: () => setState(() => _packages = null),
           );
         }
-        return Column(
-          children: [
-            for (final package in state.data ?? <SourcePackage>[])
-              if (registry.packages.isEnabled(package.manifest.id))
-                ListTile(
-                  leading: const Icon(Icons.add_circle_outline),
-                  title: Text(
-                    package.manifest.nameFor(uiLocaleCode(HostStrings.locale)),
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: WowDesignTokens.space16,
+            vertical: WowDesignTokens.space8,
+          ),
+          child: Column(
+            children: [
+              for (final package in state.data ?? <SourcePackage>[])
+                if (registry.packages.isEnabled(package.manifest.id))
+                  WowSurfaceCard(
+                    margin: const EdgeInsets.only(
+                      bottom: WowDesignTokens.space8,
+                    ),
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: SourceIdentityIcon.branding(
+                        package.manifest.branding,
+                      ),
+                      title: Text(
+                        package.manifest.nameFor(
+                          uiLocaleCode(HostStrings.locale),
+                        ),
+                      ),
+                      subtitle: Text(ht('hAddSourceInstance484')),
+                      trailing: const Icon(Icons.add_rounded, size: 20),
+                      onTap: () => widget.onSelected(package),
+                    ),
                   ),
-                  subtitle: Text(ht('hAddSourceInstance484')),
-                  onTap: () => widget.onSelected(package),
-                ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -307,32 +440,44 @@ Future<void> _addSourceInstance(
         router.state.uri != location) {
       return;
     }
-    selected ??= await showModalBottomSheet<SourcePackage>(
+    selected ??= await showWowActionSheet<SourcePackage>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(
-            title: Text(ht('hAddSourceInstance484')),
-            subtitle: Text(ht('hEachInstanceStoresItsAccountServerAnd345')),
+      builder: (sheet) => WowActionSheet(
+        title: ht('hAddSourceInstance484'),
+        header: Text(
+          ht('hEachInstanceStoresItsAccountServerAnd345'),
+          style: Theme.of(sheet).textTheme.bodySmall?.copyWith(
+            color: WowDesignTokens.of(sheet).muted,
           ),
-          for (final package in packages!)
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: Text(
-                package.manifest.nameFor(uiLocaleCode(HostStrings.locale)),
+        ),
+        sections: [
+          WowActionSection(
+            children: [
+              for (final package in packages!)
+                ListTile(
+                  leading: SourceIdentityIcon.branding(
+                    package.manifest.branding,
+                  ),
+                  title: Text(
+                    package.manifest.nameFor(uiLocaleCode(HostStrings.locale)),
+                  ),
+                  trailing: const Icon(Icons.add_rounded, size: 20),
+                  onTap: () => Navigator.pop(sheet, package),
+                ),
+            ],
+          ),
+          WowActionSection(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(ht('hPluginsAndRepositories103')),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  router.push('/plugins');
+                },
               ),
-              onTap: () => Navigator.pop(context, package),
-            ),
-          ListTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: Text(ht('hPluginsAndRepositories103')),
-            onTap: () {
-              Navigator.pop(context);
-              router.push('/plugins');
-            },
+            ],
           ),
         ],
       ),

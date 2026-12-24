@@ -15,7 +15,9 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/plugin_updates.dart';
 import '../../core/design_tokens.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
+import '../../shared/widgets/wow_toast.dart';
 import 'source_widgets.dart';
 import 'source_branding.dart';
 
@@ -155,14 +157,12 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
         {'key': 'url', 'label': ht('hSignedIndexUrl376')},
       ],
     };
-    final values = await showDialog<Map<String, String>>(
+    final values = await showSettingsFormSheet(
       context: context,
-      builder: (context) => SettingsFormDialog(
-        title: ht('hAddPluginRepository481'),
-        fields: jsonMaps(form()['fields']),
-        submitLabel: ht('hLoadRepository187'),
-        present: form,
-      ),
+      title: ht('hAddPluginRepository481'),
+      fields: jsonMaps(form()['fields']),
+      submitLabel: ht('hLoadRepository187'),
+      present: form,
     );
     if (values == null) return;
     final url = (values['url'] ?? '').trim();
@@ -295,8 +295,10 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     }
     await afterActivation(_registry!, _repositories!);
     if (mounted) {
-      setState(
-        () => _message = ht('hPluginInstalledNewRequestsUseTheUpdated102'),
+      showWowToast(
+        context,
+        ht('hPluginInstalledNewRequestsUseTheUpdated102'),
+        tone: WowToastTone.success,
       );
     }
   }
@@ -329,7 +331,13 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     _registry!.invalidateMedia();
     ref.invalidate(sourceBrandingProvider);
     ref.invalidate(sourceDescriptionProvider);
-    if (mounted) setState(() => _message = ht('hBundledPluginsUpdated357'));
+    if (mounted) {
+      showWowToast(
+        context,
+        ht('hBundledPluginsUpdated357'),
+        tone: WowToastTone.success,
+      );
+    }
   }
 
   Future<void> _disable(String id, bool enabled) async {
@@ -341,9 +349,140 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     ref.invalidate(sourceBrandingProvider);
   }
 
+  Future<void> _showPluginActions(
+    BuildContext context,
+    String id,
+    PluginManifest? manifest,
+  ) async {
+    final tokens = WowDesignTokens.of(context);
+    final publisher = _registry!.packages.installedPublisher(id);
+    final canRevoke =
+        publisher != null &&
+        publisher != DistributionPolicy.base &&
+        publisher != DistributionPolicy.legacy;
+    final hasBundledUpdate = _registry!.packages.pendingBundled.containsKey(id);
+    final hasRecovery = _registry!.packages.hasPublisherRecovery(id);
+    final selected = await showWowActionSheet<String>(
+      context: context,
+      builder: (sheet) => WowActionSheet(
+        title: manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ?? id,
+        sections: [
+          WowActionSection(
+            children: [
+              if (hasBundledUpdate)
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt_rounded),
+                  title: Text(ht('hUpdateBundledPlugins218')),
+                  onTap: () => Navigator.pop(sheet, 'update'),
+                ),
+              if (hasRecovery)
+                ListTile(
+                  leading: const Icon(Icons.restore_rounded),
+                  title: Text(ht('hRestorePublisher')),
+                  onTap: () => Navigator.pop(sheet, 'restorePublisher'),
+                )
+              else
+                ListTile(
+                  leading: const Icon(Icons.history_rounded),
+                  title: Text(ht('hRollBackToPreviousVersion253')),
+                  onTap: () => Navigator.pop(sheet, 'rollback'),
+                ),
+            ],
+          ),
+          WowActionSection(
+            destructive: true,
+            children: [
+              if (canRevoke)
+                ListTile(
+                  leading: Icon(Icons.block_rounded, color: tokens.danger),
+                  title: Text(
+                    ht('hDisablePublisher'),
+                    style: TextStyle(color: tokens.danger),
+                  ),
+                  onTap: () => Navigator.pop(sheet, 'revoke'),
+                ),
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: tokens.danger),
+                title: Text(
+                  ht('hUninstallUpdateKeepConfiguration548'),
+                  style: TextStyle(color: tokens.danger),
+                ),
+                onTap: () => Navigator.pop(sheet, 'uninstall'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await _run(() async {
+      if (selected == 'restorePublisher') {
+        return _restorePublisher(id);
+      }
+      if (selected == 'revoke') {
+        await _revoke(_registry!.packages.installedPublisher(id)!);
+      } else if (selected == 'update') {
+        await _installBundled(id);
+      } else if (selected == 'rollback') {
+        final afterActivation = ref.read(_afterActivationProvider);
+        await _registry!.packages.rollback(id);
+        return afterActivation(_registry!, _repositories!);
+      } else {
+        await _disable(id, false);
+        await _registry!.packages.uninstall(id);
+      }
+      _registry!.invalidateMedia();
+      ref.invalidate(sourceBrandingProvider);
+    });
+  }
+
+  Future<void> _showRepositoryActions(BuildContext context, String url) async {
+    final tokens = WowDesignTokens.of(context);
+    final index = _indices[url];
+    final selected = await showWowActionSheet<String>(
+      context: context,
+      builder: (sheet) => WowActionSheet(
+        title: url == PluginRepositories.official
+            ? ht('hOfficialExtensions')
+            : url,
+        sections: [
+          WowActionSection(
+            destructive: true,
+            children: [
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: tokens.danger),
+                title: Text(
+                  ht('hRemoveRepository'),
+                  style: TextStyle(color: tokens.danger),
+                ),
+                onTap: () => Navigator.pop(sheet, 'remove'),
+              ),
+              if (index != null)
+                ListTile(
+                  leading: Icon(Icons.block_rounded, color: tokens.danger),
+                  title: Text(
+                    ht('hDisablePublisher'),
+                    style: TextStyle(color: tokens.danger),
+                  ),
+                  onTap: () => Navigator.pop(sheet, 'revoke'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    if (selected == 'remove') {
+      await _run(() => _remove(url));
+    } else if (selected == 'revoke' && index != null) {
+      await _run(() => _revoke(index.publisher));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
     return SourceScaffold(
       title: ht('hPluginsAndRepositories103'),
       showNavigation: false,
@@ -356,210 +495,264 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
       ],
       body: _registry == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: wowScrollPadding(context, const EdgeInsets.all(12)),
+          : SettingsPageBody(
               children: [
-                if (_busy) const LinearProgressIndicator(),
-                if (_message != null)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(renderHostStatus(_message!)),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: WowDesignTokens.space12),
+                    child: LinearProgressIndicator(),
                   ),
-                Text(ht('hInstalledPlugins572')),
-                for (final id in _registry!.packages.pluginIds)
-                  FutureBuilder<SourcePackage?>(
-                    future: _registry!.packages.active(id),
-                    builder: (context, snapshot) {
-                      final manifest = snapshot.data?.manifest;
-                      return ListTile(
-                        title: Text(
-                          manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ??
-                              id,
-                        ),
-                        subtitle: Text(
-                          '${manifest?.version ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? ''}${_registry!.packages.updateFailures[id] == null ? '' : '\n${renderHostStatus(_registry!.packages.updateFailures[id]!)}'}',
-                        ),
-                        leading: SourceIdentityIcon.branding(
-                          manifest?.branding,
-                          enabled: _registry!.packages.isEnabled(id),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Semantics(
-                              label: ht('hPluginEnabledToggle', [
-                                manifest?.nameFor(
-                                      uiLocaleCode(HostStrings.locale),
-                                    ) ??
-                                    id,
-                              ]),
-                              child: Switch(
-                                value: _registry!.packages.isEnabled(id),
-                                onChanged: _busy
-                                    ? null
-                                    : (value) =>
-                                          _run(() => _disable(id, value)),
-                              ),
-                            ),
-                            PopupMenuButton<String>(
-                              enabled: !_busy,
-                              onSelected: (value) => _run(() async {
-                                if (value == 'restorePublisher') {
-                                  return _restorePublisher(id);
-                                }
-                                if (value == 'revoke') {
-                                  await _revoke(
-                                    _registry!.packages.installedPublisher(id)!,
-                                  );
-                                } else if (value == 'update') {
-                                  await _installBundled(id);
-                                } else if (value == 'rollback') {
-                                  final afterActivation = ref.read(
-                                    _afterActivationProvider,
-                                  );
-                                  await _registry!.packages.rollback(id);
-                                  return afterActivation(
-                                    _registry!,
-                                    _repositories!,
-                                  );
-                                } else {
-                                  await _disable(id, false);
-                                  await _registry!.packages.uninstall(id);
-                                }
-                                _registry!.invalidateMedia();
-                                ref.invalidate(sourceBrandingProvider);
-                              }),
-                              itemBuilder: (context) => [
-                                if (_registry!.packages.installedPublisher(id)
-                                    case final String publisher
-                                    when publisher != DistributionPolicy.base &&
-                                        publisher != DistributionPolicy.legacy)
-                                  PopupMenuItem(
-                                    value: 'revoke',
-                                    child: Text(ht('hDisablePublisher')),
-                                  ),
-                                if (_registry!.packages.pendingBundled
-                                    .containsKey(id))
-                                  PopupMenuItem(
-                                    value: 'update',
-                                    child: Text(ht('hUpdateBundledPlugins218')),
-                                  ),
-                                if (_registry!.packages.hasPublisherRecovery(
-                                  id,
-                                ))
-                                  PopupMenuItem(
-                                    value: 'restorePublisher',
-                                    child: Text(ht('hRestorePublisher')),
-                                  )
-                                else
-                                  PopupMenuItem(
-                                    value: 'rollback',
-                                    child: Text(
-                                      ht('hRollBackToPreviousVersion253'),
-                                    ),
-                                  ),
-                                PopupMenuItem(
-                                  value: 'uninstall',
+                if (_message != null)
+                  SettingsStatusBanner(
+                    tone: SettingsBannerTone.warning,
+                    message: renderHostStatus(_message!),
+                  ),
+                SettingsGroup(
+                  ht('hInstalledPlugins572'),
+                  children: [
+                    if (_registry!.packages.pluginIds.isEmpty)
+                      WowEmptyState(
+                        icon: Icons.extension_outlined,
+                        title: ht('hOpsEmpty'),
+                      ),
+                    for (final id in _registry!.packages.pluginIds)
+                      FutureBuilder<SourcePackage?>(
+                        future: _registry!.packages.active(id),
+                        builder: (context, snapshot) {
+                          final manifest = snapshot.data?.manifest;
+                          final failure =
+                              _registry!.packages.updateFailures[id];
+                          final hasPending = _registry!.packages.pendingBundled
+                              .containsKey(id);
+                          return ListTile(
+                            title: Row(
+                              children: [
+                                Flexible(
                                   child: Text(
-                                    ht('hUninstallUpdateKeepConfiguration548'),
+                                    manifest?.nameFor(
+                                          uiLocaleCode(HostStrings.locale),
+                                        ) ??
+                                        id,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                ),
+                                if (hasPending) ...[
+                                  const SizedBox(width: WowDesignTokens.space8),
+                                  WowStatusBadge(
+                                    label: ht('hUpdateBundledPlugins218'),
+                                    color: tokens.accent,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${manifest?.version ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? ''}',
+                                  style: const TextStyle(
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                if (failure != null)
+                                  Text(
+                                    renderHostStatus(failure),
+                                    style: TextStyle(color: tokens.danger),
+                                  ),
+                              ],
+                            ),
+                            leading: SourceIdentityIcon.branding(
+                              manifest?.branding,
+                              enabled: _registry!.packages.isEnabled(id),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  label: ht('hPluginEnabledToggle', [
+                                    manifest?.nameFor(
+                                          uiLocaleCode(HostStrings.locale),
+                                        ) ??
+                                        id,
+                                  ]),
+                                  child: Switch(
+                                    value: _registry!.packages.isEnabled(id),
+                                    onChanged: _busy
+                                        ? null
+                                        : (value) =>
+                                              _run(() => _disable(id, value)),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: ht('hMore'),
+                                  icon: Icon(
+                                    Icons.more_horiz_rounded,
+                                    color: tokens.muted,
+                                  ),
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _showPluginActions(
+                                          context,
+                                          id,
+                                          manifest,
+                                        ),
                                 ),
                               ],
                             ),
-                          ],
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                SettingsGroup(
+                  ht('hRepoList'),
+                  children: [
+                    if (!_repositories!.urls.contains(
+                      PluginRepositories.official,
+                    ))
+                      ListTile(
+                        leading: const Icon(Icons.extension_outlined),
+                        title: Text(ht('hEnableOfficial')),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
                         ),
-                      );
-                    },
-                  ),
-                const Divider(),
-                Text(ht('hRepoList')),
-                if (!_repositories!.urls.contains(PluginRepositories.official))
-                  ListTile(
-                    leading: const Icon(Icons.extension_outlined),
-                    title: Text(ht('hEnableOfficial')),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _busy ? null : () => _run(_enableOfficial),
-                  ),
-                if (_repositories!.urls.isNotEmpty)
-                  SwitchListTile(
-                    title: Text(ht('hAutoCheckPlugins')),
-                    subtitle: _repositories!.autoCheck
-                        ? null
-                        : Text(ht('hRepoManual')),
-                    value: _repositories!.autoCheck,
-                    onChanged: _busy
-                        ? null
-                        : (value) => _run(() async {
-                            await _repositories!.setAutoCheck(value);
-                            ref.invalidate(pluginUpdatesProvider);
-                          }),
-                  ),
+                        onTap: _busy ? null : () => _run(_enableOfficial),
+                      ),
+                    if (_repositories!.urls.isNotEmpty)
+                      SwitchListTile(
+                        title: Text(ht('hAutoCheckPlugins')),
+                        subtitle: _repositories!.autoCheck
+                            ? null
+                            : Text(ht('hRepoManual')),
+                        value: _repositories!.autoCheck,
+                        onChanged: _busy
+                            ? null
+                            : (value) => _run(() async {
+                                await _repositories!.setAutoCheck(value);
+                                ref.invalidate(pluginUpdatesProvider);
+                              }),
+                      ),
+                  ],
+                ),
                 for (final url in _repositories!.urls)
-                  Card.outlined(
+                  WowSurfaceCard(
+                    margin: const EdgeInsets.only(
+                      bottom: WowDesignTokens.space16,
+                    ),
+                    padding: EdgeInsets.zero,
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ListTile(
+                          leading: const Icon(Icons.cloud_outlined),
                           title: Text(
                             url == PluginRepositories.official
                                 ? ht('hOfficialExtensions')
                                 : url,
                           ),
                           subtitle: _errors[url] == null
-                              ? null
-                              : Text(renderHostStatus(_errors[url]!)),
-                          trailing: IconButton(
-                            tooltip: ht('hCheckForUpdates271'),
-                            icon: const Icon(Icons.refresh),
-                            onPressed: _busy
-                                ? null
-                                : () => _run(() async {
-                                    try {
-                                      await _fetch(url);
-                                    } catch (error) {
-                                      _errors[url] = error is FormatException
-                                          ? error.message
-                                          : ht('hRepositoryUnavailable93');
-                                      rethrow;
-                                    }
-                                  }),
+                              ? _indices[url] == null
+                                    ? null
+                                    : Text(_indices[url]!.publisher)
+                              : Text(
+                                  renderHostStatus(_errors[url]!),
+                                  style: TextStyle(color: tokens.danger),
+                                ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: ht('hCheckForUpdates271'),
+                                icon: const Icon(Icons.refresh),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _run(() async {
+                                        try {
+                                          await _fetch(url);
+                                        } catch (error) {
+                                          _errors[url] =
+                                              error is FormatException
+                                              ? error.message
+                                              : ht('hRepositoryUnavailable93');
+                                          rethrow;
+                                        }
+                                      }),
+                              ),
+                              IconButton(
+                                tooltip: ht('hMore'),
+                                icon: Icon(
+                                  Icons.more_horiz_rounded,
+                                  color: tokens.muted,
+                                ),
+                                onPressed: _busy
+                                    ? null
+                                    : () =>
+                                          _showRepositoryActions(context, url),
+                              ),
+                            ],
                           ),
                         ),
-                        Wrap(
-                          children: [
-                            TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _run(() => _remove(url)),
-                              child: Text(ht('hRemoveRepository')),
-                            ),
-                            if (_indices[url] != null)
-                              TextButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () => _run(
-                                        () => _revoke(_indices[url]!.publisher),
-                                      ),
-                                child: Text(ht('hDisablePublisher')),
-                              ),
-                          ],
-                        ),
                         if (_indices[url] != null)
-                          for (final item in _indices[url]!.plugins)
-                            ListTile(
-                              title: Text('${item['name'] ?? item['id']}'),
-                              subtitle: Text(
-                                ht('hVersion41', [item['version']]),
-                              ),
-                              trailing: FilledButton.tonal(
-                                onPressed: _busy
-                                    ? null
-                                    : () => _run(
-                                        () =>
-                                            _install(url, _indices[url]!, item),
-                                      ),
-                                child: Text(ht('hInstallUpdate38')),
-                              ),
+                          for (final item in _indices[url]!.plugins) ...[
+                            Divider(
+                              height: 0.5,
+                              thickness: 0.5,
+                              indent: WowDesignTokens.space16,
+                              endIndent: WowDesignTokens.space16,
+                              color: tokens.border.withValues(alpha: 0.5),
                             ),
+                            FutureBuilder<SourcePackage?>(
+                              future: item['id'] is String
+                                  ? _registry!.packages.active(
+                                      item['id'] as String,
+                                    )
+                                  : null,
+                              builder: (context, installedSnap) {
+                                final installedVersion =
+                                    installedSnap.data?.manifest.version;
+                                final remoteVersion = '${item['version']}';
+                                final upToDate =
+                                    installedVersion != null &&
+                                    installedVersion == remoteVersion;
+                                return ListTile(
+                                  title: Text('${item['name'] ?? item['id']}'),
+                                  subtitle: Text(
+                                    installedVersion == null
+                                        ? ht('hVersion41', [remoteVersion])
+                                        : upToDate
+                                        ? installedVersion
+                                        : '$installedVersion → $remoteVersion',
+                                    style: const TextStyle(
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  trailing: upToDate
+                                      ? WowStatusBadge(
+                                          label: ht('hInstalledPlugins572'),
+                                          color: tokens.success,
+                                        )
+                                      : FilledButton.tonal(
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _run(
+                                                  () => _install(
+                                                    url,
+                                                    _indices[url]!,
+                                                    item,
+                                                  ),
+                                                ),
+                                          child: Text(ht('hInstallUpdate38')),
+                                        ),
+                                );
+                              },
+                            ),
+                          ],
                       ],
                     ),
                   ),

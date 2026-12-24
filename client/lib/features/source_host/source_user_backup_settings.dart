@@ -96,121 +96,164 @@ class _SourceUserBackupSettingsState
     final enabled = _backup.enabled(id);
     final running = _backup.running(id);
     final progress = _backup.progress(id);
+    final frequencyLabels = {
+      for (final frequency in SourceBackupFrequency.values)
+        frequency: ht(switch (frequency) {
+          SourceBackupFrequency.daily => 'hSourceUserBackupDaily',
+          SourceBackupFrequency.everyThreeDays =>
+            'hSourceUserBackupEveryThreeDays',
+          SourceBackupFrequency.weekly => 'hSourceUserBackupWeekly',
+          SourceBackupFrequency.everyThirtyDays =>
+            'hSourceUserBackupEveryThirtyDays',
+        }),
+    };
     return SettingsPageBody(
       children: [
-        SwitchListTile(
-          title: Text(ht('hSourceUserBackupAutomatic')),
-          subtitle: Text(ht('hSourceUserBackupAutomaticHint')),
-          value: enabled,
-          onChanged: _saving
-              ? null
-              : (value) => _perform(() => _backup.setEnabled(id, value)),
-        ),
-        ListTile(
-          title: Text(ht('hSourceUserBackupFrequency')),
-          trailing: DropdownButton<SourceBackupFrequency>(
-            value: _backup.frequency(id),
-            items: [
-              for (final frequency in SourceBackupFrequency.values)
-                DropdownMenuItem(
-                  value: frequency,
-                  child: Text(
-                    ht(switch (frequency) {
-                      SourceBackupFrequency.daily => 'hSourceUserBackupDaily',
-                      SourceBackupFrequency.everyThreeDays =>
-                        'hSourceUserBackupEveryThreeDays',
-                      SourceBackupFrequency.weekly => 'hSourceUserBackupWeekly',
-                      SourceBackupFrequency.everyThirtyDays =>
-                        'hSourceUserBackupEveryThirtyDays',
-                    }),
-                  ),
-                ),
-            ],
-            onChanged: _saving
-                ? null
-                : (frequency) {
-                    if (frequency != null) {
-                      _perform(() => _backup.setFrequency(id, frequency));
-                    }
-                  },
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.checklist_rtl_outlined),
-          title: Text(ht('hSourceUserBackupScope')),
-          enabled: !running && !_saving,
-          onTap: _editScope,
-        ),
-        ListTile(
-          leading: const Icon(Icons.refresh),
-          title: Text(ht('hSourceUserBackupRun')),
-          enabled: enabled && !running && !_saving,
-          onTap: () => _perform(() => _backup.refresh(id), lockPage: false),
+        SettingsGroup(
+          ht('hSourceUserBackup'),
+          children: [
+            SwitchListTile(
+              title: Text(ht('hSourceUserBackupAutomatic')),
+              subtitle: Text(ht('hSourceUserBackupAutomaticHint')),
+              value: enabled,
+              onChanged: _saving
+                  ? null
+                  : (value) => _perform(() => _backup.setEnabled(id, value)),
+            ),
+            SettingsChoiceTile<SourceBackupFrequency>(
+              title: ht('hSourceUserBackupFrequency'),
+              value: _backup.frequency(id),
+              options: frequencyLabels,
+              enabled: !_saving,
+              onChanged: (frequency) =>
+                  _perform(() => _backup.setFrequency(id, frequency)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.checklist_rtl_outlined),
+              title: Text(ht('hSourceUserBackupScope')),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              enabled: !running && !_saving,
+              onTap: _editScope,
+            ),
+          ],
         ),
         if (progress != null)
-          ListTile(
-            title: Text(
-              ht(switch (progress.phase) {
-                SourceUserBackupPhase.preparing => 'hSourceUserBackupPreparing',
-                SourceUserBackupPhase.checkingAccount =>
-                  'hSourceUserBackupCheckingAccount',
-                SourceUserBackupPhase.findingLists =>
-                  'hSourceUserBackupFindingLists',
-                SourceUserBackupPhase.readingFavorites =>
-                  'hSourceUserBackupReadingFavorites',
-                SourceUserBackupPhase.readingFollows =>
-                  'hSourceUserBackupReadingFollows',
-                SourceUserBackupPhase.readingLikes =>
-                  'hSourceUserBackupReadingLikes',
-                SourceUserBackupPhase.readingSubscriptions =>
-                  'hSourceUserBackupReadingSubscriptions',
-                SourceUserBackupPhase.readingProfile =>
-                  'hSourceUserBackupReadingProfile',
-                SourceUserBackupPhase.waitingToSave =>
-                  'hSourceUserBackupWaitingToSave',
-                SourceUserBackupPhase.saving => 'hSourceUserBackupSaving',
-              }),
+          WowSurfaceCard(
+            margin: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: WowDesignTokens.space12,
+              vertical: WowDesignTokens.space8,
             ),
-            subtitle: Text(
-              ht('hSourceUserBackupPagesRead', [progress.completedPages]),
-            ),
-            trailing: progress.phase == SourceUserBackupPhase.saving
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: ht('hSourceUserBackupCancel'),
-                    onPressed: () => _backup.cancelRefresh(id),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: WowDesignTokens.space4,
                   ),
+                  title: Text(
+                    ht(switch (progress.phase) {
+                      SourceUserBackupPhase.preparing =>
+                        'hSourceUserBackupPreparing',
+                      SourceUserBackupPhase.checkingAccount =>
+                        'hSourceUserBackupCheckingAccount',
+                      SourceUserBackupPhase.findingLists =>
+                        'hSourceUserBackupFindingLists',
+                      SourceUserBackupPhase.readingFavorites =>
+                        'hSourceUserBackupReadingFavorites',
+                      SourceUserBackupPhase.readingFollows =>
+                        'hSourceUserBackupReadingFollows',
+                      SourceUserBackupPhase.readingLikes =>
+                        'hSourceUserBackupReadingLikes',
+                      SourceUserBackupPhase.readingSubscriptions =>
+                        'hSourceUserBackupReadingSubscriptions',
+                      SourceUserBackupPhase.readingProfile =>
+                        'hSourceUserBackupReadingProfile',
+                      SourceUserBackupPhase.waitingToSave =>
+                        'hSourceUserBackupWaitingToSave',
+                      SourceUserBackupPhase.saving => 'hSourceUserBackupSaving',
+                    }),
+                  ),
+                  subtitle: Text(
+                    ht('hSourceUserBackupPagesRead', [progress.completedPages]),
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  trailing: progress.phase == SourceUserBackupPhase.saving
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: ht('hSourceUserBackupCancel'),
+                          onPressed: () => _backup.cancelRefresh(id),
+                        ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 0, 4, 6),
+                  child: LinearProgressIndicator(),
+                ),
+              ],
+            ),
           ),
         if (_backup.requiresVerification(id))
-          ListTile(title: Text(ht('hSourceUserBackupVerification')))
+          SettingsStatusBanner(
+            tone: SettingsBannerTone.warning,
+            message: ht('hSourceUserBackupVerification'),
+          )
         else if (_backup.lastFailure(id)?.code == 'timeout')
-          ListTile(title: Text(ht('hSourceUserBackupTimedOut')))
+          SettingsStatusBanner(
+            tone: SettingsBannerTone.warning,
+            message: ht('hSourceUserBackupTimedOut'),
+          )
         else if (_backup.failed(id))
-          ListTile(title: Text(ht('hSourceUserBackupFailed'))),
-        FutureBuilder(
-          future: _snapshot,
-          builder: (context, snapshot) {
-            final data = snapshot.data;
-            return ListTile(
-              leading: const Icon(Icons.file_download_outlined),
-              title: Text(ht('hSourceUserBackupExport')),
-              subtitle: Text(
-                data == null
-                    ? ht('hSourceUserBackupEmpty')
-                    : HostStrings.dateValue(data['createdAt']),
-              ),
-              enabled: data != null && !_saving,
-              onTap: () => _perform(() async {
-                final fresh = await _backup.snapshot(id);
-                if (fresh == null || !mounted) return;
-                await _storage.invokeMethod<bool>('exportSettings', {
-                  'name': 'wowgallery-$id-backup.json',
-                  'json': jsonEncode(fresh),
-                });
-              }),
-            );
-          },
+          SettingsStatusBanner(
+            tone: SettingsBannerTone.danger,
+            message: ht('hSourceUserBackupFailed'),
+          ),
+        SettingsGroup(
+          '',
+          children: [
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: Text(ht('hSourceUserBackupRun')),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              enabled: enabled && !running && !_saving,
+              onTap: () => _perform(() => _backup.refresh(id), lockPage: false),
+            ),
+            FutureBuilder(
+              future: _snapshot,
+              builder: (context, snapshot) {
+                final data = snapshot.data;
+                return ListTile(
+                  leading: const Icon(Icons.file_download_outlined),
+                  title: Text(ht('hSourceUserBackupExport')),
+                  subtitle: Text(
+                    data == null
+                        ? ht('hSourceUserBackupEmpty')
+                        : HostStrings.dateValue(data['createdAt']),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  enabled: data != null && !_saving,
+                  onTap: () => _perform(() async {
+                    final fresh = await _backup.snapshot(id);
+                    if (fresh == null || !mounted) return;
+                    final saved = await _storage
+                        .invokeMethod<bool>('exportSettings', {
+                          'name': 'wowgallery-$id-backup.json',
+                          'json': jsonEncode(fresh),
+                        });
+                    if (context.mounted && saved == true) {
+                      showWowToast(
+                        context,
+                        ht('hCompleted589'),
+                        tone: WowToastTone.success,
+                      );
+                    }
+                  }),
+                );
+              },
+            ),
+          ],
         ),
       ],
     );
