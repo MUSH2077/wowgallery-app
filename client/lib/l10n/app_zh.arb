@@ -2348,6 +2348,28 @@
   "hImageSearchNotConfigured": "未配置",
   "hImageSearchOpenWebsite": "打开官网",
   "hImageSearchOriginalPage": "打开原始网页",
+  "hImageSearchEditCropBox": "编辑裁剪框",
+  "hImageSearchResetCrop": "恢复原图",
+  "hImageSearchCroppedBadge": "已应用裁剪",
+  "hImageSearchCropLimits": "上限 {p0}×{p1} · {p2}",
+  "@hImageSearchCropLimits": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hImageSearchCropHintScene": "动画场景搜图：建议裁去黑边与字幕，优先选择 16:9 或 4:3 纯画面",
+  "hImageSearchCropHintCharacter": "角色识别：建议框选目标角色或面部区域以提升准确率",
+  "hImageSearchCropHintArtwork": "作品寻源：建议裁去状态栏与无关留白，尽量保留完整画作",
+  "hImageSearchCropHintGeneral": "通用搜图：自由裁选主体区域，去除界面边框与多余背景",
+  "hImageSearchCropHintMixed": "多站点搜图：已合并限制，建议裁去黑边与界面边框后搜索",
   "hActionMore": "更多操作",
   "hActionGroupPrimary": "常用操作",
   "hActionGroupSite": "来源互动",

@@ -11,6 +11,7 @@ import '../../plugins/source_instance_directory.dart';
 import '../../plugins/source_registry.dart';
 import 'image_search_feedback.dart';
 import 'image_search_session.dart';
+import 'image_search_crop_profile.dart';
 import 'image_search_crop_screen.dart';
 import 'image_search_navigation.dart';
 import 'image_search_catalog.dart';
@@ -58,6 +59,7 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
     with WidgetsBindingObserver {
   late final ImageSearchSession _session;
   late Future<_ReceiverDirectory> _directory;
+  _ReceiverDirectory? _lastDirectory;
   StreamSubscription<int>? _activation;
   final _selected = <String>{};
   final _selectedNames = <String, String>{};
@@ -113,7 +115,13 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
         );
       }
     }
-    return (instances: directory, providers: providers, configured: configured);
+    final result = (
+      instances: directory,
+      providers: providers,
+      configured: configured,
+    );
+    _lastDirectory = result;
+    return result;
   }
 
   void _changed() {
@@ -199,9 +207,27 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
     }
   }
 
+  ImageSearchCropProfile? _currentCropProfile() {
+    if (_selected.isEmpty) return null;
+    final providers = _lastDirectory?.providers;
+    final categories = <String>[
+      for (final id in _selected)
+        if (providers?[id]?.category case final category?) category,
+    ];
+    final names = _session.selection != null
+        ? _session.selection!.recipients.map((r) => r.name).toList()
+        : [for (final id in _selected) _selectedNames[id] ?? id];
+    return ImageSearchCropProfile.forSelection(
+      categories: categories,
+      recipientNames: names,
+      limits: _session.sharedLimits,
+    );
+  }
+
   Future<void> _crop() => _perform(() async {
     final pixels = _session.preview;
     if (pixels == null) return;
+    final profile = _currentCropProfile();
     await _session.pauseForCrop();
     if (!mounted || _expired) return;
     final cropped = await Navigator.of(context).push<Uint8List>(
@@ -210,6 +236,7 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
           pixels,
           inputChanges: _session,
           inputIsCurrent: () => _session.inputValid,
+          profile: profile,
         ),
       ),
     );
@@ -217,6 +244,11 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
     if (cropped != null) {
       await _session.prepare(_selected.toList(), croppedPixels: cropped);
     }
+  });
+
+  Future<void> _resetCrop() => _perform(() async {
+    if (_selected.isEmpty || !_session.hasCrop) return;
+    await _session.resetCrop(_selected.toList());
   });
 
   @override
@@ -581,18 +613,51 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
                     selection.recipients.map((r) => r.name).join(', '),
                   ]),
                 ),
-                FilledButton.icon(
-                  key: const ValueKey('image-search-submit'),
-                  onPressed: _busy
-                      ? null
-                      : () => _observeAction(_session.submit),
-                  icon: const Icon(Icons.send_outlined),
-                  label: Text(ht('hImageSearchSubmit')),
-                ),
-                TextButton.icon(
-                  onPressed: _busy ? null : _crop,
-                  icon: const Icon(Icons.crop_rotate),
-                  label: Text(ht('hImageSearchCrop')),
+                if (_currentCropProfile() case final cropProfile?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      ht(cropProfile.guidanceKey),
+                      key: const ValueKey('image-search-crop-guidance'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      key: const ValueKey('image-search-submit'),
+                      onPressed: _busy
+                          ? null
+                          : () => _observeAction(_session.submit),
+                      icon: const Icon(Icons.send_outlined),
+                      label: Text(ht('hImageSearchSubmit')),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('image-search-crop'),
+                      onPressed: _busy ? null : _crop,
+                      icon: const Icon(Icons.crop_rotate),
+                      label: Text(ht('hImageSearchEditCropBox')),
+                    ),
+                    if (_session.hasCrop) ...[
+                      Chip(
+                        key: const ValueKey('image-search-cropped-badge'),
+                        avatar: const Icon(Icons.crop, size: 16),
+                        label: Text(ht('hImageSearchCroppedBadge')),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('image-search-reset-crop'),
+                        onPressed: _busy ? null : _resetCrop,
+                        icon: const Icon(Icons.restart_alt),
+                        label: Text(ht('hImageSearchResetCrop')),
+                      ),
+                    ],
+                  ],
                 ),
               ],
               if (controller != null)
