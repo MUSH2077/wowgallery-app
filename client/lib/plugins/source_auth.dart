@@ -280,7 +280,7 @@ class SourceAuthentication {
     final expectedId = pending['instanceId'];
     if (expectedId is! String) return null;
     if (pending['requiresState'] != true) {
-      if (_browser != null || uri.queryParametersAll.containsKey('state')) {
+      if (_browser != null) {
         return null;
       }
       final instance = registry.store.find(expectedId);

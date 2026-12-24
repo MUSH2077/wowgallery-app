@@ -243,4 +243,21 @@ void main() {
       expect(await f.registry.store.secrets.read('second', 'userId'), '92');
     },
   );
+
+  test(
+    'non-opt-in plugins keep accepting callbacks that include plugin-managed state',
+    () async {
+      final f = await _fixture(requireState: false);
+      final auth = SourceAuthentication(f.registry);
+      final flow = await auth.begin('first');
+      expect(Uri.parse(flow['url'] as String).queryParameters['state'], isNull);
+
+      expect(
+        await auth.callback(_callback('legacy-code', state: 'plugin-state-1')),
+        'first',
+      );
+      expect(f.bridge.grants, ['first:legacy-code']);
+      expect(await f.registry.store.secrets.read('first', 'userId'), '91');
+    },
+  );
 }
