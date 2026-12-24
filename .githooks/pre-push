@@ -9,9 +9,9 @@ if [ ! -f "$SCRIPT" ]; then
 fi
 
 if command -v python3 >/dev/null 2>&1; then
-  exec python3 -I "$SCRIPT" --repo --root "$ROOT"
+  exec python3 -I "$SCRIPT" --pre-push --root "$ROOT"
 elif command -v python >/dev/null 2>&1; then
-  exec python -I "$SCRIPT" --repo --root "$ROOT"
+  exec python -I "$SCRIPT" --pre-push --root "$ROOT"
 else
   echo "ERROR: Python 3 is required to run pre-push leak checks." >&2
   exit 1

@@ -127,6 +127,73 @@ class LeakGuardTests(unittest.TestCase):
             rc_bad = check_leaks.main(["--staged", "--root", str(repo), "--no-local-markers"])
             self.assertEqual(rc_bad, 1)
 
+    def test_pre_push_catches_deleted_history_secret_and_unstaged_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            remote = base / "remote.git"
+            repo = base / "local"
+            subprocess.check_call(["git", "init", "--bare", "-q", str(remote)])
+            subprocess.check_call(["git", "init", "-q", str(repo)])
+            subprocess.check_call(["git", "config", "user.name", "Synthetic Test"], cwd=repo)
+            subprocess.check_call(["git", "config", "user.email", "synthetic@example.invalid"], cwd=repo)
+            subprocess.check_call(["git", "remote", "add", "origin", str(remote)], cwd=repo)
+
+            # Base clean commit pushed to remote
+            (repo / "app.txt").write_text("clean\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "app.txt"], cwd=repo)
+            subprocess.check_call(["git", "commit", "-q", "-m", "base"], cwd=repo)
+            base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+            subprocess.check_call(["git", "push", "-q", "-u", "origin", "HEAD"], cwd=repo)
+
+            # Case 1: secret committed, then deleted in a subsequent commit
+            tok = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+            (repo / "app.txt").write_text(f"token={tok}\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "app.txt"], cwd=repo)
+            subprocess.check_call(["git", "commit", "-q", "-m", "add secret"], cwd=repo)
+            secret_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+            # Case 2: secret still in HEAD, overwritten only in working tree (unstaged)
+            (repo / "app.txt").write_text("cleaned in working tree only\n", encoding="utf-8")
+            ref_unstaged = f"refs/heads/main {secret_sha} refs/heads/main {base_sha}\n"
+            p_unstaged = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT_DIR / "check_leaks.py"), "--pre-push", "--root", str(repo), "--no-local-markers"],
+                input=ref_unstaged,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(p_unstaged.returncode, 1)
+            self.assertNotIn(tok, p_unstaged.stdout + p_unstaged.stderr)
+
+            # Now commit the cleanup: HEAD is clean, but outgoing commit history still contains the secret!
+            subprocess.check_call(["git", "add", "app.txt"], cwd=repo)
+            subprocess.check_call(["git", "commit", "-q", "-m", "remove secret"], cwd=repo)
+            cleaned_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+            ref_history = f"refs/heads/main {cleaned_sha} refs/heads/main {base_sha}\n"
+            p_history = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT_DIR / "check_leaks.py"), "--pre-push", "--root", str(repo), "--no-local-markers"],
+                input=ref_history,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(p_history.returncode, 1)
+            self.assertIn(secret_sha[:10], p_history.stderr)
+            self.assertNotIn(tok, p_history.stdout + p_history.stderr)
+
+            # Case 3: new branch with only clean commits passes
+            subprocess.check_call(["git", "checkout", "-q", "-b", "clean-branch", base_sha], cwd=repo)
+            (repo / "ok.txt").write_text("hello\n", encoding="utf-8")
+            subprocess.check_call(["git", "add", "ok.txt"], cwd=repo)
+            subprocess.check_call(["git", "commit", "-q", "-m", "clean change"], cwd=repo)
+            clean_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+            ref_new_branch = f"refs/heads/clean-branch {clean_sha} refs/heads/clean-branch {check_leaks.ZERO_OID}\n"
+            p_clean = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT_DIR / "check_leaks.py"), "--pre-push", "--root", str(repo), "--no-local-markers"],
+                input=ref_new_branch,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(p_clean.returncode, 0, p_clean.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

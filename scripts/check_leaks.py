@@ -1,6 +1,7 @@
 """Offline leak and secret prevention guard for WowGallery repositories.
 
-Checks staged index blobs (--staged) or tracked repository files (--repo) for:
+Checks staged index blobs (--staged), outgoing commits on push (--pre-push),
+or tracked repository files (--repo) for:
 1. Forbidden secret, keystore, credential, local config, and raw dump filenames.
 2. High-confidence secret patterns (private keys, provider tokens, hardcoded secrets).
 3. Absolute local user home paths.
@@ -370,10 +371,79 @@ def collect_repo_files(root: Path) -> list[tuple[str, bytes]]:
     return result
 
 
+ZERO_OID = "0" * 40
+
+
+def _rev_list(root: Path, args: list[str]) -> list[str]:
+    out = _git_bytes(root, "rev-list", *args).decode("utf-8").splitlines()
+    return [line.strip() for line in out if line.strip()]
+
+
+def _collect_commit_blobs(root: Path, commits: list[str]) -> list[tuple[str, str, bytes]]:
+    """Return (display_label, rel_path, blob_bytes) for every added/modified file in commits."""
+    items: list[tuple[str, str, bytes]] = []
+    seen: set[tuple[str, str]] = set()
+    for commit in commits:
+        short = commit[:10]
+        raw = _git_bytes(
+            root,
+            "diff-tree",
+            "--no-commit-id",
+            "--name-only",
+            "-r",
+            "-z",
+            "--diff-filter=ACMR",
+            "--root",
+            commit,
+        )
+        names = [os.fsdecode(item) for item in raw.split(b"\0") if item]
+        for name in names:
+            blob_oid = _git_bytes(root, "rev-parse", f"{commit}:{name}").decode("utf-8").strip()
+            key = (name, blob_oid)
+            if key in seen:
+                continue
+            seen.add(key)
+            blob = _git_bytes(root, "cat-file", "blob", blob_oid)
+            items.append((f"{short}:{name}", name, blob))
+    return items
+
+
+def _commit_exists(root: Path, oid: str) -> bool:
+    proc = subprocess.run(
+        ["git", "cat-file", "-e", f"{oid}^{{commit}}"],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return proc.returncode == 0
+
+
+def collect_pre_push_blobs(root: Path, ref_lines: list[str]) -> list[tuple[str, str, bytes]]:
+    commits: list[str] = []
+    seen_commits: set[str] = set()
+    for raw_line in ref_lines:
+        parts = raw_line.strip().split()
+        if len(parts) < 4:
+            continue
+        _local_ref, local_sha, _remote_ref, remote_sha = parts[:4]
+        if local_sha == ZERO_OID:
+            continue
+        if remote_sha == ZERO_OID or not _commit_exists(root, remote_sha):
+            rev_args = [local_sha, "--not", "--remotes"]
+        else:
+            rev_args = [f"{remote_sha}..{local_sha}"]
+        for commit in _rev_list(root, rev_args):
+            if commit not in seen_commits:
+                seen_commits.add(commit)
+                commits.append(commit)
+    return _collect_commit_blobs(root, commits)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="Scan staged Git index blobs")
+    mode.add_argument("--pre-push", action="store_true", help="Scan outgoing commit blobs read from pre-push stdin")
     mode.add_argument("--repo", action="store_true", help="Scan all tracked Git files (default)")
     parser.add_argument("--root", type=Path, default=None, help="Repository root (defaults to git top-level)")
     parser.add_argument("--markers", type=Path, default=None, help="Override path to local-markers.json")
@@ -391,17 +461,28 @@ def main(argv: list[str] | None = None) -> int:
         override_path=args.markers,
         enabled=not args.no_local_markers,
     )
-    items = collect_staged_files(root) if args.staged else collect_repo_files(root)
 
     findings: list[Finding] = []
-    for rel_path, data in items:
-        findings.extend(scan_bytes(rel_path, data, local_markers))
+    if args.pre_push:
+        mode_label = "pre-push"
+        ref_lines = sys.stdin.read().splitlines()
+        blob_items = collect_pre_push_blobs(root, ref_lines)
+        scanned_count = len(blob_items)
+        for display_label, rel_path, data in blob_items:
+            for f in scan_bytes(rel_path, data, local_markers):
+                findings.append(Finding(display_label, f.line, f.rule, f.message))
+    else:
+        mode_label = "staged" if args.staged else "repo"
+        items = collect_staged_files(root) if args.staged else collect_repo_files(root)
+        scanned_count = len(items)
+        for rel_path, data in items:
+            findings.extend(scan_bytes(rel_path, data, local_markers))
 
     if args.json:
         payload = {
             "root": str(root),
-            "mode": "staged" if args.staged else "repo",
-            "scannedFiles": len(items),
+            "mode": mode_label,
+            "scannedFiles": scanned_count,
             "localMarkerCategories": sorted(local_markers.keys()),
             "findingCount": len(findings),
             "findings": [f.to_dict() for f in findings],
@@ -409,13 +490,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         if findings:
-            print(f"FAIL leak guard found {len(findings)} issue(s) across {len(items)} file(s):", file=sys.stderr)
+            print(f"FAIL leak guard found {len(findings)} issue(s) across {scanned_count} item(s):", file=sys.stderr)
             for f in findings:
                 loc = f"{f.path}:{f.line}" if f.line else f.path
                 print(f"  - {loc} [{f.rule}] {f.message}", file=sys.stderr)
         else:
-            mode_label = "staged" if args.staged else "repo"
-            print(f"PASS leak guard ({mode_label}): {len(items)} file(s) clean.")
+            print(f"PASS leak guard ({mode_label}): {scanned_count} item(s) clean.")
 
     return 1 if findings else 0
 
