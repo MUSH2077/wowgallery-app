@@ -215,7 +215,8 @@ class SourceHostBridge {
     }
     return SourceWebSocketLease.open(
       arguments,
-      authorize: (uri) => checkUri(manifest, instance, uri),
+      authorize: (uri) =>
+          checkUri(manifest, instance, uri, allowUserSlots: false),
       checkCurrent: checkCurrent,
       cancel: cancel,
       connector: webSocketConnector,
@@ -449,7 +450,24 @@ class SourceHostBridge {
     }
   }
 
-  void checkUri(PluginManifest manifest, SourceInstance instance, Uri uri) {
+  static void stripCredentialHeaders(Map<String, String> headers) {
+    headers.removeWhere(
+      (key, _) => const {
+        'authorization',
+        'proxy-authorization',
+        'cookie',
+        'x-csrf-token',
+      }.contains(key.toLowerCase()),
+    );
+  }
+
+  SourceDomainAuthorization checkUri(
+    PluginManifest manifest,
+    SourceInstance instance,
+    Uri uri, {
+    bool allowUserSlots = true,
+    bool requireCredentials = false,
+  }) {
     if (!{'http', 'https'}.contains(uri.scheme) ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty) {
@@ -471,9 +489,46 @@ class SourceHostBridge {
       }
       return domain == uri.host;
     });
-    if (!allowed) {
-      throw const PluginExecutionException('请求域名超出插件授权范围', code: 'permission');
+    if (allowed) {
+      return SourceDomainAuthorization.signedManifest;
     }
+    if (allowUserSlots &&
+        uri.scheme == 'https' &&
+        uri.port == 443 &&
+        manifest.domainSlots.isNotEmpty &&
+        instance.userGrantedDomains.isNotEmpty) {
+      final slotById = {
+        for (final slot in manifest.domainSlots) slot.id: slot,
+      };
+      for (final grant in instance.userGrantedDomains) {
+        final slot = slotById[grant.slotId];
+        if (slot == null || !slot.isActiveForConfig(instance.config)) continue;
+        if (grant.host.startsWith('*.') && !slot.allowsWildcard) continue;
+        if (!SourceDomainHostValidator.matchesHost(grant.host, uri.host)) {
+          continue;
+        }
+        final effectiveCredentials =
+            slot.allowCredentials &&
+            grant.allowCredentials &&
+            (!slot.requiresExplicitConfirm || grant.confirmedCredentials);
+        if (slot.allowCredentials &&
+            grant.allowCredentials &&
+            slot.requiresExplicitConfirm &&
+            !grant.confirmedCredentials) {
+          throw const PluginExecutionException('请求域名超出插件授权范围', code: 'permission');
+        }
+        if (requireCredentials && !effectiveCredentials) {
+          continue;
+        }
+        return SourceDomainAuthorization(
+          kind: SourceDomainAuthorizationKind.userGrantedSlot,
+          allowCredentials: effectiveCredentials,
+          allowRedirects: false,
+          slotId: slot.id,
+        );
+      }
+    }
+    throw const PluginExecutionException('请求域名超出插件授权范围', code: 'permission');
   }
 
   void _checkHttpCancellation(CancelToken cancel) {
@@ -521,10 +576,13 @@ class SourceHostBridge {
   ) async {
     SourceInstanceDirectory.requireBinding(manifest, instance);
     var uri = Uri.parse(arguments['url'] as String);
-    checkUri(manifest, instance, uri);
+    final initialAuth = checkUri(manifest, instance, uri);
     final cookieNames = arguments['responseCookieNames'];
     if (cookieNames != null) {
       _permission(manifest, 'auth');
+      if (!initialAuth.allowCredentials) {
+        throw const PluginExecutionException('此域名不允许读取凭据', code: 'permission');
+      }
       if (uri.scheme != 'https' ||
           arguments['redirectPolicy'] != 'reject' ||
           cookieNames is! List ||
@@ -551,8 +609,14 @@ class SourceHostBridge {
     ).map((key, value) => MapEntry(key, '$value'));
     // Legacy Danbooru parsers pass query credentials; keep them off URLs/logs.
     if (query.containsKey('login') && query.containsKey('api_key')) {
+      if (!initialAuth.allowCredentials) {
+        throw const PluginExecutionException('此域名不允许携带凭据', code: 'permission');
+      }
       headers['Authorization'] =
           'Basic ${base64Encode(utf8.encode('${query.remove('login')}:${query.remove('api_key')}'))}';
+    }
+    if (!initialAuth.allowCredentials) {
+      stripCredentialHeaders(headers);
     }
     if (query.isNotEmpty) {
       uri = uri.replace(
@@ -592,7 +656,10 @@ class SourceHostBridge {
     try {
       for (var redirects = 0; redirects <= 4; redirects++) {
         _checkHttpCancellation(cancel);
-        checkUri(manifest, instance, uri);
+        final stepAuth = checkUri(manifest, instance, uri);
+        if (!stepAuth.allowCredentials) {
+          stripCredentialHeaders(headers);
+        }
         Future<Response<Object?>> send() => http.requestUri<Object?>(
           uri,
           data: data,
@@ -663,8 +730,9 @@ class SourceHostBridge {
         if (status >= 300 &&
             status < 400 &&
             response.headers.value('location') != null) {
-          if (arguments['redirectPolicy'] == 'reject') {
-            if (boundedJson && response.data is ResponseBody) {
+          if (arguments['redirectPolicy'] == 'reject' ||
+              !stepAuth.allowRedirects) {
+            if (response.data is ResponseBody) {
               await (response.data as ResponseBody).stream
                   .listen((_) {})
                   .cancel();

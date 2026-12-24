@@ -18,8 +18,9 @@ part 'source_performance.dart';
 part 'source_dash_media.dart';
 part 'source_media_format.dart';
 part 'source_playback_sequence.dart';
+part 'source_domain_slots.dart';
 
-const pluginSdkVersion = '1.23.0';
+const pluginSdkVersion = '1.24.0';
 
 // Host container support can advance without changing the embedded metadata
 // vocabulary or advertised playback containers of independently signed plugins.
@@ -65,6 +66,9 @@ class PluginManifest {
           (json['permissions'] as List? ?? []).cast<String>(),
         ),
         domains = List<String>.unmodifiable(json['domains'] as List? ?? []),
+        domainSlots = List<SourceDomainSlot>.unmodifiable(
+          jsonMaps(json['domainSlots']).map(SourceDomainSlot.fromJson),
+        ),
         category = json['category'] as String? ?? 'online',
         role = SourcePluginRole.fromJson(json['role']),
         imageSearchProvider = json['imageSearchProvider'] == null
@@ -121,6 +125,19 @@ class PluginManifest {
         (!permissions.contains('http') ||
             !requiredHostCapabilities.contains('comments.imageUpload'))) {
       throw const FormatException('Comment image upload requires scoped HTTP');
+    }
+    if (domainSlots.isNotEmpty) {
+      if (!permissions.contains('http') ||
+          !requiredHostCapabilities.contains('http.userConfiguredDomains')) {
+        throw const FormatException(
+          'Domain slots require http permission and http.userConfiguredDomains capability',
+        );
+      }
+      if (domainSlots.length > 8 ||
+          domainSlots.map((slot) => slot.id).toSet().length !=
+              domainSlots.length) {
+        throw const FormatException('Invalid or duplicate domain slots');
+      }
     }
     if (imageSearchProvider != null &&
         (role != SourcePluginRole.imageSearch ||
@@ -184,7 +201,41 @@ class PluginManifest {
   final List<String> requiredHostCapabilities;
   final Set<String> permissions;
   final List<String> domains;
+  final List<SourceDomainSlot> domainSlots;
   final List<Map<String, dynamic>> settings;
+
+  /// Returns active user-granted hosts grouped by slot ID for [grants] and
+  /// [config], excluding disabled opt-in slots and unconfirmed credential slots.
+  Map<String, List<String>> activeDomainSlots(
+    List<UserDomainGrant> grants, {
+    Map<String, dynamic> config = const {},
+  }) {
+    if (domainSlots.isEmpty) return const {};
+    final byId = {for (final slot in domainSlots) slot.id: slot};
+    final result = <String, List<String>>{
+      for (final slot in domainSlots) slot.id: <String>[],
+    };
+    for (final grant in grants) {
+      final slot = byId[grant.slotId];
+      if (slot == null || !slot.isActiveForConfig(config)) continue;
+      if (grant.host.startsWith('*.') && !slot.allowsWildcard) continue;
+      if (slot.allowCredentials &&
+          grant.allowCredentials &&
+          slot.requiresExplicitConfirm &&
+          !grant.confirmedCredentials) {
+        continue;
+      }
+      final hosts = result[slot.id]!;
+      if (hosts.length < slot.maxHosts && !hosts.contains(grant.host)) {
+        hosts.add(grant.host);
+      }
+    }
+    return {
+      for (final entry in result.entries)
+        entry.key: List<String>.unmodifiable(entry.value),
+    };
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -201,6 +252,8 @@ class PluginManifest {
         if (role != SourcePluginRole.content) 'role': role.name,
         'permissions': permissions.toList(),
         'domains': domains,
+        if (domainSlots.isNotEmpty)
+          'domainSlots': [for (final slot in domainSlots) slot.toJson()],
         'settings': settings,
         if (!localization.isEmpty) 'i18n': localization.toJson(),
         if (branding.color != null) 'branding': branding.toJson(),
@@ -252,6 +305,7 @@ class SourceInstance {
     this.sourceId,
     this.config = const {},
     this.navigation = const {},
+    this.userGrantedDomains = const [],
     this.enabled = true,
     this.role = SourcePluginRole.content,
   });
@@ -262,18 +316,33 @@ class SourceInstance {
         name: json['name'] as String,
         config: jsonMap(json['config']),
         navigation: jsonMap(json['navigation']),
+        userGrantedDomains: _parseUserDomainGrants(json['userGrantedDomains']),
         enabled: json['enabled'] != false,
         role: SourcePluginRole.fromJson(json['role']),
       );
+  static List<UserDomainGrant> _parseUserDomainGrants(Object? raw) {
+    final result = <UserDomainGrant>[];
+    for (final entry in jsonMaps(raw)) {
+      try {
+        result.add(UserDomainGrant.fromJson(entry));
+      } on FormatException {
+        // Ignore malformed legacy/edited entries instead of breaking startup.
+      }
+    }
+    return List<UserDomainGrant>.unmodifiable(result);
+  }
+
   final String id, pluginId, name;
   final String? sourceId;
   final Map<String, dynamic> config, navigation;
+  final List<UserDomainGrant> userGrantedDomains;
   final bool enabled;
   final SourcePluginRole role;
   SourceInstance copyWith({
     String? name,
     Map<String, dynamic>? config,
     Map<String, dynamic>? navigation,
+    List<UserDomainGrant>? userGrantedDomains,
     bool? enabled,
   }) =>
       SourceInstance(
@@ -283,6 +352,7 @@ class SourceInstance {
         name: name ?? this.name,
         config: config ?? this.config,
         navigation: navigation ?? this.navigation,
+        userGrantedDomains: userGrantedDomains ?? this.userGrantedDomains,
         enabled: enabled ?? this.enabled,
         role: role,
       );
@@ -293,6 +363,10 @@ class SourceInstance {
         'name': name,
         'config': config,
         'navigation': navigation,
+        if (userGrantedDomains.isNotEmpty)
+          'userGrantedDomains': [
+            for (final grant in userGrantedDomains) grant.toJson(),
+          ],
         'enabled': enabled,
         if (role != SourcePluginRole.content) 'role': role.name,
       };

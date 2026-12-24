@@ -149,6 +149,8 @@ const hostParameterizedMessages = <String>{
   "hLocalBackupPluginCount",
   "hVideoSeekStepSeconds",
   "hImageEditorResetParam",
+  "hDomainSlotLimitReached",
+  "hDomainSlotConfirmCredentialsBody",
 };
 const hostMessageKeys = <String, String>{
   "只看竖屏": "hFlowPortrait",
@@ -2420,6 +2422,21 @@ const hostMessageKeys = <String, String>{
   "成片": "hImageEditorEditedLabel",
   "原图和成片分界线": "hImageEditorDividerSemantics",
   "复位 {p0}": "hImageEditorResetParam",
+  "附加域名与镜像": "hDomainSlotsTitle",
+  "按实例授予额外 HTTPS 域名，仅遵循该槽位的凭据与禁止重定向策略，插件更新不会静默扩大授权。": "hDomainSlotsHint",
+  "添加域名": "hDomainSlotAdd",
+  "例如 cdn.example.com 或 *.cdn.example.com": "hDomainSlotHostHint",
+  "例如 mirror.example.com": "hDomainSlotHostHintExact",
+  "请输入有效的公开 HTTPS 域名（不允许 IP、本地地址、端口或裸通配符 *）": "hDomainSlotInvalidHost",
+  "该域名已在此槽位中授权": "hDomainSlotDuplicate",
+  "已达到此槽位最多 {p0} 个域名的上限": "hDomainSlotLimitReached",
+  "不发送凭据": "hDomainSlotNoCredentialsBadge",
+  "可发送凭据": "hDomainSlotCredentialsBadge",
+  "推荐候选：": "hDomainSlotSuggested",
+  "确认信任此主机接收凭据": "hDomainSlotConfirmCredentialsTitle",
+  "将向 {p0} 发送此来源的账号凭据（如 Cookie / Authorization）。请仅添加您明确信任的镜像或自建站点。":
+      "hDomainSlotConfirmCredentialsBody",
+  "撤销此域名": "hDomainSlotRemoveTooltip",
 };
 String resolveHostMessage(
   AppLocalizations l,
@@ -5096,5 +5113,21 @@ String resolveHostMessage(
   'hImageEditorSaveShort' => l.hImageEditorSaveShort,
   'hImageEditorDividerSemantics' => l.hImageEditorDividerSemantics,
   'hImageEditorResetParam' => l.hImageEditorResetParam(args[0]),
+  'hDomainSlotsTitle' => l.hDomainSlotsTitle,
+  'hDomainSlotsHint' => l.hDomainSlotsHint,
+  'hDomainSlotAdd' => l.hDomainSlotAdd,
+  'hDomainSlotHostHint' => l.hDomainSlotHostHint,
+  'hDomainSlotHostHintExact' => l.hDomainSlotHostHintExact,
+  'hDomainSlotInvalidHost' => l.hDomainSlotInvalidHost,
+  'hDomainSlotDuplicate' => l.hDomainSlotDuplicate,
+  'hDomainSlotLimitReached' => l.hDomainSlotLimitReached(args[0]),
+  'hDomainSlotNoCredentialsBadge' => l.hDomainSlotNoCredentialsBadge,
+  'hDomainSlotCredentialsBadge' => l.hDomainSlotCredentialsBadge,
+  'hDomainSlotSuggested' => l.hDomainSlotSuggested,
+  'hDomainSlotConfirmCredentialsTitle' => l.hDomainSlotConfirmCredentialsTitle,
+  'hDomainSlotConfirmCredentialsBody' => l.hDomainSlotConfirmCredentialsBody(
+    args[0],
+  ),
+  'hDomainSlotRemoveTooltip' => l.hDomainSlotRemoveTooltip,
   _ => key,
 };

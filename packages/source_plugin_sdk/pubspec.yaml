@@ -1,6 +1,6 @@
 name: source_plugin_sdk
 description: Versioned source and media protocol for WowGallery plugins.
-version: 1.23.0
+version: 1.24.0
 publish_to: none
 environment:
   sdk: '>=3.5.0 <4.0.0'

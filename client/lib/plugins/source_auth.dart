@@ -65,7 +65,12 @@ class SourceAuthentication {
         uri.hasFragment) {
       throw const PluginExecutionException('来源请求地址无效', code: 'permission');
     }
-    registry.bridge.checkUri(source.manifest, instance, uri);
+    registry.bridge.checkUri(
+      source.manifest,
+      instance,
+      uri,
+      requireCredentials: true,
+    );
     final read = const MethodChannel(
       'io.wowgallery.wowgallery/source_platform',
     ).invokeMethod<String>('readLoginCookies', {'url': uri.toString()});
@@ -135,6 +140,7 @@ class SourceAuthentication {
         source.manifest,
         instance,
         Uri.parse('${result['url']}'),
+        requireCredentials: true,
       );
     }
     String? browserUrl;

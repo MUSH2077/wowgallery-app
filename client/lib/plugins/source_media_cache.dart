@@ -958,11 +958,14 @@ class _SourceMediaCache {
       );
     }
     var uri = Uri.parse(resource.locator);
-    _source.bridge.checkUri(source.manifest, instance, uri);
+    var domainAuth = _source.bridge.checkUri(source.manifest, instance, uri);
     final reused = await reuse(resource);
     checkCurrent();
     if (reused != null) return reused;
     final headers = {...resource.headers};
+    if (!domainAuth.allowCredentials) {
+      SourceHostBridge.stripCredentialHeaders(headers);
+    }
     if (preroll != null && ref.quality == 'animation') {
       headers.removeWhere((name, _) => name.toLowerCase() == 'accept-encoding');
       headers['accept-encoding'] = 'identity';
@@ -999,20 +1002,21 @@ class _SourceMediaCache {
         }
         final status = response.statusCode ?? 500;
         if (status >= 300 && status < 400) {
+          if (!domainAuth.allowRedirects) {
+            await response.data!.stream.listen((_) {}).cancel();
+            throw const PluginExecutionException(
+              '此请求不允许重定向，请核对来源协议',
+              code: 'redirect',
+            );
+          }
           final location = response.headers.value('location');
           if (location == null) {
             throw const PluginExecutionException('媒体重定向缺少地址', code: 'media');
           }
           final next = uri.resolve(location);
-          _source.bridge.checkUri(source.manifest, instance, next);
-          if (next.origin != uri.origin) {
-            headers.removeWhere(
-              (key, _) => [
-                'authorization',
-                'cookie',
-                'x-csrf-token',
-              ].contains(key.toLowerCase()),
-            );
+          domainAuth = _source.bridge.checkUri(source.manifest, instance, next);
+          if (next.origin != uri.origin || !domainAuth.allowCredentials) {
+            SourceHostBridge.stripCredentialHeaders(headers);
           }
           await response.data!.stream.listen((_) {}).cancel();
           uri = next;

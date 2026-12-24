@@ -10,6 +10,7 @@ import '../../core/host_strings.dart';
 import '../../core/design_tokens.dart';
 import '../../shared/widgets/host_action_theme.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
+import '../../shared/widgets/wow_toast.dart';
 import 'source_branding.dart' show sourceContrast;
 import '../../core/localization.dart';
 import 'dart:async';
@@ -1172,6 +1173,13 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                       title: Text(ht('hAllowedDomains611')),
                       subtitle: SelectableText(manifest.domains.join('\n')),
                     ),
+                  if (manifest != null && manifest.domainSlots.isNotEmpty)
+                    _buildDomainSlotsSection(
+                      context,
+                      registry,
+                      instance,
+                      manifest,
+                    ),
                 ],
               );
             },
@@ -1300,6 +1308,324 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       }
     }
     return items;
+  }
+
+  Widget _buildDomainSlotsSection(
+    BuildContext context,
+    SourceRegistry registry,
+    SourceInstance instance,
+    PluginManifest manifest,
+  ) {
+    final locale = uiLocaleCode(HostStrings.locale);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ht('hDomainSlotsTitle'),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              ht('hDomainSlotsHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            for (final slot in manifest.domainSlots) ...[
+              const Divider(height: 20),
+              Builder(
+                builder: (context) {
+                  final granted = instance.userGrantedDomains
+                      .where((g) => g.slotId == slot.id)
+                      .toList();
+                  final hint = slot.hintFor(manifest.localization, locale);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              slot.labelFor(manifest.localization, locale),
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: slot.allowCredentials
+                                  ? scheme.errorContainer
+                                  : scheme.secondaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              ht(
+                                slot.allowCredentials
+                                    ? 'hDomainSlotCredentialsBadge'
+                                    : 'hDomainSlotNoCredentialsBadge',
+                              ),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: slot.allowCredentials
+                                    ? scheme.onErrorContainer
+                                    : scheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (hint != null && hint.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          hint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      if (granted.isNotEmpty)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final g in granted)
+                              InputChip(
+                                label: Text(g.host),
+                                deleteButtonTooltipMessage: ht(
+                                  'hDomainSlotRemoveTooltip',
+                                ),
+                                onDeleted: _busy
+                                    ? null
+                                    : () => _run(() async {
+                                        final current = registry.store.find(
+                                          widget.instanceId,
+                                        );
+                                        final next = current.userGrantedDomains
+                                            .where(
+                                              (item) =>
+                                                  !(item.slotId == g.slotId &&
+                                                      item.host == g.host),
+                                            )
+                                            .toList();
+                                        await registry.store.save(
+                                          current.copyWith(
+                                            userGrantedDomains: next,
+                                          ),
+                                        );
+                                        if (mounted) setState(() {});
+                                      }),
+                              ),
+                          ],
+                        ),
+                      if (slot.defaultHosts.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              ht('hDomainSlotSuggested'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            for (final suggested in slot.defaultHosts)
+                              if (!granted.any((g) => g.host == suggested))
+                                ActionChip(
+                                  label: Text('+ $suggested'),
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _addDomainGrant(
+                                          context,
+                                          registry,
+                                          slot,
+                                          suggested,
+                                        ),
+                                ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        onPressed: _busy || granted.length >= slot.maxHosts
+                            ? null
+                            : () => _promptAddDomainGrant(
+                                context,
+                                registry,
+                                slot,
+                              ),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(ht('hDomainSlotAdd')),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _promptAddDomainGrant(
+    BuildContext context,
+    SourceRegistry registry,
+    SourceDomainSlot slot,
+  ) async {
+    final controller = TextEditingController();
+    String? error;
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(ht('hDomainSlotAdd')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: ht(
+                slot.allowsWildcard
+                    ? 'hDomainSlotHostHint'
+                    : 'hDomainSlotHostHintExact',
+              ),
+              errorText: error,
+            ),
+            onSubmitted: (value) {
+              final normalized = SourceDomainHostValidator.normalizeAndValidate(
+                value,
+                allowWildcard: slot.allowsWildcard,
+              );
+              if (normalized == null) {
+                setDialogState(() => error = ht('hDomainSlotInvalidHost'));
+                return;
+              }
+              Navigator.of(dialogContext).pop(normalized);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(ht('hCancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final normalized =
+                    SourceDomainHostValidator.normalizeAndValidate(
+                      controller.text,
+                      allowWildcard: slot.allowsWildcard,
+                    );
+                if (normalized == null) {
+                  setDialogState(() => error = ht('hDomainSlotInvalidHost'));
+                  return;
+                }
+                Navigator.of(dialogContext).pop(normalized);
+              },
+              child: Text(ht('hDomainSlotAdd')),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (submitted == null || !context.mounted) return;
+    await _addDomainGrant(context, registry, slot, submitted);
+  }
+
+  Future<void> _addDomainGrant(
+    BuildContext context,
+    SourceRegistry registry,
+    SourceDomainSlot slot,
+    String rawHost,
+  ) async {
+    final normalized = SourceDomainHostValidator.normalizeAndValidate(
+      rawHost,
+      allowWildcard: slot.allowsWildcard,
+    );
+    if (normalized == null) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hDomainSlotInvalidHost'),
+          tone: WowToastTone.error,
+        );
+      }
+      return;
+    }
+    final current = registry.store.find(widget.instanceId);
+    final slotGrants = current.userGrantedDomains
+        .where((g) => g.slotId == slot.id)
+        .toList();
+    if (slotGrants.any((g) => g.host == normalized)) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hDomainSlotDuplicate'),
+        );
+      }
+      return;
+    }
+    if (slotGrants.length >= slot.maxHosts) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hDomainSlotLimitReached', [slot.maxHosts]),
+          tone: WowToastTone.error,
+        );
+      }
+      return;
+    }
+    var confirmedCredentials = false;
+    if (slot.allowCredentials) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(ht('hDomainSlotConfirmCredentialsTitle')),
+          content: Text(
+            ht('hDomainSlotConfirmCredentialsBody', [normalized]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(ht('hCancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(ht('hTrustAndContinue554')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      confirmedCredentials = true;
+    }
+    await _run(() async {
+      final latest = registry.store.find(widget.instanceId);
+      final next = [
+        ...latest.userGrantedDomains,
+        UserDomainGrant(
+          slotId: slot.id,
+          host: normalized,
+          allowCredentials: slot.allowCredentials,
+          confirmedCredentials: confirmedCredentials,
+          grantedAt: DateTime.now().toUtc().toIso8601String(),
+        ),
+      ];
+      await registry.store.save(latest.copyWith(userGrantedDomains: next));
+      if (mounted) setState(() {});
+    });
   }
 
   List<Widget> _startDestinationControls(BuildContext context) {
