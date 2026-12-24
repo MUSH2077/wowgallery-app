@@ -3529,5 +3529,33 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "hDomainSlotsTitle": "Additional domains & mirrors",
+  "hDomainSlotsHint": "Grant extra HTTPS domains per instance under the slot credential and no-redirect policy. Plugin updates never silently expand granted domains.",
+  "hDomainSlotAdd": "Add domain",
+  "hDomainSlotHostHint": "e.g. cdn.example.com or *.cdn.example.com",
+  "hDomainSlotHostHintExact": "e.g. mirror.example.com",
+  "hDomainSlotInvalidHost": "Enter a valid public HTTPS hostname (IPs, localhost, ports, and bare * are not allowed)",
+  "hDomainSlotDuplicate": "This domain is already granted in this slot",
+  "hDomainSlotLimitReached": "Limit of {p0} domains reached for this slot",
+  "@hDomainSlotLimitReached": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDomainSlotNoCredentialsBadge": "No credentials",
+  "hDomainSlotCredentialsBadge": "Sends credentials",
+  "hDomainSlotSuggested": "Suggested:",
+  "hDomainSlotConfirmCredentialsTitle": "Confirm credential access for this host",
+  "hDomainSlotConfirmCredentialsBody": "Account credentials (such as Cookie / Authorization) for this source will be sent to {p0}. Only add mirrors or self-hosted servers you explicitly trust.",
+  "@hDomainSlotConfirmCredentialsBody": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDomainSlotRemoveTooltip": "Revoke this domain"
 }

@@ -83,6 +83,7 @@ const hostCapabilityIds = {
   'http.websocketLease',
   'http.scriptText',
   'http.xmlRecords',
+  'http.userConfiguredDomains',
   'search.urlQueries',
   'browse.orderedRecords',
   'browse.orderedRecordActions',

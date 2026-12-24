@@ -1118,7 +1118,7 @@ packages:
       path: "../packages/source_plugin_sdk"
       relative: true
     source: path
-    version: "1.23.0"
+    version: "1.24.0"
   source_span:
     dependency: transitive
     description:

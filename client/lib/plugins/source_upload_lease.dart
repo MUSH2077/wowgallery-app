@@ -183,7 +183,7 @@ class SourceImageUploadLease {
         !_description.uploadTargets.any((target) => target.accepts(uri))) {
       _invalid();
     }
-    bridge.checkUri(manifest, instance, uri);
+    bridge.checkUri(manifest, instance, uri, allowUserSlots: false);
     final fileField = arguments['fileField'] ?? 'file';
     if (fileField is! String ||
         !RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$').hasMatch(fileField)) {

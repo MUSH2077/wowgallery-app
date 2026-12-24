@@ -275,6 +275,11 @@ class _SourceOperationExecutor {
               'uiLocale': _source.uiLocale?.call() ?? 'en',
               'operation': operation,
               'config': instance.config,
+              if (source.manifest.domainSlots.isNotEmpty)
+                'domainSlots': source.manifest.activeDomainSlots(
+                  instance.userGrantedDomains,
+                  config: instance.config,
+                ),
               'parameters': parameters,
               'validateOnly': validateOnly,
               if (approvedDetail != null) '_hostPlaybackDetail': approvedDetail,

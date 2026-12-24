@@ -5,6 +5,7 @@
 - 声明基础播放并返回可播放媒体即可使用播放器。仅在具备弹幕读取操作、声明了对应映射且当前媒体支持时显示相关控件。回退后保留用户偏好并停止请求。
 - 插件只读取已授权用途。预览不自动授予下载、原图、编辑、壁纸或离线访问。只读流不能派发写入，后台检查还需要用途声明和用户启用。登录变化和实例切换会使过期请求失效。
 - 新插件复用已支持的协议即可独立发行。新增宿主交互类型、原生操作或权限时需要协议升级，并用 SDK 范围和 `requiredHostCapabilities` 约束。未知的必需能力会阻止安装。
+- 插件可通过 `domainSlots`（需 `http` 权限与 `http.userConfiguredDomains` 能力）声明面向用户的可选域名槽位（如媒体镜像、社区服务或镜像站）。用户逐实例授予的额外域名严格遵循槽位凭据策略与禁止重定向规则，插件更新不会静默扩大用户域名授权。
 - 源码包含 `manifest.json`、`i18n.json`、`build.json` 和实现文件。`main.dart` 由工具生成。完整例子见本仓 `plugins/` 下的插件目录。构建声明只允许有序的同目录输入与受控共享模块。不得使用目录跳转、链接、任意命令或递归包含。
 
 ```json
@@ -17,4 +18,4 @@
 
 The host combines the signed package, instance, current account, selected item, user preferences and granted operations. Settings, search and player controls follow the same capability declarations. A basic video source needs no overlay track. A track requires an available read operation, a valid binding and a compatible item. Preview access never grants editing, original downloads or background work.
 
-Each plugin owns its manifest, translations, restricted build recipe and implementation. Generate `main.dart` from the ordered local inputs and allowed SDK modules. Use `dart scripts/build_source_plugins.dart --check` with the repository's package configuration to detect stale outputs. Bump versions before changing signed bytes. Review the proposed lock separately, including publisher, hashes, SDK range, required host capabilities, domains and permissions. Compatible additions are independently installable. New host primitives require a protocol update.
+Each plugin owns its manifest, translations, restricted build recipe and implementation. Generate `main.dart` from the ordered local inputs and allowed SDK modules. Use `dart scripts/build_source_plugins.dart --check` with the repository's package configuration to detect stale outputs. Bump versions before changing signed bytes. Review the proposed lock separately, including publisher, hashes, SDK range, required host capabilities, domains and permissions. Compatible additions are independently installable. New host primitives require a protocol update. Plugins may declare `domainSlots` (requiring `http` and `http.userConfiguredDomains`) for per-instance user-configured HTTPS domains; non-credential slots always strip auth headers and reject redirects, and plugin updates never silently expand user-granted domains.

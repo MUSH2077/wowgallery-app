@@ -51,7 +51,7 @@ outputs and the destination. Stop on drift, missing evidence or unlisted
 actions. Follow the [tiered release procedure](scripts/distribution/POLICY.md).
 Do not transfer old approvals. Identify AI reviews accurately. Never manufacture a GitHub approval.
 
-## SDK 1.23.0
+## SDK 1.24.0
 
 The host owns the SDK. Run `python -I scripts/check_sdk_snapshot.py` in
 either checkout, optionally adding `--peer PATH` for a local comparison.

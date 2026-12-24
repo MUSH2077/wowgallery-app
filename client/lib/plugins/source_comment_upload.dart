@@ -125,8 +125,13 @@ extension SourceCommentImages on SourceRegistry {
         )) {
       _commentGrantDenied();
     }
-    bridge.checkUri(source.manifest, instance, target);
-    bridge.checkUri(source.manifest, instance, pageOrigin);
+    bridge.checkUri(source.manifest, instance, target, allowUserSlots: false);
+    bridge.checkUri(
+      source.manifest,
+      instance,
+      pageOrigin,
+      allowUserSlots: false,
+    );
     final random = Random.secure();
     final handles = <String, SelectedCommentImage>{};
     for (final image in input) {
@@ -209,7 +214,12 @@ extension SourceCommentImages on SourceRegistry {
         _commentGrantDenied();
       }
       image._input._check();
-      bridge.checkUri(source.manifest, instance, attempt.target);
+      bridge.checkUri(
+        source.manifest,
+        instance,
+        attempt.target,
+        allowUserSlots: false,
+      );
     }
 
     check();

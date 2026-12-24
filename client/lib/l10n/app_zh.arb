@@ -2713,5 +2713,33 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "hDomainSlotsTitle": "附加域名与镜像",
+  "hDomainSlotsHint": "按实例授予额外 HTTPS 域名，仅遵循该槽位的凭据与禁止重定向策略，插件更新不会静默扩大授权。",
+  "hDomainSlotAdd": "添加域名",
+  "hDomainSlotHostHint": "例如 cdn.example.com 或 *.cdn.example.com",
+  "hDomainSlotHostHintExact": "例如 mirror.example.com",
+  "hDomainSlotInvalidHost": "请输入有效的公开 HTTPS 域名（不允许 IP、本地地址、端口或裸通配符 *）",
+  "hDomainSlotDuplicate": "该域名已在此槽位中授权",
+  "hDomainSlotLimitReached": "已达到此槽位最多 {p0} 个域名的上限",
+  "@hDomainSlotLimitReached": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDomainSlotNoCredentialsBadge": "不发送凭据",
+  "hDomainSlotCredentialsBadge": "可发送凭据",
+  "hDomainSlotSuggested": "推荐候选：",
+  "hDomainSlotConfirmCredentialsTitle": "确认信任此主机接收凭据",
+  "hDomainSlotConfirmCredentialsBody": "将向 {p0} 发送此来源的账号凭据（如 Cookie / Authorization）。请仅添加您明确信任的镜像或自建站点。",
+  "@hDomainSlotConfirmCredentialsBody": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hDomainSlotRemoveTooltip": "撤销此域名"
 }
