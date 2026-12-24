@@ -497,9 +497,7 @@ class SourceHostBridge {
         uri.port == 443 &&
         manifest.domainSlots.isNotEmpty &&
         instance.userGrantedDomains.isNotEmpty) {
-      final slotById = {
-        for (final slot in manifest.domainSlots) slot.id: slot,
-      };
+      final slotById = {for (final slot in manifest.domainSlots) slot.id: slot};
       for (final grant in instance.userGrantedDomains) {
         final slot = slotById[grant.slotId];
         if (slot == null || !slot.isActiveForConfig(instance.config)) continue;
@@ -515,7 +513,10 @@ class SourceHostBridge {
             grant.allowCredentials &&
             slot.requiresExplicitConfirm &&
             !grant.confirmedCredentials) {
-          throw const PluginExecutionException('请求域名超出插件授权范围', code: 'permission');
+          throw const PluginExecutionException(
+            '请求域名超出插件授权范围',
+            code: 'permission',
+          );
         }
         if (requireCredentials && !effectiveCredentials) {
           continue;

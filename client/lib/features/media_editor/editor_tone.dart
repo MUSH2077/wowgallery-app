@@ -237,8 +237,7 @@ class _EditorToneSheetState extends State<EditorToneSheet> {
       max: 1,
       origin: 0,
       divisions: 200,
-      semanticFormat: (v) =>
-          '$label ${HostStrings.number((v * 100).round())}',
+      semanticFormat: (v) => '$label ${HostStrings.number((v * 100).round())}',
       onChanged: change,
       onChangeEnd: (_) => _recordIfChanged(),
       onReset: modified
