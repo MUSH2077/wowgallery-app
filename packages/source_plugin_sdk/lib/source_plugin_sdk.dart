@@ -19,7 +19,7 @@ part 'source_dash_media.dart';
 part 'source_media_format.dart';
 part 'source_playback_sequence.dart';
 
-const pluginSdkVersion = '1.22.3';
+const pluginSdkVersion = '1.23.0';
 
 // Host container support can advance without changing the embedded metadata
 // vocabulary or advertised playback containers of independently signed plugins.

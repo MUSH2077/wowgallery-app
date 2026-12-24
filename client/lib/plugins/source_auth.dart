@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,13 @@ class SourceAuthentication {
   SourceAuthentication(this.registry);
   final SourceRegistry registry;
   final Set<String> _handling = {};
+
+  // Opt-in auth.callbackState. One active browser transaction, never restored
+  // after process death. Only nonsensitive routing metadata goes to prefs.
+  ({String metadata, String state, String context, int revision})? _browser;
+
+  int _beginSequence = 0;
+
   static const pendingKey = 'wowgallery_pending_source_auth_v1';
 
   /// The host reads its WebView jar only after checking the plugin grant.
@@ -81,6 +89,7 @@ class SourceAuthentication {
     String? method,
     PluginCancellation? cancellation,
   }) async {
+    final sequence = ++_beginSequence;
     var context = registry.browseSessionContext(instanceId);
     int? revision;
     void check() {
@@ -128,19 +137,82 @@ class SourceAuthentication {
         Uri.parse('${result['url']}'),
       );
     }
+    String? browserUrl;
     if (result['callbackScheme'] != null) {
+      if (sequence != _beginSequence) {
+        throw const PluginExecutionException('登录已被替换', code: 'auth_changed');
+      }
       completedContext?.checkCurrent();
-      if (!await registry.store.preferences.setString(
-        pendingKey,
-        jsonEncode({
-          'instanceId': instanceId,
-          'scheme': result['callbackScheme'],
-          'host': result['callbackHost'],
-          'codeParameter': result['codeParameter'] ?? 'code',
-          'startedAt': DateTime.now().toUtc().toIso8601String(),
-        }),
-      )) {
+      final caps = source.manifest.requiredHostCapabilities;
+      final bound = caps.contains('auth.callbackState');
+      String? state;
+      if (bound) {
+        final url = Uri.tryParse('${result['url']}');
+        final parameter = result['codeParameter'] ?? 'code';
+        if (!caps.contains('auth.atomicSession') ||
+            result['kind'] != 'webview' ||
+            url == null ||
+            url.scheme != 'https' ||
+            url.hasPort ||
+            url.queryParametersAll['code_challenge_method']?.length != 1 ||
+            url.queryParameters['code_challenge_method'] != 'S256' ||
+            url.queryParametersAll['code_challenge']?.length != 1 ||
+            !RegExp(
+              r'^[A-Za-z0-9_-]{43}$',
+            ).hasMatch(url.queryParameters['code_challenge'] ?? '') ||
+            url.hasFragment ||
+            url.userInfo.isNotEmpty ||
+            url.queryParameters.containsKey('state') ||
+            parameter is! String ||
+            !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,63}$').hasMatch(parameter) ||
+            !RegExp(
+              r'^[a-z][a-z0-9+.-]*$',
+            ).hasMatch('${result['callbackScheme']}') ||
+            const {
+              'http',
+              'file',
+              'javascript',
+              'data',
+              'content',
+              'intent',
+            }.contains(result['callbackScheme']) ||
+            parameter == 'state' ||
+            parameter == 'error' ||
+            result['callbackHost'] is! String ||
+            (result['callbackHost'] as String).isEmpty) {
+          throw const FormatException('Invalid browser login declaration');
+        }
+        final random = Random.secure();
+        state = base64UrlEncode(
+          List.generate(32, (_) => random.nextInt(256)),
+        ).replaceAll('=', '');
+        final query = url.query.isEmpty ? '' : '${url.query}&';
+        browserUrl = url.replace(query: '${query}state=$state').toString();
+      }
+      final metadata = jsonEncode({
+        if (bound) 'requiresState': true,
+        'instanceId': instanceId,
+        'scheme': result['callbackScheme'],
+        'host': result['callbackHost'],
+        'codeParameter': result['codeParameter'] ?? 'code',
+        'startedAt': DateTime.now().toUtc().toIso8601String(),
+      });
+      _browser = null;
+      if (!await registry.store.preferences.setString(pendingKey, metadata)) {
         throw StateError('登录状态保存失败');
+      }
+      check();
+      if (state != null) {
+        if (sequence != _beginSequence ||
+            registry.store.preferences.getString(pendingKey) != metadata) {
+          throw const PluginExecutionException('登录已被替换', code: 'auth_changed');
+        }
+        _browser = (
+          metadata: metadata,
+          state: state,
+          context: context,
+          revision: completedCredentialRevision,
+        );
       }
     }
     check();
@@ -158,6 +230,7 @@ class SourceAuthentication {
     }
     return {
       ...result,
+      if (browserUrl != null) 'url': browserUrl,
       '_hostLoginContext': context,
       '_hostCredentialRevision': registry.store.secrets.revision(instanceId),
     };
@@ -171,7 +244,10 @@ class SourceAuthentication {
     PluginCancellation? cancellation,
   }) {
     cancellation?.check();
-    if (flow['_hostLoginContext'] !=
+    // Browser callbacks must pass the state check, even when the caller
+    // also knows the context and revision used by form logins.
+    if (flow['callbackScheme'] != null ||
+        flow['_hostLoginContext'] !=
             registry.browseSessionContext(instanceId) ||
         flow['_hostCredentialRevision'] !=
             registry.store.secrets.revision(instanceId)) {
@@ -186,13 +262,82 @@ class SourceAuthentication {
   }
 
   Future<String?> callback(Uri uri) async {
-    final pending = jsonMap(
-      jsonDecode(registry.store.preferences.getString(pendingKey) ?? '{}'),
-    );
+    final prefs = registry.store.preferences;
+    final raw = prefs.getString(pendingKey) ?? '{}';
+    Map<String, dynamic> pending;
+    try {
+      pending = jsonMap(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
     if (pending.isEmpty ||
         uri.scheme != pending['scheme'] ||
         uri.host != pending['host']) {
       return null;
+    }
+    // The installed package also decides the requirement. Stale v1 pending
+    // metadata must never route an upgraded client through the legacy branch.
+    final expectedId = pending['instanceId'];
+    if (expectedId is! String) return null;
+    if (pending['requiresState'] != true) {
+      if (_browser != null || uri.queryParametersAll.containsKey('state')) {
+        return null;
+      }
+      final instance = registry.store.find(expectedId);
+      final manifest = (await registry.package(instance.pluginId)).manifest;
+      if (prefs.getString(pendingKey) != raw ||
+          manifest.requiredHostCapabilities.contains('auth.callbackState')) {
+        return null;
+      }
+    }
+    if (pending['requiresState'] == true) {
+      final browser = _browser;
+      final params = uri.queryParametersAll;
+      final states = params['state'];
+      final codes = params[pending['codeParameter']];
+      if (browser == null ||
+          browser.metadata != raw ||
+          uri.authority != pending['host'] ||
+          uri.hasPort ||
+          uri.path.isNotEmpty ||
+          uri.hasFragment ||
+          states == null ||
+          states.length != 1 ||
+          states.single != browser.state) {
+        return null;
+      }
+      final instance = pending['instanceId'] as String;
+      final start = DateTime.tryParse('${pending['startedAt']}');
+      final now = DateTime.now().toUtc();
+      if (start == null ||
+          start.isAfter(now) ||
+          now.difference(start) >= const Duration(minutes: 15) ||
+          browser.context != registry.browseSessionContext(instance) ||
+          browser.revision != registry.store.secrets.revision(instance)) {
+        _browser = null;
+        throw const PluginExecutionException('登录已失效', code: 'auth_changed');
+      }
+      if (params.containsKey('error')) {
+        _browser = null;
+        await prefs.remove(pendingKey);
+        return null;
+      }
+      if (codes == null ||
+          codes.length != 1 ||
+          codes.single.isEmpty ||
+          codes.single.length > 4096 ||
+          RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(codes.single)) {
+        return null;
+      }
+      // Claim before awaiting the issuer. SourceRegistry rechecks account and
+      // credential revisions and the plugin deletes its verifier atomically.
+      _browser = null;
+      try {
+        await registry.call(instance, 'completeAuth', {'code': codes.single});
+        return instance;
+      } finally {
+        if (prefs.getString(pendingKey) == raw) await prefs.remove(pendingKey);
+      }
     }
     final started = DateTime.tryParse('${pending['startedAt']}');
     if (started == null ||
@@ -207,8 +352,10 @@ class SourceAuthentication {
     try {
       final instanceId = pending['instanceId'] as String;
       await registry.call(instanceId, 'completeAuth', {'code': code});
-      await registry.store.preferences.remove(pendingKey);
-      await registry.store.secrets.delete(instanceId, 'codeVerifier');
+      if (prefs.getString(pendingKey) == raw) {
+        await prefs.remove(pendingKey);
+        await registry.store.secrets.delete(instanceId, 'codeVerifier');
+      }
       return instanceId;
     } finally {
       _handling.remove(code);
@@ -257,7 +404,12 @@ class _SourceAuthLinksState extends ConsumerState<SourceAuthLinks> {
     if (raw == null) {
       return;
     }
-    final pending = jsonMap(jsonDecode(raw));
+    Map<String, dynamic> pending;
+    try {
+      pending = jsonMap(jsonDecode(raw));
+    } on FormatException {
+      return;
+    }
     if (uri.scheme != pending['scheme'] || uri.host != pending['host']) {
       return;
     }
