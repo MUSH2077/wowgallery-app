@@ -1,10 +1,14 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:flutter/material.dart';
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/global_search_controller.dart';
 import '../../plugins/saved_search.dart';
 import '../../shared/widgets/host_action_theme.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'gallery_controls.dart';
+import 'settings_template.dart';
+import 'source_identity_icon.dart';
 
 /// Edits local values only. No registry or request callback is available here.
 class SavedSearchEditor extends StatefulWidget {
@@ -79,13 +83,15 @@ class _SavedSearchEditorState extends State<SavedSearchEditor> {
   Widget _sourceFields(String id) {
     final provider = _provider(id);
     if (provider == null) {
-      return ListTile(
-        title: Text(id),
-        subtitle: Text(ht('hSavedSearchUnavailable')),
-        trailing: IconButton(
-          tooltip: ht('hSavedSearchRemoveSource'),
-          icon: const HostActionIcon(null, Icons.remove_circle_outline),
-          onPressed: () => setState(() => _selected.remove(id)),
+      return WowSettingsCard(
+        child: ListTile(
+          title: Text(id),
+          subtitle: Text(ht('hSavedSearchUnavailable')),
+          trailing: IconButton(
+            tooltip: ht('hSavedSearchRemoveSource'),
+            icon: const HostActionIcon(null, Icons.remove_circle_outline),
+            onPressed: () => setState(() => _selected.remove(id)),
+          ),
         ),
       );
     }
@@ -110,83 +116,91 @@ class _SavedSearchEditorState extends State<SavedSearchEditor> {
     final fixedKeys =
         provider.description.search.target(_object)?.parameters.keys.toSet() ??
         <String>{};
-    return ExpansionTile(
-      key: ValueKey('scheme-source:$id'),
-      initiallyExpanded: true,
-      title: Text(provider.instance.name),
-      children: [
-        if (!config.supports(provider.description, _object)) ...[
-          ListTile(
-            title: Text(ht('hSavedSearchNeedsAdjustment')),
-            subtitle: Text(config.conditions.toString()),
-          ),
-          TextButton(
-            onPressed: () => setState(
-              () => _conditions[id] = SavedSearchSource.editable(
-                provider.description,
-                _object,
-                const {},
+    return WowSettingsCard(
+      child: ExpansionTile(
+        key: ValueKey('scheme-source:$id'),
+        initiallyExpanded: true,
+        leading: SourceIdentityIcon(id),
+        title: Text(provider.instance.name),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          WowDesignTokens.space8,
+          0,
+          WowDesignTokens.space8,
+          WowDesignTokens.space12,
+        ),
+        children: [
+          if (!config.supports(provider.description, _object))
+            SettingsStatusBanner(
+              tone: SettingsBannerTone.warning,
+              title: ht('hSavedSearchNeedsAdjustment'),
+              message: config.conditions.toString(),
+              actionLabel: ht('hSavedSearchResetSource'),
+              onAction: () => setState(
+                () => _conditions[id] = SavedSearchSource.editable(
+                  provider.description,
+                  _object,
+                  const {},
+                ),
               ),
             ),
-            child: Text(ht('hSavedSearchResetSource')),
-          ),
-        ],
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            key: ValueKey('scheme-query:$id'),
-            controller: _queries[id],
-            decoration: InputDecoration(
-              labelText: ht('hSavedSearchOverride'),
-              hintText: ht('hSavedSearchUseCommon'),
-            ),
-          ),
-        ),
-        GalleryFields(
-          fields: scoped.filters,
-          values: values,
-          hiddenKeys: {...SavedSearchSource.reserved, ...fixedKeys},
-          onChanged: (key, value) => setState(() {
-            // Preserve invalid old values until deliberately changed or reset.
-            _conditions[id] = {...config.conditions, key: value};
-          }),
-        ),
-        if (scoped.sorts.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.all(8),
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('scheme-sort:$id:${values['sort']}'),
-              initialValue:
-                  scoped.sorts.any(
-                    (s) =>
-                        s['value'] == values['sort'] ||
-                        s['reverse'] != null && s['reverse'] == values['sort'],
-                  )
-                  ? values['sort'] as String?
-                  : null,
-              decoration: InputDecoration(labelText: ht('hSavedSearchSort')),
-              isExpanded: true,
-              items: [
-                for (final sort in scoped.sorts) ...[
-                  DropdownMenuItem(
-                    value: '${sort['value']}',
-                    child: Text('${sort['label']}'),
-                  ),
-                  if (sort['reverse'] != null)
-                    DropdownMenuItem(
-                      value: '${sort['reverse']}',
-                      child: Text(
-                        '${sort['label']} · ${ht('hSavedSearchReverse')}',
-                      ),
-                    ),
-                ],
-              ],
-              onChanged: (value) => setState(
-                () => _conditions[id] = {...config.conditions, 'sort': value},
+            padding: const EdgeInsets.all(WowDesignTokens.space8),
+            child: TextField(
+              key: ValueKey('scheme-query:$id'),
+              controller: _queries[id],
+              decoration: InputDecoration(
+                labelText: ht('hSavedSearchOverride'),
+                hintText: ht('hSavedSearchUseCommon'),
               ),
             ),
           ),
-      ],
+          GalleryFields(
+            fields: scoped.filters,
+            values: values,
+            hiddenKeys: {...SavedSearchSource.reserved, ...fixedKeys},
+            onChanged: (key, value) => setState(() {
+              // Preserve invalid old values until deliberately changed or reset.
+              _conditions[id] = {...config.conditions, key: value};
+            }),
+          ),
+          if (scoped.sorts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(WowDesignTokens.space8),
+              child: DropdownButtonFormField<String>(
+                key: ValueKey('scheme-sort:$id:${values['sort']}'),
+                initialValue:
+                    scoped.sorts.any(
+                      (s) =>
+                          s['value'] == values['sort'] ||
+                          s['reverse'] != null &&
+                              s['reverse'] == values['sort'],
+                    )
+                    ? values['sort'] as String?
+                    : null,
+                decoration: InputDecoration(labelText: ht('hSavedSearchSort')),
+                isExpanded: true,
+                items: [
+                  for (final sort in scoped.sorts) ...[
+                    DropdownMenuItem(
+                      value: '${sort['value']}',
+                      child: Text('${sort['label']}'),
+                    ),
+                    if (sort['reverse'] != null)
+                      DropdownMenuItem(
+                        value: '${sort['reverse']}',
+                        child: Text(
+                          '${sort['label']} · ${ht('hSavedSearchReverse')}',
+                        ),
+                      ),
+                  ],
+                ],
+                onChanged: (value) => setState(
+                  () => _conditions[id] = {...config.conditions, 'sort': value},
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -202,54 +216,83 @@ class _SavedSearchEditorState extends State<SavedSearchEditor> {
         ),
       ],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(12),
+    body: SettingsPageBody(
       children: [
-        Text(ht('hSavedSearchEditHint')),
-        TextField(
-          key: const ValueKey('scheme-name'),
-          controller: _name,
-          decoration: InputDecoration(labelText: ht('hName347')),
-        ),
-        TextField(
-          key: const ValueKey('scheme-query'),
-          controller: _query,
-          decoration: InputDecoration(labelText: ht('hSavedSearchCommon')),
-        ),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'works', label: Text(ht('hWork686'))),
-            ButtonSegment(value: 'creators', label: Text(ht('hCreator695'))),
-          ],
-          selected: {_object},
-          onSelectionChanged: (v) => setState(() => _object = v.single),
-        ),
-        for (final provider in widget.providers)
-          CheckboxListTile(
-            value: _selected.contains(provider.instance.id),
-            title: Text(provider.instance.name),
-            onChanged: (v) => setState(() {
-              if (v == true) {
-                _selected.add(provider.instance.id);
-                _conditions.putIfAbsent(
-                  provider.instance.id,
-                  () => SavedSearchSource.editable(
-                    provider.description,
-                    _object,
-                    const {},
-                  ),
-                );
-              } else {
-                _selected.remove(provider.instance.id);
-              }
-            }),
-          ),
-        for (final id in _selected) _sourceFields(id),
         if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          SettingsStatusBanner(
+            tone: SettingsBannerTone.danger,
+            message: _error!,
           ),
+        SettingsGroup(
+          ht('hSavedSearchEdit'),
+          footer: ht('hSavedSearchEditHint'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(WowDesignTokens.space16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const ValueKey('scheme-name'),
+                    controller: _name,
+                    decoration: InputDecoration(labelText: ht('hName347')),
+                  ),
+                  const SizedBox(height: WowDesignTokens.space12),
+                  TextField(
+                    key: const ValueKey('scheme-query'),
+                    controller: _query,
+                    decoration: InputDecoration(
+                      labelText: ht('hSavedSearchCommon'),
+                    ),
+                  ),
+                  const SizedBox(height: WowDesignTokens.space12),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                        value: 'works',
+                        label: Text(ht('hWork686')),
+                      ),
+                      ButtonSegment(
+                        value: 'creators',
+                        label: Text(ht('hCreator695')),
+                      ),
+                    ],
+                    selected: {_object},
+                    onSelectionChanged: (v) =>
+                        setState(() => _object = v.single),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          ht('hGlobalSearch405'),
+          children: [
+            for (final provider in widget.providers)
+              CheckboxListTile(
+                secondary: SourceIdentityIcon(provider.instance.id),
+                value: _selected.contains(provider.instance.id),
+                title: Text(provider.instance.name),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _selected.add(provider.instance.id);
+                    _conditions.putIfAbsent(
+                      provider.instance.id,
+                      () => SavedSearchSource.editable(
+                        provider.description,
+                        _object,
+                        const {},
+                      ),
+                    );
+                  } else {
+                    _selected.remove(provider.instance.id);
+                  }
+                }),
+              ),
+          ],
+        ),
+        for (final id in _selected) _sourceFields(id),
       ],
     ),
   );
