@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/plugins/plugin_packages.dart';
 
 void main() {
@@ -67,9 +68,12 @@ void main() {
         candidate.signature,
         candidate.publicKey,
       );
+      final sdkParts = pluginSdkVersion.split('.').map(int.parse).toList();
+      final futureSdkMinimum =
+          '${sdkParts[0]}.${sdkParts[1]}.${sdkParts[2] + 1}';
       for (final rejected in [
         damaged,
-        await package('1.1.0', 'future', minimum: '1.22.4'),
+        await package('1.1.0', 'future', minimum: futureSdkMinimum),
         await package('1.1.0', 'unknown', capabilities: ['fixture.future']),
       ]) {
         await expectLater(store.install(rejected), throwsFormatException);

@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MUSH2077/wowgallery-plugins
-          ref: d5b41d263352ea61314179e5f8050b5cac0c6b4b
+          ref: cf858c68747b4ba416fac865829a662c9d23cdc5
           path: .qa/sdk-peer
           persist-credentials: false
           sparse-checkout: |
