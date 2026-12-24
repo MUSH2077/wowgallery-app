@@ -42,6 +42,7 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
       _capturing = false,
       _autoOpenedCrop = false;
   double? _selectedAspectRatio;
+  double? _committedAspectRatio;
   int _layoutEpoch = 0;
   Object? _error;
   Size? _decodedViewport;
@@ -161,12 +162,13 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
     });
   }
 
-  void _clearCrop() {
+  void _clearCrop({bool keepCommitted = true}) {
     _activeCrop = null;
     _cropMotion = null;
     _touchEpoch++;
     _touchPointers.clear();
     _touchSettling = false;
+    _selectedAspectRatio = keepCommitted ? _committedAspectRatio : null;
   }
 
   List<ReactiveWidget> _cropBody(
@@ -236,7 +238,10 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
                   tooltip: ht('hImageEditorCropRotateEditorDone'),
                   icon: const Icon(Icons.check),
                   onPressed: _cropReady(editor)
-                      ? () => _runCrop(editor, editor.done)
+                      ? () => _runCrop(editor, () {
+                          _committedAspectRatio = _selectedAspectRatio;
+                          editor.done();
+                        })
                       : null,
                 ),
               ],
@@ -533,7 +538,13 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
                 tooltip: ht('hImageEditorRootUndo'),
                 icon: const Icon(Icons.undo),
                 onPressed: !_busy && editor.stateManager.canUndo
-                    ? editor.undoAction
+                    ? () {
+                        editor.undoAction();
+                        if (editor.stateManager.transformConfigs.isEmpty) {
+                          _committedAspectRatio = null;
+                          _selectedAspectRatio = null;
+                        }
+                      }
                     : null,
               ),
               IconButton(
@@ -609,6 +620,9 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
                   _selectedAspectRatio = null;
                   _touchChanges.value++;
                 },
+                onDone: () {
+                  _committedAspectRatio = _selectedAspectRatio;
+                },
               ),
               onCloseEditor: (mode) {
                 if (!mounted || _busy) return;
@@ -622,6 +636,14 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
               mainEditorCallbacks: MainEditorCallbacks(
                 onOpenSubEditor: (_) {
                   _layoutEpoch++;
+                  final isEmpty =
+                      _key
+                          .currentState
+                          ?.stateManager
+                          .transformConfigs
+                          .isEmpty ??
+                      true;
+                  if (isEmpty) _committedAspectRatio = null;
                   _clearCrop();
                 },
                 onStartCloseSubEditor: (_) {
