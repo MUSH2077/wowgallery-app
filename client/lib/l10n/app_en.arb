@@ -3067,6 +3067,28 @@
   "hImageSearchNotConfigured": "Not configured",
   "hImageSearchOpenWebsite": "Open official website",
   "hImageSearchOriginalPage": "Open original webpage",
+  "hImageSearchEditCropBox": "Edit crop frame",
+  "hImageSearchResetCrop": "Reset to original",
+  "hImageSearchCroppedBadge": "Cropped",
+  "hImageSearchCropLimits": "Max {p0}×{p1} · {p2}",
+  "@hImageSearchCropLimits": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hImageSearchCropHintScene": "Scene search: trim letterbox bars and subtitles; prefer clean 16:9 or 4:3 frames.",
+  "hImageSearchCropHintCharacter": "Character search: frame a single target character or face for better accuracy.",
+  "hImageSearchCropHintArtwork": "Artwork search: trim status bars or margins while keeping the full illustration.",
+  "hImageSearchCropHintGeneral": "General search: frame the main subject and remove UI borders or clutter.",
+  "hImageSearchCropHintMixed": "Multi-site search: limits merged; trim letterbox bars and UI borders before sending.",
   "hActionMore": "More actions",
   "hActionGroupPrimary": "Quick actions",
   "hActionGroupSite": "Source interactions",

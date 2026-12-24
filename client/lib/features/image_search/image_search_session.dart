@@ -48,6 +48,7 @@ class ImageSearchSession extends ChangeNotifier {
   final ImageSearchReviewPurpose purpose;
   ImageSearchController? _controller;
   ImageSearchSelection? _selection;
+  SourceImageSearchDescription? _sharedLimits;
   Uint8List? _preview, _crop, _sourceBytes;
   final MediaWorkSession _input;
   String? _inputFailure;
@@ -60,7 +61,9 @@ class ImageSearchSession extends ChangeNotifier {
 
   ImageSearchController? get controller => _controller;
   ImageSearchSelection? get selection => _selection;
+  SourceImageSearchDescription? get sharedLimits => _sharedLimits;
   Uint8List? get preview => _preview;
+  bool get hasCrop => _crop != null;
   bool get preparing => _preparing;
   bool get closed => _closed;
   bool get inputValid => !_closed && _inputFailure == null;
@@ -158,6 +161,7 @@ class ImageSearchSession extends ChangeNotifier {
         declarations.add(limits);
       }
       final limits = sharedImageSearchLimits(declarations);
+      _sharedLimits = limits;
       if (croppedPixels != null) {
         if (croppedPixels.length > 32 * 1024 * 1024) {
           throw const PluginExecutionException(
@@ -274,10 +278,18 @@ class ImageSearchSession extends ChangeNotifier {
     return current.submit(selected);
   }
 
+  Future<void> resetCrop(List<String> recipients) {
+    _check();
+    if (_changing != null) throw StateError('Image preparation is busy');
+    _crop = null;
+    return prepare(recipients);
+  }
+
   Future<void> clearReview() async {
     _check();
     if (_changing != null) throw StateError('Image preparation is busy');
     _selection = null;
+    _sharedLimits = null;
     _preview = null;
     _publish();
     await _stop();
@@ -362,6 +374,7 @@ class ImageSearchSession extends ChangeNotifier {
     }
     _preview = _crop = _sourceBytes = null;
     _selection = null;
+    _sharedLimits = null;
     _consumersSettled = true;
     dispose();
   }

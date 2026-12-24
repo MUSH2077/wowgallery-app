@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../media_editor/editor_capture_geometry.dart';
 import '../media_editor/editor_configs.dart';
@@ -10,6 +11,7 @@ import '../media_editor/editor_image_codec.dart';
 import '../media_editor/editor_image_policy.dart';
 import '../media_editor/editor_toolbars.dart';
 import 'image_search_crop_motion.dart';
+import 'image_search_crop_profile.dart';
 
 /// Pixel-only adapter over the installed editor. It receives neither a source
 /// reference nor an upload controller and cannot save, share or submit images.
@@ -18,11 +20,15 @@ class ImageSearchCropScreen extends StatefulWidget {
     this.pixels, {
     required this.inputChanges,
     required this.inputIsCurrent,
+    this.profile,
+    this.autoOpenCrop = true,
     super.key,
   });
   final Uint8List pixels;
   final Listenable inputChanges;
   final bool Function() inputIsCurrent;
+  final ImageSearchCropProfile? profile;
+  final bool autoOpenCrop;
   @override
   State<ImageSearchCropScreen> createState() => _ImageSearchCropScreenState();
 }
@@ -30,7 +36,12 @@ class ImageSearchCropScreen extends StatefulWidget {
 class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
     with WidgetsBindingObserver {
   final _key = GlobalKey<ProImageEditorState>();
-  bool _busy = false, _decoded = false, _expired = false, _capturing = false;
+  bool _busy = false,
+      _decoded = false,
+      _expired = false,
+      _capturing = false,
+      _autoOpenedCrop = false;
+  double? _selectedAspectRatio;
   int _layoutEpoch = 0;
   Object? _error;
   Size? _decodedViewport;
@@ -234,19 +245,138 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
         ),
       );
 
+  Widget _siteAdaptationBar(
+    BuildContext context,
+    CropRotateEditorState editor,
+    bool enabled,
+  ) {
+    final profile = widget.profile;
+    if (profile == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = WowDesignTokens.of(context);
+    final limits = profile.limitsSummary();
+    return DecoratedBox(
+      key: const ValueKey('image-search-crop-site-bar'),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(top: BorderSide(color: tokens.border)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ht(profile.guidanceKey),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (limits != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      key: const ValueKey('image-search-crop-limits-badge'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Text(
+                        limits,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < profile.presets.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      ChoiceChip(
+                        key: ValueKey(
+                          'image-search-crop-preset-${profile.presets[i].id}',
+                        ),
+                        avatar: profile.presets[i].recommended
+                            ? Icon(
+                                Icons.auto_awesome,
+                                size: 15,
+                                color:
+                                    profile.presets[i].matches(
+                                      _selectedAspectRatio,
+                                    )
+                                    ? colors.onPrimaryContainer
+                                    : colors.primary,
+                              )
+                            : null,
+                        label: Text(profile.presets[i].label()),
+                        selected: profile.presets[i].matches(
+                          _selectedAspectRatio,
+                        ),
+                        onSelected: enabled
+                            ? (_) => _runCrop(editor, () {
+                                _selectedAspectRatio = profile.presets[i].ratio;
+                                editor.updateAspectRatio(
+                                  profile.presets[i].ratio,
+                                );
+                                _touchChanges.value++;
+                              })
+                            : null,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   ReactiveWidget _cropTools(
     CropRotateEditorState editor,
     Stream<void> stream,
   ) => ReactiveWidget(
     stream: stream,
-    builder: (_) => AnimatedBuilder(
+    builder: (context) => AnimatedBuilder(
       animation: _cropChanges(editor),
-      builder: (_, _) => editorCropTools(
-        editor,
-        stream,
-        enabled: _cropReady(editor),
-        canRun: () => _cropReady(editor),
-      ),
+      builder: (_, _) {
+        final ready = _cropReady(editor);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _siteAdaptationBar(context, editor, ready),
+            editorCropTools(
+              editor,
+              stream,
+              enabled: ready,
+              canRun: () => _cropReady(editor),
+            ).builder(context),
+          ],
+        );
+      },
     ),
   );
 
@@ -454,6 +584,9 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
                 // tween. Commit its final geometry in the pointer-up event;
                 // ordinary pinch/drag and controller-driven rotation remain.
                 cropDragAnimationDuration: Duration.zero,
+                aspectRatios:
+                    widget.profile?.toAspectRatioItems() ??
+                    configs.cropRotateEditor.aspectRatios,
                 widgets: CropRotateEditorWidgets(
                   appBar: _cropBar,
                   bottomBar: _cropTools,
@@ -467,6 +600,16 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
             ),
             callbacks: ProImageEditorCallbacks(
               onImageEditingComplete: (_) async {},
+              cropRotateEditorCallbacks: CropRotateEditorCallbacks(
+                onRatioSelected: (ratio) {
+                  _selectedAspectRatio = ratio;
+                  _touchChanges.value++;
+                },
+                onReset: () {
+                  _selectedAspectRatio = null;
+                  _touchChanges.value++;
+                },
+              ),
               onCloseEditor: (mode) {
                 if (!mounted || _busy) return;
                 if (mode == EditorMode.cropRotate) {
@@ -491,7 +634,15 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
                   _decodedViewport = view.physicalSize / view.devicePixelRatio;
                   _decoded = true;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() {});
+                    if (!mounted) return;
+                    setState(() {});
+                    if (widget.autoOpenCrop && !_autoOpenedCrop) {
+                      final editor = _key.currentState;
+                      if (editor != null && _ready(editor)) {
+                        _autoOpenedCrop = true;
+                        editor.openCropRotateEditor();
+                      }
+                    }
                   });
                 },
               ),
