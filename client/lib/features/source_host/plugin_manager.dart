@@ -587,7 +587,9 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: ht('hMore'),
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).showMenuTooltip,
                                   icon: Icon(
                                     Icons.more_horiz_rounded,
                                     color: tokens.muted,
@@ -683,7 +685,9 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                       }),
                               ),
                               IconButton(
-                                tooltip: ht('hMore'),
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).showMenuTooltip,
                                 icon: Icon(
                                   Icons.more_horiz_rounded,
                                   color: tokens.muted,

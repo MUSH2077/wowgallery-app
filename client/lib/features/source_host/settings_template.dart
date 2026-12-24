@@ -253,6 +253,8 @@ class SettingsGroup extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: destructive ? tokens.danger : tokens.muted,
                           fontWeight: FontWeight.w600,
@@ -261,7 +263,10 @@ class SettingsGroup extends StatelessWidget {
                     )
                   else
                     const Spacer(),
-                  if (trailing != null) trailing!,
+                  if (trailing != null) ...[
+                    const SizedBox(width: WowDesignTokens.space8),
+                    trailing!,
+                  ],
                 ],
               ),
             ),

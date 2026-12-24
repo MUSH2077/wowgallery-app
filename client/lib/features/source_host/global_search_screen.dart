@@ -645,6 +645,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                 avatar: SourceIdentityIcon(provider.instance.id, size: 18),
                 label: Text(provider.instance.name),
                 selected: _selected.contains(provider.instance.id),
+                showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 onSelected: (value) => _toggle(provider.instance.id, value),

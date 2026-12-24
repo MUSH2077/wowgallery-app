@@ -84,89 +84,109 @@ class SettingsMetrics extends StatelessWidget {
       final single =
           constraints.maxWidth < 360 &&
           MediaQuery.textScalerOf(context).scale(16) > 20;
-      final width = single
-          ? constraints.maxWidth
-          : (constraints.maxWidth - WowDesignTokens.space8) / 2;
       final theme = Theme.of(context);
       final tokens = WowDesignTokens.of(context);
-      return Padding(
-        padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
-        child: Wrap(
-          spacing: WowDesignTokens.space8,
-          runSpacing: WowDesignTokens.space8,
-          children: [
-            for (final metric in resolved)
-              SizedBox(
-                width: width,
-                child: Material(
-                  color: tokens.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      WowDesignTokens.cardRadius,
-                    ),
-                    side: BorderSide(
-                      color: metric.accent != null
-                          ? metric.accent!.withValues(alpha: 0.35)
-                          : tokens.border.withValues(alpha: 0.5),
-                      width: 0.5,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: metric.onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.all(WowDesignTokens.space16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            metric.value,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: metric.accent ?? tokens.text,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: WowDesignTokens.space4),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  metric.label,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: tokens.muted,
-                                  ),
-                                ),
-                              ),
-                              if (metric.onTap != null)
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: tokens.muted,
-                                ),
-                            ],
-                          ),
-                          if (metric.subtitle != null &&
-                              metric.subtitle!.trim().isNotEmpty) ...[
-                            const SizedBox(height: WowDesignTokens.space2),
-                            Text(
-                              metric.subtitle!,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: tokens.muted,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+      Widget buildCard(SettingsMetricItem metric) => Material(
+        color: tokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+          side: BorderSide(
+            color: metric.accent != null
+                ? metric.accent!.withValues(alpha: 0.35)
+                : tokens.border.withValues(alpha: 0.5),
+            width: 0.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: metric.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(WowDesignTokens.space16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                Text(
+                  metric.value,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: metric.accent ?? tokens.text,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                const SizedBox(height: WowDesignTokens.space4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        metric.label,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: tokens.muted,
+                        ),
+                      ),
+                    ),
+                    if (metric.onTap != null)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: tokens.muted,
+                      ),
+                  ],
+                ),
+                if (metric.subtitle != null &&
+                    metric.subtitle!.trim().isNotEmpty) ...[
+                  const SizedBox(height: WowDesignTokens.space2),
+                  Text(
+                    metric.subtitle!,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: tokens.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+
+      if (single) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < resolved.length; i++) ...[
+                if (i > 0) const SizedBox(height: WowDesignTokens.space8),
+                buildCard(resolved[i]),
+              ],
+            ],
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < resolved.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: WowDesignTokens.space8),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: buildCard(resolved[i])),
+                    const SizedBox(width: WowDesignTokens.space8),
+                    Expanded(
+                      child: i + 1 < resolved.length
+                          ? buildCard(resolved[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
               ),
+            ],
           ],
         ),
       );

@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/host_strings.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy_channel.dart';
-import 'confirmed_settings_dropdown.dart';
 import 'settings_location.dart';
 import 'settings_search_catalog.dart';
 import 'settings_template.dart';
@@ -96,35 +95,26 @@ class PrivacySettings extends ConsumerWidget {
                   onChanged: toggleAppLock,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: SettingAnchor(
-                  'app.appLockTimeout',
-                  child: ConfirmedSettingsDropdown<int>(
-                    key: const ValueKey('privacy-app-lock-timeout'),
-                    value: preferences.appLockTimeoutSeconds,
-                    decoration: InputDecoration(
-                      labelText: hostSettingTitle('app.appLockTimeout'),
-                    ),
-                    items: [
-                      for (final seconds
-                          in LocalAppPreferences.appLockTimeoutOptions)
-                        DropdownMenuItem(
-                          value: seconds,
-                          child: Text(_timeoutLabel(seconds)),
-                        ),
-                    ],
-                    onChanged: (value) => update(
-                      (current) =>
-                          current.copyWith(appLockTimeoutSeconds: value),
-                    ),
+              SettingAnchor(
+                'app.appLockTimeout',
+                child: SettingsChoiceTile<int>(
+                  key: const ValueKey('privacy-app-lock-timeout'),
+                  title: hostSettingTitle('app.appLockTimeout'),
+                  value: preferences.appLockTimeoutSeconds,
+                  options: {
+                    for (final seconds
+                        in LocalAppPreferences.appLockTimeoutOptions)
+                      seconds: _timeoutLabel(seconds),
+                  },
+                  onChanged: (value) => update(
+                    (current) => current.copyWith(appLockTimeoutSeconds: value),
                   ),
                 ),
               ),
             ],
           ),
           SettingsGroup(
-            ht('hPrivacy'),
+            '',
             children: [
               SettingAnchor(
                 'app.secureScreen',

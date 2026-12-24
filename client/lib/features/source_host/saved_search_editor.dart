@@ -224,7 +224,7 @@ class _SavedSearchEditorState extends State<SavedSearchEditor> {
             message: _error!,
           ),
         SettingsGroup(
-          ht('hSavedSearchEdit'),
+          '',
           footer: ht('hSavedSearchEditHint'),
           children: [
             Padding(

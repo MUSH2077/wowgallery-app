@@ -1,6 +1,5 @@
 import 'source_identity_icon.dart';
 import '../../core/host_strings.dart';
-import 'confirmed_settings_dropdown.dart';
 import 'download_file_name_setting.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -306,71 +305,43 @@ class HostSettings extends ConsumerWidget {
     } else if (section == HostSettingsSection.appearance) {
       controls.addAll([
         SettingsGroup(
-          ht('hTheme668'),
+          '',
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SettingAnchor(
-                'app.language',
-                child: ConfirmedSettingsDropdown<String>(
-                  key: const ValueKey('locale-preference'),
-                  value: preferences.localePreference,
-                  decoration: InputDecoration(
-                    labelText: hostSettingTitle('app.language'),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'system',
-                      child: Text(HostStrings.messages.followSystem),
-                    ),
-                    const DropdownMenuItem(
-                      value: 'zh-Hans',
-                      child: Text('简体中文'),
-                    ),
-                    const DropdownMenuItem(value: 'en', child: Text('English')),
-                  ],
-                  onChanged: (value) => update(
-                    (current) => current.copyWith(localePreference: value),
-                  ),
+            SettingAnchor(
+              'app.language',
+              child: SettingsChoiceTile<String>(
+                key: const ValueKey('locale-preference'),
+                title: hostSettingTitle('app.language'),
+                value: preferences.localePreference,
+                options: {
+                  'system': HostStrings.messages.followSystem,
+                  'zh-Hans': '简体中文',
+                  'en': 'English',
+                },
+                onChanged: (value) => update(
+                  (current) => current.copyWith(localePreference: value),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SettingAnchor(
-                'app.theme',
-                child: ConfirmedSettingsDropdown<WowThemePreference>(
-                  value: preferences.theme,
-                  decoration: InputDecoration(
-                    labelText: hostSettingTitle('app.theme'),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: WowThemePreference.system,
-                      child: Text(ht('hFollowSystem217')),
-                    ),
-                    DropdownMenuItem(
-                      value: WowThemePreference.light,
-                      child: Text(ht('hLight378')),
-                    ),
-                    DropdownMenuItem(
-                      value: WowThemePreference.dark,
-                      child: Text(ht('hDark436')),
-                    ),
-                    DropdownMenuItem(
-                      value: WowThemePreference.amoled,
-                      child: Text(ht('hPureBlack125')),
-                    ),
-                  ],
-                  onChanged: (value) =>
-                      update((current) => current.copyWith(theme: value)),
-                ),
+            SettingAnchor(
+              'app.theme',
+              child: SettingsChoiceTile<WowThemePreference>(
+                title: hostSettingTitle('app.theme'),
+                value: preferences.theme,
+                options: {
+                  WowThemePreference.system: ht('hFollowSystem217'),
+                  WowThemePreference.light: ht('hLight378'),
+                  WowThemePreference.dark: ht('hDark436'),
+                  WowThemePreference.amoled: ht('hPureBlack125'),
+                },
+                onChanged: (value) =>
+                    update((current) => current.copyWith(theme: value)),
               ),
             ),
           ],
         ),
         SettingsGroup(
-          ht('hAppearanceAndTheme509'),
+          ht('hTheme668'),
           children: [
             SettingAnchor(
               'app.dynamicColor',
@@ -401,24 +372,16 @@ class HostSettings extends ConsumerWidget {
     } else if (section == HostSettingsSection.downloads) {
       controls.addAll([
         SettingsGroup(
-          ht('hDownloadsAndStorage531'),
+          '',
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SettingAnchor(
-                'app.downloadConcurrency',
-                child: ConfirmedSettingsDropdown<int>(
-                  value: preferences.downloadConcurrency,
-                  decoration: InputDecoration(
-                    labelText: hostSettingTitle('app.downloadConcurrency'),
-                  ),
-                  items: [
-                    for (var n = 1; n <= 4; n++)
-                      DropdownMenuItem(value: n, child: Text('$n')),
-                  ],
-                  onChanged: (v) => update(
-                    (current) => current.copyWith(downloadConcurrency: v),
-                  ),
+            SettingAnchor(
+              'app.downloadConcurrency',
+              child: SettingsChoiceTile<int>(
+                title: hostSettingTitle('app.downloadConcurrency'),
+                value: preferences.downloadConcurrency,
+                options: {for (var n = 1; n <= 4; n++) n: '$n'},
+                onChanged: (v) => update(
+                  (current) => current.copyWith(downloadConcurrency: v),
                 ),
               ),
             ),
@@ -510,7 +473,7 @@ class HostSettings extends ConsumerWidget {
           : ref.watch(pluginUpdatesProvider).asData?.value ?? const <Object>[];
       controls.addAll([
         SettingsGroup(
-          ht('hInstancesAndPlugins442'),
+          '',
           children: [
             SettingAnchor(
               'app.plugins',
@@ -549,51 +512,60 @@ class HostSettings extends ConsumerWidget {
               data: (registry) {
                 final tokens = WowDesignTokens.of(context);
                 final instances = registry.store.instances;
-                return SettingsGroup(
-                  hostSettingTitle('app.sourceSwitcher'),
-                  trailing: SettingAnchor(
-                    'app.sourceSwitcher',
-                    child: TextButton.icon(
+                return SettingAnchor(
+                  'app.sourceSwitcher',
+                  child: SettingsGroup(
+                    hostSettingTitle('app.sourceSwitcher'),
+                    trailing: TextButton.icon(
                       style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: WowDesignTokens.space8,
+                          vertical: WowDesignTokens.space4,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         visualDensity: VisualDensity.compact,
                       ),
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(ht('hAddSourceInstance484')),
                       onPressed: () => showSourceSwitcher(context, registry),
                     ),
-                  ),
-                  children: [
-                    if (instances.isEmpty)
-                      WowEmptyState(
-                        icon: Icons.extension_outlined,
-                        title: ht('hAddSourceInstance484'),
-                      ),
-                    for (final instance in instances)
-                      ListTile(
-                        leading: SourceIdentityIcon(instance.id),
-                        title: Text(instance.name),
-                        subtitle:
-                            !instance.enabled ||
-                                !registry.packages.isEnabled(instance.pluginId)
-                            ? Text(
-                                ht('hOpsSourceDisabled'),
-                                style: TextStyle(color: tokens.danger),
-                              )
-                            : registry.accountNeedsLogin(instance.id)
-                            ? Text(
-                                ht('hOpsSignInRequired'),
-                                style: TextStyle(color: tokens.warning),
-                              )
-                            : null,
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: tokens.muted,
-                          size: 20,
+                    children: [
+                      if (instances.isEmpty)
+                        WowEmptyState(
+                          icon: Icons.extension_outlined,
+                          title: ht('hAddSourceInstance484'),
                         ),
-                        onTap: () =>
-                            context.push('${sourcePath(instance.id)}/settings'),
-                      ),
-                  ],
+                      for (final instance in instances)
+                        ListTile(
+                          leading: SourceIdentityIcon(instance.id),
+                          title: Text(instance.name),
+                          subtitle:
+                              !instance.enabled ||
+                                  !registry.packages.isEnabled(
+                                    instance.pluginId,
+                                  )
+                              ? Text(
+                                  ht('hOpsSourceDisabled'),
+                                  style: TextStyle(color: tokens.danger),
+                                )
+                              : registry.accountNeedsLogin(instance.id)
+                              ? Text(
+                                  ht('hOpsSignInRequired'),
+                                  style: TextStyle(color: tokens.warning),
+                                )
+                              : null,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: tokens.muted,
+                            size: 20,
+                          ),
+                          onTap: () => context.push(
+                            '${sourcePath(instance.id)}/settings',
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -808,7 +780,7 @@ class HostSettings extends ConsumerWidget {
     } else if (section == HostSettingsSection.backup) {
       controls.addAll([
         SettingsGroup(
-          ht('hLibraryBackupAndRestore498'),
+          '',
           children: [
             SettingAnchor(
               'app.libraryBackup',

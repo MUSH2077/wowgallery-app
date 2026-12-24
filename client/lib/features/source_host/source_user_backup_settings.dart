@@ -110,7 +110,7 @@ class _SourceUserBackupSettingsState
     return SettingsPageBody(
       children: [
         SettingsGroup(
-          ht('hSourceUserBackup'),
+          '',
           children: [
             SwitchListTile(
               title: Text(ht('hSourceUserBackupAutomatic')),
@@ -129,7 +129,6 @@ class _SourceUserBackupSettingsState
                   _perform(() => _backup.setFrequency(id, frequency)),
             ),
             ListTile(
-              leading: const Icon(Icons.checklist_rtl_outlined),
               title: Text(ht('hSourceUserBackupScope')),
               trailing: const Icon(Icons.chevron_right_rounded, size: 20),
               enabled: !running && !_saving,

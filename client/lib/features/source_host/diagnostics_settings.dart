@@ -282,7 +282,7 @@ class _DiagnosticsBodyState extends State<_DiagnosticsBody>
               label: '${ht('hOpsSamples')}: ${summary.samples}',
               value: HostStrings.number(summary.samples),
               subtitle:
-                  '${ht('hOpsCacheHit')}: ${summary.cacheHits} · p50 ${summary.p50} / p95 ${summary.p95} ms',
+                  '${ht('hOpsCacheHit')}: ${summary.cacheHits}\np50 ${summary.p50} / p95 ${summary.p95} ms',
             ),
             SettingsMetricItem(
               label: '${ht('hOpsFailed')} / ${ht('hOpsCancelled')}',
