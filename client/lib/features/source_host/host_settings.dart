@@ -1,6 +1,5 @@
 import 'source_identity_icon.dart';
 import '../../core/host_strings.dart';
-import 'confirmed_settings_dropdown.dart';
 import 'download_file_name_setting.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -9,10 +8,13 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/design_tokens.dart';
+import '../../core/network/system_proxy.dart';
 import '../../core/preferences.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/source_backup.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'network_settings.dart';
@@ -137,24 +139,26 @@ class HostSettings extends ConsumerWidget {
       HostSettingsSection.search,
       HostSettingsSection.network,
     ],
-    ht('hDataAndManagement462'): [
-      HostSettingsSection.privacy,
+    ht('hLocalManagement60'): [
       HostSettingsSection.ingestion,
       HostSettingsSection.downloads,
       HostSettingsSection.library,
       HostSettingsSection.creators,
+    ],
+    ht('hDataAndManagement462'): [
+      HostSettingsSection.privacy,
       HostSettingsSection.backup,
       HostSettingsSection.storage,
       HostSettingsSection.statistics,
       HostSettingsSection.activity,
     ],
-    ht('hAbout227'): [
-      HostSettingsSection.about,
-      HostSettingsSection.diagnostics,
-    ],
     ht('hInstancesAndPlugins442'): [
       HostSettingsSection.sources,
       HostSettingsSection.capabilities,
+    ],
+    ht('hAbout227'): [
+      HostSettingsSection.about,
+      HostSettingsSection.diagnostics,
     ],
   };
 
@@ -235,6 +239,20 @@ class HostSettings extends ConsumerWidget {
 
     final controls = <Widget>[];
     if (section == null) {
+      final updates = SettingsLocation.isSearch(context)
+          ? const <Object>[]
+          : ref.watch(pluginUpdatesProvider).asData?.value ?? const <Object>[];
+      final themeValue = ht(switch (preferences.theme) {
+        WowThemePreference.system => 'hFollowSystem217',
+        WowThemePreference.light => 'hLight378',
+        WowThemePreference.dark => 'hDark436',
+        WowThemePreference.amoled => 'hPureBlack125',
+      });
+      final proxyValue = ht(switch (preferences.proxyMode) {
+        ProxyMode.system => 'hFollowSystem217',
+        ProxyMode.direct => 'hDirectConnection654',
+        ProxyMode.manual => 'hManual454',
+      });
       controls.addAll([
         for (final group in groups.entries)
           SettingsGroup(
@@ -245,18 +263,23 @@ class HostSettings extends ConsumerWidget {
                   key: ValueKey('host-settings:${section.name}'),
                   icon: icons[section]!,
                   title: labels[section]!,
-                  subtitle: switch (section) {
-                    HostSettingsSection.appearance => ht(
-                      switch (preferences.theme) {
-                        WowThemePreference.system => 'hFollowSystem217',
-                        WowThemePreference.light => 'hLight378',
-                        WowThemePreference.dark => 'hDark436',
-                        WowThemePreference.amoled => 'hPureBlack125',
-                      },
-                    ),
-                    HostSettingsSection.browsing => ht('hLayoutShort'),
-                    _ => descriptions[section],
+                  trailingValue: switch (section) {
+                    HostSettingsSection.appearance => themeValue,
+                    HostSettingsSection.network => proxyValue,
+                    HostSettingsSection.privacy
+                        when preferences.appLockEnabled =>
+                      ht('hSettingsEnabled'),
+                    HostSettingsSection.about => 'SDK $pluginSdkVersion',
+                    _ => null,
                   },
+                  badge:
+                      section == HostSettingsSection.sources &&
+                          updates.isNotEmpty
+                      ? WowStatusBadge(
+                          label: '${updates.length}',
+                          color: WowDesignTokens.of(context).accent,
+                        )
+                      : null,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => HostSettings(section: section),
@@ -270,7 +293,6 @@ class HostSettings extends ConsumerWidget {
                   key: const ValueKey('host-settings:wowpaper'),
                   icon: Icons.wallpaper_outlined,
                   title: ht('hWowPaperSettings'),
-                  subtitle: ht('hWowPaperSettingsSubtitle'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const WowPaperSettingsScreen(),
@@ -282,149 +304,158 @@ class HostSettings extends ConsumerWidget {
       ]);
     } else if (section == HostSettingsSection.appearance) {
       controls.addAll([
-        SettingAnchor(
-          'app.language',
-          child: ConfirmedSettingsDropdown<String>(
-            key: const ValueKey('locale-preference'),
-            value: preferences.localePreference,
-            decoration: InputDecoration(
-              labelText: hostSettingTitle('app.language'),
+        SettingsGroup(
+          '',
+          children: [
+            SettingAnchor(
+              'app.language',
+              child: SettingsChoiceTile<String>(
+                key: const ValueKey('locale-preference'),
+                title: hostSettingTitle('app.language'),
+                value: preferences.localePreference,
+                options: {
+                  'system': HostStrings.messages.followSystem,
+                  'zh-Hans': '简体中文',
+                  'en': 'English',
+                },
+                onChanged: (value) => update(
+                  (current) => current.copyWith(localePreference: value),
+                ),
+              ),
             ),
-            items: [
-              DropdownMenuItem(
-                value: 'system',
-                child: Text(HostStrings.messages.followSystem),
+            SettingAnchor(
+              'app.theme',
+              child: SettingsChoiceTile<WowThemePreference>(
+                title: hostSettingTitle('app.theme'),
+                value: preferences.theme,
+                options: {
+                  WowThemePreference.system: ht('hFollowSystem217'),
+                  WowThemePreference.light: ht('hLight378'),
+                  WowThemePreference.dark: ht('hDark436'),
+                  WowThemePreference.amoled: ht('hPureBlack125'),
+                },
+                onChanged: (value) =>
+                    update((current) => current.copyWith(theme: value)),
               ),
-              const DropdownMenuItem(value: 'zh-Hans', child: Text('简体中文')),
-              const DropdownMenuItem(value: 'en', child: Text('English')),
-            ],
-            onChanged: (value) =>
-                update((current) => current.copyWith(localePreference: value)),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SettingAnchor(
-          'app.theme',
-          child: ConfirmedSettingsDropdown<WowThemePreference>(
-            value: preferences.theme,
-            decoration: InputDecoration(
-              labelText: hostSettingTitle('app.theme'),
             ),
-            items: [
-              DropdownMenuItem(
-                value: WowThemePreference.system,
-                child: Text(ht('hFollowSystem217')),
-              ),
-              DropdownMenuItem(
-                value: WowThemePreference.light,
-                child: Text(ht('hLight378')),
-              ),
-              DropdownMenuItem(
-                value: WowThemePreference.dark,
-                child: Text(ht('hDark436')),
-              ),
-              DropdownMenuItem(
-                value: WowThemePreference.amoled,
-                child: Text(ht('hPureBlack125')),
-              ),
-            ],
-            onChanged: (value) =>
-                update((current) => current.copyWith(theme: value)),
-          ),
+          ],
         ),
-        SettingAnchor(
-          'app.dynamicColor',
-          child: SwitchListTile(
-            title: Text(hostSettingTitle('app.dynamicColor')),
-            subtitle: Text(ht('hTheAppFollowsDeviceColorsSourcesRetain595')),
-            value: preferences.dynamicColor,
-            onChanged: (v) =>
-                update((current) => current.copyWith(dynamicColor: v)),
-          ),
-        ),
-        SettingAnchor(
-          'app.floatingNav',
-          child: SwitchListTile(
-            title: Text(hostSettingTitle('app.floatingNav')),
-            subtitle: Text(ht('hFloatingNavBarHint')),
-            value: preferences.floatingNavigationBar,
-            onChanged: (v) =>
-                update((current) => current.copyWith(floatingNavigationBar: v)),
-          ),
+        SettingsGroup(
+          ht('hTheme668'),
+          children: [
+            SettingAnchor(
+              'app.dynamicColor',
+              child: SwitchListTile(
+                title: Text(hostSettingTitle('app.dynamicColor')),
+                subtitle: Text(
+                  ht('hTheAppFollowsDeviceColorsSourcesRetain595'),
+                ),
+                value: preferences.dynamicColor,
+                onChanged: (v) =>
+                    update((current) => current.copyWith(dynamicColor: v)),
+              ),
+            ),
+            SettingAnchor(
+              'app.floatingNav',
+              child: SwitchListTile(
+                title: Text(hostSettingTitle('app.floatingNav')),
+                subtitle: Text(ht('hFloatingNavBarHint')),
+                value: preferences.floatingNavigationBar,
+                onChanged: (v) => update(
+                  (current) => current.copyWith(floatingNavigationBar: v),
+                ),
+              ),
+            ),
+          ],
         ),
       ]);
     } else if (section == HostSettingsSection.downloads) {
       controls.addAll([
-        SettingAnchor(
-          'app.cache',
-          child: ListTile(
-            leading: const Icon(Icons.storage_outlined),
-            title: Text(hostSettingTitle('app.cache')),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const CacheSettings()),
-            ),
-          ),
-        ),
-        SettingAnchor(
-          'app.downloadConcurrency',
-          child: ConfirmedSettingsDropdown<int>(
-            value: preferences.downloadConcurrency,
-            decoration: InputDecoration(
-              labelText: hostSettingTitle('app.downloadConcurrency'),
-            ),
-            items: [
-              for (var n = 1; n <= 4; n++)
-                DropdownMenuItem(value: n, child: Text('$n')),
-            ],
-            onChanged: (v) =>
-                update((current) => current.copyWith(downloadConcurrency: v)),
-          ),
-        ),
-        SettingAnchor(
-          'app.downloadWifi',
-          child: SwitchListTile(
-            title: Text(hostSettingTitle('app.downloadWifi')),
-            value: preferences.downloadWifiOnly,
-            onChanged: (v) =>
-                update((current) => current.copyWith(downloadWifiOnly: v)),
-          ),
-        ),
-        SettingAnchor(
-          'app.downloadFolder',
-          child: SwitchListTile(
-            title: Text(hostSettingTitle('app.downloadFolder')),
-            subtitle: Text(ht('hSaveSeparatelyBySourceWhenDisabled224')),
-            value: preferences.downloadSingleFolder,
-            onChanged: (v) =>
-                update((current) => current.copyWith(downloadSingleFolder: v)),
-          ),
-        ),
-        SettingAnchor(
-          'app.downloadFilename',
-          child: DownloadFileNameSetting(
-            template: preferences.downloadFileNameTemplate,
-            save: (draft) => ref
-                .read(localPreferencesProvider.notifier)
-                .change(
-                  (current) =>
-                      current.copyWith(downloadFileNameTemplate: draft),
+        SettingsGroup(
+          '',
+          children: [
+            SettingAnchor(
+              'app.downloadConcurrency',
+              child: SettingsChoiceTile<int>(
+                title: hostSettingTitle('app.downloadConcurrency'),
+                value: preferences.downloadConcurrency,
+                options: {for (var n = 1; n <= 4; n++) n: '$n'},
+                onChanged: (v) => update(
+                  (current) => current.copyWith(downloadConcurrency: v),
                 ),
-          ),
-        ),
-        SettingAnchor(
-          'app.downloadQueue',
-          child: ListTile(
-            leading: const Icon(Icons.list_alt_outlined),
-            title: Text(hostSettingTitle('app.downloadQueue')),
-            subtitle: Text(
-              ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
+              ),
             ),
-            onTap: () => context.push('/downloads'),
-          ),
+            SettingAnchor(
+              'app.downloadWifi',
+              child: SwitchListTile(
+                title: Text(hostSettingTitle('app.downloadWifi')),
+                value: preferences.downloadWifiOnly,
+                onChanged: (v) =>
+                    update((current) => current.copyWith(downloadWifiOnly: v)),
+              ),
+            ),
+          ],
         ),
-        ListTile(
-          title: Text(ht('hImageSaving501')),
-          subtitle: Text(ht('hHoldAnImageInDetailOrFullscreen546')),
+        SettingsGroup(
+          ht('hLocalManagement60'),
+          children: [
+            SettingAnchor(
+              'app.downloadFolder',
+              child: SwitchListTile(
+                title: Text(hostSettingTitle('app.downloadFolder')),
+                subtitle: Text(ht('hSaveSeparatelyBySourceWhenDisabled224')),
+                value: preferences.downloadSingleFolder,
+                onChanged: (v) => update(
+                  (current) => current.copyWith(downloadSingleFolder: v),
+                ),
+              ),
+            ),
+            SettingAnchor(
+              'app.downloadFilename',
+              child: DownloadFileNameSetting(
+                template: preferences.downloadFileNameTemplate,
+                save: (draft) => ref
+                    .read(localPreferencesProvider.notifier)
+                    .change(
+                      (current) =>
+                          current.copyWith(downloadFileNameTemplate: draft),
+                    ),
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          ht('hSettingsStorageTitle'),
+          children: [
+            SettingAnchor(
+              'app.downloadQueue',
+              child: ListTile(
+                leading: const Icon(Icons.list_alt_outlined),
+                title: Text(hostSettingTitle('app.downloadQueue')),
+                subtitle: Text(
+                  ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => context.push('/downloads'),
+              ),
+            ),
+            SettingAnchor(
+              'app.cache',
+              child: ListTile(
+                leading: const Icon(Icons.storage_outlined),
+                title: Text(hostSettingTitle('app.cache')),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CacheSettings(),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsFootnote(
+          '${ht('hImageSaving501')} · ${ht('hHoldAnImageInDetailOrFullscreen546')}',
         ),
       ]);
     } else if (section == HostSettingsSection.network) {
@@ -438,48 +469,114 @@ class HostSettings extends ConsumerWidget {
       controls.add(const CreatorLibrarySettings());
     } else if (section == HostSettingsSection.sources) {
       final updates = SettingsLocation.isSearch(context)
-          ? []
-          : ref.watch(pluginUpdatesProvider).asData?.value ?? [];
+          ? const <Object>[]
+          : ref.watch(pluginUpdatesProvider).asData?.value ?? const <Object>[];
       controls.addAll([
-        SettingAnchor(
-          'app.plugins',
-          child: ListTile(
-            leading: const Icon(Icons.extension_outlined),
-            title: Text(hostSettingTitle('app.plugins')),
-            subtitle: Text(
-              updates.isNotEmpty
-                  ? ht('hPluginUpdatesAvailable17', [updates.length])
-                  : ht('hSignedUpdatesPermissionsDisableAndRollback375'),
+        SettingsGroup(
+          '',
+          children: [
+            SettingAnchor(
+              'app.plugins',
+              child: SettingsMenuTile(
+                icon: Icons.extension_outlined,
+                title: hostSettingTitle('app.plugins'),
+                subtitle: updates.isNotEmpty
+                    ? ht('hPluginUpdatesAvailable17', [updates.length])
+                    : ht('hSignedUpdatesPermissionsDisableAndRollback375'),
+                badge: updates.isNotEmpty
+                    ? WowStatusBadge(
+                        label: '${updates.length}',
+                        color: WowDesignTokens.of(context).accent,
+                      )
+                    : null,
+                onTap: () => context.push('/plugins'),
+              ),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/plugins'),
-          ),
+            SettingsMenuTile(
+              icon: Icons.checklist_outlined,
+              title: labels[HostSettingsSection.capabilities]!,
+              subtitle: descriptions[HostSettingsSection.capabilities],
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PluginCapabilityIndex(),
+                ),
+              ),
+            ),
+          ],
         ),
-        ListTile(
-          leading: const Icon(Icons.image_search_outlined),
-          title: Text(ht('hImageSearchTitle')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/image-search'),
-        ),
-        SettingAnchor(
-          'app.sourceSwitcher',
-          child: ListTile(
-            title: Text(hostSettingTitle('app.sourceSwitcher')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              final registry = ref.read(sourceRegistryProvider).asData?.value;
-              if (registry != null) showSourceSwitcher(context, registry);
-            },
-          ),
-        ),
-        _sources(context, ref),
+        ref
+            .watch(sourceRegistryProvider)
+            .when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => SourceFailure(error),
+              data: (registry) {
+                final tokens = WowDesignTokens.of(context);
+                final instances = registry.store.instances;
+                return SettingAnchor(
+                  'app.sourceSwitcher',
+                  child: SettingsGroup(
+                    hostSettingTitle('app.sourceSwitcher'),
+                    trailing: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: WowDesignTokens.space8,
+                          vertical: WowDesignTokens.space4,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(ht('hAddSourceInstance484')),
+                      onPressed: () => showSourceSwitcher(context, registry),
+                    ),
+                    children: [
+                      if (instances.isEmpty)
+                        WowEmptyState(
+                          icon: Icons.extension_outlined,
+                          title: ht('hAddSourceInstance484'),
+                        ),
+                      for (final instance in instances)
+                        ListTile(
+                          leading: SourceIdentityIcon(instance.id),
+                          title: Text(instance.name),
+                          subtitle:
+                              !instance.enabled ||
+                                  !registry.packages.isEnabled(
+                                    instance.pluginId,
+                                  )
+                              ? Text(
+                                  ht('hOpsSourceDisabled'),
+                                  style: TextStyle(color: tokens.danger),
+                                )
+                              : registry.accountNeedsLogin(instance.id)
+                              ? Text(
+                                  ht('hOpsSignInRequired'),
+                                  style: TextStyle(color: tokens.warning),
+                                )
+                              : null,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: tokens.muted,
+                            size: 20,
+                          ),
+                          onTap: () => context.push(
+                            '${sourcePath(instance.id)}/settings',
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
       ]);
     } else if (section == HostSettingsSection.browsing) {
       controls.addAll([
         ref
             .watch(sourceRegistryProvider)
             .when(
-              data: (registry) => Column(
+              data: (registry) => SettingsGroup(
+                HostStrings.messages.hSettingsSearchAppDefaults,
                 children: [
                   for (final reader in [false, true])
                     SettingsMenuTile(
@@ -503,32 +600,26 @@ class HostSettings extends ConsumerWidget {
                         ),
                       ),
                     ),
+                  SettingsMenuTile(
+                    title: ht('hVideoBrowsing448'),
+                    subtitle: ht('hDefaultMuteSpeedVersionAndPosition353'),
+                    icon: Icons.play_circle_outline,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => VideoSettings(registry),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               loading: () => const SizedBox.shrink(),
               error: (e, _) => SourceFailure(e),
             ),
-        ref
-            .watch(sourceRegistryProvider)
-            .when(
-              data: (registry) => SettingsMenuTile(
-                title: ht('hVideoBrowsing448'),
-                subtitle: ht('hDefaultMuteSpeedVersionAndPosition353'),
-                icon: Icons.play_circle_outline,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => VideoSettings(registry),
-                  ),
-                ),
-              ),
-              loading: () => const SizedBox.shrink(),
-              error: (e, _) => SourceFailure(e),
-            ),
-        ListTile(
-          title: Text(ht('hManageDisplayPreferencesBySource39')),
-          subtitle: Text(ht('hLayoutDensityCardInformationQualityAndHold87')),
+        SettingsGroup(
+          ht('hManageDisplayPreferencesBySource39'),
+          footer: ht('hLayoutDensityCardInformationQualityAndHold87'),
+          children: [_sources(context, ref)],
         ),
-        _sources(context, ref),
       ]);
     } else if (section == HostSettingsSection.search) {
       controls.add(
@@ -556,66 +647,121 @@ class HostSettings extends ConsumerWidget {
                   }
 
                   return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SettingAnchor(
-                        'app.searchSources',
-                        child: ListTile(
-                          title: Text(hostSettingTitle('app.searchSources')),
-                          subtitle: Text(
-                            ht('hChangeThisInGlobalSearchFilters614'),
+                      SettingsGroup(
+                        ht('hGlobalSearch405'),
+                        children: [
+                          SettingAnchor(
+                            'app.searchSources',
+                            child: ListTile(
+                              leading: const Icon(
+                                Icons.travel_explore_outlined,
+                              ),
+                              title: Text(
+                                hostSettingTitle('app.searchSources'),
+                              ),
+                              subtitle: Text(
+                                ht('hChangeThisInGlobalSearchFilters614'),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                              ),
+                              onTap: () => context.push('/search'),
+                            ),
                           ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/search'),
-                        ),
-                      ),
-                      SettingAnchor(
-                        'app.recordSearch',
-                        child: SwitchListTile(
-                          title: Text(hostSettingTitle('app.recordSearch')),
-                          value: settings.recordHistory,
-                          onChanged: (v) =>
-                              save(settings.set('recordHistory', v)),
-                        ),
-                      ),
-                      SettingAnchor(
-                        'app.searchInformation',
-                        child: SwitchListTile(
-                          title: Text(
-                            hostSettingTitle('app.searchInformation'),
+                          ListTile(
+                            leading: const Icon(Icons.image_search_outlined),
+                            title: Text(ht('hImageSearchTitle')),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                            ),
+                            onTap: () => context.push('/image-search'),
                           ),
-                          value: settings.showInformation,
-                          onChanged: (v) =>
-                              save(settings.set('showInformation', v)),
-                        ),
-                      ),
-                      SettingAnchor(
-                        'app.searchEmpty',
-                        child: SwitchListTile(
-                          title: Text(hostSettingTitle('app.searchEmpty')),
-                          value: settings.showEmpty,
-                          onChanged: (v) => save(settings.set('showEmpty', v)),
-                        ),
-                      ),
-                      for (final term in settings.history)
-                        ListTile(
-                          title: Text(term),
-                          trailing: IconButton(
-                            tooltip: ht('hDeleteSearchTerm424'),
-                            icon: const Icon(Icons.close),
-                            onPressed: () => save(settings.delete(term)),
+                          SettingAnchor(
+                            'app.searchInformation',
+                            child: SwitchListTile(
+                              title: Text(
+                                hostSettingTitle('app.searchInformation'),
+                              ),
+                              value: settings.showInformation,
+                              onChanged: (v) =>
+                                  save(settings.set('showInformation', v)),
+                            ),
                           ),
-                        ),
-                      SettingAnchor(
-                        'app.clearSearch',
-                        child: TextButton(
-                          onPressed: () => save(settings.delete(null)),
-                          child: Text(hostSettingTitle('app.clearSearch')),
-                        ),
+                          SettingAnchor(
+                            'app.searchEmpty',
+                            child: SwitchListTile(
+                              title: Text(hostSettingTitle('app.searchEmpty')),
+                              value: settings.showEmpty,
+                              onChanged: (v) =>
+                                  save(settings.set('showEmpty', v)),
+                            ),
+                          ),
+                        ],
                       ),
-                      ListTile(
-                        subtitle: Text(
-                          ht('hTheLatestSearchesAreStoredSeparatelyAnd682'),
+                      SettingsGroup(
+                        ht('hRecordSearchHistory259'),
+                        footer: ht(
+                          'hTheLatestSearchesAreStoredSeparatelyAnd682',
                         ),
+                        children: [
+                          SettingAnchor(
+                            'app.recordSearch',
+                            child: SwitchListTile(
+                              title: Text(hostSettingTitle('app.recordSearch')),
+                              value: settings.recordHistory,
+                              onChanged: (v) =>
+                                  save(settings.set('recordHistory', v)),
+                            ),
+                          ),
+                          SettingAnchor(
+                            'app.clearSearch',
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.delete_sweep_outlined,
+                                color: settings.history.isEmpty
+                                    ? WowDesignTokens.of(context).muted
+                                    : WowDesignTokens.of(context).danger,
+                              ),
+                              title: Text(
+                                hostSettingTitle('app.clearSearch'),
+                                style: TextStyle(
+                                  color: settings.history.isEmpty
+                                      ? WowDesignTokens.of(context).muted
+                                      : WowDesignTokens.of(context).danger,
+                                ),
+                              ),
+                              trailing: settings.history.isEmpty
+                                  ? null
+                                  : WowStatusBadge(
+                                      label: '${settings.history.length}',
+                                      color: WowDesignTokens.of(context).muted,
+                                    ),
+                              enabled: settings.history.isNotEmpty,
+                              onTap: () async {
+                                final confirmed = await showWowConfirmDialog(
+                                  context: context,
+                                  title: hostSettingTitle('app.clearSearch'),
+                                  confirmLabel: ht('hClearSearchHistory384'),
+                                  destructive: true,
+                                );
+                                if (confirmed == true) {
+                                  await save(settings.delete(null));
+                                  if (context.mounted) {
+                                    showWowToast(
+                                      context,
+                                      ht('hCompleted589'),
+                                      tone: WowToastTone.success,
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   );
@@ -624,140 +770,252 @@ class HostSettings extends ConsumerWidget {
             ),
       );
     } else if (section == HostSettingsSection.library) {
-      controls.addAll([
-        ListTile(
-          title: Text(ht('hRecordsAndContentManagement260')),
-          subtitle: Text(ht('hEachSourceKeepsItsLatestHistoryEntries344')),
+      controls.add(
+        SettingsGroup(
+          ht('hRecordsAndContentManagement260'),
+          footer: ht('hEachSourceKeepsItsLatestHistoryEntries344'),
+          children: [_sources(context, ref, library: true)],
         ),
-        _sources(context, ref, library: true),
-      ]);
+      );
     } else if (section == HostSettingsSection.backup) {
       controls.addAll([
-        SettingAnchor(
-          'app.libraryBackup',
-          child: ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text(hostSettingTitle('app.libraryBackup')),
-            subtitle: Text(ht('hLocalBackupScopeHint')),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const LibraryBackupScreen(),
+        SettingsGroup(
+          '',
+          children: [
+            SettingAnchor(
+              'app.libraryBackup',
+              child: SettingsMenuTile(
+                icon: Icons.photo_library_outlined,
+                title: hostSettingTitle('app.libraryBackup'),
+                subtitle: ht('hLocalBackupScopeHint'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LibraryBackupScreen(),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
-        SettingAnchor(
-          'app.export',
-          child: ListTile(
-            title: Text(hostSettingTitle('app.export')),
-            subtitle: Text(
-              ht('hExcludesAccountCredentialsServerAddressesAndDevice81'),
-            ),
-            onTap: () async {
-              try {
-                final registry = await ref.read(sourceRegistryProvider.future);
-                final queue = await ref.read(sourceDownloadsProvider.future);
-                final data = SourceBackup(
-                  registry.store,
-                  queue.persistence,
-                  gallery: registry.gallery,
-                ).export(preferences.toJson());
-                await const MethodChannel(
-                  'io.wowgallery.wowgallery/local_storage',
-                ).invokeMethod('exportSettings', {
-                  'json': jsonEncode(data),
-                  'name': 'wowgallery-settings.json',
-                });
-              } catch (error) {
-                if (context.mounted) {
-                  showWowToast(
-                    context,
-                    sourceError(error),
-                    tone: WowToastTone.error,
-                  );
-                }
-              }
-            },
-          ),
-        ),
-        SettingAnchor(
-          'app.import',
-          child: ListTile(
-            title: Text(hostSettingTitle('app.import')),
-            onTap: () async {
-              try {
-                final raw = await const MethodChannel(
-                  'io.wowgallery.wowgallery/local_storage',
-                ).invokeMethod<String>('importSettings');
-                if (raw == null || !context.mounted) return;
-                if (raw.length > 2 * 1024 * 1024) {
-                  throw FormatException(ht('hSettingsFileIsTooLarge435'));
-                }
-                final registry = await ref.read(sourceRegistryProvider.future);
-                final queue = await ref.read(sourceDownloadsProvider.future);
-                final backup = SourceBackup(
-                  registry.store,
-                  queue.persistence,
-                  gallery: registry.gallery,
-                );
-                final value = backup.normalize(jsonMap(jsonDecode(raw)));
-                if (!context.mounted) return;
-                final accept = await showWowConfirmDialog(
-                  context: context,
-                  title: ht('hImportSettings167'),
-                  message:
-                      ht('hRestoreSourcesAndDownloadsCredentialsAndLocal273', [
-                        jsonMaps(jsonMap(value['sources'])['instances']).length,
-                        jsonMaps(value['downloads']).length,
-                      ]),
-                  confirmLabel: ht('hImport166'),
-                );
-                if (accept != true) return;
-                await backup.import(value);
-                await ref
-                    .read(localPreferencesProvider.notifier)
-                    .change(
-                      (current) => LocalAppPreferences.fromJson(
-                        SourceBackup.portablePreferences(
-                          jsonMap(value['preferences']),
-                        ),
-                        current,
-                      ),
+        SettingsGroup(
+          ht('hBackupAndRestore57'),
+          footer: ht('hExcludesAccountCredentialsServerAddressesAndDevice81'),
+          children: [
+            SettingAnchor(
+              'app.export',
+              child: ListTile(
+                leading: const Icon(Icons.upload_file_outlined),
+                title: Text(hostSettingTitle('app.export')),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () async {
+                  try {
+                    final registry = await ref.read(
+                      sourceRegistryProvider.future,
                     );
-                ref.invalidate(sourceDownloadsProvider);
-              } catch (error) {
-                if (context.mounted) {
-                  showWowToast(
-                    context,
-                    sourceError(error),
-                    tone: WowToastTone.error,
-                  );
-                }
-              }
-            },
-          ),
+                    final queue = await ref.read(
+                      sourceDownloadsProvider.future,
+                    );
+                    final data = SourceBackup(
+                      registry.store,
+                      queue.persistence,
+                      gallery: registry.gallery,
+                    ).export(preferences.toJson());
+                    final saved =
+                        await const MethodChannel(
+                          'io.wowgallery.wowgallery/local_storage',
+                        ).invokeMethod<bool>('exportSettings', {
+                          'json': jsonEncode(data),
+                          'name': 'wowgallery-settings.json',
+                        });
+                    if (context.mounted && saved == true) {
+                      showWowToast(
+                        context,
+                        ht('hCompleted589'),
+                        tone: WowToastTone.success,
+                      );
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      showWowToast(
+                        context,
+                        sourceError(error),
+                        tone: WowToastTone.error,
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+            SettingAnchor(
+              'app.import',
+              child: ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(hostSettingTitle('app.import')),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () async {
+                  try {
+                    final raw = await const MethodChannel(
+                      'io.wowgallery.wowgallery/local_storage',
+                    ).invokeMethod<String>('importSettings');
+                    if (raw == null || !context.mounted) return;
+                    if (raw.length > 2 * 1024 * 1024) {
+                      throw FormatException(ht('hSettingsFileIsTooLarge435'));
+                    }
+                    final registry = await ref.read(
+                      sourceRegistryProvider.future,
+                    );
+                    final queue = await ref.read(
+                      sourceDownloadsProvider.future,
+                    );
+                    final backup = SourceBackup(
+                      registry.store,
+                      queue.persistence,
+                      gallery: registry.gallery,
+                    );
+                    final value = backup.normalize(jsonMap(jsonDecode(raw)));
+                    if (!context.mounted) return;
+                    final accept = await showWowConfirmDialog(
+                      context: context,
+                      title: ht('hImportSettings167'),
+                      message: ht(
+                        'hRestoreSourcesAndDownloadsCredentialsAndLocal273',
+                        [
+                          jsonMaps(
+                            jsonMap(value['sources'])['instances'],
+                          ).length,
+                          jsonMaps(value['downloads']).length,
+                        ],
+                      ),
+                      confirmLabel: ht('hImport166'),
+                    );
+                    if (accept != true) return;
+                    await backup.import(value);
+                    await ref
+                        .read(localPreferencesProvider.notifier)
+                        .change(
+                          (current) => LocalAppPreferences.fromJson(
+                            SourceBackup.portablePreferences(
+                              jsonMap(value['preferences']),
+                            ),
+                            current,
+                          ),
+                        );
+                    ref.invalidate(sourceDownloadsProvider);
+                    if (context.mounted) {
+                      showWowToast(
+                        context,
+                        ht('hCompleted589'),
+                        tone: WowToastTone.success,
+                      );
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      showWowToast(
+                        context,
+                        sourceError(error),
+                        tone: WowToastTone.error,
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+          ],
         ),
+        ref
+            .watch(sourceRegistryProvider)
+            .when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (registry) {
+                final enabledSources = registry.store.instances
+                    .where(
+                      (i) =>
+                          i.enabled &&
+                          i.role == SourcePluginRole.content &&
+                          registry.packages.isEnabled(i.pluginId),
+                    )
+                    .toList();
+                if (enabledSources.isEmpty) return const SizedBox.shrink();
+                return SettingsGroup(
+                  ht('hSourceUserBackup'),
+                  footer: ht('hSourceUserBackupPageHint'),
+                  children: [
+                    for (final instance in enabledSources)
+                      ListTile(
+                        leading: SourceIdentityIcon(instance.id),
+                        title: Text(instance.name),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                        ),
+                        onTap: () => context.push(
+                          '${sourcePath(instance.id)}/settings/user-backup',
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
       ]);
     } else if (section == HostSettingsSection.about) {
+      final tokens = WowDesignTokens.of(context);
       controls.addAll([
-        ListTile(
-          title: const Text('WowGallery'),
-          subtitle: Text(ht('hSourceSdk302', [pluginSdkVersion])),
-        ),
-        ListTile(
-          title: Text(ht('hSourcePluginsUpdateIndependently304')),
-          subtitle: Text(ht('hTheAppProvidesTheBrowsingInterfaceNative327')),
-        ),
-        SettingAnchor(
-          'app.licenses',
-          child: ListTile(
-            title: Text(hostSettingTitle('app.licenses')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'WowGallery',
-            ),
+        WowSurfaceCard(
+          margin: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+          padding: const EdgeInsets.all(WowDesignTokens.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'WowGallery',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  WowStatusBadge(
+                    label: ht('hSourceSdk302', [pluginSdkVersion]),
+                    color: tokens.accent,
+                  ),
+                ],
+              ),
+              const SizedBox(height: WowDesignTokens.space8),
+              Text(
+                ht('hSourcePluginsUpdateIndependently304'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: WowDesignTokens.space4),
+              Text(
+                ht('hTheAppProvidesTheBrowsingInterfaceNative327'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: tokens.muted),
+              ),
+            ],
           ),
+        ),
+        SettingsGroup(
+          ht('hAbout227'),
+          children: [
+            SettingAnchor(
+              'app.licenses',
+              child: ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(hostSettingTitle('app.licenses')),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'WowGallery',
+                ),
+              ),
+            ),
+          ],
         ),
       ]);
     }

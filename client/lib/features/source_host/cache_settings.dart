@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../core/design_tokens.dart';
 import '../../core/host_cache.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/source_registry.dart';
+import 'settings_summary.dart';
+import 'settings_template.dart';
 import 'source_widgets.dart';
 import 'storage_ledger_settings.dart' show reviewCacheCleanup;
 import '../../shared/widgets/wow_toast.dart';
@@ -144,73 +147,104 @@ class _CacheSettingsState extends ConsumerState<CacheSettings> {
           if (!state.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          return RefreshIndicator(
-            onRefresh: _clearing ? () async {} : _refreshUsage,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(l.cacheExplain),
-                for (final pair in {
-                  'browsing': l.browseTemp,
-                  'sharing': l.exportsTemp,
-                  'mixedFeed': ht('hMixedFeedCacheMiB'),
-                  'metadata': l.protectedMetadata,
-                  'plugins': l.protectedPlugins,
-                  'saved': l.savedMedia,
-                }.entries)
+          return SettingsPageBody(
+            onRefresh: _clearing ? null : _refreshUsage,
+            children: [
+              SettingsGroup(
+                ht('hOpsTemporary'),
+                children: [
+                  for (final pair in {
+                    'browsing': (l.browseTemp, Icons.cached_rounded),
+                    'sharing': (l.exportsTemp, Icons.ios_share_outlined),
+                    'mixedFeed': (
+                      ht('hMixedFeedCacheMiB'),
+                      Icons.dynamic_feed_outlined,
+                    ),
+                  }.entries)
+                    SettingsValueRow(
+                      pair.value.$1,
+                      state.data![pair.key]!.bytes == null
+                          ? l.unknownSize
+                          : HostStrings.bytes(state.data![pair.key]!.bytes!),
+                      leading: Icon(pair.value.$2, size: 20),
+                      subtitle: pair.key == 'mixedFeed'
+                          ? null
+                          : l.fileCount(state.data![pair.key]!.files),
+                    ),
+                ],
+              ),
+              SettingsGroup(
+                ht('hSettingsCleanup'),
+                children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.all(WowDesignTokens.space16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          pair.value,
-                          style: Theme.of(context).textTheme.titleMedium,
+                        FilledButton.tonalIcon(
+                          onPressed: _clearing
+                              ? null
+                              : () => _clear(CacheCategory.browsing),
+                          icon: const Icon(
+                            Icons.cleaning_services_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l.clearBrowsing),
                         ),
-                        Wrap(
-                          spacing: 16,
-                          children: [
-                            if (pair.key != 'mixedFeed')
-                              Text(l.fileCount(state.data![pair.key]!.files)),
-                            Text(
-                              state.data![pair.key]!.bytes == null
-                                  ? l.unknownSize
-                                  : HostStrings.bytes(
-                                      state.data![pair.key]!.bytes!,
-                                    ),
+                        const SizedBox(height: WowDesignTokens.space8),
+                        FilledButton.tonalIcon(
+                          onPressed: _clearing
+                              ? null
+                              : () => _clear(CacheCategory.sharing),
+                          icon: const Icon(
+                            Icons.delete_sweep_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l.clearSharing),
+                        ),
+                        if (_clearing)
+                          const Padding(
+                            padding: EdgeInsets.only(
+                              top: WowDesignTokens.space12,
                             ),
-                          ],
-                        ),
+                            child: LinearProgressIndicator(),
+                          ),
                       ],
                     ),
                   ),
-                FilledButton.tonal(
-                  onPressed: _clearing
-                      ? null
-                      : () => _clear(CacheCategory.browsing),
-                  child: Text(l.clearBrowsing),
-                ),
-                FilledButton.tonal(
-                  onPressed: _clearing
-                      ? null
-                      : () => _clear(CacheCategory.sharing),
-                  child: Text(l.clearSharing),
-                ),
-                if (_clearing) const LinearProgressIndicator(),
-                if (_result case final result?)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      l.cacheResults(
-                        HostStrings.bytes(result.deletedBytes),
-                        result.skipped,
-                        result.failures.length,
-                      ),
-                    ),
+                ],
+              ),
+              if (_result case final result?)
+                SettingsStatusBanner(
+                  tone: result.failures.isEmpty
+                      ? SettingsBannerTone.success
+                      : SettingsBannerTone.warning,
+                  message: l.cacheResults(
+                    HostStrings.bytes(result.deletedBytes),
+                    result.skipped,
+                    result.failures.length,
                   ),
-              ],
-            ),
+                ),
+              SettingsGroup(
+                ht('hSettingsStorageTitle'),
+                footer: l.cacheExplain,
+                children: [
+                  for (final pair in {
+                    'metadata': (l.protectedMetadata, Icons.storage_outlined),
+                    'plugins': (l.protectedPlugins, Icons.extension_outlined),
+                    'saved': (l.savedMedia, Icons.folder_special_outlined),
+                  }.entries)
+                    SettingsValueRow(
+                      pair.value.$1,
+                      state.data![pair.key]!.bytes == null
+                          ? l.unknownSize
+                          : HostStrings.bytes(state.data![pair.key]!.bytes!),
+                      leading: Icon(pair.value.$2, size: 20),
+                      subtitle: l.fileCount(state.data![pair.key]!.files),
+                    ),
+                ],
+              ),
+            ],
           );
         },
       ),

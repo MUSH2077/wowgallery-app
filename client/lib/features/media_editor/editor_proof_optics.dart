@@ -22,12 +22,12 @@ class EditorOptics {
   Color get canvas => tokens.canvas;
   Color get ink => dark ? const Color(0xFFF4F4F6) : const Color(0xFF141418);
   Color get muted => dark ? const Color(0xFF9A9AA4) : const Color(0xFF63636E);
-  Color get panel =>
-      dark ? const Color(0xFF1E1E22) : const Color(0xFFEAEAEF);
+  Color get panel => dark ? const Color(0xFF1E1E22) : const Color(0xFFEAEAEF);
   Color get activeSurface =>
       dark ? const Color(0xFF2C2C32) : const Color(0xFFFFFFFF);
-  Color get edge =>
-      dark ? Colors.white.withValues(alpha: 0.11) : Colors.black.withValues(alpha: 0.10);
+  Color get edge => dark
+      ? Colors.white.withValues(alpha: 0.11)
+      : Colors.black.withValues(alpha: 0.10);
   Color get capsuleFill => ink.withValues(alpha: 0.06);
 }
 
@@ -127,10 +127,7 @@ class EditorUnifiedShelf extends StatelessWidget {
               }
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: row,
               );
             },
@@ -531,8 +528,7 @@ class _TickRulerPainter extends CustomPainter {
     final count = math.max(2, (w / 25).round()) * 5;
     for (var i = 0; i <= count; i++) {
       final dx = w * i / count;
-      final lit =
-          enabled && dx >= math.min(x, zero) && dx <= math.max(x, zero);
+      final lit = enabled && dx >= math.min(x, zero) && dx <= math.max(x, zero);
       final h = i % 5 == 0 ? 7.0 : 3.5;
       paint
         ..strokeWidth = 1.3
@@ -542,11 +538,7 @@ class _TickRulerPainter extends CustomPainter {
       canvas.drawLine(Offset(dx, y - h), Offset(dx, y + h), paint);
     }
     if (!enabled) return;
-    canvas.drawCircle(
-      Offset(zero, y + 13),
-      1.6,
-      paint..color = optics.muted,
-    );
+    canvas.drawCircle(Offset(zero, y + 13), 1.6, paint..color = optics.muted);
     final thumb = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: Offset(x, y),
@@ -598,10 +590,7 @@ Widget editorHeaderCircleButton({
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: selected ? c.ink : c.capsuleFill,
-          border: Border.all(
-            color: selected ? c.ink : c.edge,
-            width: 0.7,
-          ),
+          border: Border.all(color: selected ? c.ink : c.edge, width: 0.7),
         ),
         child: Icon(
           icon,
@@ -666,11 +655,7 @@ Widget editorHeaderPrimaryCapsule({
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (icon != null && !compact) ...[
-                        Icon(
-                          icon,
-                          size: 16,
-                          color: enabled ? c.bed : c.muted,
-                        ),
+                        Icon(icon, size: 16, color: enabled ? c.bed : c.muted),
                         const SizedBox(width: 4),
                       ],
                       Text(

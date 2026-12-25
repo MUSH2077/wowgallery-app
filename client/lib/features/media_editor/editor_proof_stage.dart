@@ -443,8 +443,9 @@ class _EditorProofStageState extends State<EditorProofStage>
                 final handleLeft = (x - 17)
                     .clamp(2.0, math.max(2.0, area.width - 36))
                     .toDouble();
-                final labelY =
-                    bounds.top >= 44 ? bounds.top - 38 : bounds.top + 10;
+                final labelY = bounds.top >= 44
+                    ? bounds.top - 38
+                    : bounds.top + 10;
                 return IgnorePointer(
                   ignoring: !_compare,
                   child: Semantics(
@@ -510,7 +511,9 @@ class _EditorProofStageState extends State<EditorProofStage>
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.76),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.76,
+                                      ),
                                       borderRadius: BorderRadius.circular(24),
                                     ),
                                     child: Text(
@@ -795,7 +798,8 @@ class _CurtainClipper extends CustomClipper<Rect> {
   final double x;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(0, 0, x.clamp(0, size.width), size.height);
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, x.clamp(0, size.width), size.height);
 
   @override
   bool shouldReclip(covariant _CurtainClipper old) => old.x != x;

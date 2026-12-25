@@ -10,6 +10,7 @@ import 'package:wowgallery/core/preference_store.dart';
 import 'package:wowgallery/core/preferences.dart';
 import 'package:wowgallery/features/source_host/host_settings.dart';
 import 'package:wowgallery/features/source_host/download_file_name_setting.dart';
+import 'package:wowgallery/features/source_host/settings_template.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import '../core/preferences_commit_test.dart' show ControlledPreferences;
@@ -62,7 +63,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         storage.rejectKey = 'wowgallery_preferences_local_v1';
-        await tester.tap(find.byType(DropdownButtonFormField<int>));
+        await tester.tap(find.byType(SettingsChoiceTile<int>));
         await tester.pumpAndSettle();
         await tester.tap(find.text('4').last);
         await tester.pump();
@@ -71,20 +72,13 @@ void main() {
         expect(find.text(ht('hOpsPreferenceFailed')), findsOneWidget);
         expect(
           tester
-              .widget<DropdownButtonFormField<int>>(
-                find.byType(DropdownButtonFormField<int>),
-              )
-              .initialValue,
-          2,
-        );
-        expect(
-          tester
-              .state<FormFieldState<int>>(
-                find.byType(DropdownButtonFormField<int>),
+              .widget<SettingsChoiceTile<int>>(
+                find.byType(SettingsChoiceTile<int>),
               )
               .value,
           2,
         );
+        expect(find.text('2'), findsOneWidget);
         expect(tester.takeException(), isNull);
         hideWowToast();
         await tester.pumpAndSettle();

@@ -326,9 +326,8 @@ class _TuneToolsState extends State<_TuneTools> {
             max: selected.max,
             origin: 0,
             divisions: selected.divisions,
-            semanticFormat: (v) => HostStrings.number(
-              (v * selected.labelMultiplier).round(),
-            ),
+            semanticFormat: (v) =>
+                HostStrings.number((v * selected.labelMultiplier).round()),
             onChangeStart: editor.onChangedStart,
             onChanged: (v) {
               editor.onChanged(v);
@@ -344,19 +343,16 @@ class _TuneToolsState extends State<_TuneTools> {
                   }
                 : null,
           ),
-          EditorUnifiedShelf(
-            [
-              for (final entry in editor.tuneAdjustmentList.indexed)
-                EditorShelfItem(
-                  label: entry.$2.label,
-                  icon: entry.$2.icon,
-                  onTap: () => setState(() => editor.selectedIndex = entry.$1),
-                  selected: editor.selectedIndex == entry.$1,
-                  modified: changedIds.contains(entry.$2.id),
-                ),
-            ],
-            showTopBorder: false,
-          ),
+          EditorUnifiedShelf([
+            for (final entry in editor.tuneAdjustmentList.indexed)
+              EditorShelfItem(
+                label: entry.$2.label,
+                icon: entry.$2.icon,
+                onTap: () => setState(() => editor.selectedIndex = entry.$1),
+                selected: editor.selectedIndex == entry.$1,
+                modified: changedIds.contains(entry.$2.id),
+              ),
+          ], showTopBorder: false),
         ],
       ),
     );

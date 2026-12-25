@@ -80,37 +80,34 @@ class _GallerySettingsBodyState extends State<GallerySettingsBody> {
               child: SettingsPageBody(
                 children: [
                   if (!_defaults) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Text(
-                        ht('hCompactInheritanceHint'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    ListTile(
-                      title: Text(ht('hBrowseResetGroup')),
-                      leading: const Icon(Icons.restore),
-                      onTap: () async {
-                        try {
-                          await widget.registry.gallery
-                              .resetDisplayKeys(widget.instanceId!, {
-                                for (final section in widget.sections)
-                                  ...galleryDisplaySectionKeys[section]!,
-                                if (widget.cardFields.isNotEmpty) 'cardFields',
-                              });
-                        } catch (_) {
-                          if (context.mounted) {
-                            showWowToast(
-                              context,
-                              ht('hCouldNotSaveDisplaySettingsTryAgain539'),
-                              tone: WowToastTone.error,
-                            );
-                          }
-                        }
-                      },
+                    SettingsGroup(
+                      '',
+                      footer: ht('hCompactInheritanceHint'),
+                      children: [
+                        ListTile(
+                          title: Text(ht('hBrowseResetGroup')),
+                          leading: const Icon(Icons.restore),
+                          onTap: () async {
+                            try {
+                              await widget.registry.gallery
+                                  .resetDisplayKeys(widget.instanceId!, {
+                                    for (final section in widget.sections)
+                                      ...galleryDisplaySectionKeys[section]!,
+                                    if (widget.cardFields.isNotEmpty)
+                                      'cardFields',
+                                  });
+                            } catch (_) {
+                              if (context.mounted) {
+                                showWowToast(
+                                  context,
+                                  ht('hCouldNotSaveDisplaySettingsTryAgain539'),
+                                  tone: WowToastTone.error,
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ],
                   for (final section in widget.sections) ...[
@@ -132,28 +129,36 @@ class _GallerySettingsBodyState extends State<GallerySettingsBody> {
                       onPreviewChanged: (_, value) =>
                           setState(() => _draftWidth = value as int),
                     ),
-                    if (section == GalleryDisplaySection.cards)
-                      for (final field in widget.cardFields)
-                        SwitchListTile(
-                          title: Text(field.label),
-                          value: galleryCardFieldVisible(field, values),
-                          onChanged: (value) async {
-                            try {
-                              await widget.registry.gallery.setCardField(
-                                widget.instanceId!,
-                                field.id,
-                                value,
-                              );
-                            } catch (_) {
-                              if (!context.mounted) return;
-                              showWowToast(
-                                context,
-                                ht('hCouldNotSaveDisplaySettingsTryAgain539'),
-                                tone: WowToastTone.error,
-                              );
-                            }
-                          },
-                        ),
+                    if (section == GalleryDisplaySection.cards &&
+                        widget.cardFields.isNotEmpty)
+                      SettingsGroup(
+                        ht('hBrowsingAndCards332'),
+                        children: [
+                          for (final field in widget.cardFields)
+                            SwitchListTile(
+                              title: Text(field.label),
+                              value: galleryCardFieldVisible(field, values),
+                              onChanged: (value) async {
+                                try {
+                                  await widget.registry.gallery.setCardField(
+                                    widget.instanceId!,
+                                    field.id,
+                                    value,
+                                  );
+                                } catch (_) {
+                                  if (!context.mounted) return;
+                                  showWowToast(
+                                    context,
+                                    ht(
+                                      'hCouldNotSaveDisplaySettingsTryAgain539',
+                                    ),
+                                    tone: WowToastTone.error,
+                                  );
+                                }
+                              },
+                            ),
+                        ],
+                      ),
                   ],
                   ...widget.extraChildren,
                 ],

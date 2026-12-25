@@ -24,6 +24,7 @@ import 'gallery_detail_link.dart';
 import 'global_search_results.dart';
 import 'saved_search_editor.dart';
 import 'saved_search_library.dart';
+import 'settings_template.dart';
 import '../../plugins/saved_search.dart';
 import '../../shared/widgets/host_action_theme.dart';
 import 'work_selection_overlay.dart';
@@ -555,27 +556,126 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
       builder: (_) => GlobalSearchResults(_registry!, _search!, group),
     ),
   );
-  Widget _targets() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
+  Widget _targets() => Padding(
     padding: const EdgeInsets.symmetric(horizontal: WowDesignTokens.space12),
     child: Row(
       children: [
-        ChoiceChip(
-          avatar: const Icon(Icons.image_outlined, size: 16),
-          label: Text(ht('hWork686')),
-          selected: _object == 'works',
-          onSelected: (_) => _target('works'),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.image_outlined, size: 16),
+                  label: Text(ht('hWork686')),
+                  selected: _object == 'works',
+                  onSelected: (_) => _target('works'),
+                ),
+                const SizedBox(width: WowDesignTokens.space8),
+                ChoiceChip(
+                  avatar: const Icon(Icons.person_outline, size: 16),
+                  label: Text(ht('hCreator695')),
+                  selected: _object == 'creators',
+                  onSelected: (_) => _target('creators'),
+                ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(width: WowDesignTokens.space8),
-        ChoiceChip(
-          avatar: const Icon(Icons.person_outline, size: 16),
-          label: Text(ht('hCreator695')),
-          selected: _object == 'creators',
-          onSelected: (_) => _target('creators'),
+        IconButton(
+          tooltip: ht('hSavedSearchSave'),
+          icon: const HostActionIcon(null, Icons.bookmark_add_outlined),
+          onPressed: () => _editScheme(_snapshot()),
+        ),
+        SearchHelpButton(
+          changes: _search,
+          rows: () => currentSearchCoverage(
+            providers: _providers,
+            instances: _registry!.store.instances,
+            object: _object,
+            selected: _selected,
+            groups: _search!.groups,
+            discoveryErrors: _sourceErrors,
+            cachedDescription: _registry!.cachedDescription,
+          ),
         ),
       ],
     ),
   );
+
+  Future<void> _openSourcesPicker() async {
+    await showWowFormSheet<void>(
+      context: context,
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: Listenable.merge([_search!, _preferences!]),
+        builder: (context, _) => WowFormSheet(
+          title: ht('hGlobalSearch405'),
+          maxHeightFraction: 0.78,
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              WowDesignTokens.space16,
+              WowDesignTokens.space4,
+              WowDesignTokens.space16,
+              WowDesignTokens.space16,
+            ),
+            child: _sources(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sourceChipStrip() {
+    if (_providers.isEmpty && _sourceErrors.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final tokens = WowDesignTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space4),
+      child: SizedBox(
+        height: 44,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: WowDesignTokens.space12,
+          ),
+          children: [
+            for (final provider in _providers) ...[
+              FilterChip(
+                avatar: SourceIdentityIcon(provider.instance.id, size: 18),
+                label: Text(provider.instance.name),
+                selected: _selected.contains(provider.instance.id),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (value) => _toggle(provider.instance.id, value),
+              ),
+              const SizedBox(width: WowDesignTokens.space8),
+            ],
+            ActionChip(
+              avatar: Icon(
+                _sourceErrors.isNotEmpty
+                    ? Icons.warning_amber_rounded
+                    : Icons.tune_rounded,
+                size: 16,
+                color: _sourceErrors.isNotEmpty ? tokens.warning : tokens.muted,
+              ),
+              label: Text(
+                '${_selected.length}/${_providers.length}',
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              onPressed: _openSourcesPicker,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _sources() => WowSurfaceCard(
     padding: EdgeInsets.zero,
     child: Column(
@@ -616,30 +716,35 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
     filterBuilder: (context, refresh) => ListenableBuilder(
       listenable: Listenable.merge([_search!, _preferences!]),
       builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _targets(),
           _sources(),
-          SwitchListTile(
-            title: Text(ht('hRecordSearchHistory259')),
-            value: _preferences!.recordHistory,
-            onChanged: (v) => _save(_preferences!.set('recordHistory', v)),
-          ),
-          for (final term in _preferences!.history)
-            ListTile(
-              title: Text(term),
-              trailing: IconButton(
-                tooltip: ht('hDeleteSearchTerm424'),
-                icon: const Icon(Icons.close),
-                onPressed: () => _save(_preferences!.delete(term)),
+          const SizedBox(height: WowDesignTokens.space12),
+          SettingsGroup(
+            ht('hRecordSearchHistory259'),
+            children: [
+              SwitchListTile(
+                title: Text(ht('hRecordSearchHistory259')),
+                value: _preferences!.recordHistory,
+                onChanged: (v) => _save(_preferences!.set('recordHistory', v)),
               ),
-              onTap: () {
-                _text.text = term;
-                Navigator.pop(context);
-              },
-            ),
-          TextButton(
-            onPressed: () => _save(_preferences!.delete(null)),
-            child: Text(ht('hClearSearchHistory384')),
+              if (_preferences!.history.isNotEmpty)
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_sweep_outlined,
+                    color: WowDesignTokens.of(context).danger,
+                  ),
+                  title: Text(
+                    ht('hClearSearchHistory384'),
+                    style: TextStyle(color: WowDesignTokens.of(context).danger),
+                  ),
+                  trailing: WowStatusBadge(
+                    label: '${_preferences!.history.length}',
+                    color: WowDesignTokens.of(context).muted,
+                  ),
+                  onTap: () => _save(_preferences!.delete(null)),
+                ),
+            ],
           ),
         ],
       ),
@@ -706,26 +811,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
         ),
         if (_ready) ...[
           IconButton(
-            tooltip: ht('hSavedSearchSave'),
-            icon: const HostActionIcon(null, Icons.bookmark_add_outlined),
-            onPressed: () => _editScheme(_snapshot()),
-          ),
-          IconButton(
             tooltip: ht('hSavedSearchLibrary'),
             icon: const HostActionIcon(null, Icons.bookmarks_outlined),
             onPressed: _schemes,
-          ),
-          SearchHelpButton(
-            changes: _search,
-            rows: () => currentSearchCoverage(
-              providers: _providers,
-              instances: _registry!.store.instances,
-              object: _object,
-              selected: _selected,
-              groups: _search!.groups,
-              discoveryErrors: _sourceErrors,
-              cachedDescription: _registry!.cachedDescription,
-            ),
           ),
           _options(),
         ],
@@ -774,9 +862,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: _targets(),
                 ),
+                _sourceChipStrip(),
                 Expanded(
                   child: WorkSelectionHost(
                     registry: _registry!,
@@ -975,23 +1064,23 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                             ),
                           ),
                         if (!_search!.submitted) ...[
-                          _sources(),
-                          const SizedBox(height: WowDesignTokens.space12),
-                          WowSurfaceCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SwitchListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(ht('hRecordSearchHistory259')),
-                                  value: _preferences!.recordHistory,
-                                  onChanged: (v) => _save(
-                                    _preferences!.set('recordHistory', v),
-                                  ),
+                          if (_preferences!.history.isNotEmpty)
+                            SettingsGroup(
+                              ht('hRecordSearchHistory259'),
+                              trailing: TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
                                 ),
-                                if (_preferences!.history.isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Wrap(
+                                onPressed: () =>
+                                    _save(_preferences!.delete(null)),
+                                child: Text(ht('hClearSearchHistory384')),
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(
+                                    WowDesignTokens.space12,
+                                  ),
+                                  child: Wrap(
                                     spacing: 8,
                                     runSpacing: 6,
                                     children: [
@@ -1002,34 +1091,61 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                           onDeleted: () =>
                                               _save(_preferences!.delete(term)),
                                         ),
-                                      ActionChip(
-                                        label: Text(
-                                          ht('hClearSearchHistory384'),
-                                        ),
-                                        onPressed: () =>
-                                            _save(_preferences!.delete(null)),
-                                      ),
                                     ],
                                   ),
-                                ],
-                                if (_chosen.length == 1 &&
-                                    (_chosen
-                                                    .single
-                                                    .instance
-                                                    .navigation['searchHistory']
-                                                as List? ??
-                                            [])
-                                        .isNotEmpty) ...[
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    ht('hLegacyHistoryForThisSource131'),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(color: tokens.muted),
+                                ),
+                              ],
+                            ),
+                          if (_preferences!.schemes.isNotEmpty)
+                            SettingsGroup(
+                              ht('hSavedSearchLibrary'),
+                              trailing: TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: _schemes,
+                                child: Text(ht('hViewMore107')),
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(
+                                    WowDesignTokens.space12,
                                   ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final scheme
+                                          in _preferences!.schemes.take(6))
+                                        ActionChip(
+                                          avatar: const Icon(
+                                            Icons.play_arrow_rounded,
+                                            size: 16,
+                                          ),
+                                          label: Text(scheme.name),
+                                          onPressed: () => _runScheme(scheme),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (_chosen.length == 1 &&
+                              (_chosen
+                                              .single
+                                              .instance
+                                              .navigation['searchHistory']
+                                          as List? ??
+                                      [])
+                                  .isNotEmpty)
+                            SettingsGroup(
+                              ht('hLegacyHistoryForThisSource131'),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(
+                                    WowDesignTokens.space12,
+                                  ),
+                                  child: Wrap(
                                     spacing: 8,
                                     runSpacing: 6,
                                     children: [
@@ -1045,10 +1161,18 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                         ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ],
                             ),
-                          ),
+                          if (_preferences!.history.isEmpty &&
+                              _preferences!.schemes.isEmpty)
+                            WowEmptyState(
+                              icon: Icons.travel_explore_outlined,
+                              title: ht('hEnterKeywordsAndSearch460'),
+                              subtitle: ht(
+                                'hYouCanAdjustThisSourceSFilters297',
+                              ),
+                            ),
                         ] else
                           ..._results(),
                       ],
@@ -1116,6 +1240,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: tokens.muted,
                       fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -1269,10 +1394,17 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                               ) *
                               (_preferences!.showInformation ? 3 : 2),
                     )
-                  : 184 +
+                  : 176 +
                         (_preferences!.showInformation
-                            ? MediaQuery.textScalerOf(context).scale(14) * 2 +
-                                  16
+                            ? GalleryWorkCard.lineHeight(
+                                    context,
+                                    Theme.of(context).textTheme.labelMedium,
+                                  ) +
+                                  GalleryWorkCard.lineHeight(
+                                    context,
+                                    Theme.of(context).textTheme.labelSmall,
+                                  ) +
+                                  18
                             : 0),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
@@ -1287,6 +1419,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                     );
                   }
                   final work = _registry!.gallery.present(works[index]);
+                  final cleanTitle = work.title.trim();
+                  final creatorName =
+                      '${work.creator['name'] ?? work.creator['displayName'] ?? ''}'
+                          .trim();
                   return GalleryDetailLink(
                     siblings: () => works,
                     selectable: true,
@@ -1301,9 +1437,12 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                           color: tokens.subtle,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
-                              WowDesignTokens.controlRadius,
+                              WowDesignTokens.cardRadius,
                             ),
-                            side: BorderSide(color: tokens.border, width: 0.5),
+                            side: BorderSide(
+                              color: tokens.border.withValues(alpha: 0.5),
+                              width: 0.5,
+                            ),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -1322,7 +1461,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 SizedBox(height: 168, width: 156, child: media),
-                                if (_preferences!.showInformation)
+                                if (_preferences!.showInformation &&
+                                    (cleanTitle.isNotEmpty ||
+                                        creatorName.isNotEmpty))
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(
                                       8,
@@ -1334,26 +1475,28 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          work.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        Text(
-                                          '${work.creator['name'] ?? work.creator['displayName'] ?? ''}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(color: tokens.muted),
-                                        ),
+                                        if (cleanTitle.isNotEmpty)
+                                          Text(
+                                            cleanTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        if (creatorName.isNotEmpty)
+                                          Text(
+                                            creatorName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(color: tokens.muted),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -1444,6 +1587,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: WowDesignTokens.of(context).muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
       ],

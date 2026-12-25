@@ -1,3 +1,9 @@
+# 0.4.0+5
+
+[正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.4.0)统一了宿主与插件模板前端风格（设置分组、搜索页、备份与恢复页、开发者诊断页、实例与插件页），集成 Proof/Flow 编辑器界面与以图搜图裁剪预设，绑定 OAuth 状态回调，并将插件 SDK 升级至 1.24.0（支持声明式用户可配置域名槽位）。支持从 0.3.0 正式版原地覆盖升级。
+
+The [stable release](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.4.0) unifies host and plugin template frontend styles across settings, global search, backup & restore, developer diagnostics, and instances & plugins, integrates the Proof/Flow monochrome editor UI and image-search crop presets, binds OAuth state callbacks, and upgrades the plugin SDK to 1.24.0 with declarative user-configurable domain slots. Supports in-place upgrade from stable 0.3.0.
+
 # 0.3.0+4
 
 [正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.3.0)包含下方预览改进。修复了设备重启后首次解锁前启动时，后台任务调度器过早访问应用存储引发的一处崩溃。调度请求在解锁后按最后一次设置处理。请先解锁再打开应用。

@@ -264,9 +264,6 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
   Widget _options() => GalleryOptionsButton(
     filterBuilder: (context, refresh) => Column(
       children: [
-        ListTile(
-          title: Text(hostLabel(group.provider.description.search.scope)),
-        ),
         GalleryScopedConditionSummary(
           hiddenKeys: const {'resultType'},
           fields: _controls.filters,

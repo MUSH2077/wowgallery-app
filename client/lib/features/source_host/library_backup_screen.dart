@@ -1,4 +1,5 @@
 import 'settings_metadata.dart';
+import 'settings_template.dart';
 import '../../core/error_message.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -14,6 +15,7 @@ import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
 import 'library_backup_preview.dart';
 import '../../shared/widgets/wow_components.dart';
+import '../../shared/widgets/wow_toast.dart';
 import 'source_identity_icon.dart';
 
 class LibraryBackupScreen extends ConsumerStatefulWidget {
@@ -51,6 +53,7 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
   }
 
   String? _status;
+  bool _statusError = false;
   static const channel = MethodChannel(
     'io.wowgallery.wowgallery/local_storage',
   );
@@ -89,6 +92,7 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
     setState(() {
       _busy = true;
       _status = null;
+      _statusError = false;
     });
     try {
       final registry = await ref.read(sourceRegistryProvider.future);
@@ -102,6 +106,11 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
         });
         if (mounted && saved == true) {
           setState(() => _status = ht('hLibraryBackupExported495'));
+          showWowToast(
+            context,
+            ht('hLibraryBackupExported495'),
+            tone: WowToastTone.success,
+          );
         }
       } else {
         final raw = await channel.invokeMethod<String>('importSettings');
@@ -115,13 +124,15 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _status = switch (error) {
-            FormatException() => error.message,
-            LibraryBackupEmptyScope() => ht('hLocalBackupEmpty'),
-            _ => ht('hLibraryBackupFailedCheckTheFileOr494'),
-          },
-        );
+        final message = switch (error) {
+          FormatException() => error.message,
+          LibraryBackupEmptyScope() => ht('hLocalBackupEmpty'),
+          _ => ht('hLibraryBackupFailedCheckTheFileOr494'),
+        };
+        setState(() {
+          _status = message;
+          _statusError = true;
+        });
       }
     } finally {
       if (mounted) {
@@ -156,10 +167,10 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
       );
       if (!mounted) return;
       setState(() => _reviewing = true);
-      final accept = await showDialog<bool>(
+      final accept = await showLibraryBackupPreview(
         context: context,
-        builder: (_) =>
-            LibraryBackupPreviewDialog(preview: preview, previous: previous),
+        preview: preview,
+        previous: previous,
       );
       if (!mounted) return;
       setState(() => _reviewing = false);
@@ -195,35 +206,32 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
     return SourceScaffold(
       title: ht('hLibraryBackupAndRestore498'),
       index: 4,
       showNavigation: false,
-      body: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 16),
+      body: SettingsPageBody(
         children: [
-          ListTile(
-            title: Text(ht('hSeparateLibraryBackup185')),
-            subtitle: Text(ht('hLocalBackupScopeHint')),
-          ),
           FutureBuilder(
             future: _inventory,
             builder: (context, snapshot) {
               final inventory = snapshot.data;
               if (inventory == null) {
                 if (snapshot.hasError) {
-                  return ListTile(
-                    title: Text(ht('hLibraryBackupFailedCheckTheFileOr494')),
-                    trailing: IconButton(
-                      tooltip: ht('hRetryContinue660'),
-                      icon: const Icon(Icons.refresh_rounded),
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _inventory = _loadGroups()),
-                    ),
+                  return SettingsStatusBanner(
+                    tone: SettingsBannerTone.danger,
+                    message: ht('hLibraryBackupFailedCheckTheFileOr494'),
+                    actionLabel: ht('hRetryContinue660'),
+                    onAction: _busy
+                        ? null
+                        : () => setState(() => _inventory = _loadGroups()),
                   );
                 }
-                return const LinearProgressIndicator();
+                return const Padding(
+                  padding: EdgeInsets.only(bottom: WowDesignTokens.space16),
+                  child: LinearProgressIndicator(),
+                );
               }
               final (groups: groups, registry: registry) = inventory;
               final works = groups.works.keys.toSet();
@@ -231,8 +239,22 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
               final selectedWorks = _workPlugins?.intersection(works) ?? works;
               final selectedAuthors =
                   _creatorPlugins?.intersection(authors) ?? authors;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              final selectedWorkItems = selectedWorks.fold<int>(
+                0,
+                (sum, key) => sum + (groups.works[key] ?? 0),
+              );
+              final selectedAuthorItems = selectedAuthors.fold<int>(
+                0,
+                (sum, key) => sum + (groups.creators[key] ?? 0),
+              );
+              return SettingsGroup(
+                ht('hSeparateLibraryBackup185'),
+                footer: ht('hLocalBackupScopeHint'),
+                trailing: WowStatusBadge(
+                  label:
+                      '${HostStrings.number(selectedWorkItems)} · ${HostStrings.number(selectedAuthorItems)}',
+                  color: tokens.accent,
+                ),
                 children: [
                   _BackupPluginGroup(
                     key: const PageStorageKey('backup-works'),
@@ -257,7 +279,7 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
                         : (value) => setState(() => _creatorPlugins = value),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    padding: const EdgeInsets.all(WowDesignTokens.space16),
                     child: FilledButton.icon(
                       icon: const Icon(Icons.file_upload_outlined),
                       label: Text(ht('hExportLibraryBackup164')),
@@ -280,20 +302,32 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
               );
             },
           ),
-          WowSettingsCard(
-            child: ListTile(
-              leading: const Icon(Icons.merge_outlined),
-              title: Text(ht('hMergeAndRestoreLibraryBackup239')),
-              subtitle: Text(
-                ht('hPreviewCountsConflictsAndMissingSourcesBefore534'),
+          SettingsGroup(
+            ht('hImport166'),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.merge_outlined),
+                title: Text(ht('hMergeAndRestoreLibraryBackup239')),
+                subtitle: Text(
+                  ht('hPreviewCountsConflictsAndMissingSourcesBefore534'),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: _busy ? null : () => _perform(),
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: _busy ? null : () => _perform(),
-            ),
+            ],
           ),
-          if (_busy && !_reviewing) const LinearProgressIndicator(),
+          if (_busy && !_reviewing)
+            const Padding(
+              padding: EdgeInsets.only(bottom: WowDesignTokens.space12),
+              child: LinearProgressIndicator(),
+            ),
           if (_status != null)
-            ListTile(title: Text(renderHostStatus(_status!))),
+            SettingsStatusBanner(
+              tone: _statusError
+                  ? SettingsBannerTone.danger
+                  : SettingsBannerTone.success,
+              message: renderHostStatus(_status!),
+            ),
         ],
       ),
     );
@@ -328,33 +362,31 @@ class _BackupPluginGroup extends ConsumerWidget {
         : all
         ? true
         : null;
-    return WowSettingsCard(
-      child: ExpansionTile(
-        leading: Checkbox(
-          tristate: true,
-          value: state,
-          semanticLabel: title,
-          onChanged: groups.isEmpty || onChanged == null
-              ? null
-              : (_) => onChanged!(all ? {} : groups.toSet()),
-        ),
-        title: Row(
-          children: [
-            Icon(icon, size: 20),
-            const SizedBox(width: WowDesignTokens.space8),
-            Flexible(child: Text(title)),
-          ],
-        ),
-        subtitle: Text(
-          groups.isEmpty
-              ? ht('hBackupNoDetails')
-              : ht('hLocalBackupPluginCount', [selected.length, groups.length]),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+    return ExpansionTile(
+      leading: Checkbox(
+        tristate: true,
+        value: state,
+        semanticLabel: title,
+        onChanged: groups.isEmpty || onChanged == null
+            ? null
+            : (_) => onChanged!(all ? {} : groups.toSet()),
+      ),
+      title: Row(
         children: [
-          for (final plugin in groups) _pluginTile(context, ref, plugin),
+          Icon(icon, size: 20),
+          const SizedBox(width: WowDesignTokens.space8),
+          Flexible(child: Text(title)),
         ],
       ),
+      subtitle: Text(
+        groups.isEmpty
+            ? ht('hBackupNoDetails')
+            : ht('hLocalBackupPluginCount', [selected.length, groups.length]),
+      ),
+      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      children: [
+        for (final plugin in groups) _pluginTile(context, ref, plugin),
+      ],
     );
   }
 

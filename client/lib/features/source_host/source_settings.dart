@@ -34,7 +34,9 @@ import 'video_settings.dart';
 import 'gallery_controls.dart';
 import 'gallery_actions.dart';
 import 'settings_template.dart';
+import 'settings_summary.dart';
 import 'settings_location.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'settings_search_catalog.dart';
 import 'source_qr_login.dart';
 import 'source_plugin_version.dart';
@@ -831,10 +833,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         suffixIcon: field['type'] == 'directory'
             ? IconButton(
                 tooltip: ht('hChooseFolder563'),
-                icon: SettingsIcon(
-                  Icons.folder_open,
-                  sourceInstanceId: widget.instanceId,
-                ),
+                icon: const Icon(Icons.folder_open_outlined, size: 20),
                 onPressed: _busy ? null : () => _run(() => _directory(key)),
               )
             : null,
@@ -998,21 +997,53 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           .where((entry) => entry.id == 'account')
           .firstOrNull;
       return [
-        Semantics(
-          hint: account?.title,
-          child: ListTile(
-            key: const ValueKey('source-settings:account-header'),
-            leading: SourceIdentityIcon(widget.instanceId),
-            title: Text(instance.name),
-            subtitle: Text(
-              _description!.auth.kind == 'none'
-                  ? ht('hIndependentBrowsingAndDisplayPreferences184')
-                  : _deviceAuthorization
-                  ? ht('hDeviceAccessAuthorization430')
-                  : _accountLabel,
+        Padding(
+          padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+          child: Material(
+            color: WowDesignTokens.of(context).surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+              side: BorderSide(
+                color: WowDesignTokens.of(
+                  context,
+                ).border.withValues(alpha: 0.5),
+                width: 0.5,
+              ),
             ),
-            trailing: account == null ? null : const Icon(Icons.chevron_right),
-            onTap: account == null || _busy ? null : () => _open(account.id),
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              hint: account?.title,
+              child: ListTile(
+                key: const ValueKey('source-settings:account-header'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: WowDesignTokens.space16,
+                  vertical: WowDesignTokens.space8,
+                ),
+                leading: SourceIdentityIcon(widget.instanceId, size: 44),
+                title: Text(
+                  instance.name,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  _description!.auth.kind == 'none'
+                      ? ht('hIndependentBrowsingAndDisplayPreferences184')
+                      : _deviceAuthorization
+                      ? ht('hDeviceAccessAuthorization430')
+                      : _accountLabel,
+                ),
+                trailing: account == null
+                    ? null
+                    : Icon(
+                        Icons.chevron_right_rounded,
+                        color: WowDesignTokens.of(context).muted,
+                      ),
+                onTap: account == null || _busy
+                    ? null
+                    : () => _open(account.id),
+              ),
+            ),
           ),
         ),
         if (_description!.creatorStreams.isNotEmpty)
@@ -1083,43 +1114,38 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         items.add(_accountHeader(context, instance.name));
         final notice = _description!.notice?.trim();
         if (notice != null && notice.isNotEmpty) {
-          items.add(
-            Padding(
-              padding: const EdgeInsets.only(bottom: WowDesignTokens.space12),
-              child: Text(notice),
-            ),
-          );
+          items.add(SettingsStatusBanner(message: notice));
         }
         final status = _description!.auth.data['statusOperation'];
         if (status is String) {
           items.add(
-            TextButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _run(() async {
-                      final result = await registry.call(
-                        widget.instanceId,
-                        status,
-                        {},
-                      );
-                      if (mounted) {
-                        setState(
-                          () => _verifiedAccountLabel = [
-                            result['name'],
-                            result['level'],
-                            if (result['tagQueryLimit'] != null)
-                              ht('hQueryTagLimit115', [
-                                result['tagQueryLimit'],
-                              ]),
-                          ].where((v) => v != null).join(' · '),
+            Padding(
+              padding: const EdgeInsets.only(bottom: WowDesignTokens.space8),
+              child: FilledButton.tonalIcon(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                        final result = await registry.call(
+                          widget.instanceId,
+                          status,
+                          {},
                         );
-                      }
-                    }),
-              icon: SettingsIcon(
-                Icons.verified_user_outlined,
-                sourceInstanceId: widget.instanceId,
+                        if (mounted) {
+                          setState(
+                            () => _verifiedAccountLabel = [
+                              result['name'],
+                              result['level'],
+                              if (result['tagQueryLimit'] != null)
+                                ht('hQueryTagLimit115', [
+                                  result['tagQueryLimit'],
+                                ]),
+                            ].where((v) => v != null).join(' · '),
+                          );
+                        }
+                      }),
+                icon: const Icon(Icons.verified_user_outlined, size: 20),
+                label: Text(ht('hVerifyAccountAndPermissions242')),
               ),
-              label: Text(ht('hVerifyAccountAndPermissions242')),
             ),
           );
         }
@@ -1129,45 +1155,89 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
             !SourceSettingsTemplate.groups(_description!).any(
               (group) => group.entries.any((entry) => entry.id == 'account'),
             )) {
-          items.add(Text(_description!.notice!));
+          items.add(SettingsStatusBanner(message: _description!.notice!));
         }
         items.addAll([
-          TextField(
-            controller: _text['_name'],
-            decoration: InputDecoration(labelText: ht('hInstanceName440')),
-          ),
-          SwitchListTile(
-            title: Text(ht('hEnableThisInstance374')),
-            value: instance.enabled,
-            onChanged: _busy
-                ? null
-                : (value) => _run(() async {
-                    final current = registry.store.find(widget.instanceId);
-                    await registry.store.save(current.copyWith(enabled: value));
-                    if (!value) {
-                      await (await ref.read(
-                        sourceDownloadsProvider.future,
-                      )).pauseInstance(widget.instanceId);
-                    }
-                  }),
+          SettingsGroup(
+            ht('hInstanceName440'),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  WowDesignTokens.space16,
+                  WowDesignTokens.space12,
+                  WowDesignTokens.space16,
+                  WowDesignTokens.space12,
+                ),
+                child: TextField(
+                  controller: _text['_name'],
+                  decoration: InputDecoration(
+                    labelText: ht('hInstanceName440'),
+                  ),
+                ),
+              ),
+              SwitchListTile(
+                title: Text(ht('hEnableThisInstance374')),
+                value: instance.enabled,
+                onChanged: _busy
+                    ? null
+                    : (value) => _run(() async {
+                        final current = registry.store.find(widget.instanceId);
+                        await registry.store.save(
+                          current.copyWith(enabled: value),
+                        );
+                        if (!value) {
+                          await (await ref.read(
+                            sourceDownloadsProvider.future,
+                          )).pauseInstance(widget.instanceId);
+                        }
+                      }),
+              ),
+            ],
           ),
           ActiveSourcePackage(
             packages: registry.packages,
             pluginId: instance.pluginId,
             builder: (context, snapshot) {
               final manifest = snapshot.data?.manifest;
-              return Column(
+              final tokens = WowDesignTokens.of(context);
+              return SettingsGroup(
+                ht('hInstancesAndPlugins442'),
                 children: [
-                  ListTile(
-                    title: Text(ht('hPluginVersion99')),
-                    subtitle: Text(
-                      '${manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ?? instance.pluginId} · ${manifest?.version ?? ht('rExtraUnknown25')}',
+                  SettingsValueRow(
+                    ht('hPluginVersion99'),
+                    manifest?.version ?? ht('rExtraUnknown25'),
+                    subtitle:
+                        manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ??
+                        instance.pluginId,
+                    onTap: () => context.push('/plugins'),
+                  ),
+                  if (manifest != null && manifest.permissions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(WowDesignTokens.space16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ht('hPermissions412'),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: WowDesignTokens.space8),
+                          Wrap(
+                            spacing: WowDesignTokens.space8,
+                            runSpacing: WowDesignTokens.space4,
+                            children: [
+                              for (final p in manifest.permissions)
+                                WowStatusBadge(label: p, color: tokens.muted),
+                            ],
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ListTile(
+                      title: Text(ht('hPermissions412')),
+                      subtitle: Text(manifest?.permissions.join(' · ') ?? ''),
                     ),
-                  ),
-                  ListTile(
-                    title: Text(ht('hPermissions412')),
-                    subtitle: Text(manifest?.permissions.join(' · ') ?? ''),
-                  ),
                   if (manifest != null && manifest.domains.isNotEmpty)
                     ListTile(
                       title: Text(ht('hAllowedDomains611')),
@@ -1180,32 +1250,49 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                       instance,
                       manifest,
                     ),
+                  ListTile(
+                    leading: const Icon(Icons.extension_outlined),
+                    title: Text(ht('hPluginUpdatesAndRollback100')),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: () => context.push('/plugins'),
+                  ),
                 ],
               );
             },
           ),
-          ListTile(
-            title: Text(ht('hPluginUpdatesAndRollback100')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/plugins'),
-          ),
         ]);
       }
-      for (final field in _sectionFields) {
-        if (SettingsSpec.isFieldVisible(field, _values)) {
-          items.add(
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: _field(field),
-            ),
-          );
-        }
+      final visibleFields = [
+        for (final field in _sectionFields)
+          if (SettingsSpec.isFieldVisible(field, _values)) field,
+      ];
+      if (visibleFields.isNotEmpty) {
+        items.add(
+          SettingsGroup(
+            '',
+            children: [
+              for (final field in visibleFields)
+                field['type'] == 'boolean'
+                    ? _field(field)
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: WowDesignTokens.space16,
+                          vertical: WowDesignTokens.space12,
+                        ),
+                        child: _field(field),
+                      ),
+            ],
+          ),
+        );
       }
       if (_sectionFields.isNotEmpty || widget.section == 'advanced') {
         items.add(
-          FilledButton(
-            onPressed: _busy ? null : () => _run(_save),
-            child: Text(ht('hSaveConfiguration49')),
+          Padding(
+            padding: const EdgeInsets.only(bottom: WowDesignTokens.space12),
+            child: FilledButton(
+              onPressed: _busy ? null : () => _run(_save),
+              child: Text(ht('hSaveConfiguration49')),
+            ),
           ),
         );
       }
@@ -1262,12 +1349,9 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
             ),
           if (_busy) const LinearProgressIndicator(),
           if (_notice != null)
-            Padding(
-              padding: const EdgeInsets.all(WowDesignTokens.space12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(renderHostStatus(_notice!)),
-              ),
+            Semantics(
+              liveRegion: true,
+              child: SettingsStatusBanner(message: renderHostStatus(_notice!)),
             ),
           const SizedBox(height: WowDesignTokens.space16),
           HostLocalActionTray(
@@ -1294,15 +1378,18 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       }
       if (widget.section == 'download') {
         items.addAll([
-          SettingsMenuTile(
-            icon: Icons.download_outlined,
-            title: ht('hAppDownloadSettings597'),
-            subtitle: ht('hConcurrencyNetworkLimitsFoldersAndNaming73'),
-            onTap: () => context.push('/settings/downloads'),
-          ),
-          ListTile(
-            title: Text(ht('hSaveImage52')),
-            subtitle: Text(ht('hHoldAnImageInDetailOrFullscreen629')),
+          SettingsGroup(
+            ht('hAppDownloadSettings597'),
+            footer:
+                '${ht('hSaveImage52')} · ${ht('hHoldAnImageInDetailOrFullscreen629')}',
+            children: [
+              SettingsMenuTile(
+                icon: Icons.download_outlined,
+                title: ht('hAppDownloadSettings597'),
+                subtitle: ht('hConcurrencyNetworkLimitsFoldersAndNaming73'),
+                onTap: () => context.push('/settings/downloads'),
+              ),
+            ],
           ),
         ]);
       }
@@ -1570,10 +1657,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         .toList();
     if (slotGrants.any((g) => g.host == normalized)) {
       if (mounted) {
-        showWowToast(
-          context,
-          ht('hDomainSlotDuplicate'),
-        );
+        showWowToast(context, ht('hDomainSlotDuplicate'));
       }
       return;
     }
@@ -1593,9 +1677,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(ht('hDomainSlotConfirmCredentialsTitle')),
-          content: Text(
-            ht('hDomainSlotConfirmCredentialsBody', [normalized]),
-          ),
+          content: Text(ht('hDomainSlotConfirmCredentialsBody', [normalized])),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1743,17 +1825,11 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                 if (widget.section == 'display')
                   ..._startDestinationControls(context),
                 if (widget.section == 'reader')
-                  ListTile(
-                    title: Text(ht('hOriginalImage214')),
-                    subtitle: Text(
-                      ht('hTheFullscreenHdButtonChangesOnlyThis406'),
-                    ),
+                  SettingsFootnote(
+                    '${ht('hOriginalImage214')} · ${ht('hTheFullscreenHdButtonChangesOnlyThis406')}',
                   ),
                 if (_notice != null)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(renderHostStatus(_notice!)),
-                  ),
+                  SettingsStatusBanner(message: renderHostStatus(_notice!)),
                 if (_busy) const LinearProgressIndicator(),
               ],
             )
@@ -1761,10 +1837,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
               children: [
                 ..._contents(context),
                 if (widget.section != 'account' && _notice != null)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(renderHostStatus(_notice!)),
-                  ),
+                  SettingsStatusBanner(message: renderHostStatus(_notice!)),
                 if (widget.section != 'account' && _busy)
                   const LinearProgressIndicator(),
               ],

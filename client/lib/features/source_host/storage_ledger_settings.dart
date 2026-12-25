@@ -138,12 +138,15 @@ class _StorageLedgerSettingsState extends ConsumerState<StorageLedgerSettings>
   Widget _sectionCard(BuildContext context, {required Widget child}) {
     final tokens = WowDesignTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
       child: Material(
         color: tokens.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: tokens.border),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+          side: BorderSide(
+            color: tokens.border.withValues(alpha: 0.5),
+            width: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Theme(
@@ -225,6 +228,7 @@ class _StorageLedgerSettingsState extends ConsumerState<StorageLedgerSettings>
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -337,6 +341,9 @@ class _StorageLedgerSettingsState extends ConsumerState<StorageLedgerSettings>
                             HostStrings.bytes(scopedBytes),
                             style: theme.textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                           if (_instance == null)
@@ -593,100 +600,92 @@ class _StorageLedgerSettingsState extends ConsumerState<StorageLedgerSettings>
                   ],
                 ),
               ),
-              _sectionCard(
-                context,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SettingsGroup(
-                    ht('hSettingsCleanup'),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                        child: SettingAnchor(
-                          'app.cacheBudget',
-                          child: DropdownButtonFormField<int>(
-                            isExpanded: true,
-                            initialValue:
-                                const [128, 256, 512, 1024].contains(_budget)
-                                ? _budget
-                                : 0,
-                            decoration: InputDecoration(
-                              labelText: hostSettingTitle('app.cacheBudget'),
-                            ),
-                            items: [
-                              DropdownMenuItem(
-                                value: 0,
-                                child: Text(ht('hOpsBudgetOff')),
-                              ),
-                              for (final n in [128, 256, 512, 1024])
-                                DropdownMenuItem(
-                                  value: n,
-                                  child: Text(
-                                    HostStrings.bytes(n * 1024 * 1024),
-                                  ),
-                                ),
-                            ],
-                            onChanged: _busy
-                                ? null
-                                : (v) async {
-                                    try {
-                                      await commitLocalPreference(
-                                        data.registry.store.preferences,
-                                        'wowgallery_manual_cache_budget_mib',
-                                        v ?? 0,
-                                      );
-                                      if (mounted) {
-                                        setState(
-                                          () => _budget = v == 0 ? null : v,
-                                        );
-                                      }
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        showWowToast(
-                                          context,
-                                          sourceError(e),
-                                          tone: WowToastTone.error,
-                                        );
-                                      }
-                                    }
-                                  },
-                          ),
+              SettingsGroup(
+                ht('hSettingsCleanup'),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: SettingAnchor(
+                      'app.cacheBudget',
+                      child: DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue:
+                            const [128, 256, 512, 1024].contains(_budget)
+                            ? _budget
+                            : 0,
+                        decoration: InputDecoration(
+                          labelText: hostSettingTitle('app.cacheBudget'),
                         ),
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(ht('hOpsBudgetOff')),
+                          ),
+                          for (final n in [128, 256, 512, 1024])
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text(HostStrings.bytes(n * 1024 * 1024)),
+                            ),
+                        ],
+                        onChanged: _busy
+                            ? null
+                            : (v) async {
+                                try {
+                                  await commitLocalPreference(
+                                    data.registry.store.preferences,
+                                    'wowgallery_manual_cache_budget_mib',
+                                    v ?? 0,
+                                  );
+                                  if (mounted) {
+                                    setState(() => _budget = v == 0 ? null : v);
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    showWowToast(
+                                      context,
+                                      sourceError(e),
+                                      tone: WowToastTone.error,
+                                    );
+                                  }
+                                }
+                              },
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.tonalIcon(
-                            onPressed: _busy ? null : _cleanup,
-                            icon: const Icon(
-                              Icons.cleaning_services_outlined,
-                              size: 18,
-                            ),
-                            label: Text(ht('hOpsPreviewClear')),
-                          ),
-                        ),
-                      ),
-                      if (_busy)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: LinearProgressIndicator(),
-                        ),
-                      if (_result case final r?)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                          child: Text(
-                            HostStrings.messages.cacheResults(
-                              HostStrings.bytes(r.deletedBytes),
-                              r.skipped,
-                              r.failures.length,
-                            ),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _busy ? null : _cleanup,
+                          icon: const Icon(
+                            Icons.cleaning_services_outlined,
+                            size: 18,
+                          ),
+                          label: Text(ht('hOpsPreviewClear')),
+                        ),
+                        if (_busy)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 10),
+                            child: LinearProgressIndicator(),
+                          ),
+                        if (_result case final r?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              HostStrings.messages.cacheResults(
+                                HostStrings.bytes(r.deletedBytes),
+                                r.skipped,
+                                r.failures.length,
+                              ),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               _sectionCard(
                 context,

@@ -378,20 +378,26 @@ class _ColorSwatchButton extends StatelessWidget {
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Colors.white.withValues(alpha: 0.35),
-              width: selected ? 2.5 : 1.2,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Colors.white.withValues(alpha: 0.35),
+                  width: selected ? 2.5 : 1.2,
+                ),
+              ),
+              child: selected ? Icon(Icons.check, size: 18, color: fg) : null,
             ),
           ),
-          child: selected ? Icon(Icons.check, size: 18, color: fg) : null,
         ),
       ),
     );

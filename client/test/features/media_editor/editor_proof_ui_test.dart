@@ -89,23 +89,20 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         Scaffold(
-          bottomNavigationBar: EditorUnifiedShelf(
-            [
-              EditorShelfItem(
-                label: '裁剪',
-                icon: Icons.crop_rotate_rounded,
-                modified: true,
-                onTap: () => tapped = 'crop',
-              ),
-              EditorShelfItem(
-                label: '调整',
-                icon: Icons.tune_rounded,
-                selected: true,
-                onTap: () => tapped = 'tune',
-              ),
-            ],
-            isMain: true,
-          ),
+          bottomNavigationBar: EditorUnifiedShelf([
+            EditorShelfItem(
+              label: '裁剪',
+              icon: Icons.crop_rotate_rounded,
+              modified: true,
+              onTap: () => tapped = 'crop',
+            ),
+            EditorShelfItem(
+              label: '调整',
+              icon: Icons.tune_rounded,
+              selected: true,
+              onTap: () => tapped = 'tune',
+            ),
+          ], isMain: true),
         ),
       ),
     );
