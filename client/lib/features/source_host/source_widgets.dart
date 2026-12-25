@@ -300,8 +300,6 @@ class SourceScaffold extends ConsumerWidget {
           ref,
           fallback: spec?.presentation.chrome.floatingNav ?? true,
         );
-    final switchSpan =
-        SourceSwitchOverlay.inset + SourceSwitchOverlay.widthFor(id);
     final showRouteBack =
         showBack ||
         (primary == null &&
@@ -325,16 +323,10 @@ class SourceScaffold extends ConsumerWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                if (immersiveHeaderInFlow)
-                  Padding(
-                    padding: const EdgeInsets.only(top: kToolbarHeight),
-                    child: body,
-                  )
-                else
-                  body,
+                body,
                 if (immersiveTrailing != null)
                   Positioned(
-                    top: immersiveHeaderInFlow ? SourceSwitchOverlay.top : 8,
+                    top: 8,
                     right: 12,
                     child: immersiveTrailing!,
                   ),
@@ -348,15 +340,14 @@ class SourceScaffold extends ConsumerWidget {
             ? null
             : rootHeader(
                 AppBar(
+                  toolbarHeight:
+                      spec?.presentation.chrome.headerStyle == 'compact'
+                      ? 48
+                      : kToolbarHeight,
                   automaticallyImplyLeading: false,
-                  leadingWidth: switchSpan + (showRouteBack ? 48 : 0),
-                  leading: showRouteBack
-                      ? Align(
-                          alignment: Alignment.centerRight,
-                          child: BackButton(),
-                        )
-                      : const SizedBox.shrink(),
-                  titleSpacing: 8,
+                  leadingWidth: showRouteBack ? 56 : 0,
+                  leading: showRouteBack ? const BackButton() : null,
+                  titleSpacing: showRouteBack ? 4 : 16,
                   title:
                       titleWidget ??
                       (title == null || (primary != null && !showRouteBack)
