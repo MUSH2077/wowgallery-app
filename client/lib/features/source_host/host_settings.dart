@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/design_tokens.dart';
 import '../../core/network/system_proxy.dart';
 import '../../core/preferences.dart';
+import '../../core/visual_quality_tier.dart';
+import 'surface/surface_lab_screen.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/source_backup.dart';
@@ -242,12 +244,13 @@ class HostSettings extends ConsumerWidget {
       final updates = SettingsLocation.isSearch(context)
           ? const <Object>[]
           : ref.watch(pluginUpdatesProvider).asData?.value ?? const <Object>[];
-      final themeValue = ht(switch (preferences.theme) {
-        WowThemePreference.system => 'hFollowSystem217',
-        WowThemePreference.light => 'hLight378',
-        WowThemePreference.dark => 'hDark436',
-        WowThemePreference.amoled => 'hPureBlack125',
-      });
+      final themeValue = switch (preferences.theme) {
+        WowThemePreference.system => ht('hFollowSystem217'),
+        WowThemePreference.light => ht('hLight378'),
+        WowThemePreference.paper => '纸色',
+        WowThemePreference.dark => ht('hDark436'),
+        WowThemePreference.amoled => ht('hPureBlack125'),
+      };
       final proxyValue = ht(switch (preferences.proxyMode) {
         ProxyMode.system => 'hFollowSystem217',
         ProxyMode.direct => 'hDirectConnection654',
@@ -331,12 +334,27 @@ class HostSettings extends ConsumerWidget {
                 options: {
                   WowThemePreference.system: ht('hFollowSystem217'),
                   WowThemePreference.light: ht('hLight378'),
+                  WowThemePreference.paper: '纸色',
                   WowThemePreference.dark: ht('hDark436'),
                   WowThemePreference.amoled: ht('hPureBlack125'),
                 },
                 onChanged: (value) =>
                     update((current) => current.copyWith(theme: value)),
               ),
+            ),
+            SettingsChoiceTile<VisualQualityOverride>(
+              key: const ValueKey('visual-quality-tier'),
+              title: '2D 材质与渲染分级',
+              value: ref.watch(visualQualityOverrideProvider),
+              options: const {
+                VisualQualityOverride.auto: '自动',
+                VisualQualityOverride.tier2High: '高质量 (Tier 2)',
+                VisualQualityOverride.tier1Balanced: '均衡 (Tier 1)',
+                VisualQualityOverride.tier0Lite: '极简 (Tier 0)',
+              },
+              onChanged: (value) => ref
+                  .read(visualQualityOverrideProvider.notifier)
+                  .setOverride(value),
             ),
           ],
         ),
@@ -363,6 +381,17 @@ class HostSettings extends ConsumerWidget {
                 value: preferences.floatingNavigationBar,
                 onChanged: (v) => update(
                   (current) => current.copyWith(floatingNavigationBar: v),
+                ),
+              ),
+            ),
+            SettingsMenuTile(
+              key: const ValueKey('host-settings:surface-lab'),
+              icon: Icons.science_outlined,
+              title: '架构能力实机验收台',
+              trailingValue: 'QuickJS · Surface',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SurfaceLabScreen(),
                 ),
               ),
             ),

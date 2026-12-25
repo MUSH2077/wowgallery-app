@@ -1,0 +1,812 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+
+import '../../../core/design_tokens.dart';
+import '../../../core/visual_quality_tier.dart';
+import '../../../shared/widgets/motion/wow_motion.dart';
+import '../../../shared/widgets/shaders/wow_2d_shaders.dart';
+import 'surface_controller.dart';
+import 'surface_spec.dart';
+
+typedef SurfaceActionCallback = Future<void> Function(SurfaceActionSpec action);
+
+/// Virtualized Sliver renderer for plugin-declared 2D surfaces (T-09).
+/// Applies host theme tokens, dynamic color, and tier-aware 2D glass shaders.
+class SurfaceRenderer extends StatelessWidget {
+  const SurfaceRenderer({
+    super.key,
+    required this.controller,
+    required this.onAction,
+    this.tier = VisualQualityTier.tier2High,
+    this.showDiagnostics = false,
+  });
+
+  final SurfaceController controller;
+  final SurfaceActionCallback onAction;
+  final VisualQualityTier tier;
+  final bool showDiagnostics;
+
+  Color _toneColor(WowDesignTokens tokens, SurfaceSemanticTone tone) =>
+      switch (tone) {
+        SurfaceSemanticTone.accent => tokens.accent,
+        SurfaceSemanticTone.muted => tokens.muted,
+        SurfaceSemanticTone.danger => tokens.danger,
+        SurfaceSemanticTone.normal => tokens.text,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final tokens = WowDesignTokens.of(context);
+        if (controller.phase == SurfaceLoadPhase.loading ||
+            controller.phase == SurfaceLoadPhase.initial) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (controller.phase == SurfaceLoadPhase.error &&
+            controller.view == null) {
+          return _ErrorCard(
+            message: controller.errorMessage ?? '无法加载插件页面',
+            onRetry: () => controller.load(),
+          );
+        }
+        final view = controller.view;
+        if (view == null || view.body.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(WowDesignTokens.space24),
+              child: Text(
+                '暂无可展示内容',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: tokens.muted),
+              ),
+            ),
+          );
+        }
+
+        final slivers = <Widget>[];
+        if (showDiagnostics && controller.warnings.isNotEmpty) {
+          slivers.add(
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: WowGlassSurface(
+                  tier: tier,
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    'Schema 诊断（${controller.warnings.length}）：${controller.warnings.first}',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: tokens.warning),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        if (view.header != null) {
+          slivers.add(
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: _buildControlNode(context, view.header!, tokens),
+              ),
+            ),
+          );
+        }
+        for (final node in view.body) {
+          slivers.addAll(_buildBodySlivers(context, node, tokens));
+        }
+        slivers.add(
+          SliverPadding(
+            padding: wowScrollPadding(
+              context,
+              const EdgeInsets.only(bottom: 24),
+            ),
+          ),
+        );
+
+        Widget scrollView = CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: slivers,
+        );
+        if (view.refreshable) {
+          scrollView = RefreshIndicator(
+            onRefresh: () => controller.load(keepPrevious: true),
+            child: scrollView,
+          );
+        }
+
+        return Stack(
+          children: [
+            scrollView,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: WowScrollEdgeBlur(
+                edge: VerticalDirection.up,
+                height: 20,
+                tier: tier,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildBodySlivers(
+    BuildContext context,
+    SurfaceNodeSpec node,
+    WowDesignTokens tokens,
+  ) {
+    switch (node.type) {
+      case 'section':
+        final title = node.raw['title']?.toString() ?? '';
+        final moreLabel = node.raw['moreLabel']?.toString() ?? '更多';
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (node.moreAction != null)
+                    TextButton(
+                      onPressed: () => onAction(node.moreAction!),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Text(moreLabel),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (node.child != null)
+            ..._buildBodySlivers(context, node.child!, tokens),
+        ];
+
+      case 'horizontal_rail':
+        final ar = (node.raw['itemAspectRatio'] as num?)?.toDouble() ?? 0.75;
+        return [
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 210,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: node.items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => SizedBox(
+                  width: (156 * ar).clamp(112.0, 220.0),
+                  child: _buildCard(context, node.items[index], tokens),
+                ),
+              ),
+            ),
+          ),
+        ];
+
+      case 'banner_carousel':
+        return [
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 176,
+              child: PageView.builder(
+                controller: PageController(viewportFraction: 0.9),
+                itemCount: node.items.length,
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: _buildCard(context, node.items[index], tokens),
+                ),
+              ),
+            ),
+          ),
+        ];
+
+      case 'grid':
+        final cols = _resolveColumns(context, node.raw['columns'], fallback: 2);
+        final ar = (node.raw['itemAspectRatio'] as num?)?.toDouble() ?? 0.78;
+        return [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            sliver: SliverGrid(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildCard(context, node.items[index], tokens),
+                childCount: node.items.length,
+              ),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: ar,
+              ),
+            ),
+          ),
+          ..._buildPaginationSliver(context, node),
+        ];
+
+      case 'masonry_grid':
+        final cols = _resolveColumns(context, node.raw['columns'], fallback: 2);
+        return [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            sliver: SliverMasonryGrid.count(
+              crossAxisCount: cols,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childCount: node.items.length,
+              itemBuilder: (context, index) =>
+                  _buildCard(context, node.items[index], tokens),
+            ),
+          ),
+          ..._buildPaginationSliver(context, node),
+        ];
+
+      case 'list':
+        return [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            sliver: SliverList.separated(
+              itemCount: node.items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = node.items[index];
+                return WowGlassSurface(
+                  tier: tier,
+                  child: ListTile(
+                    minVerticalPadding: 10,
+                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: item.subtitle == null || item.subtitle!.isEmpty
+                        ? null
+                        : Text(item.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: item.badge == null ? null : Chip(label: Text(item.badge!)),
+                    onTap: item.onTap == null ? null : () => onAction(item.onTap!),
+                  ),
+                );
+              },
+            ),
+          ),
+          ..._buildPaginationSliver(context, node),
+        ];
+
+      case 'hero_header':
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: WowGlassSurface(
+                tier: tier,
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: tokens.subtle,
+                      child: Text(
+                        (node.raw['title']?.toString() ?? '?')
+                            .characters
+                            .take(1)
+                            .toString(),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            node.raw['title']?.toString() ?? '',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (node.raw['subtitle'] != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                node.raw['subtitle'].toString(),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: tokens.muted),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (node.primaryAction != null)
+                      FilledButton(
+                        onPressed: () => onAction(node.primaryAction!),
+                        child: Text(
+                          (node.raw['primaryAction'] as Map?)?['label']
+                                  ?.toString() ??
+                              '操作',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ];
+
+      case 'stat_row':
+        final stats = (node.raw['stats'] as List? ?? const []);
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: WowGlassSurface(
+                tier: tier,
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final s in stats.whereType<Map>())
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s['value']?.toString() ?? '',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: _toneColor(
+                                    tokens,
+                                    SurfaceSemanticTone.parse(s['tone']),
+                                  ),
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            s['label']?.toString() ?? '',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: tokens.muted),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ];
+
+      case 'tag_cloud':
+        final tags = (node.raw['tags'] as List? ?? const []);
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final t in tags.whereType<Map>())
+                    ActionChip(
+                      label: Text(t['label']?.toString() ?? ''),
+                      onPressed: () {
+                        final act = SurfaceActionSpec.tryParse(
+                          t['onTap'],
+                          const [],
+                        );
+                        if (act != null) onAction(act);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ];
+
+      case 'markdown_block':
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: SelectableText(node.raw['markdown']?.toString() ?? ''),
+            ),
+          ),
+        ];
+
+      case 'notice_banner':
+        final tone = SurfaceSemanticTone.parse(node.raw['tone']);
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: WowGlassSurface(
+                tier: tier,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (node.raw['title'] != null)
+                            Text(
+                              node.raw['title'].toString(),
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(color: _toneColor(tokens, tone)),
+                            ),
+                          Text(node.raw['message']?.toString() ?? ''),
+                        ],
+                      ),
+                    ),
+                    if (node.onAction != null)
+                      TextButton(
+                        onPressed: () => onAction(node.onAction!),
+                        child: Text(
+                          node.raw['actionLabel']?.toString() ?? '处理',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ];
+
+      case 'form':
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: _buildFormNode(context, node, tokens),
+            ),
+          ),
+        ];
+
+      case 'filter_bar':
+      case 'search_header':
+      case 'tabs':
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: _buildControlNode(context, node, tokens),
+            ),
+          ),
+        ];
+
+      default:
+        return const [];
+    }
+  }
+
+  List<Widget> _buildPaginationSliver(
+    BuildContext context,
+    SurfaceNodeSpec node,
+  ) {
+    final page = node.pagination;
+    if (page == null || !page.hasMore) return const [];
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Center(
+            child: controller.isLoadingMore
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(120, 48),
+                    ),
+                    onPressed: () => controller.dispatchEvent(
+                      page.event,
+                      payload: {'cursor': page.cursor, 'targetId': node.id},
+                      isPagination: true,
+                    ),
+                    child: const Text('加载更多'),
+                  ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildCard(
+    BuildContext context,
+    SurfaceMediaCardSpec card,
+    WowDesignTokens tokens,
+  ) {
+    final aspectRatio = card.cover?.aspectRatio ?? 0.78;
+    return WowSpringPress(
+      onTap: card.onTap == null ? null : () => onAction(card.onTap!),
+      child: WowGlassSurface(
+        tier: tier,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(
+              aspectRatio: aspectRatio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(color: tokens.subtle),
+                    child: Center(
+                      child: Icon(
+                        Icons.photo_outlined,
+                        color: tokens.muted,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                  if (card.badge != null)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tokens.scrim,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            card.badge!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    card.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (card.subtitle != null && card.subtitle!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        card.subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: tokens.muted),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControlNode(
+    BuildContext context,
+    SurfaceNodeSpec node,
+    WowDesignTokens tokens,
+  ) {
+    final stateKey = node.raw['stateKey']?.toString() ?? 'value';
+    if (node.type == 'filter_bar') {
+      final selected =
+          controller.state[stateKey]?.toString() ??
+          node.raw['selected']?.toString();
+      final options = (node.raw['options'] as List? ?? const []);
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final opt in options.whereType<Map>())
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(opt['label']?.toString() ?? ''),
+                  selected: opt['value']?.toString() == selected,
+                  onSelected: (_) {
+                    final val = opt['value']?.toString() ?? '';
+                    controller.setLocalStateValue(stateKey, val);
+                    final change = node.onChange;
+                    if (change != null && change.type == 'dispatch') {
+                      onAction(
+                        SurfaceActionSpec(
+                          type: 'dispatch',
+                          event: change.event,
+                          payload: {...change.payload, 'value': val},
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    if (node.type == 'tabs') {
+      final selected =
+          controller.state[stateKey]?.toString() ??
+          node.raw['selected']?.toString();
+      final tabs = (node.raw['tabs'] as List? ?? const []);
+      return SegmentedButton<String>(
+        segments: [
+          for (final t in tabs.whereType<Map>())
+            ButtonSegment<String>(
+              value: t['id']?.toString() ?? '',
+              label: Text(t['label']?.toString() ?? ''),
+            ),
+        ],
+        selected: {
+          selected ??
+              (tabs.isNotEmpty ? (tabs.first as Map)['id']?.toString() ?? '' : ''),
+        },
+        onSelectionChanged: (values) {
+          if (values.isEmpty) return;
+          final val = values.first;
+          controller.setLocalStateValue(stateKey, val);
+          if (node.onChange != null && node.onChange!.type == 'dispatch') {
+            onAction(
+              SurfaceActionSpec(
+                type: 'dispatch',
+                event: node.onChange!.event,
+                payload: {...node.onChange!.payload, 'value': val},
+              ),
+            );
+          }
+        },
+      );
+    }
+    // search_header
+    return TextField(
+      decoration: InputDecoration(
+        hintText: node.raw['placeholder']?.toString() ?? '搜索',
+        prefixIcon: const Icon(Icons.search),
+      ),
+      onSubmitted: (value) {
+        controller.setLocalStateValue(stateKey, value);
+        if (node.onSubmit != null && node.onSubmit!.type == 'dispatch') {
+          onAction(
+            SurfaceActionSpec(
+              type: 'dispatch',
+              event: node.onSubmit!.event,
+              payload: {...node.onSubmit!.payload, 'value': value},
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildFormNode(
+    BuildContext context,
+    SurfaceNodeSpec node,
+    WowDesignTokens tokens,
+  ) {
+    final fields = (node.raw['fields'] as List? ?? const []);
+    return WowGlassSurface(
+      tier: tier,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (node.raw['title'] != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                node.raw['title'].toString(),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          for (final rawField in fields.whereType<Map>())
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildFormField(context, rawField),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormField(BuildContext context, Map field) {
+    final type = field['type']?.toString();
+    final stateKey = field['stateKey']?.toString() ?? '';
+    final label = field['label']?.toString() ?? '';
+    switch (type) {
+      case 'text_input':
+        return TextFormField(
+          initialValue:
+              controller.state[stateKey]?.toString() ??
+              field['value']?.toString() ??
+              '',
+          obscureText: field['obscure'] == true,
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: field['placeholder']?.toString(),
+          ),
+          onChanged: (v) => controller.setLocalStateValue(stateKey, v),
+        );
+      case 'switch':
+        final current =
+            controller.state[stateKey] as bool? ?? (field['value'] == true);
+        return SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          value: current,
+          onChanged: (v) => controller.setLocalStateValue(stateKey, v),
+        );
+      case 'submit_button':
+        final action = SurfaceActionSpec.tryParse(field['onTap'], const []);
+        return FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: action == null ? null : () => onAction(action),
+          child: Text(label),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  int _resolveColumns(BuildContext context, Object? raw, {required int fallback}) {
+    if (raw is int && raw >= 1 && raw <= 6) return raw;
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= WowDesignTokens.expandedBreakpoint) return 4;
+    if (width >= WowDesignTokens.compactBreakpoint) return 3;
+    return fallback;
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WowDesignTokens.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, color: tokens.danger, size: 36),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
+              onPressed: onRetry,
+              child: const Text('重试'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
