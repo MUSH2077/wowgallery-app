@@ -121,6 +121,8 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
   Object? _error;
   final Map<String, TextEditingController> _text = {};
   final Map<String, dynamic> _values = {};
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
   bool _busy = false;
   bool _initialSnapshotAccepted = false;
   String? _notice;
@@ -556,6 +558,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _loginCancellation.cancel();
     for (final text in _text.values) {
       text.dispose();
@@ -1062,9 +1065,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         for (final group in groups)
           if (group.entries.any((entry) => entry.id != 'account'))
             SettingsGroup(
-              group.entries.any((entry) => entry.id == 'connection')
-                  ? ht('hConnectionAndDirectory318')
-                  : group.title,
+              group.title,
               children: [
                 for (final entry in group.entries.where(
                   (entry) => entry.id != 'account',
@@ -1764,9 +1765,115 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     ];
   }
 
+  Widget _buildInlineSearchResults(BuildContext context) {
+    final description = _description;
+    if (description == null) return const SizedBox.shrink();
+    final tokens = _searchQuery
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    bool matches(String text) {
+      final lower = text.toLowerCase();
+      return tokens.every(lower.contains);
+    }
+
+    final matchedEntries = <Widget>[];
+    final matchedFields = <Widget>[];
+
+    for (final group in SourceSettingsTemplate.groups(description)) {
+      for (final entry in group.entries) {
+        if (matches('${group.title} ${entry.title} ${entry.hint} ${entry.id}')) {
+          matchedEntries.add(
+            SettingsMenuTile(
+              key: ValueKey('source-settings-search-entry:${entry.id}'),
+              icon: entry.icon,
+              title: entry.title,
+              subtitle: entry.hint,
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                if (entry.action != null && _registry != null) {
+                  showGalleryAction(
+                    context,
+                    _registry!,
+                    WorkRef(widget.instanceId, ''),
+                    entry.action!,
+                  );
+                } else if (entry.id == 'history') {
+                  context.push('${sourcePath(widget.instanceId)}/history');
+                } else if (entry.id == 'application-download') {
+                  context.push('/settings/downloads');
+                } else {
+                  _open(entry.id);
+                }
+              },
+            ),
+          );
+        }
+      }
+    }
+
+    for (final field in description.settings.fields) {
+      if (field['hidden'] == true || field['visible'] == false) continue;
+      final key = '${field['key'] ?? ''}';
+      final label = '${field['label'] ?? key}';
+      final hint = '${field['hint'] ?? ''}';
+      if (!matches('$key $label $hint')) continue;
+      final group = sourceSettingGroup(field);
+      matchedFields.add(
+        SettingsMenuTile(
+          key: ValueKey('source-settings-search-field:$key'),
+          icon: Icons.tune_outlined,
+          title: label,
+          subtitle: SourceSettingsTemplate.sectionTitle(group, description),
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SettingsLocation(
+                  target: 'field:$key',
+                  child: SourceSettings(widget.instanceId, section: group),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    if (matchedFields.isEmpty && matchedEntries.isEmpty) {
+      return SettingsPageBody(
+        children: [
+          WowEmptyState(
+            icon: Icons.search_off_rounded,
+            title: ht('hOpsNoMatch'),
+            subtitle: ht('hOpsSearchHint'),
+          ),
+        ],
+      );
+    }
+
+    return SettingsPageBody(
+      children: [
+        if (matchedFields.isNotEmpty)
+          SettingsGroup(
+            HostStrings.messages.hSettingsSearchSource,
+            children: matchedFields,
+          ),
+        if (matchedEntries.isNotEmpty)
+          SettingsGroup(ht('hSourceSettings310'), children: matchedEntries),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final searchingInline =
+        widget.section == null &&
+        _searchQuery.trim().isNotEmpty &&
+        _description != null;
     return SourceScaffold(
       instanceId: widget.instanceId,
       resolveDescription: !widget.localMetadataOnly,
@@ -1783,6 +1890,14 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       title: widget.section == null
           ? ht('hSourceSettings310')
           : _sectionTitle(widget.section!),
+      titleWidget: widget.section == null
+          ? WowSearchBar(
+              fieldKey: const ValueKey('source-settings-inline-search'),
+              controller: _searchController,
+              hintText: ht('hOpsSearchHint'),
+              onChanged: (value) => setState(() => _searchQuery = value),
+            )
+          : null,
       body: _error != null
           ? SourceFailure(
               _error!,
@@ -1796,6 +1911,8 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
             )
           : _registry == null
           ? const Center(child: CircularProgressIndicator())
+          : searchingInline
+          ? _buildInlineSearchResults(context)
           : widget.section == 'user-backup'
           ? SourceUserBackupSettings(_registry!, widget.instanceId)
           : widget.section == 'appearance'

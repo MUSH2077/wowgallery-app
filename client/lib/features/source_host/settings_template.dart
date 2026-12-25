@@ -145,6 +145,7 @@ class SourceSettingsTemplate {
       : entries[id]?.title ?? ht('hSourceSettings310');
 
   static List<SourceSettingsGroup> groups(SourceDescription description) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
     final declared = description.settings.fields
         .map(sourceSettingGroup)
         .toSet();
@@ -159,10 +160,15 @@ class SourceSettingsTemplate {
                 sourceSpecific: true,
               )
             : entries['account']!,
+    ];
+    final connection = <SourceSettingsEntry>[
       if (declared.contains('connection')) entries['connection']!,
     ];
+    final search = <SourceSettingsEntry>[
+      if (declared.contains('search')) entries['search']!,
+    ];
     final site = <SourceSettingsEntry>[
-      for (final id in ['search', 'content', 'download', 'plugin'])
+      for (final id in ['content', 'download', 'plugin'])
         if (declared.contains(id)) entries[id]!,
       for (final action in description.actions)
         if (action['settingsPage'] == true &&
@@ -178,7 +184,11 @@ class SourceSettingsTemplate {
     ];
     return [
       if (account.isNotEmpty)
-        SourceSettingsGroup(ht('hAccountAndConnection643'), account),
+        SourceSettingsGroup(ht('hAccountAndAuthorization644'), account),
+      if (search.isNotEmpty)
+        SourceSettingsGroup(ht('hCapabilitySearch'), search),
+      if (connection.isNotEmpty)
+        SourceSettingsGroup(isZh ? '网络与连接' : 'Network & Connection', connection),
       if (site.isNotEmpty)
         SourceSettingsGroup(ht('hSiteCapabilities625'), site),
       SourceSettingsGroup(ht('hBrowsingAndReading333'), [

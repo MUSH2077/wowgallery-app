@@ -1955,6 +1955,27 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
+  List<Map<String, dynamic>> _inlineQuickFilterFields() {
+    final explicit = <Map<String, dynamic>>[];
+    final promoted = <Map<String, dynamic>>[];
+    for (final field in _controls.leaves) {
+      if (field['type'] != 'select' || field['hidden'] == true) continue;
+      if (field['placement'] == 'inline') {
+        explicit.add(field);
+        continue;
+      }
+      if (field['placement'] == 'sheet' || field['scope'] == 'loaded') continue;
+      final options = jsonMaps(field['options']);
+      if (options.length >= 2 && options.length <= 4) {
+        promoted.add(field);
+      }
+    }
+    return [
+      ...explicit,
+      if (explicit.isEmpty) ...promoted.take(2),
+    ];
+  }
+
   Widget _buildInlineFilterRail(
     BuildContext context,
     Map<String, dynamic> field,
@@ -2913,12 +2934,11 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                 },
                         ),
                       ),
-              // Plugin presentation may group inline fields for the filter sheet.
-              for (final field in _controls.leaves)
-                if (field['type'] == 'select' &&
-                    field['placement'] == 'inline' &&
-                    field['hidden'] != true)
-                  _buildInlineFilterRail(context, field),
+              // Render explicit inline filters plus compact remote single-select
+              // filters (2..4 options, e.g. public/private or illust/manga) so
+              // high-frequency toggles stay one tap away without opening a sheet.
+              for (final field in _inlineQuickFilterFields())
+                _buildInlineFilterRail(context, field),
               if (_records.any((record) => _videoTarget(record) != null))
                 _videoSelectionEntry(registry),
               Expanded(

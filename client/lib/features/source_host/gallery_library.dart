@@ -6,6 +6,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../library/library_providers.dart';
 import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'gallery_catalog.dart';
 import 'gallery_detail_link.dart';
 import 'source_local_scope.dart';
@@ -22,11 +23,13 @@ class GalleryLibrary extends StatefulWidget {
 
 class _GalleryLibraryState extends State<GalleryLibrary> {
   String _query = '', _tagQuery = '';
+  final _searchController = TextEditingController();
   final _historyScroll = ScrollController();
   final _historySelection = WorkSelectionController();
 
   @override
   void dispose() {
+    _searchController.dispose();
     _historyScroll.dispose();
     _historySelection.dispose();
     super.dispose();
@@ -147,6 +150,11 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
           child: SourceScaffold(
             instanceId: widget.instanceId,
             title: ht('hBrowsingRecords325'),
+            titleWidget: WowSearchBar(
+              controller: _searchController,
+              hintText: ht('hSearchHistoricalWorks470'),
+              onChanged: (v) => setState(() => _query = v),
+            ),
             actions: [
               IconButton(
                 tooltip: ht('hSeenHistoryPolicy'),
@@ -185,16 +193,6 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                       value: state['recordHistory'] != false,
                       onChanged: (v) =>
                           _change((s) => {...s, 'recordHistory': v}),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          labelText: ht('hSearchHistoricalWorks470'),
-                          prefixIcon: Icon(Icons.search),
-                        ),
-                        onChanged: (v) => setState(() => _query = v),
-                      ),
                     ),
                     TextButton(
                       onPressed: () async {
