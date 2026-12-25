@@ -27,7 +27,7 @@ class GatedSeenRegistry extends SeenActionsRegistry {
 
 void main() {
   testWidgetsWithIo(
-    'history policy and scoped clear fit both languages at large text',
+    'history controls and scoped clear fit both languages at large text',
     (tester) async {
       addTearDown(() => HostStrings.locale = const Locale('zh'));
       for (final locale in [const Locale('en'), const Locale('zh')]) {
@@ -40,12 +40,8 @@ void main() {
         await registry.gallery.seen.mark(first, true);
         await registry.gallery.seen.mark(second, true);
         await show(tester, registry, GalleryLibrary(registry, 'sample.one'));
-        await tester.tap(find.byTooltip(ht('hSeenHistoryPolicy')));
-        await settleWithIo(tester);
-        expect(find.text(ht('hHistorySeenHint')), findsOneWidget);
-        await tester.ensureVisible(find.text(ht('hClose222')));
-        await tester.tap(find.text(ht('hClose222')));
-        await settleWithIo(tester);
+        expect(find.byTooltip(ht('hSeenHistoryPolicy')), findsNothing);
+        expect(find.text(ht('hRecordBrowsingHistory258')), findsOneWidget);
         await tester.ensureVisible(find.text(ht('hClearHistorySeen')));
         await tester.tap(find.text(ht('hClearHistorySeen')));
         await settleWithIo(tester);

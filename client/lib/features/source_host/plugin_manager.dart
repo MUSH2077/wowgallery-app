@@ -572,10 +572,11 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                       .containsKey(id);
                                   final pluginInstances =
                                       instancesByPlugin[id] ?? const [];
-                                  final expanded =
-                                      _expandedPlugins.contains(id);
-                                  final pluginEnabled =
-                                      _registry!.packages.isEnabled(id);
+                                  final expanded = _expandedPlugins.contains(
+                                    id,
+                                  );
+                                  final pluginEnabled = _registry!.packages
+                                      .isEnabled(id);
                                   final pluginName =
                                       manifest?.nameFor(
                                         uiLocaleCode(HostStrings.locale),
@@ -666,10 +667,8 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                 onChanged: _busy
                                                     ? null
                                                     : (value) => _run(
-                                                        () => _disable(
-                                                          id,
-                                                          value,
-                                                        ),
+                                                        () =>
+                                                            _disable(id, value),
                                                       ),
                                               ),
                                             ),
@@ -710,97 +709,104 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                             ? CrossFadeState.showSecond
                                             : CrossFadeState.showFirst,
                                         firstChild: const SizedBox.shrink(),
-                                        secondChild: Container(
-                                          margin: const EdgeInsets.fromLTRB(
+                                        secondChild: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
                                             WowDesignTokens.space16,
                                             0,
                                             WowDesignTokens.space16,
                                             WowDesignTokens.space12,
                                           ),
-                                          decoration: BoxDecoration(
+                                          child: Material(
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .surfaceContainerHighest
                                                 .withValues(alpha: 0.45),
-                                            borderRadius: BorderRadius.circular(
-                                              WowDesignTokens.cardRadius - 4,
-                                            ),
-                                            border: Border.all(
-                                              color: tokens.border.withValues(
-                                                alpha: 0.45,
-                                              ),
-                                              width: 0.5,
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              if (pluginInstances.isEmpty)
-                                                ListTile(
-                                                  dense: true,
-                                                  leading: Icon(
-                                                    Icons.info_outline_rounded,
-                                                    size: 18,
-                                                    color: tokens.muted,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    WowDesignTokens.cardRadius -
+                                                        4,
                                                   ),
-                                                  title: Text(
-                                                    isZh
-                                                        ? '暂未添加此插件的来源实例'
-                                                        : 'No instances added yet',
-                                                    style: TextStyle(
+                                              side: BorderSide(
+                                                color: tokens.border.withValues(
+                                                  alpha: 0.45,
+                                                ),
+                                                width: 0.5,
+                                              ),
+                                            ),
+                                            clipBehavior: Clip.antiAlias,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                if (pluginInstances.isEmpty)
+                                                  ListTile(
+                                                    dense: true,
+                                                    leading: Icon(
+                                                      Icons
+                                                          .info_outline_rounded,
+                                                      size: 18,
                                                       color: tokens.muted,
                                                     ),
+                                                    title: Text(
+                                                      isZh
+                                                          ? '暂未添加此插件的来源实例'
+                                                          : 'No instances added yet',
+                                                      style: TextStyle(
+                                                        color: tokens.muted,
+                                                      ),
+                                                    ),
                                                   ),
-                                                ),
-                                              for (final instance
-                                                  in pluginInstances)
-                                                ListTile(
-                                                  key: ValueKey(
-                                                    'plugin-instance:${instance.id}',
+                                                for (final instance
+                                                    in pluginInstances)
+                                                  ListTile(
+                                                    key: ValueKey(
+                                                      'plugin-instance:${instance.id}',
+                                                    ),
+                                                    dense: true,
+                                                    leading: SourceIdentityIcon(
+                                                      instance.id,
+                                                      size: 28,
+                                                    ),
+                                                    title: Text(instance.name),
+                                                    subtitle:
+                                                        !instance.enabled ||
+                                                            !pluginEnabled
+                                                        ? Text(
+                                                            ht(
+                                                              'hOpsSourceDisabled',
+                                                            ),
+                                                            style: TextStyle(
+                                                              color:
+                                                                  tokens.danger,
+                                                            ),
+                                                          )
+                                                        : _registry!
+                                                              .accountNeedsLogin(
+                                                                instance.id,
+                                                              )
+                                                        ? Text(
+                                                            ht(
+                                                              'hOpsSignInRequired',
+                                                            ),
+                                                            style: TextStyle(
+                                                              color: tokens
+                                                                  .warning,
+                                                            ),
+                                                          )
+                                                        : null,
+                                                    trailing: Icon(
+                                                      Icons
+                                                          .chevron_right_rounded,
+                                                      color: tokens.muted,
+                                                      size: 18,
+                                                    ),
+                                                    onTap: () => context.push(
+                                                      '${sourcePath(instance.id)}/settings',
+                                                    ),
                                                   ),
-                                                  dense: true,
-                                                  leading: SourceIdentityIcon(
-                                                    instance.id,
-                                                    size: 28,
-                                                  ),
-                                                  title: Text(instance.name),
-                                                  subtitle:
-                                                      !instance.enabled ||
-                                                          !pluginEnabled
-                                                      ? Text(
-                                                          ht(
-                                                            'hOpsSourceDisabled',
-                                                          ),
-                                                          style: TextStyle(
-                                                            color:
-                                                                tokens.danger,
-                                                          ),
-                                                        )
-                                                      : _registry!
-                                                            .accountNeedsLogin(
-                                                              instance.id,
-                                                            )
-                                                      ? Text(
-                                                          ht(
-                                                            'hOpsSignInRequired',
-                                                          ),
-                                                          style: TextStyle(
-                                                            color:
-                                                                tokens.warning,
-                                                          ),
-                                                        )
-                                                      : null,
-                                                  trailing: Icon(
-                                                    Icons.chevron_right_rounded,
-                                                    color: tokens.muted,
-                                                    size: 18,
-                                                  ),
-                                                  onTap: () => context.push(
-                                                    '${sourcePath(instance.id)}/settings',
-                                                  ),
-                                                ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),

@@ -153,14 +153,27 @@ void main() {
             findsNothing,
           );
           expect(find.text('Fixture authorization details'), findsNothing);
+          final verticalScrollable = find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          );
           final connection = find.byKey(
             const ValueKey('source-settings:connection'),
           );
-          await tester.scrollUntilVisible(connection, 250);
+          await tester.scrollUntilVisible(
+            connection,
+            250,
+            scrollable: verticalScrollable,
+          );
           await tester.pumpAndSettle();
           expect(connection, findsOneWidget);
           if (hasAccount) {
-            await tester.scrollUntilVisible(find.byKey(accountHeaderKey), -250);
+            await tester.scrollUntilVisible(
+              find.byKey(accountHeaderKey),
+              -250,
+              scrollable: verticalScrollable,
+            );
             await tester.pumpAndSettle();
             final avatar = find.descendant(
               of: find.byKey(accountHeaderKey),
@@ -176,7 +189,7 @@ void main() {
             await tester.scrollUntilVisible(
               find.text('Fixture authorization details'),
               250,
-              scrollable: find.byType(Scrollable).first,
+              scrollable: verticalScrollable,
             );
             await tester.pumpAndSettle();
             expect(find.text('Fixture authorization details'), findsOneWidget);
@@ -185,7 +198,7 @@ void main() {
               await tester.scrollUntilVisible(
                 field,
                 250,
-                scrollable: find.byType(Scrollable).first,
+                scrollable: verticalScrollable,
               );
               await tester.pumpAndSettle();
               expect(

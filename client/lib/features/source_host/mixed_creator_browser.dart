@@ -1314,7 +1314,6 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
     displayBuilder: (context, refresh) =>
         GalleryBrowseDisplay.host(widget.registry, _settingsKey),
   );
-  // ignore: unused_element
   Future<void> _showStatuses() => showWowFormSheet<void>(
     context: context,
     builder: (context) => SizedBox(
@@ -1711,13 +1710,33 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                             children: [
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  ht(
-                                    _feed.sort == 'newest'
-                                        ? 'hMixedFeedLatest'
-                                        : 'hMixedWorksLoadedResults257',
-                                  ),
-                                ),
+                                child: coverage == null
+                                    ? InkWell(
+                                        key: const ValueKey(
+                                          'mixed-feed-details',
+                                        ),
+                                        onTap: _showStatuses,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            ht(
+                                              _feed.sort == 'newest'
+                                                  ? 'hMixedFeedLatest'
+                                                  : 'hMixedWorksLoadedResults257',
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : Text(
+                                        ht(
+                                          _feed.sort == 'newest'
+                                              ? 'hMixedFeedLatest'
+                                              : 'hMixedWorksLoadedResults257',
+                                        ),
+                                      ),
                               ),
                               _options(),
                             ],
@@ -1734,9 +1753,20 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                             ),
                           ),
                           if (coverage != null)
-                            Text(
-                              _coverageLabel(coverage),
-                              style: Theme.of(context).textTheme.bodySmall,
+                            InkWell(
+                              key: const ValueKey('mixed-feed-details'),
+                              onTap: _showStatuses,
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  _coverageLabel(coverage),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
                             ),
                           if (empty && pending > 0)
                             TextButton(

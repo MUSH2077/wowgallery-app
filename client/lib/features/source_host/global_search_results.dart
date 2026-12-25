@@ -56,6 +56,7 @@ class GlobalSearchResults extends StatefulWidget {
 class _GlobalSearchResultsState extends State<GlobalSearchResults> {
   final _creatorSelection = CreatorSelectionController();
   final _searchFocus = FocusNode();
+  Timer? _focusTimer;
   List<Map<String, dynamic>> get _visibleCreators => _controls
       .applyLoaded(group.page?.creators ?? [], _conditionValues)
       .where(
@@ -94,7 +95,7 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
     _query.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillEmpty());
     if (widget.onSubmit != null && _query.text.trim().isEmpty) {
-      Future<void>.delayed(const Duration(milliseconds: 240), () {
+      _focusTimer = Timer(const Duration(milliseconds: 240), () {
         if (mounted && !_searchFocus.hasFocus && _query.text.trim().isEmpty) {
           _searchFocus.requestFocus();
         }
@@ -802,6 +803,7 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
     _query.removeListener(_changed);
     _query.dispose();
     _searchFocus.dispose();
+    _focusTimer?.cancel();
     _debounce?.cancel();
     _scroll.dispose();
     widget.controller.removeListener(_changed);

@@ -89,7 +89,10 @@ void main() {
       final bar = tester.getRect(find.byType(AppBar));
       final search = tester.getRect(find.byType(WowSearchBar));
       expect(fab.bottom, lessThanOrEqualTo(nav.top), reason: mode);
-      expect(search.top - bar.bottom, closeTo(8, 1), reason: mode);
+      expect(search.top, greaterThanOrEqualTo(bar.top), reason: mode);
+      expect(search.bottom, lessThanOrEqualTo(bar.bottom), reason: mode);
+      expect(search.left, greaterThanOrEqualTo(bar.left), reason: mode);
+      expect(search.right, lessThanOrEqualTo(bar.right), reason: mode);
     }
   });
 }

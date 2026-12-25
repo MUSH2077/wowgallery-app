@@ -323,10 +323,16 @@ class SourceScaffold extends ConsumerWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                body,
+                if (immersiveHeaderInFlow && immersiveTrailing != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: kToolbarHeight),
+                    child: body,
+                  )
+                else
+                  body,
                 if (immersiveTrailing != null)
                   Positioned(
-                    top: 8,
+                    top: immersiveHeaderInFlow ? 4 : 8,
                     right: 12,
                     child: immersiveTrailing!,
                   ),
