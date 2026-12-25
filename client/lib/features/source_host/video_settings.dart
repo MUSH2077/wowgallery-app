@@ -7,9 +7,11 @@ import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/video_state.dart';
+import 'gallery_controls.dart';
 import 'gallery_danmaku.dart';
 import 'source_widgets.dart';
 import 'settings_template.dart';
+import 'visual_browsing_studios.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 class VideoSettings extends StatefulWidget {
@@ -172,6 +174,23 @@ class _VideoSettingsState extends State<VideoSettings> {
           children: [
             SettingsPageBody(
               children: [
+                VisualVideoBrowsingPreview(
+                  values: values,
+                  previewMode:
+                      '${(widget.instanceId == null ? widget.registry.gallery.defaultDisplay : widget.registry.gallery.display(widget.instanceId!))['videoPreviewMode'] ?? 'cover'}',
+                ),
+                SettingsGroup(
+                  ht('hBrowsePreviewGroup'),
+                  children: [
+                    GalleryDisplayControls(
+                      widget.registry,
+                      widget.instanceId ?? '',
+                      defaults: widget.instanceId == null,
+                      compact: true,
+                      section: GalleryDisplaySection.preview,
+                    ),
+                  ],
+                ),
                 SettingsGroup(
                   ht('hPlay75'),
                   children: [

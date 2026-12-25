@@ -650,11 +650,90 @@ class _WallpaperQueueScreenState extends State<WallpaperQueueScreen>
             const EdgeInsets.only(bottom: WowDesignTokens.space24),
           ),
           children: [
+            // Candidate Wallpapers Dock mounts on Frame 0 at the top so
+            // shared-element handoff from Phone Gallery Detail lands directly
+            // and smoothly without an intermediate spinner or scroll.
+            if (candidateIndices.isNotEmpty) ...[
+              const SizedBox(height: WowDesignTokens.space8),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: WowDesignTokens.space16,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '${ht('hWallpaperQueueCandidates')} (${candidateIndices.length})',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: tokens.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (candidateIndices.length > 1)
+                      TextButton.icon(
+                        onPressed: _busy || state == null
+                            ? null
+                            : () => _addSelection(candidateIndices),
+                        icon: const Icon(Icons.playlist_add, size: 18),
+                        label: Text(
+                          ht('hWallpaperQueueAddSelection', [
+                            candidateIndices.length,
+                          ]),
+                        ),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(
+                        () => _candidatesCollapsed = !_candidatesCollapsed,
+                      ),
+                      icon: Icon(
+                        _candidatesCollapsed
+                            ? Icons.expand_more_rounded
+                            : Icons.expand_less_rounded,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedSize(
+                key: const ValueKey('wallpaper-pending-deck'),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : WowDesignTokens.standardMotion,
+                alignment: Alignment.topCenter,
+                curve: WowDesignTokens.standardEasing,
+                child: _candidatesCollapsed
+                    ? const SizedBox.shrink()
+                    : WallpaperPendingDeck(
+                        selection: widget.selection,
+                        pending: candidateIndices,
+                        enabled: !_busy && state != null,
+                        importing: _importing,
+                        handoff: widget.handoff,
+                        capsuleOrigin: widget.capsuleOrigin,
+                        addedCounts: _addedCounts,
+                        compact: false,
+                        onAdd: (index) =>
+                            _addSelection([index], dropped: true),
+                      ),
+              ),
+              const SizedBox(height: WowDesignTokens.space8),
+            ],
             if (state == null)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 64),
+                padding: const EdgeInsets.symmetric(vertical: 48),
                 child: _busy
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
                     : Center(child: Text(ht('hWallpaperQueueUnavailable'))),
               ),
             if (state != null) ...[
@@ -735,77 +814,6 @@ class _WallpaperQueueScreenState extends State<WallpaperQueueScreen>
                   ),
                   onEditClip: _openClipEditor,
                 ),
-
-              // Candidate Wallpapers Dock (always accessible when candidates exist)
-              if (candidateIndices.isNotEmpty) ...[
-                const SizedBox(height: WowDesignTokens.space12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: WowDesignTokens.space16,
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        '${ht('hWallpaperQueueCandidates')} (${candidateIndices.length})',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: tokens.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (candidateIndices.length > 1)
-                        TextButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _addSelection(candidateIndices),
-                          icon: const Icon(Icons.playlist_add, size: 18),
-                          label: Text(
-                            ht('hWallpaperQueueAddSelection', [
-                              candidateIndices.length,
-                            ]),
-                          ),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => setState(
-                          () => _candidatesCollapsed = !_candidatesCollapsed,
-                        ),
-                        icon: Icon(
-                          _candidatesCollapsed
-                              ? Icons.expand_more_rounded
-                              : Icons.expand_less_rounded,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                AnimatedSize(
-                  key: const ValueKey('wallpaper-pending-deck'),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : WowDesignTokens.standardMotion,
-                  alignment: Alignment.topCenter,
-                  curve: WowDesignTokens.standardEasing,
-                  child: _candidatesCollapsed
-                      ? const SizedBox.shrink()
-                      : WallpaperPendingDeck(
-                          selection: widget.selection,
-                          pending: candidateIndices,
-                          enabled: !_busy,
-                          importing: _importing,
-                          handoff: widget.handoff,
-                          capsuleOrigin: widget.capsuleOrigin,
-                          addedCounts: _addedCounts,
-                          compact: items.isNotEmpty,
-                          onAdd: (index) =>
-                              _addSelection([index], dropped: true),
-                        ),
-                ),
-              ],
             ],
           ],
         ),

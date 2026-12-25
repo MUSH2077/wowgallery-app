@@ -86,6 +86,7 @@ class DeferredLocalRuntime extends PluginRuntime {
     required String source,
     required Map<String, dynamic> request,
     required PluginHostCall host,
+    String runtime = 'd4rt',
     void Function()? onCancel,
     PluginCancellation? cancellation,
   }) async {
@@ -319,10 +320,8 @@ void main() {
         ),
       );
       await mountSearch(tester, registry, const HostSettings());
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('settings-search-query')),
+        find.byKey(const ValueKey('settings-inline-search')),
         'mapping provider',
       );
       await tester.pumpAndSettle();
@@ -347,10 +346,8 @@ void main() {
   ) async {
     final registry = await searchFixture();
     await mountSearch(tester, registry, const HostSettings());
-    await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('settings-search-query')),
+      find.byKey(const ValueKey('settings-inline-search')),
       ht('hOpsDiagnosticsOn'),
     );
     await tester.pumpAndSettle();
@@ -574,10 +571,8 @@ void main() {
     (tester) async {
       final registry = await searchFixture();
       await mountSearch(tester, registry, const HostSettings());
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('settings-search-query')),
+        find.byKey(const ValueKey('settings-inline-search')),
         'filename template',
       );
       await tester.pumpAndSettle();
@@ -606,10 +601,8 @@ void main() {
       final registry = await searchFixture();
       await mountSearch(tester, registry, const HostSettings());
       final saved = registry.store.preferences.getKeys().toList()..sort();
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('settings-search-query')),
+        find.byKey(const ValueKey('settings-inline-search')),
         '{creator}',
       );
       await tester.pumpAndSettle();
@@ -635,10 +628,8 @@ void main() {
     (tester) async {
       final registry = await searchFixture();
       await mountSearch(tester, registry, const HostSettings());
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('settings-search-query')),
+        find.byKey(const ValueKey('settings-inline-search')),
         'save all',
       );
       await tester.pumpAndSettle();
@@ -676,10 +667,8 @@ void main() {
     ]);
     await registry.store.preferences.setString(ReaderProgressStore.key, saved);
     await mountSearch(tester, registry, const HostSettings());
-    await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('settings-search-query')),
+      find.byKey(const ValueKey('settings-inline-search')),
       '500 positions',
     );
     await tester.pumpAndSettle();
@@ -1014,9 +1003,7 @@ void main() {
       final locale = ValueNotifier(const Locale('en'));
       addTearDown(locale.dispose);
       await mountSearch(tester, registry, const HostSettings(), locale: locale);
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
-      final query = find.byKey(const ValueKey('settings-search-query'));
+      final query = find.byKey(const ValueKey('settings-inline-search'));
       await tester.enterText(query, 'theme');
       await tester.pumpAndSettle();
       expect(find.text('Theme'), findsOneWidget);
@@ -1032,9 +1019,7 @@ void main() {
     (tester) async {
       final registry = await searchFixture();
       await mountSearch(tester, registry, const HostSettings());
-      await tester.tap(find.byTooltip(ht('hOpsSettingsSearch')));
-      await tester.pumpAndSettle();
-      final query = find.byKey(const ValueKey('settings-search-query'));
+      final query = find.byKey(const ValueKey('settings-inline-search'));
       await tester.enterText(query, 'unmetered');
       await tester.pumpAndSettle();
       final title = ht('hDownloadOnlyOnUnmeteredNetworks283');

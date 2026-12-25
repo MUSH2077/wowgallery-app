@@ -8,10 +8,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +22,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -95,6 +99,37 @@ internal object WallpaperQueueRuntime {
     fun hasCommittedEntries(context: Context): Boolean =
         committedTimeline(context).isNotEmpty()
 
+    fun isScrollWithPages(context: Context): Boolean =
+        load(context).optBoolean("scrollWithPages", false)
+
+    fun applyTargetFlags(state: JSONObject): Int = when (state.optString("applyTarget", "both")) {
+        "home" -> WallpaperManager.FLAG_SYSTEM
+        "lock" -> WallpaperManager.FLAG_LOCK
+        else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+    }
+
+    /** Full physical screen size including system bars so wallpapers never shift vertically. */
+    fun realDisplaySize(context: Context): Pair<Int, Int> {
+        val wm = context.getSystemService(WindowManager::class.java)
+        if (wm != null) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bounds = wm.maximumWindowMetrics.bounds
+                if (bounds.width() > 0 && bounds.height() > 0) {
+                    return bounds.width() to bounds.height()
+                }
+            } else {
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                wm.defaultDisplay?.getRealMetrics(dm)
+                if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+                    return dm.widthPixels to dm.heightPixels
+                }
+            }
+        }
+        val metrics = context.resources.displayMetrics
+        return metrics.widthPixels.coerceAtLeast(1) to metrics.heightPixels.coerceAtLeast(1)
+    }
+
     /** Snapshot of committed timeline clips + resolved app-owned files for WowPaperVideoService. */
     fun committedTimeline(context: Context): List<Pair<WallpaperClipSpec, File>> {
         val state = load(context)
@@ -128,6 +163,8 @@ internal object WallpaperQueueRuntime {
         val items = entries(state)
         next(context, state, items)?.let { response.put("nextTitle", it.optString("title")) }
         response.put("timelineLive", VideoWallpaperStore.isTimelineLive(context))
+        response.put("scrollWithPages", state.optBoolean("scrollWithPages", false))
+        response.put("applyTarget", state.optString("applyTarget", "both"))
         response.put("entries", JSONArray(items.map { item ->
             val asset = assetOf(item)
             val file = runCatching { storedFile(context, asset) }.getOrNull()
@@ -332,6 +369,15 @@ internal object WallpaperQueueRuntime {
                     "shuffle", "avoidRecent", "charging", "unlocked" -> {
                         state.put(key as String, value as Boolean)
                         if (key == "shuffle") state.put("nonce", Random.nextLong())
+                        save(context, state)
+                    }
+                    "scrollWithPages" -> {
+                        state.put("scrollWithPages", value as Boolean)
+                        save(context, state, bumpVersion = true)
+                    }
+                    "applyTarget" -> {
+                        val target = (value as? String)?.takeIf { it in setOf("both", "home", "lock") } ?: "both"
+                        state.put("applyTarget", target)
                         save(context, state)
                     }
                     else -> throw IllegalArgumentException("Unknown wallpaper queue option")
@@ -548,14 +594,21 @@ internal object WallpaperQueueRuntime {
             val spec = WallpaperClipSpec.fromJson(item)
             val image = WallpaperFramingRenderer.decodeBounded(storedFile(context, spec.asset))
             try {
-                val metrics = context.resources.displayMetrics
-                val targetW = metrics.widthPixels.coerceAtLeast(1)
-                val targetH = metrics.heightPixels.coerceAtLeast(1)
-                val rendered = WallpaperFramingRenderer.renderFramedBitmap(image, targetW, targetH, spec)
+                val (screenW, screenH) = realDisplaySize(context)
+                val scrollWithPages = state.optBoolean("scrollWithPages", false)
+                val renderW = if (scrollWithPages) {
+                    (screenW * 1.35f).roundToInt().coerceAtLeast(screenW)
+                } else {
+                    screenW
+                }
+                val rendered = WallpaperFramingRenderer.renderFramedBitmap(image, renderW, screenH, spec)
                 try {
-                    val safeFlags = targetFlags and (WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+                    val requestedFlags = if (timer) applyTargetFlags(state) else targetFlags
+                    val safeFlags = requestedFlags and (WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
                     val which = if (safeFlags == 0) WallpaperManager.FLAG_SYSTEM else safeFlags
-                    check(manager.setBitmap(rendered, null, false, which) > 0)
+                    runCatching { manager.suggestDesiredDimensions(renderW, screenH) }
+                    val cropHint = if (scrollWithPages) null else Rect(0, 0, renderW, screenH)
+                    check(manager.setBitmap(rendered, cropHint, false, which) > 0)
                 } finally {
                     rendered.recycle()
                 }

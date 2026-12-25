@@ -642,55 +642,26 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
       ),
     );
 
+    if (selecting) return const SizedBox.shrink();
+    if (queueActions == null && tasks.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Expanded(
-            child: WowSearchBar(
-              fieldKey: const ValueKey('download-query'),
-              controller: _query,
-              hintText: ht('hDownloadFilenameQuery'),
-              onChanged: (value) => setState(() {
-                query.query = value;
-                _selectedIds.clear();
-              }),
-            ),
-          ),
-          const SizedBox(width: 8),
+          if (queueActions != null) queueActions,
+          if (queueActions != null) const SizedBox(width: 6),
           toolButton(
-            tooltip: ht(query.grid ? 'hDownloadListView' : 'hDownloadGridView'),
-            onPressed: () => setState(() => query.grid = !query.grid),
-            icon: AnimatedSwitcher(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : WowDesignTokens.fastMotion,
-              transitionBuilder: (child, anim) => ScaleTransition(
-                scale: Tween<double>(begin: 0.82, end: 1).animate(anim),
-                child: FadeTransition(opacity: anim, child: child),
-              ),
-              child: Icon(
-                query.grid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                key: ValueKey(query.grid),
-                size: 21,
-              ),
-            ),
-          ),
-          if (!selecting) ...[
-            if (queueActions != null) queueActions,
-            const SizedBox(width: 6),
-            toolButton(
-              tooltip: ht('hDownloadSelectRecords'),
-              onPressed: tasks.isEmpty || _batchBusy
-                  ? null
-                  : () => setState(
-                      () => _selectedIds.addAll(
-                        tasks.reversed.map((item) => item.id),
-                      ),
+            tooltip: ht('hDownloadSelectRecords'),
+            onPressed: tasks.isEmpty || _batchBusy
+                ? null
+                : () => setState(
+                    () => _selectedIds.addAll(
+                      tasks.reversed.map((item) => item.id),
                     ),
-              icon: const Icon(Icons.select_all_rounded, size: 21),
-            ),
-          ],
+                  ),
+            icon: const Icon(Icons.select_all_rounded, size: 21),
+          ),
         ],
       ),
     );
@@ -851,8 +822,44 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final instanceId = _instanceId;
+    final currentQuery = _view;
+    final reduceMotionTop = MediaQuery.disableAnimationsOf(context);
     return SourceScaffold(
       title: ht('hIngestionQueueTitle'),
+      titleWidget: WowSearchBar(
+        fieldKey: const ValueKey('download-query'),
+        controller: _query,
+        hintText: ht('hDownloadFilenameQuery'),
+        onChanged: (value) => setState(() {
+          currentQuery.query = value;
+          _selectedIds.clear();
+        }),
+      ),
+      actions: [
+        IconButton(
+          tooltip: ht(
+            currentQuery.grid ? 'hDownloadListView' : 'hDownloadGridView',
+          ),
+          onPressed: () =>
+              setState(() => currentQuery.grid = !currentQuery.grid),
+          icon: AnimatedSwitcher(
+            duration: reduceMotionTop
+                ? Duration.zero
+                : WowDesignTokens.fastMotion,
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: Tween<double>(begin: 0.82, end: 1).animate(anim),
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: Icon(
+              currentQuery.grid
+                  ? Icons.view_list_rounded
+                  : Icons.grid_view_rounded,
+              key: ValueKey(currentQuery.grid),
+              size: 22,
+            ),
+          ),
+        ),
+      ],
       index: 3,
       body: ref
           .watch(sourceDownloadsProvider)

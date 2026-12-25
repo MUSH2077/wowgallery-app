@@ -344,23 +344,25 @@ String gallerySettingId(String key) => switch (key) {
 String gallerySettingTitle(String key) =>
     ht(gallerySettingLabels[gallerySettingId(key)]!);
 String gallerySettingPage(String key) => switch (key) {
+  'shareTemplate' => 'sharing',
+  'videoPreviewMode' => 'video',
   'previewQuality' ||
   'detailQuality' ||
-  'mangaQuality' ||
   'fullscreenQuality' ||
-  'detailLayout' ||
-  'readerMode' ||
-  'readerFit' ||
   'readerBackground' ||
   'readerDoubleTap' ||
   'readerDoubleTapScale' ||
   'readerPageNumber' ||
-  'longPressSaveDirect' ||
+  'longPressSaveDirect' => 'image',
+  'mangaQuality' ||
+  'detailLayout' ||
+  'readerMode' ||
+  'readerFit' ||
   'readerVolumeKeys' ||
   'readerTapZones' ||
   'readerKeepScreenOn' ||
   'readerRememberProgress' ||
-  'readerClear' => 'reader',
+  'readerClear' => 'manga',
   _ => 'display',
 };
 Iterable<SettingsSearchControl> get gallerySettingControls sync* {

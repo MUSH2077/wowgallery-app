@@ -2002,6 +2002,7 @@ final sourceRegistryProvider = FutureProvider<SourceRegistry>((ref) async {
 /// Load the package using offline metadata before any activation pointer moves.
 Future<void> validateSourcePackage(SourcePackage package) async {
   final result = await const PluginRuntime().execute(
+    runtime: package.runtime,
     source: package.source,
     request: {
       'operation': 'describe',

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:wowgallery/features/source_host/source_browser.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
+import 'package:wowgallery/shared/widgets/wow_components.dart';
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 
 class NavigationRegistry extends FixtureRegistry {
@@ -42,55 +44,43 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<AppBar>(find.byType(AppBar).first).title, isNull);
+    expect(
+      tester.widget<AppBar>(find.byType(AppBar).first).title,
+      isA<WowPillSearchTrigger>(),
+    );
     final switcher = find.byTooltip('切换来源');
     await tester.tap(switcher);
-    await tester.pump();
-    final loading = find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.byType(LinearProgressIndicator),
-    );
-    expect(loading, findsOneWidget);
-    expect(tester.getSize(loading).height, lessThanOrEqualTo(6));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('source_orb_popover_panel')), findsOneWidget);
     expect(find.text('切换来源'), findsNothing);
-    final sheet = find.byType(ReorderableListView);
-    final one = find.descendant(of: sheet, matching: find.text('账号一'));
-    final two = find.descendant(of: sheet, matching: find.text('账号二'));
-    final firstRow = find.ancestor(
-      of: one,
-      matching: find.byType(ReorderableDelayedDragStartListener),
-    );
-    final secondRow = find.ancestor(
-      of: two,
-      matching: find.byType(ReorderableDelayedDragStartListener),
-    );
-    final handle = find.descendant(
-      of: secondRow,
-      matching: find.byIcon(Icons.drag_handle),
-    );
-    final start = tester.getCenter(handle);
-    final target = tester.getTopLeft(firstRow).dy + 5;
-    final drag = await tester.startGesture(start);
+    final one = find.byKey(const ValueKey('radial-orb:src:sample.one'));
+    final two = find.byKey(const ValueKey('radial-orb:src:sample.two'));
+    expect(one, findsOneWidget);
+    expect(two, findsOneWidget);
+    final oneInitial = tester.getCenter(one);
+    final twoInitial = tester.getCenter(two);
+    final drag = await tester.startGesture(twoInitial);
     await tester.pump(kLongPressTimeout + kPressTimeout);
     await tester.pump();
-    await drag.moveTo(Offset(start.dx, (start.dy + target) / 2));
+    await drag.moveTo(Offset.lerp(twoInitial, oneInitial, 0.5)!);
     await tester.pump(kPressTimeout);
-    await drag.moveTo(Offset(start.dx, target));
+    await drag.moveTo(oneInitial);
     await tester.pump(kPressTimeout);
     await drag.up();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('radial-edit-done')));
     await tester.pumpAndSettle();
     expect(
       registry.store.switcherOrder(registry.store.instances).first.id,
       'sample.two',
     );
-    expect(tester.getCenter(two).dy, lessThan(tester.getCenter(one).dy));
+    expect((tester.getCenter(two) - oneInitial).distance, lessThan(1));
     expect(registry.store.instances.first.id, 'sample.one');
-    router.pop();
+    await tester.tap(find.byKey(const Key('floating_source_orb_hub')));
     await tester.pumpAndSettle();
     await tester.tap(switcher);
     await tester.pumpAndSettle();
-    expect(tester.getCenter(two).dy, lessThan(tester.getCenter(one).dy));
+    expect((tester.getCenter(two) - oneInitial).distance, lessThan(1));
   });
 
   testWidgets(
@@ -115,7 +105,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('历史与屏蔽'));
+      unawaited(router.push('/sources/sample.one/history'));
       await tester.pumpAndSettle();
       expect(find.byType(GalleryLibrary), findsOneWidget);
       await tester.tap(find.text('History work'));

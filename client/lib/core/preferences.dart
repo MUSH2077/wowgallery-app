@@ -6,7 +6,7 @@ import 'preference_store.dart';
 import 'network/system_proxy.dart';
 import 'local_write_queue.dart';
 
-enum WowThemePreference { system, light, dark, amoled }
+enum WowThemePreference { system, light, paper, dark, amoled }
 
 T _enumValue<T extends Enum>(List<T> values, Object? raw, T fallback) {
   final name = raw is String ? raw : null;

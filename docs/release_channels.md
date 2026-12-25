@@ -54,7 +54,8 @@ Record the actual remote result separately and run the read-only audit.
    Verify the signed output and exercise upgrades on a designated blank
    environment. Retain the exact signed bytes. A synthetic certificate pair
    cannot satisfy a final production upgrade gate.
-5. Generate the four assets using the canonical names below. Supply matching
+5. Generate the six assets using the canonical names below (`arm64-v8a` and
+   `armeabi-v7a` APKs, corresponding source archive, and checksums). Supply matching
    notes beginning with `# WowGallery vX.Y.Z-beta.N (+C) [beta]` or
    `# WowGallery vX.Y.Z (+C) [stable]` and the two headings `## 中文` and
    `## English` with content on subsequent lines. Include compatibility,
@@ -73,22 +74,23 @@ Record the actual remote result separately and run the read-only audit.
 ```powershell
 $v = python -I scripts/distribution/release.py --tag $approvedTag | ConvertFrom-Json
 if ($LASTEXITCODE) { throw 'Version mismatch' }
-$apk = Join-Path $outputDirectory $v.apk
+$apkArm64 = Join-Path $outputDirectory $v.apks.'arm64-v8a'
+$apkArm32 = Join-Path $outputDirectory $v.apks.'armeabi-v7a'
 $kit = Join-Path $outputDirectory $v.source
 # Example compatibility check for a separately verified preview path
 python -I scripts/distribution/release.py --previews --installed 0.2.0+2 --compatible-from 0.2.0+2
 if ($LASTEXITCODE) { throw 'Unsupported upgrade' }
 # Only after exact signing approval
-./scripts/distribution/sign_apk.ps1 -Apk $unsigned -Output $apk -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256 $approvedDigest -Revision $approvedCommit -Tag $approvedTag -Review $signingReview
+./scripts/distribution/sign_apk.ps1 -ApkArm64 $unsignedArm64 -ApkArm32 $unsignedArm32 -OutputDir $outputDirectory -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256Arm64 $approvedDigestArm64 -ExpectedSha256Arm32 $approvedDigestArm32 -Revision $approvedCommit -Tag $approvedTag -Review $signingReview
 # Repeat only after owner confirmation with -ConfirmRequest $approvedSignRequest
 # Obtain the native inputs and classpath as described in REBUILD
-./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk $apk -Stage $newDirectory -Output $kit
-./scripts/distribution/create_draft.ps1 -Repository MUSH2077/wowgallery-app -Apk $apk -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
+./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk @($apkArm64, $apkArm32) -Stage $newDirectory -Output $kit
+./scripts/distribution/create_draft.ps1 -Repository MUSH2077/wowgallery-app -Apk @($apkArm64, $apkArm32) -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
 ```
 
 Use one trusted checkout and canonical filenames returned by the parser.
-The attachments are the APK, corresponding source archive and both checksum
-files. Keep signing claims, isolation reports and recovery material private.
+The attachments are the `arm64-v8a` and `armeabi-v7a` APKs, corresponding
+source archive, and all three checksum files. Keep signing claims, isolation reports and recovery material private.
 The Windows account vault is only a working copy. Maintain an independently
 encrypted, authenticated backup and keep its recovery material on separately
 controlled media. Restore in isolation, verify all three pinned identities

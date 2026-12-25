@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/wowpaper/wallpaper_action.dart';
+import 'package:wowgallery/features/wowpaper/wallpaper_framing_preview.dart';
 import 'package:wowgallery/features/wowpaper/wallpaper_local_media.dart';
+import 'package:wowgallery/features/wowpaper/wallpaper_queue_screen.dart';
+import 'package:wowgallery/features/wowpaper/wallpaper_queue_state.dart';
+import 'package:wowgallery/features/wowpaper/wowpaper_settings_screen.dart';
+import 'package:wowgallery/l10n/app_localizations.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 
 import 'source_host_test.dart' show fixture;
@@ -118,5 +124,105 @@ void main() {
     prepare.complete('candidate');
     await tester.pumpAndSettle();
     expect(calls, ['prepare', 'release']);
+  });
+
+  testWidgets('WallpaperQueueScreen mounts candidate deck immediately on Frame 0', (
+    tester,
+  ) async {
+    final selected = _SelectedPhoto(await fixture());
+    final queueState = Completer<String>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'queueState') return queueState.future;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: WallpaperQueueScreen(selection: [selected]),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('wallpaper-pending-deck')), findsOneWidget);
+    queueState.complete(jsonEncode({'entries': <dynamic>[], 'history': <dynamic>[]}));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('WallpaperFramingPreview renders unclipped FittedBox for full original pan', (
+    tester,
+  ) async {
+    const clip = WallpaperClip(
+      id: 'c1',
+      asset: 'a1.png',
+      title: 'Landscape',
+      path: '/nonexistent/sample.png',
+      video: false,
+      start: 0,
+      end: 5000,
+      limit: 300000,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              height: 300,
+              child: WallpaperFramingPreview(clip: clip),
+            ),
+          ),
+        ),
+      ),
+    );
+    final fitted = tester.widget<FittedBox>(find.byType(FittedBox));
+    expect(fitted.clipBehavior, Clip.none);
+  });
+
+  testWidgets('WowPaperSettingsScreen exposes scrollWithPages and applyTarget options', (
+    tester,
+  ) async {
+    final optionCalls = <(String, Object?)>[];
+    final state = <String, dynamic>{
+      'entries': <dynamic>[],
+      'history': <dynamic>[],
+      'enabled': false,
+      'minutes': 60,
+      'scrollWithPages': false,
+      'applyTarget': 'both',
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'queueState') return jsonEncode(state);
+      if (call.method == 'queueOptions') {
+        final args = call.arguments as Map;
+        optionCalls.add(('${args['key']}', args['value']));
+        state['${args['key']}'] = args['value'];
+        return jsonEncode(state);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('zh'),
+        home: WowPaperSettingsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scrollToggle = find.byKey(const ValueKey('wowpaper-scroll-with-pages'));
+    expect(scrollToggle, findsOneWidget);
+    await tester.tap(scrollToggle);
+    await tester.pumpAndSettle();
+    expect(optionCalls, contains(('scrollWithPages', true)));
+
+    await tester.tap(find.text('仅主屏幕'));
+    await tester.pumpAndSettle();
+    expect(optionCalls, contains(('applyTarget', 'home')));
   });
 }

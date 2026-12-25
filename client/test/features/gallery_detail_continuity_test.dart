@@ -534,10 +534,7 @@ void main() {
     final pages = find.byType(PageView);
     expect(tester.getSize(pages), const Size(400, 800));
     expect(
-      find.descendant(
-        of: find.byType(SourceTitle),
-        matching: find.byType(FilledButton).hitTestable(),
-      ),
+      find.byKey(const Key('floating_source_orb')).hitTestable(),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.more_horiz).hitTestable(), findsOneWidget);
@@ -634,10 +631,7 @@ void main() {
     expect(comment, findsOneWidget);
     expect(tester.getTopLeft(comment).dy, inExclusiveRange(0, 600));
     expect(
-      find.descendant(
-        of: find.byType(SourceTitle),
-        matching: find.byType(FilledButton).hitTestable(),
-      ),
+      find.byKey(const Key('floating_source_orb')).hitTestable(),
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox());

@@ -419,9 +419,16 @@ void main() {
     await tester.pumpWidget(app(registry, const SourceSettings('sample.one')));
     await tester.pumpAndSettle();
     expect(find.text('浏览此来源'), findsNothing);
-    await tester.scrollUntilVisible(find.text('浏览与卡片'), 200);
+    await tester.scrollUntilVisible(
+      find.text('列表与卡片'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('浏览与卡片'), findsOneWidget);
+    expect(find.text('列表与卡片'), findsOneWidget);
     expect(find.byTooltip('切换来源'), findsOneWidget);
   });
 }

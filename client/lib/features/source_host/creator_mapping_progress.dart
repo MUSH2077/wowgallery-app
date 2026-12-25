@@ -121,80 +121,118 @@ class CreatorMappingIndicator extends ConsumerWidget {
   }
 }
 
-class _MappingTitle extends StatelessWidget {
-  const _MappingTitle(this.service, {required this.onFilter});
+/// Sleek message-notification pill displaying creator mapping queue progress
+/// when active or awaiting user attention, replacing the old AppBar title block.
+class _MappingNotificationBanner extends StatefulWidget {
+  const _MappingNotificationBanner(this.service, {required this.onFilter});
   final CreatorLibraryService service;
   final ValueChanged<Set<String>> onFilter;
 
   @override
+  State<_MappingNotificationBanner> createState() =>
+      _MappingNotificationBannerState();
+}
+
+class _MappingNotificationBannerState
+    extends State<_MappingNotificationBanner> {
+  int _dismissedTotal = -1;
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: service,
+    listenable: widget.service,
     builder: (context, _) {
-      final batch = _MappingBatch(service.progress);
-      final title = ht('hCreator124');
+      final batch = _MappingBatch(widget.service.progress);
       if (batch.total == 0) {
-        return Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+        _dismissedTotal = -1;
+        return const SizedBox.shrink();
       }
-      final theme = Theme.of(context);
-      return InkWell(
-        key: const Key('creator-mapping-progress'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => showWowFormSheet<void>(
-          context: context,
-          builder: (sheet) => _MappingSheet(
-            service,
-            onFilter: (ids) {
-              Navigator.pop(sheet);
-              onFilter(ids);
-            },
-            onOpen: (id) {
-              Navigator.pop(sheet);
-              if (context.mounted) context.push(hostCreatorPath(id));
-            },
-          ),
-        ),
-        child: Semantics(
-          button: true,
-          label: '$title · ${batch.caption}',
-          excludeSemantics: true,
-          child: SizedBox(
-            height: 52,
-            child: LayoutBuilder(
-              builder: (context, size) {
-                final compact =
-                    MediaQuery.textScalerOf(context).scale(14) > 19 ||
-                    size.maxWidth < 125;
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
+      if (!batch.running && !batch.attention && _dismissedTotal == batch.total) {
+        return const SizedBox.shrink();
+      }
+      final tokens = WowDesignTokens.of(context);
+      final scheme = Theme.of(context).colorScheme;
+      final accent = !batch.running && batch.attention
+          ? tokens.warning
+          : !batch.running
+          ? tokens.success
+          : scheme.primary;
+      final reduced = MediaQuery.disableAnimationsOf(context);
+      return AnimatedSize(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+          child: Material(
+            key: const Key('creator-mapping-progress'),
+            color: Color.alphaBlend(
+              accent.withValues(alpha: 0.12),
+              tokens.surface,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+              side: BorderSide(
+                color: accent.withValues(alpha: 0.35),
+                width: 0.8,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => showWowFormSheet<void>(
+                context: context,
+                builder: (sheet) => _MappingSheet(
+                  widget.service,
+                  onFilter: (ids) {
+                    Navigator.pop(sheet);
+                    widget.onFilter(ids);
+                  },
+                  onOpen: (id) {
+                    Navigator.pop(sheet);
+                    if (context.mounted) context.push(hostCreatorPath(id));
+                  },
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
                   children: [
-                    _MappingRing(batch, size: compact ? 24 : 30),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (!compact)
-                            Text(
-                              title,
-                              style: theme.textTheme.titleMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          Text(
-                            batch.caption,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                    _MappingRing(batch, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${ht('hMappingTitle')} · ${batch.caption}',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: accent,
+                    ),
+                    if (!batch.running)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        iconSize: 16,
+                        tooltip: ht('hCloseViewer223'),
+                        icon: Icon(Icons.close_rounded, color: tokens.muted),
+                        onPressed: () =>
+                            setState(() => _dismissedTotal = batch.total),
+                      ),
                   ],
-                );
-              },
+                ),
+              ),
             ),
           ),
         ),

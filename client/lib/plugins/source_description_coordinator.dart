@@ -195,6 +195,7 @@ class _SourceDescriptionCoordinator {
       source.manifest,
       jsonMap(
         await _source.runtime.execute(
+          runtime: source.runtime,
           source: source.source,
           request: {
             'instanceId': instance.id,
@@ -255,6 +256,7 @@ class _SourceDescriptionCoordinator {
         ? jsonMap(jsonDecode(jsonEncode(cached.value)))
         : jsonMap(
             await _source.runtime.execute(
+              runtime: source.runtime,
               source: source.source,
               request: {
                 'instanceId': id,
@@ -310,6 +312,7 @@ class _SourceDescriptionCoordinator {
       throw const PluginExecutionException('插件未安装', code: 'disabled');
     }
     final value = await _source.runtime.execute(
+      runtime: source.runtime,
       source: source.source,
       request: {
         'operation': 'describe',

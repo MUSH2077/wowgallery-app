@@ -154,29 +154,31 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('collapsed creator tabs share the row with the source control', (
-    tester,
-  ) async {
-    final registry = CreatorRegistry((await fixture()).store, File('unused'));
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      app(registry, const SourceCreator(CreatorRef('sample.one', 'author'))),
-    );
-    await tester.pumpAndSettle();
-    await tester.drag(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -900),
-    );
-    await tester.pumpAndSettle();
-    final source = tester.getRect(find.byTooltip('切换来源'));
-    final tabs = tester.getRect(find.byType(TabBar));
-    expect(tabs.left, greaterThanOrEqualTo(source.right));
-    expect((source.center.dy - tabs.center.dy).abs(), lessThan(8));
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'collapsed creator tabs stay pinned at top without overlapping the floating source orb',
+    (tester) async {
+      final registry = CreatorRegistry((await fixture()).store, File('unused'));
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        app(registry, const SourceCreator(CreatorRef('sample.one', 'author'))),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      final source = tester.getRect(find.byTooltip('切换来源'));
+      final tabs = tester.getRect(find.byType(TabBar));
+      expect(tabs.top, lessThanOrEqualTo(8));
+      expect(tabs.bottom, lessThanOrEqualTo(64));
+      expect(tabs.overlaps(source), isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'changing density preserves explicit column width and column count',

@@ -10,8 +10,9 @@ export PATH="$PATCHED/bin:$PATH"
 (cd client && flutter pub get --enforce-lockfile)
 dart --packages=client/.dart_tool/package_config.json scripts/build_source_plugins.dart
 dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
-(cd client && flutter analyze && flutter test && flutter build apk --release)
-dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-release.apk --output isolation.json
+(cd client && flutter analyze && flutter test && flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm --obfuscate --split-debug-info=build/symbols)
+dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --output isolation-arm64.json
+dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --output isolation-arm32.json
 ```
 
 Run the release build with dependency resolution enabled so Flutter regenerates the release plugin registrant. No site repository or signing credential is needed to build. Set `WOWGALLERY_CATALOG` to the absolute path of a separately checked out signed distribution for the optional loopback test. Never use production accounts for testing.
@@ -35,8 +36,8 @@ Place the archives listed in [FFmpeg inputs](scripts/distribution/ffmpeg.sha256)
 Push-Location client/android
 ./gradlew.bat --offline -q :app:dependencies --configuration releaseRuntimeClasspath > $classpath
 Pop-Location
-./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk $apk -Stage $newDirectory -Output $kit
-./scripts/distribution/create_draft.ps1 -Repository $repo -Apk $apk -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
+./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk @($apkArm64, $apkArm32) -Stage $newDirectory -Output $kit
+./scripts/distribution/create_draft.ps1 -Repository $repo -Apk @($apkArm64, $apkArm32) -BuildTools $tools -SourceKit $kit -Notes $releaseNotes
 ```
 
 The kit contains the exact Git tree, dependency inventory, revision record and source materials. The inventory includes the full Pub lock (including development tools) and parsed Maven release coordinates. Verify the signed APK and archive hashes and compare BUILD.json with the reviewed revision. Complete a separate native relink test before distribution.

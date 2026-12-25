@@ -60,13 +60,17 @@ void registerLicenseFlow({
       ),
     );
     await tester.pumpAndSettle();
+    Finder verticalScrollable() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
     Future<void> open(Finder target) async {
       if (target.evaluate().isEmpty) {
         await tester.scrollUntilVisible(
           target,
           460,
           maxScrolls: 90,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: verticalScrollable().last,
         );
       }
       await tester.ensureVisible(target);
@@ -92,7 +96,7 @@ void registerLicenseFlow({
     await tester.scrollUntilVisible(
       holder,
       250,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: verticalScrollable().last,
     );
     expect(find.textContaining('BSD 2-Clause'), findsWidgets);
     expect(holder, findsOneWidget);
@@ -103,7 +107,7 @@ void registerLicenseFlow({
         notice,
         310,
         maxScrolls: 35,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: verticalScrollable().last,
       );
       expect(notice, findsOneWidget);
     }

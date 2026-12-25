@@ -45,7 +45,9 @@ class SourceSettingsGroup {
 
 /// A host menu built from declared fields/capabilities, without site rules.
 class SourceSettingsTemplate {
-  static Map<String, SourceSettingsEntry> get entries => {
+  static Map<String, SourceSettingsEntry> get entries {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return {
     'account': SourceSettingsEntry(
       'account',
       ht('hAccountAndAuthorization644'),
@@ -90,9 +92,21 @@ class SourceSettingsTemplate {
     ),
     'display': SourceSettingsEntry(
       'display',
-      ht('hBrowsingAndCards332'),
+      isZh ? '列表与卡片' : 'Feed & Cards',
       ht('hLayoutColumnsDensityAndCardInformation86'),
       Icons.grid_view_outlined,
+    ),
+    'image': SourceSettingsEntry(
+      'image',
+      isZh ? '图片浏览' : 'Image Browsing',
+      isZh ? '画质选择、查看器背景、双击缩放与长按保存' : 'Image quality, viewer background, zoom, and save',
+      Icons.photo_outlined,
+    ),
+    'manga': SourceSettingsEntry(
+      'manga',
+      isZh ? '漫画浏览' : 'Manga Browsing',
+      isZh ? '漫画画质、阅读方向、翻页模式与阅读进度' : 'Manga quality, direction, paging, and progress',
+      Icons.menu_book_outlined,
     ),
     'reader': SourceSettingsEntry(
       'reader',
@@ -114,9 +128,21 @@ class SourceSettingsTemplate {
     ),
     'history': SourceSettingsEntry(
       'history',
-      ht('hHistoryBlockingAndLocalTags314'),
-      ht('hManageOnlyThisSourceSRecordsIn278'),
+      ht('hBrowsingHistory329'),
+      isZh ? '仅管理此来源的浏览记录' : 'Manage browsing history for this source',
       Icons.history_outlined,
+    ),
+    'local-tags': SourceSettingsEntry(
+      'local-tags',
+      ht('hLocalTags58'),
+      isZh ? '管理此来源本地收藏的标签' : 'Manage locally saved tags for this source',
+      Icons.label_outline,
+    ),
+    'blocking': SourceSettingsEntry(
+      'blocking',
+      ht('hManageBlocking367'),
+      isZh ? '管理此来源的屏蔽规则与 AI 过滤' : 'Manage blocking rules for this source',
+      Icons.block_outlined,
     ),
     'user-backup': SourceSettingsEntry(
       'user-backup',
@@ -137,7 +163,8 @@ class SourceSettingsTemplate {
       ht('hNameEnabledStateVersionAndPermissions349'),
       Icons.extension_outlined,
     ),
-  };
+    };
+  }
 
   static String sectionTitle(String id, SourceDescription? description) =>
       id == 'account' && description?.auth.kind == 'permission'
@@ -145,6 +172,7 @@ class SourceSettingsTemplate {
       : entries[id]?.title ?? ht('hSourceSettings310');
 
   static List<SourceSettingsGroup> groups(SourceDescription description) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
     final declared = description.settings.fields
         .map(sourceSettingGroup)
         .toSet();
@@ -159,10 +187,15 @@ class SourceSettingsTemplate {
                 sourceSpecific: true,
               )
             : entries['account']!,
+    ];
+    final connection = <SourceSettingsEntry>[
       if (declared.contains('connection')) entries['connection']!,
     ];
+    final search = <SourceSettingsEntry>[
+      if (declared.contains('search')) entries['search']!,
+    ];
     final site = <SourceSettingsEntry>[
-      for (final id in ['search', 'content', 'download', 'plugin'])
+      for (final id in ['content', 'download', 'plugin'])
         if (declared.contains(id)) entries[id]!,
       for (final action in description.actions)
         if (action['settingsPage'] == true &&
@@ -178,22 +211,31 @@ class SourceSettingsTemplate {
     ];
     return [
       if (account.isNotEmpty)
-        SourceSettingsGroup(ht('hAccountAndConnection643'), account),
+        SourceSettingsGroup(ht('hAccountAndAuthorization644'), account),
+      if (search.isNotEmpty)
+        SourceSettingsGroup(ht('hCapabilitySearch'), search),
+      if (connection.isNotEmpty)
+        SourceSettingsGroup(isZh ? '网络与连接' : 'Network & Connection', connection),
       if (site.isNotEmpty)
         SourceSettingsGroup(ht('hSiteCapabilities625'), site),
       SourceSettingsGroup(ht('hBrowsingAndReading333'), [
-        for (final id in ['display', 'reader', 'sharing']) entries[id]!,
+        entries['display']!,
+        entries['image']!,
         if (description.playback.supported)
           SourceSettingsEntry(
             'video',
-            ht('hVideoPreferencesForThisSite63'),
+            ht('hVideoBrowsing448'),
             ht('hMuteSpeedVersionsAndPlaybackPosition289'),
             Icons.play_circle_outline,
           ),
+        entries['manga']!,
+        entries['sharing']!,
       ]),
       SourceSettingsGroup(ht('hLocalManagement60'), [
         entries['application-download']!,
         entries['history']!,
+        entries['local-tags']!,
+        entries['blocking']!,
         entries['user-backup']!,
       ]),
       SourceSettingsGroup(ht('hInstancesAndPlugins442'), [

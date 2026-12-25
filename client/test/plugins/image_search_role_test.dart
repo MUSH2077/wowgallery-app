@@ -58,6 +58,7 @@ class DeclarationRuntime extends PluginRuntime {
     required String source,
     required Map<String, dynamic> request,
     required PluginHostCall host,
+    String runtime = 'd4rt',
     void Function()? onCancel,
     PluginCancellation? cancellation,
   }) async {

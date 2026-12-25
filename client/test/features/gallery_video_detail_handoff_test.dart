@@ -715,6 +715,8 @@ void main() {
             )
             .first;
         await tester.scrollUntilVisible(rich, 160, scrollable: list);
+        await tester.ensureVisible(rich);
+        await tester.pumpAndSettle();
         final paragraph = tester.renderObject<RenderParagraph>(rich);
         final time = paragraph
             .getBoxesForSelection(

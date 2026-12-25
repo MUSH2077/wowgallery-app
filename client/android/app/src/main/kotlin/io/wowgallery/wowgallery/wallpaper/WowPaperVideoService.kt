@@ -25,6 +25,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -63,6 +65,8 @@ class WowPaperVideoService : WallpaperService() {
         private var timelineGeneration = 0
         private var activeStillBitmap: Bitmap? = null
         private var pendingAdvance: Runnable? = null
+        private var scrollWithPages = false
+        private var lastXOffset = 0.5f
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -107,6 +111,36 @@ class WowPaperVideoService : WallpaperService() {
                 runCatching { VideoWallpaperStore.recover(this@WowPaperVideoService) }
             }
             render(forceReload = false)
+            if (visible && timelineMode) {
+                val holder = surface
+                val bitmap = activeStillBitmap
+                if (holder != null && holder.surface.isValid && bitmap != null && !bitmap.isRecycled) {
+                    drawStillFrame(holder, bitmap)
+                }
+            }
+        }
+
+        override fun onOffsetsChanged(
+            xOffset: Float,
+            yOffset: Float,
+            xOffsetStep: Float,
+            yOffsetStep: Float,
+            xPixelOffset: Int,
+            yPixelOffset: Int,
+        ) {
+            super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
+            val safeX = if (xOffset.isFinite()) xOffset.coerceIn(0f, 1f) else 0.5f
+            if (!scrollWithPages) {
+                lastXOffset = 0.5f
+                return
+            }
+            if (abs(safeX - lastXOffset) < 0.0005f) return
+            lastXOffset = safeX
+            val holder = surface
+            val bitmap = activeStillBitmap
+            if (timelineMode && shown && holder != null && holder.surface.isValid && bitmap != null && !bitmap.isRecycled) {
+                drawStillFrame(holder, bitmap)
+            }
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
@@ -260,16 +294,25 @@ class WowPaperVideoService : WallpaperService() {
         ) {
             // Detach ExoPlayer before acquiring a Canvas on the Surface.
             releasePlayer()
-            val width = (if (surfaceWidth > 0) surfaceWidth else holder.surfaceFrame.width())
-                .coerceAtLeast(resources.displayMetrics.widthPixels)
-            val height = (if (surfaceHeight > 0) surfaceHeight else holder.surfaceFrame.height())
-                .coerceAtLeast(resources.displayMetrics.heightPixels)
+            val (fallbackW, fallbackH) = WallpaperQueueRuntime.realDisplaySize(this@WowPaperVideoService)
+            val viewW = (if (surfaceWidth > 0) surfaceWidth else holder.surfaceFrame.width())
+                .takeIf { it > 0 } ?: fallbackW
+            val viewH = (if (surfaceHeight > 0) surfaceHeight else holder.surfaceFrame.height())
+                .takeIf { it > 0 } ?: fallbackH
+            val allowParallax = WallpaperQueueRuntime.isScrollWithPages(this@WowPaperVideoService)
+            scrollWithPages = allowParallax
+            if (!allowParallax) lastXOffset = 0.5f
+            val renderW = if (allowParallax && !isPreview) {
+                (viewW * 1.35f).roundToInt().coerceAtLeast(viewW)
+            } else {
+                viewW
+            }
 
             decodeExecutor.execute {
                 val decoded = runCatching {
                     val raw = WallpaperFramingRenderer.decodeBounded(file, maxPixels = 6_000_000L)
                     try {
-                        WallpaperFramingRenderer.renderFramedBitmap(raw, width, height, spec)
+                        WallpaperFramingRenderer.renderFramedBitmap(raw, renderW, viewH, spec)
                     } finally {
                         raw.recycle()
                     }
@@ -381,7 +424,18 @@ class WowPaperVideoService : WallpaperService() {
             }.getOrNull() ?: runCatching { holder.lockCanvas() }.getOrNull() ?: return
             try {
                 canvas.drawColor(Color.BLACK)
-                canvas.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val cw = canvas.width.toFloat()
+                val ch = canvas.height.toFloat()
+                val bw = bitmap.width.toFloat()
+                val bh = bitmap.height.toFloat()
+                val extraX = (bw - cw).coerceAtLeast(0f)
+                val dx = if (scrollWithPages && extraX > 1f) {
+                    -(extraX * lastXOffset.coerceIn(0f, 1f))
+                } else {
+                    (cw - bw) / 2f
+                }
+                val dy = (ch - bh) / 2f
+                canvas.drawBitmap(bitmap, dx, dy, Paint(Paint.FILTER_BITMAP_FLAG))
             } finally {
                 runCatching { holder.unlockCanvasAndPost(canvas) }
             }

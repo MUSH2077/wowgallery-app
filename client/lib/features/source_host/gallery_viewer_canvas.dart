@@ -430,25 +430,6 @@ class _ViewerCanvas {
                 ),
         ),
       ),
-      if (!_video)
-        Positioned(
-          top: MediaQuery.paddingOf(context).top + SourceSwitchOverlay.top,
-          left: MediaQuery.paddingOf(context).left + SourceSwitchOverlay.inset,
-          width: SourceSwitchOverlay.widthFor(_work.instanceId),
-          height: SourceSwitchOverlay.height,
-          child: IgnorePointer(
-            ignoring: !_presentation.controls,
-            child: AnimatedOpacity(
-              opacity: _presentation.controls ? 1 : 0,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : WowDesignTokens.fastMotion,
-              child: _presentation.controls
-                  ? SourceTitle(_work.instanceId)
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ),
     ],
   );
 

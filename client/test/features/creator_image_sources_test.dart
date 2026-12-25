@@ -373,8 +373,8 @@ void main() {
       expect(tester.getSize(switcher).width, 112);
       expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
       expect(
-        tester.getRect(source).right,
-        lessThan(tester.getRect(switcher).left),
+        tester.getRect(source).overlaps(tester.getRect(switcher)),
+        isFalse,
       );
       await tester.drag(find.byType(NestedScrollView), const Offset(0, -520));
       await tester.pumpAndSettle();

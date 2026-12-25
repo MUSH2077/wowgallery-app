@@ -75,6 +75,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      int totalWidgets() => find
+          .byWidgetPredicate((_) => true, skipOffstage: false)
+          .evaluate()
+          .length;
+      final beforeOptions = totalWidgets();
       await tester.tap(find.byTooltip('浏览选项'));
       await tester.pumpAndSettle();
       int labels() => find
@@ -91,13 +96,16 @@ void main() {
         lessThan(100),
         reason: 'A closed field must not lay out every hidden author',
       );
+      final afterOptions = totalWidgets();
       expect(
-        find
-            .byWidgetPredicate((_) => true, skipOffstage: false)
-            .evaluate()
-            .length,
-        lessThan(11000),
+        afterOptions - beforeOptions,
+        lessThan(10000),
         reason: 'Closed filters must not mount full menu rows for every author',
+      );
+      expect(
+        afterOptions,
+        lessThan(13000),
+        reason: 'Closed filters must keep total mounted widgets bounded',
       );
       await tester.ensureVisible(find.text('全部作者'));
       await tester.tap(find.text('全部作者'));

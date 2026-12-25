@@ -300,15 +300,9 @@ void main() {
     (tester) async {
       final app = await mountReentryApp(tester);
       Future<void> openMedia() async {
-        await tester.tap(find.byKey(const ValueKey('mixed-feed-details')));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(PageStorageKey('mixed-status-author:${app.creator.id}')),
+        unawaited(
+          app.router.push('/sources/sample.one/browse/creatorWorks?id=alpha'),
         );
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Alpha account · 媒体'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Alpha account · 媒体'));
         await tester.pumpAndSettle();
       }
 

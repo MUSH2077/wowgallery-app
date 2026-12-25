@@ -93,6 +93,8 @@ void main() {
     registry.fail = false;
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(find.textContaining('offline'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -115,6 +117,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('静态栏目'), findsNothing);

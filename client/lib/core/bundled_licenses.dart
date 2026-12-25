@@ -15,6 +15,9 @@ void registerBundledLicenses() {
           'ffmpeg-kit-min-2.2.3-NOTICES.txt',
       'pro_image_editor (bundled components)':
           'pro_image_editor-13.5.0-NOTICES.txt',
+      'QuickJS (MIT)': 'quickjs-MIT.txt',
+      'media_kit / libmpv (MIT & LGPL-2.1+)':
+          'media_kit-and-libmpv-NOTICES.txt',
     }.entries) {
       yield LicenseEntryWithLineBreaks([
         item.key,

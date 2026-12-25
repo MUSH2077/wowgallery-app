@@ -25,6 +25,9 @@ class SourceImageSearchScreen extends StatefulWidget {
     required this.quality,
     this.openExternal,
     this.purpose = ImageSearchReviewPurpose.search,
+    this.initialEngineIds,
+    this.autoSubmit = false,
+    this.startWithCrop = false,
     super.key,
   }) : selectedImage = null;
   const SourceImageSearchScreen.selectedImage(
@@ -32,6 +35,9 @@ class SourceImageSearchScreen extends StatefulWidget {
     SelectedImageSearchInput this.selectedImage, {
     this.openExternal,
     this.purpose = ImageSearchReviewPurpose.search,
+    this.initialEngineIds,
+    this.autoSubmit = false,
+    this.startWithCrop = false,
     super.key,
   }) : work = null,
        page = 0,
@@ -43,6 +49,9 @@ class SourceImageSearchScreen extends StatefulWidget {
   final int page;
   final String quality;
   final Future<bool> Function(Uri)? openExternal;
+  final List<String>? initialEngineIds;
+  final bool autoSubmit;
+  final bool startWithCrop;
 
   @override
   State<SourceImageSearchScreen> createState() =>
@@ -63,6 +72,7 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
   StreamSubscription<int>? _activation;
   final _selected = <String>{};
   final _selectedNames = <String, String>{};
+  bool _initialQuickApplied = false;
   bool _busy = false, _expired = false, _leaving = false;
   bool _navigating = false;
   bool _externalHandoff = false, _externalAway = false;
@@ -121,7 +131,48 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
       configured: configured,
     );
     _lastDirectory = result;
+    if (!_initialQuickApplied &&
+        widget.initialEngineIds != null &&
+        widget.initialEngineIds!.isNotEmpty) {
+      _initialQuickApplied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_expired && !_leaving) {
+          unawaited(_applyQuickLaunch(result));
+        }
+      });
+    }
     return result;
+  }
+
+  Future<void> _applyQuickLaunch(_ReceiverDirectory directory) async {
+    final ids = <String>[];
+    for (final id in widget.initialEngineIds ?? const <String>[]) {
+      final instance = directory.instances.imageSearch
+          .where((s) => s.id == id)
+          .firstOrNull;
+      final provider = directory.providers[id];
+      if (instance == null ||
+          provider == null ||
+          provider.delivery == 'web' ||
+          !instance.enabled ||
+          directory.configured[id] == false ||
+          !_session.purpose.allowsProvider(provider) ||
+          !widget.registry.packages.isEnabled(instance.pluginId)) {
+        continue;
+      }
+      ids.add(id);
+      _selected.add(id);
+      _selectedNames[id] = instance.name;
+    }
+    if (ids.isEmpty || !mounted) return;
+    setState(() {});
+    await _perform(() => _session.prepare(ids));
+    if (!mounted || _expired || _leaving || _session.selection == null) return;
+    if (widget.startWithCrop) {
+      await _crop();
+    } else if (widget.autoSubmit) {
+      await _observeAction(_session.submit);
+    }
   }
 
   void _changed() {

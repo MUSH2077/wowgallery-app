@@ -4,16 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../core/localization.dart';
 import '../../plugins/plugin_packages.dart';
 import '../../plugins/source_registry.dart';
-import '../../plugins/web_image_search_preferences.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';
-import '../source_host/web_image_search.dart';
 import 'image_search_catalog.dart';
 import 'image_search_feedback.dart';
 import 'image_search_screen.dart';
@@ -165,23 +162,6 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
     }
   }
 
-  Future<void> _websites(List<SourcePackage> packages) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: .85,
-        child: WebImageSearchSheet(
-          preferences: widget.registry.store.preferences,
-          destinations: imageSearchWebsites(packages),
-        ),
-      ),
-    );
-    _reload();
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -222,20 +202,9 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
             if (!state.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final packages = state.data!.packages;
-            final choices = WebImageSearchPreferences(
-              widget.registry.store.preferences,
-              sites: imageSearchWebsites(packages),
-            );
-            final order = choices.order;
-            final ordered = [...packages]
-              ..sort(
-                (a, b) => order
-                    .indexOf(a.manifest.id)
-                    .compareTo(order.indexOf(b.manifest.id)),
-              );
-            final enabled = {for (final id in order) id: choices.enabled(id)};
-            choices.dispose();
+            final packages = state.data!.packages
+                .where((p) => p.manifest.imageSearchProvider?.delivery != 'web')
+                .toList();
             return ListView(
               padding: wowScrollPadding(context, const EdgeInsets.all(16)),
               children: [
@@ -246,36 +215,57 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
                     subtitle: Text(ht('hImageSearchServiceUnavailable')),
                     onTap: () => context.push('/plugins'),
                   ),
+                const SizedBox(height: 12),
                 FilledButton.icon(
                   key: const ValueKey('image-search-pick'),
                   onPressed: _busy ? null : _pick,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: Text(ht('hImageSearchPick')),
                 ),
-                TextButton.icon(
-                  onPressed: _busy ? null : () => _websites(packages),
-                  icon: const Icon(Icons.open_in_browser),
-                  label: Text(ht('hWebSearchManage')),
-                ),
+                if (packages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ht('hImageSearchNoServices'),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
+                              onPressed: () => context.push('/plugins'),
+                              icon: const Icon(Icons.extension_outlined),
+                              label: const Text('前往插件中心'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 for (final category in [
                   'artwork',
                   'general',
                   'scene',
                   'character',
-                ]) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20, bottom: 8),
-                    child: Text(
-                      ht('hImageSearchCategory$category'),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  for (final package in ordered.where(
+                ])
+                  if (packages.any(
                     (p) => p.manifest.imageSearchProvider?.category == category,
-                  ))
-                    if (package.manifest.imageSearchProvider!.delivery !=
-                            'web' ||
-                        enabled[package.manifest.id] == true)
+                  )) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 20, bottom: 8),
+                      child: Text(
+                        ht('hImageSearchCategory$category'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    for (final package in packages.where(
+                      (p) =>
+                          p.manifest.imageSearchProvider?.category == category,
+                    ))
                       ListTile(
                         key: ValueKey(
                           'image-search-provider-${package.manifest.id}',
@@ -292,12 +282,6 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
                                       true
                                   ? 'hImageSearchNotConfigured'
                                   : package
-                                            .manifest
-                                            .imageSearchProvider!
-                                            .delivery ==
-                                        'web'
-                                  ? 'hImageSearchWebOnly'
-                                  : package
                                         .manifest
                                         .imageSearchProvider!
                                         .structuredEnabled
@@ -313,21 +297,7 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
                               ),
                           ].join('\n'),
                         ),
-                        trailing: enabled[package.manifest.id] != true
-                            ? null
-                            : IconButton(
-                                tooltip: ht('hImageSearchOpenWebsite'),
-                                icon: const Icon(Icons.open_in_new),
-                                onPressed: () async {
-                                  await launchUrl(
-                                    package
-                                        .manifest
-                                        .imageSearchProvider!
-                                        .website,
-                                    mode: LaunchMode.externalApplication,
-                                  );
-                                },
-                              ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _busy
                             ? null
                             : () async {
@@ -335,7 +305,7 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
                                 _reload();
                               },
                       ),
-                ],
+                  ],
                 if (_busy) const LinearProgressIndicator(),
                 if (_error != null) ImageSearchFailure(_error!),
               ],

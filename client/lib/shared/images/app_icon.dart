@@ -1,1 +1,1 @@
-const galleryAppIconAsset = 'assets/icon/wowgallery.png';
+const galleryAppIconAsset = 'assets/icon/wowgallery_avatar.png';

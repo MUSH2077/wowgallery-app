@@ -18,6 +18,8 @@ from delivery import Gate
 REPO = "MUSH2077/wowgallery-app"
 PACKAGE = "io.wowgallery.wowgallery"
 CERT = "fcdb45c985b4091e6061c0b45aa02e616cd593ad378927d31507fc032313ed92"
+ABIS = ("arm64-v8a", "armeabi-v7a")
+ABI_VERSION_OFFSET = {"armeabi-v7a": 1000, "arm64-v8a": 2000}
 NUM = r"(0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUM}\.{NUM}\.{NUM}(?:-beta\.([1-9][0-9]*))?\+([1-9][0-9]*)")
 
@@ -63,10 +65,24 @@ class Version:
         return (compatible is True and (not self.beta or previews is True)
                 and self.code > installed.code and self.rank > installed.rank)
 
+    def abi_code(self, abi=None):
+        if abi is None:
+            return self.code
+        require(abi in ABI_VERSION_OFFSET, f"Unsupported ABI: {abi}")
+        return ABI_VERSION_OFFSET[abi] + self.code
+
+    def apk_name(self, abi=None):
+        if abi is None:
+            return self.stem + "-release.apk"
+        require(abi in ABI_VERSION_OFFSET, f"Unsupported ABI: {abi}")
+        return f"{self.stem}-{abi}-release.apk"
+
     def manifest(self):
         return dict(version=self.name, versionCode=self.code, tag=self.tag,
                     channel=self.channel, package=PACKAGE, certificate=CERT,
-                    apk=self.stem+"-release.apk", source=self.stem+"-source.tar.gz")
+                    apks={abi: self.apk_name(abi) for abi in ABIS},
+                    abiVersionCodes={abi: self.abi_code(abi) for abi in ABIS},
+                    source=self.stem+"-source.tar.gz")
 
 
 def checkout(tag=None):
@@ -93,9 +109,17 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def identity(v, line, debug=False):
-    expected = f"package: name='{PACKAGE}' versionCode='{v.code}' versionName='{v.name}'"
+def identity(v, line, debug=False, *, abi=None):
+    expected = f"package: name='{PACKAGE}' versionCode='{v.abi_code(abi)}' versionName='{v.name}'"
     require(not debug and (line == expected or line.startswith(expected+" ")), "Wrong APK identity")
+
+
+def native_abis(lines):
+    found = []
+    for line in lines:
+        if line.startswith("native-code:"):
+            found.extend(re.findall(r"'([^']+)'", line[len("native-code:"):]))
+    return found
 
 
 def certificate(text):
@@ -103,9 +127,11 @@ def certificate(text):
     require(pins == [CERT] and "Android Debug" not in text, "Wrong release signer")
 
 
-def inspect(v, apk, tools, signed=True):
+def inspect(v, apk, tools, signed=True, *, abi=None):
     lines = run(str(tools/("aapt2.exe" if sys.platform == "win32" else "aapt2")), "dump", "badging", str(apk)).splitlines()
-    identity(v, lines[0], any(s.startswith("application-debuggable") for s in lines))
+    identity(v, lines[0], any(s.startswith("application-debuggable") for s in lines), abi=abi)
+    if abi is not None:
+        require(native_abis(lines) == [abi], f"Unexpected APK native ABIs for {abi}")
     if signed:
         certificate(run("java", "-jar", str(tools/"lib/apksigner.jar"),
                         "verify", "--print-certs", str(apk)))
@@ -119,7 +145,7 @@ def checksum(path):
     return path, side
 
 
-def source(v, kit, head, apk_hash):
+def source(v, kit, head, apk_hashes):
     tracked = {}
     for row in run("git", "ls-tree", "-r", "-z", head).split("\0"):
         if row:
@@ -153,7 +179,7 @@ def source(v, kit, head, apk_hash):
                 extra[name] = data
     require(received == required, "Incomplete corresponding source")
     record = json.loads(extra["BUILD.json"])
-    expected = dict(v.manifest(), revision=head, apkSha256=apk_hash,
+    expected = dict(v.manifest(), revision=head, apkSha256=apk_hashes,
                     flutter=Path(".flutter-version").read_text().strip(),
                     lock=digest(Path("client/pubspec.lock")),
                     sbom=hashlib.sha256(extra["SBOM.cdx.json"]).hexdigest())
@@ -182,7 +208,8 @@ def readback(v, remote, files, notes, *, draft):
             and (remote.get("body") or "").replace("\r\n", "\n").strip() == notes,
             "Unexpected draft, channel, title or notes")
     rows = remote["assets"]
-    require(len(rows) == len(files) == 4 and all(r["state"] == "uploaded" for r in rows)
+    expected_count = len(ABIS) * 2 + 2
+    require(len(rows) == len(files) == expected_count and all(r["state"] == "uploaded" for r in rows)
             and {r["name"]: (r["size"], r["digest"]) for r in rows} == files,
             "Remote assets incomplete or changed")
 
@@ -240,16 +267,33 @@ def upload_frozen(v, gate, args, paths, files, remote):
         subprocess.run(draft_args(v, frozen, description), check=True)
 
 
+def match_apks(v, apk_paths):
+    require(apk_paths and len(apk_paths) == len(ABIS), "Expected one APK per supported ABI")
+    expected_names = {v.apk_name(abi): abi for abi in ABIS}
+    matched = {}
+    for raw in apk_paths:
+        resolved = raw.resolve()
+        abi = expected_names.get(resolved.name)
+        require(abi is not None and abi not in matched, "Noncanonical or duplicate APK file name")
+        matched[abi] = resolved
+    require(set(matched) == set(ABIS), "Missing required ABI APK")
+    return {abi: matched[abi] for abi in ABIS}
+
+
 def draft(v, args):
     require(args.repo == REPO, "Wrong repository")
     head = clean()
-    apk, kit = args.apk.resolve(), args.source.resolve()
-    require(apk.name == v.manifest()["apk"] and kit.name == v.manifest()["source"],
-            "Noncanonical file names")
-    paths = [*checksum(apk), *checksum(kit)]
+    apk_map = match_apks(v, args.apk)
+    kit = args.source.resolve()
+    require(kit.name == v.manifest()["source"], "Noncanonical source file name")
+    paths = []
+    for abi in ABIS:
+        paths.extend(checksum(apk_map[abi]))
+    paths.extend(checksum(kit))
     files = assets(paths)
-    inspect(v, apk, args.tools)
-    source(v, kit, head, digest(apk))
+    for abi in ABIS:
+        inspect(v, apk_map[abi], args.tools, abi=abi)
+    source(v, kit, head, {abi: digest(apk_map[abi]) for abi in ABIS})
     notes_hash = digest(args.notes)
     notes = notes_text(v, args.notes.read_text(encoding="utf-8-sig"))
     require(digest(args.notes) == notes_hash, "Changed release notes")
@@ -314,7 +358,7 @@ def draft(v, args):
         if not gate:
             return
         # Persist the attempt before sending. Never blindly repeat an ambiguous POST.
-        marker = apk.with_suffix(".draft-attempt")
+        marker = kit.with_suffix(".draft-attempt")
         with marker.open("x", encoding="utf-8") as f:
             json.dump(dict(revision=head, assets=files, notes=digest(args.notes)), f)
         upload_frozen(v, gate, args, paths, files, remote)
@@ -334,7 +378,8 @@ def main():
     parser.add_argument("--previews", action="store_true")
     parser.add_argument("--repo")
     parser.add_argument("--tools", type=Path)
-    parser.add_argument("--apk", type=Path)
+    parser.add_argument("--apk", action="append", type=Path)
+    parser.add_argument("--abi", choices=ABIS)
     parser.add_argument("--unsigned", action="store_true")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--notes", type=Path)
@@ -361,7 +406,8 @@ def main():
     else:
         require(not args.upload and not args.audit, "Missing repository")
         if args.apk:
-            inspect(v, args.apk, args.tools, signed=not args.unsigned)
+            require(len(args.apk) == 1, "Provide a single --apk for standalone inspection")
+            inspect(v, args.apk[0], args.tools, signed=not args.unsigned, abi=args.abi)
         print(json.dumps(v.manifest()))
 
 

@@ -288,6 +288,42 @@ void main() {
     'image search waits for reader readiness and opens the current page',
     (tester) async {
       final reading = _DeferredViewerDescription(registry.store, registry.file);
+      reading.packages.bundled['search-engine'] = SourcePackage(
+        PluginManifest.fromJson({
+          'id': 'search-engine',
+          'name': 'Embedded Search',
+          'version': '1.0.0',
+          'sdkMajor': 1,
+          'sdk': {'min': '1.22.0', 'maxExclusive': '2.0.0'},
+          'entry': 'main.dart',
+          'publisher': 'fixture',
+          'role': 'imageSearch',
+          'domains': ['search.example'],
+          'permissions': ['http', 'upload'],
+          'requiredHostCapabilities': [
+            'imageSearch.service',
+            'imageUpload.scoped',
+            'imageSearch.providerMetadata',
+          ],
+          'imageSearchProvider': {
+            'category': 'artwork',
+            'delivery': 'structured',
+            'status': 'verified',
+            'verifiedAt': '2026-01-01',
+            'website': 'https://search.example/',
+          },
+        }),
+        "Future<dynamic> sourcePlugin(Map r) async => {'operations':['imageSearch']};",
+      );
+      await reading.store.save(
+        const SourceInstance(
+          id: 'search.one',
+          pluginId: 'search-engine',
+          name: '内嵌搜图',
+          role: SourcePluginRole.imageSearch,
+          enabled: true,
+        ),
+      );
       final description = await registry.descriptionFor('sample.one');
       addTearDown(() {
         if (!reading.description.isCompleted) {
@@ -319,11 +355,19 @@ void main() {
       expect(tester.widget<IconButton>(search).onPressed, isNotNull);
       await tester.tap(search);
       await tester.pumpAndSettle();
+      expect(find.text('内嵌搜图引擎 · 第 2 页'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('quick-search-engine-search.one')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('quick-image-search-go')));
+      await tester.pumpAndSettle();
       final screen = tester.widget<SourceImageSearchScreen>(
         find.byType(SourceImageSearchScreen),
       );
       expect(screen.page, 1);
       expect(screen.work?.id, reading.work.id);
+      expect(screen.initialEngineIds, ['search.one']);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     },
@@ -825,7 +869,15 @@ void main() {
         app(registry, const SourceSettings('sample.one')),
       );
       await settleNativeImageFrames(tester, registry.file);
-      await tester.scrollUntilVisible(find.text('其他站点设置'), 150);
+      await tester.scrollUntilVisible(
+        find.text('其他站点设置'),
+        150,
+        scrollable: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      );
       await Scrollable.ensureVisible(
         tester.element(find.text('其他站点设置')),
         alignment: .3,
@@ -967,6 +1019,10 @@ void main() {
   testWidgets(
     'plugin settings groups save only their own fields and shared displays stay instance scoped',
     (tester) async {
+      final verticalScrollable = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
       final current = registry.store.find('sample.one');
       await registry.store.save(
         current.copyWith(config: {'address': 'original-address'}),
@@ -987,11 +1043,14 @@ void main() {
       });
       await tester.pageBack();
       await settleNativeImageFrames(tester, registry.file);
-      await tester.tap(find.text('浏览与卡片'));
+      await tester.scrollUntilVisible(
+        find.text('列表与卡片'),
+        150,
+        scrollable: verticalScrollable,
+      );
+      await tester.tap(find.text('列表与卡片'));
       await settleNativeImageFrames(tester, registry.file);
-      await tester.tap(find.byKey(const ValueKey('display-setting:layout')));
-      await settleNativeImageFrames(tester, registry.file);
-      await tester.tap(find.text('规则网格'));
+      await tester.tap(find.byKey(const ValueKey('feed-layout:grid')));
       await settleNativeImageFrames(tester, registry.file);
       expect(registry.gallery.display('sample.one')['layout'], 'grid');
       expect(registry.gallery.display('sample.two')['layout'], 'masonry');
@@ -1002,6 +1061,10 @@ void main() {
   testWidgets(
     'host settings expose working subpages and preserve download preferences',
     (tester) async {
+      final verticalScrollable = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
       final router = GoRouter(
         initialLocation: '/settings',
         routes: [
@@ -1019,9 +1082,17 @@ void main() {
       );
       await settleNativeImageFrames(tester, registry.file);
       expect(find.text('外观与主题'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('备份与恢复'), 120);
+      await tester.scrollUntilVisible(
+        find.text('备份与恢复'),
+        120,
+        scrollable: verticalScrollable,
+      );
       expect(find.text('备份与恢复'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('下载与存储'), -120);
+      await tester.scrollUntilVisible(
+        find.text('下载与存储'),
+        -120,
+        scrollable: verticalScrollable,
+      );
       await Scrollable.ensureVisible(
         tester.element(find.text('下载与存储')),
         alignment: .5,
@@ -1038,22 +1109,25 @@ void main() {
       );
       await tester.pageBack();
       await settleNativeImageFrames(tester, registry.file);
-      await tester.scrollUntilVisible(find.text('浏览与阅读'), -120);
+      await tester.scrollUntilVisible(
+        find.text('浏览与阅读'),
+        -120,
+        scrollable: verticalScrollable,
+      );
       await settleNativeImageFrames(tester, registry.file);
       await tester.tap(find.text('浏览与阅读'));
       await settleNativeImageFrames(tester, registry.file);
-      expect(find.text('账号一'), findsOneWidget);
-      await tester.tap(find.text('账号一'));
+      expect(find.text('图片浏览'), findsOneWidget);
+      expect(find.text('视频浏览'), findsOneWidget);
+      expect(find.text('漫画浏览'), findsOneWidget);
+      expect(find.text('列表与卡片'), findsOneWidget);
+      await tester.tap(find.text('图片浏览'));
       await settleNativeImageFrames(tester, registry.file);
-      expect(find.text('浏览与卡片'), findsOneWidget);
-      expect(find.text('图片与阅读'), findsOneWidget);
-      await Scrollable.ensureVisible(
-        tester.element(find.text('图片与阅读')),
-        alignment: .5,
+      await tester.scrollUntilVisible(
+        find.text('全屏默认画质'),
+        150,
+        scrollable: verticalScrollable,
       );
-      await settleNativeImageFrames(tester, registry.file);
-      await tester.tap(find.text('图片与阅读'));
-      await settleNativeImageFrames(tester, registry.file);
       expect(find.text('全屏默认画质'), findsOneWidget);
     },
   );

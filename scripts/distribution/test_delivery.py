@@ -223,5 +223,53 @@ class DeliveryTest(unittest.TestCase):
             d.catalog("sites", self.root, self.root)
 
 
+    def test_split_apk_sign_command(self):
+        import argparse
+        from contextlib import redirect_stdout
+        import io
+        (self.repo/"client").mkdir()
+        (self.repo/"client/pubspec.yaml").touch()
+        arm64 = self.root/"app-arm64-v8a-release.apk"
+        arm32 = self.root/"app-armeabi-v7a-release.apk"
+        arm64.write_bytes(b"arm64-bytes")
+        arm32.write_bytes(b"arm32-bytes")
+        args = argparse.Namespace(
+            action="sign-apk", phase="plan", review=self.root, source=None,
+            previous=None, index=None, apk=None, output=None,
+            apk_arm64=arm64, apk_arm32=arm32, output_arm64=None, output_arm32=None,
+            parent=None, confirm=None, expected=None,
+            expected_arm64=d.digest(arm64), expected_arm32=d.digest(arm32),
+            tag="v0.5.0", previous_code=5,
+        )
+        with redirect_stdout(io.StringIO()) as out:
+            d.command(args)
+        plan = json.loads(out.getvalue())
+        self.assertFalse(plan["authorized"])
+        self.assertEqual(plan["request"]["inputs"]["unsignedSha256"], {
+            "arm64-v8a": d.digest(arm64),
+            "armeabi-v7a": d.digest(arm32),
+        })
+        key = plan["requestSha256"]
+        (self.root/"decision.json").write_bytes(d.encode(
+            dict(operation="sign-apk", decision="approve", requestSha256=key, schema=3)))
+        args.phase = "claim"
+        args.confirm = key
+        with redirect_stdout(io.StringIO()):
+            d.command(args)
+        out64 = self.root/"signed-arm64.apk"
+        out32 = self.root/"signed-arm32.apk"
+        out64.write_bytes(b"signed-64")
+        out32.write_bytes(b"signed-32")
+        args.phase = "finish"
+        args.output_arm64 = out64
+        args.output_arm32 = out32
+        d.command(args)
+        result = d.load(self.root/".wowgallery/delivery-v3"/(key+".result.json"))
+        self.assertEqual(result["observed"]["sha256"], {
+            "arm64-v8a": d.digest(out64),
+            "armeabi-v7a": d.digest(out32),
+        })
+
+
 if __name__ == "__main__":
     unittest.main()

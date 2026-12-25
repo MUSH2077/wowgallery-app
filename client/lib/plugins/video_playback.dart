@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:video_player/video_player.dart';
+import '../features/playback/engine/dual_video_engine_router.dart';
+import '../features/playback/engine/mpv_video_engine.dart';
 import 'playback_session.dart';
 import 'plugin_runtime.dart';
 import 'video_playback_trace.dart';
@@ -257,6 +259,10 @@ class VideoPlaybackController extends ChangeNotifier {
     this.focus,
     this.onPlaying,
     this.allowPictureInPicture = false,
+    this.enginePreference = VideoEnginePreference.auto,
+    this.mimeTypeHint,
+    this.subtitleFormatsHint = const [],
+    this.allowMpvFallback = true,
   }) : engineFactory = engineFactory ?? NativeVideoEngine.new,
        _engineFactory = engine ?? engineFactory;
   final VideoPlaybackPool pool;
@@ -267,6 +273,14 @@ class VideoPlaybackController extends ChangeNotifier {
   final VideoEngine Function(Uri)? _engineFactory;
   final bool loop;
   final bool allowPictureInPicture;
+  final VideoEnginePreference enginePreference;
+  final String? mimeTypeHint;
+  final List<String> subtitleFormatsHint;
+  final bool allowMpvFallback;
+  VideoBackendKind _activeBackend = VideoBackendKind.nativeMedia3OrAvPlayer;
+  bool _didFallbackToMpv = false;
+  VideoBackendKind get activeBackend => _activeBackend;
+  bool get didFallbackToMpv => _didFallbackToMpv;
 
   /// Opt-in silent, bounded, non-recording card preview. Formal playback is unchanged.
   final Duration? previewLimit;
@@ -642,35 +656,79 @@ class VideoPlaybackController extends ChangeNotifier {
             code: 'unsupported',
           );
         }
-        final created = engine =
-            _engineFactory?.call(_transport!.uri) ??
-            NativeVideoEngine(
-              _transport!.uri,
-              useHdrSurface: surface?.useHdrSurface ?? false,
-              diagnostics: trace,
-              allowPictureInPicture: allowPictureInPicture,
-            );
-        if (created case final VideoEngineStartup startup
-            when previewLimit == null &&
-                resume > Duration.zero &&
-                seekable &&
-                durationHint != null &&
-                resume + const Duration(seconds: 1) < durationHint!) {
-          startup.setInitialPosition(resume);
-        }
-        stage = 'initialize';
-        await token.wait(
-          engine!.initialize().timeout(const Duration(seconds: 45)),
-        );
-        trace.mark('initialized');
-        stage = 'configure';
-        token.check();
-        final size = engine!.value.size;
-        if (size.width <= 0 || size.height <= 0) {
-          throw const PluginExecutionException(
-            '没有可解码的视频画面，请重试或选择其他版本',
-            code: 'decode',
+        _didFallbackToMpv = false;
+        final router = DualVideoEngineRouter(mpvAvailable: allowMpvFallback);
+        final preferredBackend = _engineFactory != null
+            ? VideoBackendKind.nativeMedia3OrAvPlayer
+            : router.selectBackend(
+                VideoRoutingContext(
+                  uri: _transport!.uri,
+                  mimeType: mimeTypeHint,
+                  subtitleFormats: subtitleFormatsHint,
+                  preference: enginePreference,
+                ),
+              );
+
+        Future<void> initEngine(VideoBackendKind backend) async {
+          _activeBackend = backend;
+          final created = engine = _engineFactory != null
+              ? _engineFactory(_transport!.uri)
+              : backend == VideoBackendKind.trimmedMpv
+              ? MpvVideoEngine(_transport!.uri)
+              : NativeVideoEngine(
+                  _transport!.uri,
+                  useHdrSurface: surface?.useHdrSurface ?? false,
+                  diagnostics: trace,
+                  allowPictureInPicture: allowPictureInPicture,
+                );
+          if (created case final VideoEngineStartup startup
+              when previewLimit == null &&
+                  resume > Duration.zero &&
+                  seekable &&
+                  durationHint != null &&
+                  resume + const Duration(seconds: 1) < durationHint!) {
+            startup.setInitialPosition(resume);
+          }
+          stage = 'initialize';
+          await token.wait(
+            engine!.initialize().timeout(const Duration(seconds: 45)),
           );
+          trace.mark('initialized');
+          stage = 'configure';
+          token.check();
+          final size = engine!.value.size;
+          if (size.width <= 0 || size.height <= 0) {
+            throw const PluginExecutionException(
+              '没有可解码的视频画面，请重试或选择其他版本',
+              code: 'decode',
+            );
+          }
+        }
+
+        try {
+          await initEngine(preferredBackend);
+        } catch (primaryError) {
+          final canFallback =
+              _engineFactory == null &&
+              allowMpvFallback &&
+              previewLimit == null &&
+              preferredBackend == VideoBackendKind.nativeMedia3OrAvPlayer &&
+              enginePreference != VideoEnginePreference.forceNative &&
+              !token.isCancelled &&
+              (primaryError is PlatformException ||
+                  (primaryError is PluginExecutionException &&
+                      primaryError.code == 'decode'));
+          if (!canFallback) rethrow;
+          final failed = engine;
+          engine = null;
+          if (failed != null) {
+            try {
+              await failed.release();
+            } catch (_) {}
+          }
+          _didFallbackToMpv = true;
+          trace.mark('fallback_to_mpv');
+          await initEngine(VideoBackendKind.trimmedMpv);
         }
         await engine!.volume(
           previewLimit != null || muted || loop ? 0 : volume,
