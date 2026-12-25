@@ -60,7 +60,7 @@ enum HostSettingsSection {
   capabilities,
 }
 
-class HostSettings extends ConsumerWidget {
+class HostSettings extends ConsumerStatefulWidget {
   const HostSettings({this.section, super.key});
   final HostSettingsSection? section;
   static const labelKeys = {
@@ -132,37 +132,125 @@ class HostSettings extends ConsumerWidget {
     HostSettingsSection.capabilities: Icons.checklist_outlined,
   };
 
-  static Map<String, List<HostSettingsSection>> get groups => {
-    ht('hAppearanceAndBrowsing508'): [
-      HostSettingsSection.appearance,
-      HostSettingsSection.browsing,
-    ],
-    ht('hSearchAndConnections475'): [
-      HostSettingsSection.search,
-      HostSettingsSection.network,
-    ],
-    ht('hLocalManagement60'): [
-      HostSettingsSection.ingestion,
-      HostSettingsSection.downloads,
-      HostSettingsSection.library,
-      HostSettingsSection.creators,
-    ],
-    ht('hDataAndManagement462'): [
-      HostSettingsSection.privacy,
-      HostSettingsSection.backup,
-      HostSettingsSection.storage,
-      HostSettingsSection.statistics,
-      HostSettingsSection.activity,
-    ],
-    ht('hInstancesAndPlugins442'): [
-      HostSettingsSection.sources,
-      HostSettingsSection.capabilities,
-    ],
-    ht('hAbout227'): [
-      HostSettingsSection.about,
-      HostSettingsSection.diagnostics,
-    ],
-  };
+  static Map<String, List<HostSettingsSection>> get groups {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return {
+      ht('hAppearanceAndBrowsing508'): [
+        HostSettingsSection.appearance,
+        HostSettingsSection.browsing,
+      ],
+      ht('hCapabilitySearch'): [HostSettingsSection.search],
+      isZh ? '网络' : 'Network': [HostSettingsSection.network],
+      ht('hLocalManagement60'): [
+        HostSettingsSection.ingestion,
+        HostSettingsSection.downloads,
+        HostSettingsSection.library,
+        HostSettingsSection.creators,
+      ],
+      ht('hDataAndManagement462'): [
+        HostSettingsSection.privacy,
+        HostSettingsSection.backup,
+        HostSettingsSection.storage,
+        HostSettingsSection.statistics,
+        HostSettingsSection.activity,
+      ],
+      ht('hInstancesAndPlugins442'): [
+        HostSettingsSection.sources,
+        HostSettingsSection.capabilities,
+      ],
+      ht('hAbout227'): [
+        HostSettingsSection.about,
+        HostSettingsSection.diagnostics,
+      ],
+    };
+  }
+
+  @override
+  ConsumerState<HostSettings> createState() => _HostSettingsState();
+}
+
+class _HostSettingsState extends ConsumerState<HostSettings> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<SettingsSearchDestination> _buildSearchDestinations() {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final destinations = <SettingsSearchDestination>[
+      for (final s in HostSettingsSection.values)
+        SettingsSearchDestination(
+          HostSettings.labels[s]!,
+          HostSettings.descriptions[s]!,
+          HostSettings.icons[s]!,
+          (_) => HostSettings(section: s),
+          titleKey: HostSettings.labelKeys[s],
+          hintKey: HostSettings.descriptionKeys[s],
+          controls: [
+            for (final control in hostSettingControls)
+              if (control.page == s.name) control,
+            if (s == HostSettingsSection.browsing) ...[
+              ...gallerySettingControls,
+              ...videoSettingControls,
+            ],
+          ],
+          controlBuilder: (context, control, registry) =>
+              switch (control.page) {
+                'display' || 'reader' when registry != null =>
+                  GalleryDefaultsSettings(
+                    registry,
+                    reader: control.page == 'reader',
+                  ),
+                'video' when registry != null => VideoSettings(registry),
+                _ => HostSettings(section: s),
+              },
+          keywords: [
+            for (final key
+                in hostSettingsSearchKeys[s.name] ?? <String>[])
+              ht(key),
+            if (s == HostSettingsSection.appearance) ...[
+              HostStrings.messages.language,
+              ht('hTheme668'),
+              ht('hDynamicColor178'),
+              ht('hFloatingNavBar'),
+            ],
+            if (s == HostSettingsSection.browsing) ...[
+              ht('hImagesAndReading504'),
+              ht('hBrowsingAndCards332'),
+              ht('hVideoBrowsing448'),
+            ],
+            if (s == HostSettingsSection.network) ...[
+              '网络',
+              '代理',
+              'proxy',
+              'network',
+            ],
+          ],
+        ),
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        SettingsSearchDestination(
+          ht('hWowPaperSettings'),
+          isZh ? '原生动态壁纸、静态轮换池与定时切换条件' : 'Native live wallpaper & rotation pool',
+          Icons.wallpaper_outlined,
+          (_) => const WowPaperSettingsScreen(),
+          titleKey: 'hWowPaperSettings',
+          keywords: const [
+            'wowpaper',
+            'wallpaper',
+            '壁纸',
+            '动态壁纸',
+            '轮换',
+            '原生功能',
+            'native',
+          ],
+        ),
+    ];
+    return destinations;
+  }
 
   Widget _sources(
     BuildContext context,
@@ -206,8 +294,13 @@ class HostSettings extends ConsumerWidget {
       );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final section = widget.section;
+    final labels = HostSettings.labels;
+    final descriptions = HostSettings.descriptions;
+    final icons = HostSettings.icons;
+    final groups = HostSettings.groups;
     switch (section) {
       case HostSettingsSection.storage:
         return const StorageLedgerSettings();
@@ -256,8 +349,9 @@ class HostSettings extends ConsumerWidget {
         ProxyMode.direct => 'hDirectConnection654',
         ProxyMode.manual => 'hManual454',
       });
+      final isZh = HostStrings.locale.languageCode == 'zh';
       controls.addAll([
-        for (final group in groups.entries)
+        for (final group in groups.entries) ...[
           SettingsGroup(
             group.key,
             children: [
@@ -289,21 +383,30 @@ class HostSettings extends ConsumerWidget {
                     ),
                   ),
                 ),
-              if (!kIsWeb &&
-                  defaultTargetPlatform == TargetPlatform.android &&
-                  group.value.contains(HostSettingsSection.appearance))
+            ],
+          ),
+          if (!kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android &&
+              group.value.contains(HostSettingsSection.network))
+            SettingsGroup(
+              isZh ? '原生功能' : 'Native Features',
+              children: [
                 SettingsMenuTile(
                   key: const ValueKey('host-settings:wowpaper'),
                   icon: Icons.wallpaper_outlined,
                   title: ht('hWowPaperSettings'),
+                  subtitle: isZh
+                      ? '视频与静态壁纸队列、定时轮换与触发条件'
+                      : 'Video & static wallpaper queue and auto-rotation',
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const WowPaperSettingsScreen(),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ],
+            ),
+        ],
       ]);
     } else if (section == HostSettingsSection.appearance) {
       controls.addAll([
@@ -1048,70 +1151,25 @@ class HostSettings extends ConsumerWidget {
         ),
       ]);
     }
+    final searchingInline = section == null && _searchQuery.trim().isNotEmpty;
     return SourceScaffold(
       title: section == null ? ht('hSettings433') : labels[section]!,
+      titleWidget: section == null
+          ? WowSearchBar(
+              fieldKey: const ValueKey('settings-inline-search'),
+              controller: _searchController,
+              hintText: ht('hOpsSearchHint'),
+              onChanged: (value) => setState(() => _searchQuery = value),
+            )
+          : null,
       index: 4,
       showNavigation: section == null,
-      actions: section == null
-          ? [
-              IconButton(
-                tooltip: ht('hOpsSettingsSearch'),
-                icon: const Icon(Icons.search),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SettingsSearchScreen([
-                      for (final s in HostSettingsSection.values)
-                        SettingsSearchDestination(
-                          labels[s]!,
-                          descriptions[s]!,
-                          icons[s]!,
-                          (_) => HostSettings(section: s),
-                          titleKey: labelKeys[s],
-                          hintKey: descriptionKeys[s],
-                          controls: [
-                            for (final control in hostSettingControls)
-                              if (control.page == s.name) control,
-                            if (s == HostSettingsSection.browsing) ...[
-                              ...gallerySettingControls,
-                              ...videoSettingControls,
-                            ],
-                          ],
-                          controlBuilder: (context, control, registry) =>
-                              switch (control.page) {
-                                'display' || 'reader' when registry != null =>
-                                  GalleryDefaultsSettings(
-                                    registry,
-                                    reader: control.page == 'reader',
-                                  ),
-                                'video' when registry != null => VideoSettings(
-                                  registry,
-                                ),
-                                _ => HostSettings(section: s),
-                              },
-                          keywords: [
-                            for (final key
-                                in hostSettingsSearchKeys[s.name] ?? <String>[])
-                              ht(key),
-                            if (s == HostSettingsSection.appearance) ...[
-                              HostStrings.messages.language,
-                              ht('hTheme668'),
-                              ht('hDynamicColor178'),
-                              ht('hFloatingNavBar'),
-                            ],
-                            if (s == HostSettingsSection.browsing) ...[
-                              ht('hImagesAndReading504'),
-                              ht('hBrowsingAndCards332'),
-                              ht('hVideoBrowsing448'),
-                            ],
-                          ],
-                        ),
-                    ]),
-                  ),
-                ),
-              ),
-            ]
-          : null,
-      body: SettingsPageBody(children: controls),
+      body: searchingInline
+          ? SettingsInlineSearchBody(
+              query: _searchQuery,
+              destinations: _buildSearchDestinations(),
+            )
+          : SettingsPageBody(children: controls),
     );
   }
 }
