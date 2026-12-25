@@ -137,8 +137,8 @@ Future<void> main(List<String> args) async {
           for (final mode in ['debug', 'release']) {
             await gradle.requireActive();
             // The build's pub step restores the appropriate Android registrant.
-            await step(flutter, ['build', 'apk', '--$mode'], cwd: client);
             if (mode == 'debug') {
+              await step(flutter, ['build', 'apk', '--debug'], cwd: client);
               await step(
                 Platform.isWindows
                     ? '${client.path}/android/gradlew.bat'
@@ -146,18 +146,42 @@ Future<void> main(List<String> args) async {
                 [':app:testDebugUnitTest', '--max-workers=2'],
                 cwd: Directory('${client.path}/android'),
               );
+              await gradle.requireActive();
+              await step(_dart, [
+                ..._packages,
+                'scripts/verify_apk_isolation.dart',
+                '--mode',
+                'debug',
+                '--apk',
+                'client/build/app/outputs/flutter-apk/app-debug.apk',
+                '--output',
+                '${output.path}/debug.json',
+              ]);
+            } else {
+              await step(flutter, [
+                'build',
+                'apk',
+                '--release',
+                '--split-per-abi',
+                '--target-platform',
+                'android-arm64,android-arm',
+                '--obfuscate',
+                '--split-debug-info=build/symbols',
+              ], cwd: client);
+              for (final abi in ['arm64-v8a', 'armeabi-v7a']) {
+                await gradle.requireActive();
+                await step(_dart, [
+                  ..._packages,
+                  'scripts/verify_apk_isolation.dart',
+                  '--mode',
+                  'release',
+                  '--apk',
+                  'client/build/app/outputs/flutter-apk/app-$abi-release.apk',
+                  '--output',
+                  '${output.path}/release-$abi.json',
+                ]);
+              }
             }
-            await gradle.requireActive();
-            await step(_dart, [
-              ..._packages,
-              'scripts/verify_apk_isolation.dart',
-              '--mode',
-              mode,
-              '--apk',
-              'client/build/app/outputs/flutter-apk/app-$mode.apk',
-              '--output',
-              '${output.path}/$mode.json',
-            ]);
           }
         },
       );

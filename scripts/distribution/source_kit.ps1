@@ -4,7 +4,7 @@
 param(
  [Parameter(Mandatory)][string]$NativeInputs,
  [Parameter(Mandatory)][string]$Classpath,
- [Parameter(Mandatory)][string]$Apk,
+ [Parameter(Mandatory)][string[]]$Apk,
  [Parameter(Mandatory)][string]$Stage,
  [Parameter(Mandatory)][string]$Output
 )
@@ -12,13 +12,25 @@ $ErrorActionPreference='Stop'
 $identity=& python -I "$PSScriptRoot/release.py"
 if($LASTEXITCODE){throw 'Invalid release version'}
 $v=$identity|ConvertFrom-Json
-if([IO.Path]::GetFileName($Apk) -cne $v.apk -or [IO.Path]::GetFileName($Output) -cne $v.source -or (Test-Path -LiteralPath "$Output.sha256")){throw 'Use canonical fresh file names'}
+if([IO.Path]::GetFileName($Output) -cne $v.source -or (Test-Path -LiteralPath "$Output.sha256")){throw 'Use canonical fresh file names'}
+$expectedApks=@{}
+foreach($prop in $v.apks.PSObject.Properties){$expectedApks[$prop.Value]=$prop.Name}
+if($Apk.Count -ne $expectedApks.Count){throw 'Provide one signed APK per supported ABI'}
+$apkHashes=[ordered]@{}
+foreach($abi in @('arm64-v8a','armeabi-v7a')){$apkHashes[$abi]=$null}
+foreach($apkPath in $Apk){
+ $fileName=[IO.Path]::GetFileName($apkPath)
+ if(!$expectedApks.ContainsKey($fileName)){throw "Unexpected APK filename $fileName"}
+ $abi=$expectedApks[$fileName]
+ if($apkHashes[$abi]){throw "Duplicate APK for $abi"}
+ $h=(Get-FileHash -LiteralPath $apkPath).Hash.ToLowerInvariant()
+ if((Get-Content "$apkPath.sha256" -Raw).Split(' ')[0] -ne $h){throw "APK digest mismatch for $abi"}
+ $apkHashes[$abi]=$h
+}
 $dirty=git status --porcelain
 if($LASTEXITCODE -or $dirty){throw 'A clean Git checkout is required'}
 $head=git rev-parse HEAD
 if($LASTEXITCODE -or (Test-Path $Stage) -or (Test-Path $Output) -or (Test-Path "$Stage.tar")){throw 'Use fresh paths'}
-$apkHash=(Get-FileHash -LiteralPath $Apk).Hash.ToLowerInvariant()
-if((Get-Content "$Apk.sha256" -Raw).Split(' ')[0] -ne $apkHash){throw 'APK digest mismatch'}
 & "$PSScriptRoot/export_source.ps1" -Revision $head -Stage $Stage
 foreach($inputFile in Get-Content -Raw "$Stage/third_party/libsmb2/sources.json"|ConvertFrom-Json){
  if((Get-FileHash -LiteralPath "$Stage/third_party/libsmb2/$($inputFile.file)").Hash -ne $inputFile.sha256){throw 'Invalid SMB inputs'}
@@ -60,9 +72,9 @@ foreach($m in [regex]::Matches($graph,'--- ([\w.-]+):([\w.-]+):([\w.+-]+)(?: -> 
 if(!$seen.Count -or $components.Count -le $seen.Count){throw 'Empty component inventory'}
 $inventory=[ordered]@{bomFormat='CycloneDX';specVersion='1.5';version=1;components=$components}
 $inventory|ConvertTo-Json -Depth 10|Set-Content "$Stage/SBOM.cdx.json" -Encoding utf8NoBOM
-$record=[ordered]@{revision=$head;apkSha256=$apkHash;flutter=(Get-Content .flutter-version -Raw).Trim();lock=(Get-FileHash "$Stage/client/pubspec.lock").Hash.ToLowerInvariant();sbom=(Get-FileHash "$Stage/SBOM.cdx.json").Hash.ToLowerInvariant()}
+$record=[ordered]@{revision=$head;apkSha256=$apkHashes;flutter=(Get-Content .flutter-version -Raw).Trim();lock=(Get-FileHash "$Stage/client/pubspec.lock").Hash.ToLowerInvariant();sbom=(Get-FileHash "$Stage/SBOM.cdx.json").Hash.ToLowerInvariant()}
 foreach($field in $v.PSObject.Properties){$record[$field.Name]=$field.Value}
-$record|ConvertTo-Json|Set-Content "$Stage/BUILD.json" -Encoding utf8NoBOM
+$record|ConvertTo-Json -Depth 10|Set-Content "$Stage/BUILD.json" -Encoding utf8NoBOM
 $roots=Get-ChildItem -LiteralPath $Stage -Force -Name
 tar.exe -czf $Output -C $Stage @roots
 if($LASTEXITCODE){throw 'Packaging failed'}

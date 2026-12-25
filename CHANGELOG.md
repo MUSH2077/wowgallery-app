@@ -1,3 +1,9 @@
+# 0.5.0+6
+
+[正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.0)启用 Android 分 ABI（`arm64-v8a` / `armeabi-v7a`）与 `.so` 压缩/R8 裁剪打包（主包体从 ~182 MiB 大幅瘦身），新增双轨 QuickJS `js-0.1` 插件运行时与声明式 2D Surface 引擎、Media3/libmpv 双引擎视频播放与隐私增强、GPU 分级与纸感动效系统、悬浮放射源球与可视化卡片编辑台，以及全宽零闪烁 Hero 搜索与分组设置内搜索。支持从 0.4.0 正式版原地覆盖升级（安装对应设备架构的 ABI 包，64 位设备选择 `arm64-v8a`，32 位设备选择 `armeabi-v7a`）。
+
+The [stable release](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.0) switches Android builds to split-per-ABI (`arm64-v8a` / `armeabi-v7a`) with compressed `.so` libraries and R8 shrinking, adds the dual-track QuickJS `js-0.1` plugin runtime and declarative 2D Surface engine, dual-engine Media3/libmpv video playback with audio privacy, GPU tiering and paper/spring motion system, dockable radial source orb with visual Browsing Experience / Card Canvas editor, zero-flash Hero top-bar search, and inline settings search. Supports in-place upgrade from stable 0.4.0 (pick `arm64-v8a` for 64-bit devices or `armeabi-v7a` for 32-bit devices).
+
 # 0.4.0+5
 
 [正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.4.0)统一了宿主与插件模板前端风格（设置分组、搜索页、备份与恢复页、开发者诊断页、实例与插件页），集成 Proof/Flow 编辑器界面与以图搜图裁剪预设，绑定 OAuth 状态回调，并将插件 SDK 升级至 1.24.0（支持声明式用户可配置域名槽位）。支持从 0.3.0 正式版原地覆盖升级。

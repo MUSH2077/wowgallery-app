@@ -114,8 +114,8 @@ jobs:
           # the build's pub step. The test registrant includes integration_test.
           flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm --obfuscate --split-debug-info=build/symbols
           cd ..
-          python3 -I scripts/distribution/release.py --unsigned --apk client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          python3 -I scripts/distribution/release.py --unsigned --apk client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          python3 -I scripts/distribution/release.py --unsigned --abi arm64-v8a --apk client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          python3 -I scripts/distribution/release.py --unsigned --abi armeabi-v7a --apk client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           git diff --exit-code -- client/pubspec.lock
       - name: Check actual APK
         if: steps.scope.outputs.full != 'false'
