@@ -79,6 +79,7 @@ class CreatorLibraryScreen extends ConsumerStatefulWidget {
 
 class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
   String _query = '';
+  final _searchController = TextEditingController();
   Set<String>? _mappingFilter;
   String? _activeGroupId;
   final _scroll = ScrollController();
@@ -86,6 +87,7 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _selectionController.dispose();
     _scroll.dispose();
     super.dispose();
@@ -442,15 +444,21 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                   },
                   child: SourceScaffold(
                     title: ht('hCreator124'),
-                    titleWidget: localScope == null
-                        ? _MappingTitle(
-                            service,
-                            onFilter: (ids) =>
-                                setState(() => _mappingFilter = ids),
-                          )
-                        : null,
+                    titleWidget: WowSearchBar(
+                      controller: _searchController,
+                      hintText: ht('hSearchNamesAliasesAndAccounts471'),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
                     index: 2,
                     actions: [
+                      IconButton(
+                        key: const Key('creator-library-sort'),
+                        tooltip: '${ht('rSort333')} · ${ht(order.labelKey)}',
+                        icon: const Icon(Icons.sort_rounded),
+                        onPressed: _selectionController.running
+                            ? null
+                            : () => _pickOrder(registry, order),
+                      ),
                       if (localScope == null)
                         IconButton(
                           key: const Key('creator_library_refresh_all_button'),
@@ -578,34 +586,12 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                       },
                       child: Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: WowSearchBar(
-                                    hintText: ht(
-                                      'hSearchNamesAliasesAndAccounts471',
-                                    ),
-                                    onChanged: (v) =>
-                                        setState(() => _query = v),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                WowPressScale(
-                                  child: IconButton(
-                                    key: const Key('creator-library-sort'),
-                                    tooltip:
-                                        '${ht('rSort333')} · ${ht(order.labelKey)}',
-                                    icon: const Icon(Icons.sort_rounded),
-                                    onPressed: _selectionController.running
-                                        ? null
-                                        : () => _pickOrder(registry, order),
-                                  ),
-                                ),
-                              ],
+                          if (localScope == null)
+                            _MappingNotificationBanner(
+                              service,
+                              onFilter: (ids) =>
+                                  setState(() => _mappingFilter = ids),
                             ),
-                          ),
                           GroupBreadcrumbBar(
                             tree: tree,
                             activeGroupId: effectiveGroupId,
