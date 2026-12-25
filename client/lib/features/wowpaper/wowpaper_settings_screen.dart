@@ -170,6 +170,8 @@ class _WowPaperSettingsScreenState extends State<WowPaperSettingsScreen>
     final canRotate = staticCount > 0;
     final enabled = _value('enabled') == true;
     final random = _value('shuffle') == true;
+    final scrollWithPages = _value('scrollWithPages') == true;
+    final applyTarget = _value('applyTarget') as String? ?? 'both';
     final minutes =
         _draftMinutes ?? (_value('minutes') as num? ?? 60).toDouble();
     final roundedMinutes = minutes.round().clamp(5, 180);
@@ -296,6 +298,56 @@ class _WowPaperSettingsScreenState extends State<WowPaperSettingsScreen>
                   ),
                 ),
                 const SizedBox(height: WowDesignTokens.space16),
+                SettingsGroup(
+                  isZh ? '显示与滑动行为' : 'Display & Scroll Behavior',
+                  children: [
+                    SwitchListTile(
+                      key: const ValueKey('wowpaper-scroll-with-pages'),
+                      title: Text(
+                        isZh ? '随桌面页面滑动移动' : 'Scroll wallpaper with home pages',
+                      ),
+                      subtitle: Text(
+                        isZh
+                            ? '关闭时壁纸始终居中锁定，避免多屏桌面产生偏移；开启后在切换主屏页面时平滑视差移动'
+                            : 'Keep wallpaper centered and locked when off; pan smoothly across launcher pages when on',
+                      ),
+                      value: scrollWithPages,
+                      onChanged: (value) => _set('scrollWithPages', value),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isZh ? '定时轮换生效位置' : 'Scheduled rotation target',
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            key: const ValueKey('wowpaper-apply-target'),
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              for (final option in [
+                                ('both', isZh ? '主屏幕与锁屏' : 'Home & Lock'),
+                                ('home', isZh ? '仅主屏幕' : 'Home only'),
+                                ('lock', isZh ? '仅锁屏' : 'Lock only'),
+                              ])
+                                ChoiceChip(
+                                  label: Text(option.$2),
+                                  selected: applyTarget == option.$1,
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) =>
+                                      _set('applyTarget', option.$1),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 SettingsGroup(
                   ht('hWallpaperQueueSystemRotation'),
                   children: [

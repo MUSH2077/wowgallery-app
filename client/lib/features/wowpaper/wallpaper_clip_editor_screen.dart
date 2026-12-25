@@ -145,12 +145,34 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
     final path = _draft.path;
     final replace = widget.onReplaceMedia;
     if (_busy || _draft.video || path == null || replace == null) return;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final aspectRatio = phoneWallpaperAspectRatio(context);
     final bytes = await Navigator.of(context).push<Uint8List>(
-      MaterialPageRoute(
-        builder: (_) => _WallpaperProImageBridgeScreen(
+      PageRouteBuilder<Uint8List>(
+        transitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        reverseTransitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        pageBuilder: (_, _, _) => _WallpaperProImageBridgeScreen(
           filePath: path,
-          wallpaperAspectRatio: phoneWallpaperAspectRatio(context),
+          wallpaperAspectRatio: aspectRatio,
         ),
+        transitionsBuilder: (_, animation, _, child) {
+          if (reduceMotion) return child;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
     if (bytes == null || !mounted) return;
@@ -708,6 +730,7 @@ class _WallpaperProImageBridgeScreenState
     extends State<_WallpaperProImageBridgeScreen> {
   final _editorKey = GlobalKey<ProImageEditorState>();
   bool _capturing = false;
+  bool _decodedReady = false;
 
   Future<void> _captureAndClose(ProImageEditorState editor) async {
     setState(() => _capturing = true);
@@ -727,6 +750,7 @@ class _WallpaperProImageBridgeScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = WowDesignTokens.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return ProImageEditor.file(
       File(widget.filePath),
       key: _editorKey,
@@ -734,10 +758,37 @@ class _WallpaperProImageBridgeScreenState
         theme: theme,
         tokens: tokens,
         wallpaperAspectRatio: widget.wallpaperAspectRatio,
-        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        reduceMotion: reduceMotion,
         pixelRatio: () => null,
         onFilters: (editor) =>
             unawaited(openEditorFilters(editor, canCommit: () => mounted)),
+        wrapBody: (_, _, canvas) => Stack(
+          fit: StackFit.expand,
+          children: [
+            canvas,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _decodedReady ? 0.0 : 1.0,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  child: ColoredBox(
+                    color: tokens.canvas,
+                    child: Image.file(
+                      File(widget.filePath),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
         appBar: (editor, rebuildStream) => ReactiveAppbar(
           stream: rebuildStream,
           builder: (_) => AppBar(
@@ -777,6 +828,12 @@ class _WallpaperProImageBridgeScreenState
         onImageEditingComplete: (bytes) async {
           if (mounted) Navigator.of(context).pop(bytes);
         },
+        mainEditorCallbacks: MainEditorCallbacks(
+          onImageDecoded: () {
+            if (!mounted) return;
+            setState(() => _decodedReady = true);
+          },
+        ),
       ),
     );
   }
