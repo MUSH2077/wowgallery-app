@@ -1,9 +1,12 @@
 import 'source_identity_icon.dart';
+import 'source_switcher.dart';
+import 'settings_location.dart';
 import '../../core/error_message.dart';
 import '../../core/host_strings.dart';
 import '../../core/localization.dart';
 import 'settings_template.dart';
 import 'dart:async';
+import 'package:go_router/go_router.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:flutter/material.dart';
@@ -479,10 +482,13 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     }
   }
 
+  final Set<String> _expandedPlugins = {};
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final tokens = WowDesignTokens.of(context);
+    final isZh = HostStrings.locale.languageCode == 'zh';
     return SourceScaffold(
       title: ht('hPluginsAndRepositories103'),
       showNavigation: false,
@@ -495,272 +501,497 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
       ],
       body: _registry == null
           ? const Center(child: CircularProgressIndicator())
-          : SettingsPageBody(
-              children: [
-                if (_busy)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: WowDesignTokens.space12),
-                    child: LinearProgressIndicator(),
-                  ),
-                if (_message != null)
-                  SettingsStatusBanner(
-                    tone: SettingsBannerTone.warning,
-                    message: renderHostStatus(_message!),
-                  ),
-                SettingsGroup(
-                  ht('hInstalledPlugins572'),
+          : ListenableBuilder(
+              listenable: _registry!.store,
+              builder: (context, _) {
+                final pluginIds = _registry!.packages.pluginIds.toList();
+                final allInstances = _registry!.store.instances;
+                final instancesByPlugin = <String, List<SourceInstance>>{};
+                final orphanInstances = <SourceInstance>[];
+                for (final instance in allInstances) {
+                  if (pluginIds.contains(instance.pluginId)) {
+                    instancesByPlugin
+                        .putIfAbsent(instance.pluginId, () => [])
+                        .add(instance);
+                  } else {
+                    orphanInstances.add(instance);
+                  }
+                }
+                return SettingsPageBody(
                   children: [
-                    if (_registry!.packages.pluginIds.isEmpty)
-                      WowEmptyState(
-                        icon: Icons.extension_outlined,
-                        title: ht('hOpsEmpty'),
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(
+                          bottom: WowDesignTokens.space12,
+                        ),
+                        child: LinearProgressIndicator(),
                       ),
-                    for (final id in _registry!.packages.pluginIds)
-                      FutureBuilder<SourcePackage?>(
-                        future: _registry!.packages.active(id),
-                        builder: (context, snapshot) {
-                          final manifest = snapshot.data?.manifest;
-                          final failure =
-                              _registry!.packages.updateFailures[id];
-                          final hasPending = _registry!.packages.pendingBundled
-                              .containsKey(id);
-                          return ListTile(
-                            title: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    manifest?.nameFor(
-                                          uiLocaleCode(HostStrings.locale),
-                                        ) ??
-                                        id,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (hasPending) ...[
-                                  const SizedBox(width: WowDesignTokens.space8),
-                                  WowStatusBadge(
-                                    label: ht('hUpdateBundledPlugins218'),
-                                    color: tokens.accent,
-                                  ),
-                                ],
-                              ],
+                    if (_message != null)
+                      SettingsStatusBanner(
+                        tone: SettingsBannerTone.warning,
+                        message: renderHostStatus(_message!),
+                      ),
+                    SettingAnchor(
+                      'app.plugins',
+                      child: SettingAnchor(
+                        'app.sourceSwitcher',
+                        child: SettingsGroup(
+                          ht('hInstalledPlugins572'),
+                          trailing: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: WowDesignTokens.space8,
+                                vertical: WowDesignTokens.space4,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
                             ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${manifest?.version ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? ''}',
-                                  style: const TextStyle(
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                if (failure != null)
-                                  Text(
-                                    renderHostStatus(failure),
-                                    style: TextStyle(color: tokens.danger),
-                                  ),
-                              ],
-                            ),
-                            leading: SourceIdentityIcon.branding(
-                              manifest?.branding,
-                              enabled: _registry!.packages.isEnabled(id),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Semantics(
-                                  label: ht('hPluginEnabledToggle', [
-                                    manifest?.nameFor(
-                                          uiLocaleCode(HostStrings.locale),
-                                        ) ??
-                                        id,
-                                  ]),
-                                  child: Switch(
-                                    value: _registry!.packages.isEnabled(id),
-                                    onChanged: _busy
-                                        ? null
-                                        : (value) =>
-                                              _run(() => _disable(id, value)),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: MaterialLocalizations.of(
-                                    context,
-                                  ).showMenuTooltip,
-                                  icon: Icon(
-                                    Icons.more_horiz_rounded,
-                                    color: tokens.muted,
-                                  ),
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _showPluginActions(
-                                          context,
-                                          id,
-                                          manifest,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(ht('hAddSourceInstance484')),
+                            onPressed: _busy
+                                ? null
+                                : () => showSourceSwitcher(context, _registry!),
+                          ),
+                          children: [
+                            if (pluginIds.isEmpty)
+                              WowEmptyState(
+                                icon: Icons.extension_outlined,
+                                title: ht('hOpsEmpty'),
+                              ),
+                            for (final id in pluginIds)
+                              FutureBuilder<SourcePackage?>(
+                                future: _registry!.packages.active(id),
+                                builder: (context, snapshot) {
+                                  final manifest = snapshot.data?.manifest;
+                                  final failure =
+                                      _registry!.packages.updateFailures[id];
+                                  final hasPending = _registry!
+                                      .packages
+                                      .pendingBundled
+                                      .containsKey(id);
+                                  final pluginInstances =
+                                      instancesByPlugin[id] ?? const [];
+                                  final expanded =
+                                      _expandedPlugins.contains(id);
+                                  final pluginEnabled =
+                                      _registry!.packages.isEnabled(id);
+                                  final pluginName =
+                                      manifest?.nameFor(
+                                        uiLocaleCode(HostStrings.locale),
+                                      ) ??
+                                      id;
+                                  return Column(
+                                    key: ValueKey('plugin-card:$id'),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ListTile(
+                                        key: ValueKey('plugin-header:$id'),
+                                        onTap: () => setState(() {
+                                          if (expanded) {
+                                            _expandedPlugins.remove(id);
+                                          } else {
+                                            _expandedPlugins.add(id);
+                                          }
+                                        }),
+                                        title: Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                pluginName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                              width: WowDesignTokens.space8,
+                                            ),
+                                            WowStatusBadge(
+                                              label: isZh
+                                                  ? '${pluginInstances.length} 实例'
+                                                  : '${pluginInstances.length}',
+                                              color: pluginInstances.isEmpty
+                                                  ? tokens.muted
+                                                  : tokens.accent,
+                                            ),
+                                            if (hasPending) ...[
+                                              const SizedBox(
+                                                width: WowDesignTokens.space4,
+                                              ),
+                                              WowStatusBadge(
+                                                label: ht(
+                                                  'hUpdateBundledPlugins218',
+                                                ),
+                                                color: tokens.accent,
+                                              ),
+                                            ],
+                                          ],
                                         ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-                SettingsGroup(
-                  ht('hRepoList'),
-                  children: [
-                    if (!_repositories!.urls.contains(
-                      PluginRepositories.official,
-                    ))
-                      ListTile(
-                        leading: const Icon(Icons.extension_outlined),
-                        title: Text(ht('hEnableOfficial')),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                        ),
-                        onTap: _busy ? null : () => _run(_enableOfficial),
-                      ),
-                    if (_repositories!.urls.isNotEmpty)
-                      SwitchListTile(
-                        title: Text(ht('hAutoCheckPlugins')),
-                        subtitle: _repositories!.autoCheck
-                            ? null
-                            : Text(ht('hRepoManual')),
-                        value: _repositories!.autoCheck,
-                        onChanged: _busy
-                            ? null
-                            : (value) => _run(() async {
-                                await _repositories!.setAutoCheck(value);
-                                ref.invalidate(pluginUpdatesProvider);
-                              }),
-                      ),
-                  ],
-                ),
-                for (final url in _repositories!.urls)
-                  WowSurfaceCard(
-                    margin: const EdgeInsets.only(
-                      bottom: WowDesignTokens.space16,
-                    ),
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.cloud_outlined),
-                          title: Text(
-                            url == PluginRepositories.official
-                                ? ht('hOfficialExtensions')
-                                : url,
-                          ),
-                          subtitle: _errors[url] == null
-                              ? _indices[url] == null
-                                    ? null
-                                    : Text(_indices[url]!.publisher)
-                              : Text(
-                                  renderHostStatus(_errors[url]!),
-                                  style: TextStyle(color: tokens.danger),
-                                ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: ht('hCheckForUpdates271'),
-                                icon: const Icon(Icons.refresh),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _run(() async {
-                                        try {
-                                          await _fetch(url);
-                                        } catch (error) {
-                                          _errors[url] =
-                                              error is FormatException
-                                              ? error.message
-                                              : ht('hRepositoryUnavailable93');
-                                          rethrow;
-                                        }
-                                      }),
-                              ),
-                              IconButton(
-                                tooltip: MaterialLocalizations.of(
-                                  context,
-                                ).showMenuTooltip,
-                                icon: Icon(
-                                  Icons.more_horiz_rounded,
-                                  color: tokens.muted,
-                                ),
-                                onPressed: _busy
-                                    ? null
-                                    : () =>
-                                          _showRepositoryActions(context, url),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_indices[url] != null)
-                          for (final item in _indices[url]!.plugins) ...[
-                            Divider(
-                              height: 0.5,
-                              thickness: 0.5,
-                              indent: WowDesignTokens.space16,
-                              endIndent: WowDesignTokens.space16,
-                              color: tokens.border.withValues(alpha: 0.5),
-                            ),
-                            FutureBuilder<SourcePackage?>(
-                              future: item['id'] is String
-                                  ? _registry!.packages.active(
-                                      item['id'] as String,
-                                    )
-                                  : null,
-                              builder: (context, installedSnap) {
-                                final installedVersion =
-                                    installedSnap.data?.manifest.version;
-                                final remoteVersion = '${item['version']}';
-                                final upToDate =
-                                    installedVersion != null &&
-                                    installedVersion == remoteVersion;
-                                return ListTile(
-                                  title: Text('${item['name'] ?? item['id']}'),
-                                  subtitle: Text(
-                                    installedVersion == null
-                                        ? ht('hVersion41', [remoteVersion])
-                                        : upToDate
-                                        ? installedVersion
-                                        : '$installedVersion → $remoteVersion',
-                                    style: const TextStyle(
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                  trailing: upToDate
-                                      ? WowStatusBadge(
-                                          label: ht('hInstalledPlugins572'),
-                                          color: tokens.success,
-                                        )
-                                      : FilledButton.tonal(
-                                          onPressed: _busy
-                                              ? null
-                                              : () => _run(
-                                                  () => _install(
-                                                    url,
-                                                    _indices[url]!,
-                                                    item,
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${manifest?.version ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? ''}',
+                                              style: const TextStyle(
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                            if (failure != null)
+                                              Text(
+                                                renderHostStatus(failure),
+                                                style: TextStyle(
+                                                  color: tokens.danger,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        leading: SourceIdentityIcon.branding(
+                                          manifest?.branding,
+                                          enabled: pluginEnabled,
+                                        ),
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Semantics(
+                                              label: ht(
+                                                'hPluginEnabledToggle',
+                                                [pluginName],
+                                              ),
+                                              child: Switch(
+                                                value: pluginEnabled,
+                                                onChanged: _busy
+                                                    ? null
+                                                    : (value) => _run(
+                                                        () => _disable(
+                                                          id,
+                                                          value,
+                                                        ),
+                                                      ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              tooltip: MaterialLocalizations.of(
+                                                context,
+                                              ).showMenuTooltip,
+                                              icon: Icon(
+                                                Icons.more_horiz_rounded,
+                                                color: tokens.muted,
+                                              ),
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => _showPluginActions(
+                                                      context,
+                                                      id,
+                                                      manifest,
+                                                    ),
+                                            ),
+                                            AnimatedRotation(
+                                              turns: expanded ? 0.5 : 0.0,
+                                              duration: const Duration(
+                                                milliseconds: 180,
+                                              ),
+                                              child: Icon(
+                                                Icons.expand_more_rounded,
+                                                color: tokens.muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      AnimatedCrossFade(
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        crossFadeState: expanded
+                                            ? CrossFadeState.showSecond
+                                            : CrossFadeState.showFirst,
+                                        firstChild: const SizedBox.shrink(),
+                                        secondChild: Container(
+                                          margin: const EdgeInsets.fromLTRB(
+                                            WowDesignTokens.space16,
+                                            0,
+                                            WowDesignTokens.space16,
+                                            WowDesignTokens.space12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .surfaceContainerHighest
+                                                .withValues(alpha: 0.45),
+                                            borderRadius: BorderRadius.circular(
+                                              WowDesignTokens.cardRadius - 4,
+                                            ),
+                                            border: Border.all(
+                                              color: tokens.border.withValues(
+                                                alpha: 0.45,
+                                              ),
+                                              width: 0.5,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (pluginInstances.isEmpty)
+                                                ListTile(
+                                                  dense: true,
+                                                  leading: Icon(
+                                                    Icons.info_outline_rounded,
+                                                    size: 18,
+                                                    color: tokens.muted,
+                                                  ),
+                                                  title: Text(
+                                                    isZh
+                                                        ? '暂未添加此插件的来源实例'
+                                                        : 'No instances added yet',
+                                                    style: TextStyle(
+                                                      color: tokens.muted,
+                                                    ),
                                                   ),
                                                 ),
-                                          child: Text(ht('hInstallUpdate38')),
+                                              for (final instance
+                                                  in pluginInstances)
+                                                ListTile(
+                                                  key: ValueKey(
+                                                    'plugin-instance:${instance.id}',
+                                                  ),
+                                                  dense: true,
+                                                  leading: SourceIdentityIcon(
+                                                    instance.id,
+                                                    size: 28,
+                                                  ),
+                                                  title: Text(instance.name),
+                                                  subtitle:
+                                                      !instance.enabled ||
+                                                          !pluginEnabled
+                                                      ? Text(
+                                                          ht(
+                                                            'hOpsSourceDisabled',
+                                                          ),
+                                                          style: TextStyle(
+                                                            color:
+                                                                tokens.danger,
+                                                          ),
+                                                        )
+                                                      : _registry!
+                                                            .accountNeedsLogin(
+                                                              instance.id,
+                                                            )
+                                                      ? Text(
+                                                          ht(
+                                                            'hOpsSignInRequired',
+                                                          ),
+                                                          style: TextStyle(
+                                                            color:
+                                                                tokens.warning,
+                                                          ),
+                                                        )
+                                                      : null,
+                                                  trailing: Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    color: tokens.muted,
+                                                    size: 18,
+                                                  ),
+                                                  onTap: () => context.push(
+                                                    '${sourcePath(instance.id)}/settings',
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
                                         ),
-                                );
-                              },
-                            ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            for (final instance in orphanInstances)
+                              ListTile(
+                                key: ValueKey('plugin-instance:${instance.id}'),
+                                leading: SourceIdentityIcon(instance.id),
+                                title: Text(instance.name),
+                                subtitle: Text(
+                                  ht('hOpsSourceDisabled'),
+                                  style: TextStyle(color: tokens.danger),
+                                ),
+                                trailing: Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: tokens.muted,
+                                  size: 20,
+                                ),
+                                onTap: () => context.push(
+                                  '${sourcePath(instance.id)}/settings',
+                                ),
+                              ),
                           ],
+                        ),
+                      ),
+                    ),
+                    SettingsGroup(
+                      ht('hRepoList'),
+                      children: [
+                        if (!_repositories!.urls.contains(
+                          PluginRepositories.official,
+                        ))
+                          ListTile(
+                            leading: const Icon(Icons.extension_outlined),
+                            title: Text(ht('hEnableOfficial')),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                            ),
+                            onTap: _busy ? null : () => _run(_enableOfficial),
+                          ),
+                        if (_repositories!.urls.isNotEmpty)
+                          SwitchListTile(
+                            title: Text(ht('hAutoCheckPlugins')),
+                            subtitle: _repositories!.autoCheck
+                                ? null
+                                : Text(ht('hRepoManual')),
+                            value: _repositories!.autoCheck,
+                            onChanged: _busy
+                                ? null
+                                : (value) => _run(() async {
+                                    await _repositories!.setAutoCheck(value);
+                                    ref.invalidate(pluginUpdatesProvider);
+                                  }),
+                          ),
                       ],
                     ),
-                  ),
-              ],
+                    for (final url in _repositories!.urls)
+                      WowSurfaceCard(
+                        margin: const EdgeInsets.only(
+                          bottom: WowDesignTokens.space16,
+                        ),
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.cloud_outlined),
+                              title: Text(
+                                url == PluginRepositories.official
+                                    ? ht('hOfficialExtensions')
+                                    : url,
+                              ),
+                              subtitle: _errors[url] == null
+                                  ? _indices[url] == null
+                                        ? null
+                                        : Text(_indices[url]!.publisher)
+                                  : Text(
+                                      renderHostStatus(_errors[url]!),
+                                      style: TextStyle(color: tokens.danger),
+                                    ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: ht('hCheckForUpdates271'),
+                                    icon: const Icon(Icons.refresh),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _run(() async {
+                                            try {
+                                              await _fetch(url);
+                                            } catch (error) {
+                                              _errors[url] =
+                                                  error is FormatException
+                                                  ? error.message
+                                                  : ht(
+                                                      'hRepositoryUnavailable93',
+                                                    );
+                                              rethrow;
+                                            }
+                                          }),
+                                  ),
+                                  IconButton(
+                                    tooltip: MaterialLocalizations.of(
+                                      context,
+                                    ).showMenuTooltip,
+                                    icon: Icon(
+                                      Icons.more_horiz_rounded,
+                                      color: tokens.muted,
+                                    ),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _showRepositoryActions(
+                                            context,
+                                            url,
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_indices[url] != null)
+                              for (final item in _indices[url]!.plugins) ...[
+                                Divider(
+                                  height: 0.5,
+                                  thickness: 0.5,
+                                  indent: WowDesignTokens.space16,
+                                  endIndent: WowDesignTokens.space16,
+                                  color: tokens.border.withValues(alpha: 0.5),
+                                ),
+                                FutureBuilder<SourcePackage?>(
+                                  future: item['id'] is String
+                                      ? _registry!.packages.active(
+                                          item['id'] as String,
+                                        )
+                                      : null,
+                                  builder: (context, installedSnap) {
+                                    final installedVersion =
+                                        installedSnap.data?.manifest.version;
+                                    final remoteVersion = '${item['version']}';
+                                    final upToDate =
+                                        installedVersion != null &&
+                                        installedVersion == remoteVersion;
+                                    return ListTile(
+                                      title: Text(
+                                        '${item['name'] ?? item['id']}',
+                                      ),
+                                      subtitle: Text(
+                                        installedVersion == null
+                                            ? ht('hVersion41', [remoteVersion])
+                                            : upToDate
+                                            ? installedVersion
+                                            : '$installedVersion → $remoteVersion',
+                                        style: const TextStyle(
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      trailing: upToDate
+                                          ? WowStatusBadge(
+                                              label: ht('hInstalledPlugins572'),
+                                              color: tokens.success,
+                                            )
+                                          : FilledButton.tonal(
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => _run(
+                                                      () => _install(
+                                                        url,
+                                                        _indices[url]!,
+                                                        item,
+                                                      ),
+                                                    ),
+                                              child: Text(
+                                                ht('hInstallUpdate38'),
+                                              ),
+                                            ),
+                                    );
+                                  },
+                                ),
+                              ],
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
     );
   }

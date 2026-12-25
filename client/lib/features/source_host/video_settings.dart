@@ -7,6 +7,7 @@ import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/video_state.dart';
+import 'gallery_controls.dart';
 import 'gallery_danmaku.dart';
 import 'source_widgets.dart';
 import 'settings_template.dart';
@@ -172,6 +173,18 @@ class _VideoSettingsState extends State<VideoSettings> {
           children: [
             SettingsPageBody(
               children: [
+                SettingsGroup(
+                  ht('hBrowsePreviewGroup'),
+                  children: [
+                    GalleryDisplayControls(
+                      widget.registry,
+                      widget.instanceId ?? '',
+                      defaults: widget.instanceId == null,
+                      compact: true,
+                      section: GalleryDisplaySection.preview,
+                    ),
+                  ],
+                ),
                 SettingsGroup(
                   ht('hPlay75'),
                   children: [

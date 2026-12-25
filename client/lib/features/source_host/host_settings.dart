@@ -20,8 +20,8 @@ import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'network_settings.dart';
+import 'plugin_manager.dart';
 import 'source_widgets.dart';
-import 'source_switcher.dart';
 import '../../plugins/plugin_updates.dart';
 import 'creator_library_screen.dart';
 import 'library_backup_screen.dart';
@@ -65,7 +65,7 @@ class HostSettings extends ConsumerStatefulWidget {
   final HostSettingsSection? section;
   static const labelKeys = {
     HostSettingsSection.appearance: 'hAppearanceAndTheme509',
-    HostSettingsSection.sources: 'hInstancesAndPlugins442',
+    HostSettingsSection.sources: 'hPluginsAndRepositories103',
     HostSettingsSection.browsing: 'hBrowsingAndReading333',
     HostSettingsSection.search: 'hGlobalSearch405',
     HostSettingsSection.downloads: 'hDownloadsAndStorage531',
@@ -200,11 +200,26 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           ],
           controlBuilder: (context, control, registry) =>
               switch (control.page) {
-                'display' || 'reader' when registry != null =>
-                  GalleryDefaultsSettings(
-                    registry,
-                    reader: control.page == 'reader',
-                  ),
+                'display' when registry != null => GalleryDefaultsSettings(
+                  registry,
+                  mode: GalleryDefaultsMode.feed,
+                ),
+                'image' when registry != null => GalleryDefaultsSettings(
+                  registry,
+                  mode: GalleryDefaultsMode.image,
+                ),
+                'manga' when registry != null => GalleryDefaultsSettings(
+                  registry,
+                  mode: GalleryDefaultsMode.manga,
+                ),
+                'sharing' when registry != null => GalleryDefaultsSettings(
+                  registry,
+                  mode: GalleryDefaultsMode.sharing,
+                ),
+                'reader' when registry != null => GalleryDefaultsSettings(
+                  registry,
+                  mode: GalleryDefaultsMode.image,
+                ),
                 'video' when registry != null => VideoSettings(registry),
                 _ => HostSettings(section: s),
               },
@@ -219,6 +234,11 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
               ht('hFloatingNavBar'),
             ],
             if (s == HostSettingsSection.browsing) ...[
+              '图片浏览',
+              '视频浏览',
+              '漫画浏览',
+              '列表与卡片',
+              ht('hShareText203'),
               ht('hImagesAndReading504'),
               ht('hBrowsingAndCards332'),
               ht('hVideoBrowsing448'),
@@ -298,10 +318,11 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     HostStrings.bind(context);
     final section = widget.section;
     final labels = HostSettings.labels;
-    final descriptions = HostSettings.descriptions;
     final icons = HostSettings.icons;
     final groups = HostSettings.groups;
     switch (section) {
+      case HostSettingsSection.sources:
+        return const PluginManager();
       case HostSettingsSection.storage:
         return const StorageLedgerSettings();
       case HostSettingsSection.statistics:
@@ -599,159 +620,103 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
       );
     } else if (section == HostSettingsSection.creators) {
       controls.add(const CreatorLibrarySettings());
-    } else if (section == HostSettingsSection.sources) {
-      final updates = SettingsLocation.isSearch(context)
-          ? const <Object>[]
-          : ref.watch(pluginUpdatesProvider).asData?.value ?? const <Object>[];
+    } else if (section == HostSettingsSection.browsing) {
+      final isZh = HostStrings.locale.languageCode == 'zh';
       controls.addAll([
-        SettingsGroup(
-          '',
-          children: [
-            SettingAnchor(
-              'app.plugins',
-              child: SettingsMenuTile(
-                icon: Icons.extension_outlined,
-                title: hostSettingTitle('app.plugins'),
-                subtitle: updates.isNotEmpty
-                    ? ht('hPluginUpdatesAvailable17', [updates.length])
-                    : ht('hSignedUpdatesPermissionsDisableAndRollback375'),
-                badge: updates.isNotEmpty
-                    ? WowStatusBadge(
-                        label: '${updates.length}',
-                        color: WowDesignTokens.of(context).accent,
-                      )
-                    : null,
-                onTap: () => context.push('/plugins'),
-              ),
-            ),
-            SettingsMenuTile(
-              icon: Icons.checklist_outlined,
-              title: labels[HostSettingsSection.capabilities]!,
-              subtitle: descriptions[HostSettingsSection.capabilities],
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PluginCapabilityIndex(),
-                ),
-              ),
-            ),
-          ],
-        ),
         ref
             .watch(sourceRegistryProvider)
             .when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => SourceFailure(error),
-              data: (registry) {
-                final tokens = WowDesignTokens.of(context);
-                final instances = registry.store.instances;
-                return SettingAnchor(
-                  'app.sourceSwitcher',
-                  child: SettingsGroup(
-                    hostSettingTitle('app.sourceSwitcher'),
-                    trailing: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: Size.zero,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: WowDesignTokens.space8,
-                          vertical: WowDesignTokens.space4,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: Text(ht('hAddSourceInstance484')),
-                      onPressed: () => showSourceSwitcher(context, registry),
-                    ),
+              data: (registry) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SettingsGroup(
+                    isZh ? '按媒体类型浏览' : 'Browse by Media Type',
                     children: [
-                      if (instances.isEmpty)
-                        WowEmptyState(
-                          icon: Icons.extension_outlined,
-                          title: ht('hAddSourceInstance484'),
-                        ),
-                      for (final instance in instances)
-                        ListTile(
-                          leading: SourceIdentityIcon(instance.id),
-                          title: Text(instance.name),
-                          subtitle:
-                              !instance.enabled ||
-                                  !registry.packages.isEnabled(
-                                    instance.pluginId,
-                                  )
-                              ? Text(
-                                  ht('hOpsSourceDisabled'),
-                                  style: TextStyle(color: tokens.danger),
-                                )
-                              : registry.accountNeedsLogin(instance.id)
-                              ? Text(
-                                  ht('hOpsSignInRequired'),
-                                  style: TextStyle(color: tokens.warning),
-                                )
-                              : null,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: tokens.muted,
-                            size: 20,
-                          ),
-                          onTap: () => context.push(
-                            '${sourcePath(instance.id)}/settings',
+                      SettingsMenuTile(
+                        key: const ValueKey('browsing-section:image'),
+                        title: isZh ? '图片浏览' : 'Image Browsing',
+                        subtitle: isZh
+                            ? '插画画质、查看器背景、双击缩放与长按保存'
+                            : 'Image quality, viewer background, zoom, and save',
+                        icon: Icons.photo_outlined,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GalleryDefaultsSettings(
+                              registry,
+                              mode: GalleryDefaultsMode.image,
+                            ),
                           ),
                         ),
+                      ),
+                      SettingsMenuTile(
+                        key: const ValueKey('browsing-section:video'),
+                        title: ht('hVideoBrowsing448'),
+                        subtitle: ht('hDefaultMuteSpeedVersionAndPosition353'),
+                        icon: Icons.play_circle_outline,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => VideoSettings(registry),
+                          ),
+                        ),
+                      ),
+                      SettingsMenuTile(
+                        key: const ValueKey('browsing-section:manga'),
+                        title: isZh ? '漫画浏览' : 'Manga Browsing',
+                        subtitle: isZh
+                            ? '漫画画质、阅读方向、翻页模式与阅读进度'
+                            : 'Manga quality, reading direction, paging, and progress',
+                        icon: Icons.menu_book_outlined,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GalleryDefaultsSettings(
+                              registry,
+                              mode: GalleryDefaultsMode.manga,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                );
-              },
-            ),
-      ]);
-    } else if (section == HostSettingsSection.browsing) {
-      controls.addAll([
-        ref
-            .watch(sourceRegistryProvider)
-            .when(
-              data: (registry) => SettingsGroup(
-                HostStrings.messages.hSettingsSearchAppDefaults,
-                children: [
-                  for (final reader in [false, true])
-                    SettingsMenuTile(
-                      title: ht(
-                        reader
-                            ? 'hImagesAndReading504'
-                            : 'hBrowsingAndCards332',
-                      ),
-                      subtitle: ht(
-                        reader
-                            ? 'hPreviewQualityReadingDirectionAndHoldTo604'
-                            : 'hLayoutColumnsDensityAndCardInformation86',
-                      ),
-                      icon: reader
-                          ? Icons.photo_outlined
-                          : Icons.grid_view_outlined,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              GalleryDefaultsSettings(registry, reader: reader),
+                  SettingsGroup(
+                    isZh ? '列表与通用' : 'Feed & General',
+                    children: [
+                      SettingsMenuTile(
+                        key: const ValueKey('browsing-section:feed'),
+                        title: isZh ? '列表与卡片' : 'Feed & Cards',
+                        subtitle: ht(
+                          'hLayoutColumnsDensityAndCardInformation86',
+                        ),
+                        icon: Icons.grid_view_outlined,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GalleryDefaultsSettings(
+                              registry,
+                              mode: GalleryDefaultsMode.feed,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  SettingsMenuTile(
-                    title: ht('hVideoBrowsing448'),
-                    subtitle: ht('hDefaultMuteSpeedVersionAndPosition353'),
-                    icon: Icons.play_circle_outline,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => VideoSettings(registry),
+                      SettingsMenuTile(
+                        key: const ValueKey('browsing-section:sharing'),
+                        title: ht('hShareText203'),
+                        subtitle: ht('hWorkShareTextTemplate690'),
+                        icon: Icons.share_outlined,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GalleryDefaultsSettings(
+                              registry,
+                              mode: GalleryDefaultsMode.sharing,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
               loading: () => const SizedBox.shrink(),
               error: (e, _) => SourceFailure(e),
             ),
-        SettingsGroup(
-          ht('hManageDisplayPreferencesBySource39'),
-          footer: ht('hLayoutDensityCardInformationQualityAndHold87'),
-          children: [_sources(context, ref)],
-        ),
       ]);
     } else if (section == HostSettingsSection.search) {
       controls.add(

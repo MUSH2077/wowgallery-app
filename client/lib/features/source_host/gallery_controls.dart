@@ -494,6 +494,10 @@ enum GalleryDisplaySection {
   reading,
   progress,
   sharing,
+  imageQuality,
+  imageViewer,
+  mangaQuality,
+  mangaReading,
 }
 
 const galleryDisplaySectionKeys = {
@@ -523,6 +527,15 @@ const galleryDisplaySectionKeys = {
     'mangaQuality',
     'fullscreenQuality',
   },
+  GalleryDisplaySection.imageQuality: {
+    'previewQuality',
+    'detailQuality',
+    'fullscreenQuality',
+  },
+  GalleryDisplaySection.mangaQuality: {
+    'mangaQuality',
+    'fullscreenQuality',
+  },
   GalleryDisplaySection.reading: {
     'detailLayout',
     'longPressSaveDirect',
@@ -532,6 +545,21 @@ const galleryDisplaySectionKeys = {
     'readerDoubleTapScale',
     'readerPageNumber',
     'readerBackground',
+    'readerVolumeKeys',
+    'readerTapZones',
+    'readerKeepScreenOn',
+  },
+  GalleryDisplaySection.imageViewer: {
+    'readerBackground',
+    'readerDoubleTap',
+    'readerDoubleTapScale',
+    'readerPageNumber',
+    'longPressSaveDirect',
+  },
+  GalleryDisplaySection.mangaReading: {
+    'detailLayout',
+    'readerMode',
+    'readerFit',
     'readerVolumeKeys',
     'readerTapZones',
     'readerKeepScreenOn',
@@ -767,16 +795,23 @@ class GalleryDisplayControls extends StatelessWidget {
             if (section != null)
               ListTile(
                 title: Text(
-                  ht(switch (section!) {
-                    GalleryDisplaySection.layout => 'hBrowseLayoutGroup',
-                    GalleryDisplaySection.cards => 'hBrowseCardGroup',
-                    GalleryDisplaySection.preview => 'hBrowsePreviewGroup',
-                    GalleryDisplaySection.quality => 'hBrowseQualityGroup',
-                    GalleryDisplaySection.reading => 'hBrowseReadingGroup',
+                  switch (section!) {
+                    GalleryDisplaySection.layout => ht('hBrowseLayoutGroup'),
+                    GalleryDisplaySection.cards => ht('hBrowseCardGroup'),
+                    GalleryDisplaySection.preview => ht('hBrowsePreviewGroup'),
+                    GalleryDisplaySection.quality ||
+                    GalleryDisplaySection.imageQuality ||
+                    GalleryDisplaySection.mangaQuality =>
+                      ht('hBrowseQualityGroup'),
+                    GalleryDisplaySection.reading => ht('hBrowseReadingGroup'),
+                    GalleryDisplaySection.imageViewer =>
+                      ht('hViewerGeneralGroup'),
+                    GalleryDisplaySection.mangaReading =>
+                      ht('hMangaReaderGroup'),
                     GalleryDisplaySection.progress =>
-                      'hBrowseReaderProgressGroup',
-                    GalleryDisplaySection.sharing => 'hBrowseSharingGroup',
-                  }),
+                      ht('hBrowseReaderProgressGroup'),
+                    GalleryDisplaySection.sharing => ht('hBrowseSharingGroup'),
+                  },
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -909,26 +944,34 @@ class GalleryDisplayControls extends StatelessWidget {
                   'playback': ht('hVideoPreviewPlayback'),
                 },
               ),
-            if (includes(GalleryDisplaySection.quality) &&
+            if ((includes(GalleryDisplaySection.quality) ||
+                    section == GalleryDisplaySection.imageQuality ||
+                    section == GalleryDisplaySection.mangaQuality) &&
                 quality.length > 1) ...[
-              if (grid)
+              if (grid &&
+                  (includes(GalleryDisplaySection.quality) ||
+                      section == GalleryDisplaySection.imageQuality))
                 textChoice(
                   'previewQuality',
                   gallerySettingTitle('previewQuality'),
                   quality,
                 ),
-              if (reader) ...[
+              if (reader &&
+                  (includes(GalleryDisplaySection.quality) ||
+                      section == GalleryDisplaySection.imageQuality))
                 textChoice(
                   'detailQuality',
                   gallerySettingTitle('detailQuality'),
                   quality,
                 ),
+              if (reader &&
+                  (includes(GalleryDisplaySection.quality) ||
+                      section == GalleryDisplaySection.mangaQuality))
                 textChoice(
                   'mangaQuality',
                   gallerySettingTitle('mangaQuality'),
                   quality,
                 ),
-              ],
               if (reader || fullscreen)
                 textChoice(
                   'fullscreenQuality',
@@ -936,7 +979,10 @@ class GalleryDisplayControls extends StatelessWidget {
                   quality,
                 ),
             ],
-            if (includes(GalleryDisplaySection.quality) && quality.length <= 1)
+            if ((includes(GalleryDisplaySection.quality) ||
+                    section == GalleryDisplaySection.imageQuality ||
+                    section == GalleryDisplaySection.mangaQuality) &&
+                quality.length <= 1)
               ListTile(
                 title: Text(
                   quality.isEmpty
@@ -949,13 +995,16 @@ class GalleryDisplayControls extends StatelessWidget {
                       : ht('hThisSourceHasNoSeparateHighQuality132'),
                 ),
               ),
-            if (fullscreen && includes(GalleryDisplaySection.reading)) ...[
-              ListTile(
-                title: Text(
-                  ht('hViewerGeneralGroup'),
-                  style: Theme.of(context).textTheme.titleSmall,
+            if (fullscreen &&
+                (includes(GalleryDisplaySection.reading) ||
+                    section == GalleryDisplaySection.imageViewer)) ...[
+              if (section != GalleryDisplaySection.imageViewer)
+                ListTile(
+                  title: Text(
+                    ht('hViewerGeneralGroup'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
-              ),
               textChoice(
                 'readerBackground',
                 gallerySettingTitle('readerBackground'),
@@ -976,7 +1025,8 @@ class GalleryDisplayControls extends StatelessWidget {
               ),
             ],
             if ((reader || fullscreen) &&
-                includes(GalleryDisplaySection.reading))
+                (includes(GalleryDisplaySection.reading) ||
+                    section == GalleryDisplaySection.imageViewer))
               toggle(
                 'longPressSaveDirect',
                 gallerySettingTitle('longPressSaveDirect'),
@@ -984,14 +1034,21 @@ class GalleryDisplayControls extends StatelessWidget {
               ),
             if (showMangaReading &&
                 (reader || fullscreen) &&
-                includes(GalleryDisplaySection.reading)) ...[
-              ListTile(
-                title: Text(
-                  ht('hMangaReaderGroup'),
-                  style: Theme.of(context).textTheme.titleSmall,
+                (includes(GalleryDisplaySection.reading) ||
+                    section == GalleryDisplaySection.mangaReading)) ...[
+              if (section != GalleryDisplaySection.mangaReading)
+                ListTile(
+                  title: Text(
+                    ht('hMangaReaderGroup'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  subtitle: Text(ht('hMangaReaderScopeNote')),
+                )
+              else
+                ListTile(
+                  dense: true,
+                  subtitle: Text(ht('hMangaReaderScopeNote')),
                 ),
-                subtitle: Text(ht('hMangaReaderScopeNote')),
-              ),
               if (reader)
                 textChoice(
                   'detailLayout',
@@ -1030,7 +1087,9 @@ class GalleryDisplayControls extends StatelessWidget {
                 ),
               ],
             ],
-            if (fullscreen && includes(GalleryDisplaySection.reading))
+            if (fullscreen &&
+                (includes(GalleryDisplaySection.reading) ||
+                    section == GalleryDisplaySection.imageViewer))
               ListTile(
                 title: Text(ht('hFullscreenImagePreview409')),
                 subtitle: Text(ht('hOpenTheSelectedImageAndSwipeTo141')),
@@ -1038,7 +1097,8 @@ class GalleryDisplayControls extends StatelessWidget {
             if (showMangaReading &&
                 (reader || fullscreen) &&
                 includes(GalleryDisplaySection.progress)) ...[
-              ListTile(title: Text(ht('hBrowseReaderProgressGroup'))),
+              if (section == null)
+                ListTile(title: Text(ht('hBrowseReaderProgressGroup'))),
               toggle(
                 'readerRememberProgress',
                 gallerySettingTitle('readerRememberProgress'),

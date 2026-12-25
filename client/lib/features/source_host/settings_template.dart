@@ -45,7 +45,9 @@ class SourceSettingsGroup {
 
 /// A host menu built from declared fields/capabilities, without site rules.
 class SourceSettingsTemplate {
-  static Map<String, SourceSettingsEntry> get entries => {
+  static Map<String, SourceSettingsEntry> get entries {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return {
     'account': SourceSettingsEntry(
       'account',
       ht('hAccountAndAuthorization644'),
@@ -90,9 +92,21 @@ class SourceSettingsTemplate {
     ),
     'display': SourceSettingsEntry(
       'display',
-      ht('hBrowsingAndCards332'),
+      isZh ? '列表与卡片' : 'Feed & Cards',
       ht('hLayoutColumnsDensityAndCardInformation86'),
       Icons.grid_view_outlined,
+    ),
+    'image': SourceSettingsEntry(
+      'image',
+      isZh ? '图片浏览' : 'Image Browsing',
+      isZh ? '画质选择、查看器背景、双击缩放与长按保存' : 'Image quality, viewer background, zoom, and save',
+      Icons.photo_outlined,
+    ),
+    'manga': SourceSettingsEntry(
+      'manga',
+      isZh ? '漫画浏览' : 'Manga Browsing',
+      isZh ? '漫画画质、阅读方向、翻页模式与阅读进度' : 'Manga quality, direction, paging, and progress',
+      Icons.menu_book_outlined,
     ),
     'reader': SourceSettingsEntry(
       'reader',
@@ -137,7 +151,8 @@ class SourceSettingsTemplate {
       ht('hNameEnabledStateVersionAndPermissions349'),
       Icons.extension_outlined,
     ),
-  };
+    };
+  }
 
   static String sectionTitle(String id, SourceDescription? description) =>
       id == 'account' && description?.auth.kind == 'permission'
@@ -192,14 +207,17 @@ class SourceSettingsTemplate {
       if (site.isNotEmpty)
         SourceSettingsGroup(ht('hSiteCapabilities625'), site),
       SourceSettingsGroup(ht('hBrowsingAndReading333'), [
-        for (final id in ['display', 'reader', 'sharing']) entries[id]!,
+        entries['display']!,
+        entries['image']!,
         if (description.playback.supported)
           SourceSettingsEntry(
             'video',
-            ht('hVideoPreferencesForThisSite63'),
+            ht('hVideoBrowsing448'),
             ht('hMuteSpeedVersionsAndPlaybackPosition289'),
             Icons.play_circle_outline,
           ),
+        entries['manga']!,
+        entries['sharing']!,
       ]),
       SourceSettingsGroup(ht('hLocalManagement60'), [
         entries['application-download']!,

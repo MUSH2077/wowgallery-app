@@ -1210,7 +1210,6 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                     subtitle:
                         manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ??
                         instance.pluginId,
-                    onTap: () => context.push('/plugins'),
                   ),
                   if (manifest != null && manifest.permissions.isNotEmpty)
                     Padding(
@@ -1917,23 +1916,33 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? SourceUserBackupSettings(_registry!, widget.instanceId)
           : widget.section == 'appearance'
           ? SourceAppearanceSettings(_registry!, widget.instanceId)
-          : ['display', 'reader', 'sharing'].contains(widget.section)
+          : ['display', 'image', 'manga', 'reader', 'sharing'].contains(
+              widget.section,
+            )
           ? GallerySettingsBody(
               _registry!,
               instanceId: widget.instanceId,
-              sections: widget.section == 'display'
-                  ? [
-                      GalleryDisplaySection.layout,
-                      GalleryDisplaySection.cards,
-                      GalleryDisplaySection.preview,
-                    ]
-                  : widget.section == 'sharing'
-                  ? [GalleryDisplaySection.sharing]
-                  : [
-                      GalleryDisplaySection.quality,
-                      GalleryDisplaySection.reading,
-                      GalleryDisplaySection.progress,
-                    ],
+              sections: switch (widget.section) {
+                'display' => const [
+                  GalleryDisplaySection.layout,
+                  GalleryDisplaySection.cards,
+                ],
+                'image' => const [
+                  GalleryDisplaySection.imageQuality,
+                  GalleryDisplaySection.imageViewer,
+                ],
+                'manga' => const [
+                  GalleryDisplaySection.mangaQuality,
+                  GalleryDisplaySection.mangaReading,
+                  GalleryDisplaySection.progress,
+                ],
+                'sharing' => const [GalleryDisplaySection.sharing],
+                _ => const [
+                  GalleryDisplaySection.quality,
+                  GalleryDisplaySection.reading,
+                  GalleryDisplaySection.progress,
+                ],
+              },
               qualities: _description!.mediaQualities,
               cardFields: widget.section == 'display'
                   ? galleryCardFields(_description)
@@ -1941,7 +1950,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
               extraChildren: [
                 if (widget.section == 'display')
                   ..._startDestinationControls(context),
-                if (widget.section == 'reader')
+                if (widget.section == 'image' || widget.section == 'reader')
                   SettingsFootnote(
                     '${ht('hOriginalImage214')} · ${ht('hTheFullscreenHdButtonChangesOnlyThis406')}',
                   ),

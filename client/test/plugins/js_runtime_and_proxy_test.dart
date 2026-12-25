@@ -8,6 +8,8 @@ import 'package:cryptography/cryptography.dart' as cryptography;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/playback/loopback_stream_proxy.dart';
+import 'package:wowgallery/features/source_host/host_settings.dart';
+import 'package:wowgallery/features/source_host/settings_search_catalog.dart';
 import 'package:wowgallery/features/source_host/settings_template.dart';
 import 'package:wowgallery/plugins/engine/d4rt_plugin_engine.dart';
 import 'package:wowgallery/plugins/engine/js_plugin_engine.dart';
@@ -450,6 +452,23 @@ void main() {
       expect(entryIdsByGroup.any((ids) => ids.contains('account') && !ids.contains('connection')), isTrue);
       expect(entryIdsByGroup.any((ids) => ids.contains('search') && !ids.contains('account') && !ids.contains('connection')), isTrue);
       expect(entryIdsByGroup.any((ids) => ids.contains('connection') && !ids.contains('account') && !ids.contains('search')), isTrue);
+      // Browsing group splits Feed/Cards, Image, Manga, and Sharing cleanly.
+      final browsingIds = entryIdsByGroup.firstWhere((ids) => ids.contains('display'));
+      expect(browsingIds, containsAllInOrder(['display', 'image', 'manga', 'sharing']));
+    });
+
+    test('HostSettings promotes Plugins & Repositories and splits gallery setting pages', () {
+      expect(
+        HostSettings.labelKeys[HostSettingsSection.sources],
+        'hPluginsAndRepositories103',
+      );
+      expect(gallerySettingPage('layout'), 'display');
+      expect(gallerySettingPage('detailQuality'), 'image');
+      expect(gallerySettingPage('longPressSaveDirect'), 'image');
+      expect(gallerySettingPage('videoPreviewMode'), 'video');
+      expect(gallerySettingPage('readerMode'), 'manga');
+      expect(gallerySettingPage('readerClear'), 'manga');
+      expect(gallerySettingPage('shareTemplate'), 'sharing');
     });
   });
 }

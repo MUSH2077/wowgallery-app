@@ -173,7 +173,7 @@ class _SettingsInlineSearchBodyState
       }
       for (final control in destination.controls) {
         if (registry == null &&
-            const {'display', 'reader', 'video'}.contains(control.page)) {
+            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
           continue;
         }
         final feature = control.feature;
@@ -466,7 +466,7 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
       if (!searching) continue;
       for (final control in destination.controls) {
         if (registry == null &&
-            const {'display', 'reader', 'video'}.contains(control.page)) {
+            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
           continue;
         }
         final feature = control.feature;
