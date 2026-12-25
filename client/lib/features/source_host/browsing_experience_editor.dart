@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
-import '../../shared/images/app_icon.dart';
 import '../../shared/widgets/gallery_card_view.dart';
 import '../../shared/widgets/gallery_source_label.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -336,21 +335,9 @@ class _BrowsingExperienceEditorScreenState
                                         badgeColor: colors.primary,
                                         media: AspectRatio(
                                           aspectRatio: fixed ? 1 : sample.ratio,
-                                          child: Image.asset(
-                                            galleryAppIconAsset,
-                                            cacheWidth: 256,
-                                            fit: galleryCardMediaFit(
-                                              fixed,
-                                              coverContain
-                                                  ? BoxFit.contain
-                                                  : BoxFit.cover,
-                                            ),
-                                            errorBuilder: (_, _, _) =>
-                                                const Center(
-                                                  child: Icon(
-                                                    Icons.image_outlined,
-                                                  ),
-                                                ),
+                                          child: _SampleArtworkPoster(
+                                            index: index,
+                                            contain: coverContain,
                                           ),
                                         ),
                                         title: ht(
@@ -1014,24 +1001,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                           child: Stack(
                                             fit: StackFit.expand,
                                             children: [
-                                              ColoredBox(
-                                                color: theme
-                                                    .colorScheme
-                                                    .surfaceContainerHighest,
-                                                child: Image.asset(
-                                                  galleryAppIconAsset,
-                                                  cacheWidth: 384,
-                                                  fit: coverContain
-                                                      ? BoxFit.contain
-                                                      : BoxFit.cover,
-                                                  errorBuilder: (_, _, _) =>
-                                                      const Center(
-                                                        child: Icon(
-                                                          Icons.image_outlined,
-                                                          size: 40,
-                                                        ),
-                                                      ),
-                                                ),
+                                              _SampleArtworkPoster(
+                                                index: widget.sampleIndex,
+                                                contain: coverContain,
                                               ),
                                               if (_isEnabled(
                                                 _kCanvasComponents.last,
@@ -1413,6 +1385,44 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
       child: pill,
     );
 
+    final feedbackPill = Material(
+      color: Colors.transparent,
+      child: Transform.scale(
+        scale: 1.12,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                color: tokens.accent.withValues(alpha: 0.38),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: pill,
+        ),
+      ),
+    );
+
+    if (!_editElements) {
+      return LongPressDraggable<String>(
+        key: ValueKey('canvas-el:${spec.prefKey}'),
+        delay: const Duration(milliseconds: 350),
+        data: spec.prefKey,
+        onDragStarted: () {
+          _enterEditMode();
+          setState(() => _draggingElement = true);
+        },
+        onDragEnd: (_) {
+          if (mounted) setState(() => _draggingElement = false);
+        },
+        feedback: feedbackPill,
+        childWhenDragging: Opacity(opacity: 0.28, child: pill),
+        child: wrapped,
+      );
+    }
+
     return Draggable<String>(
       key: ValueKey('canvas-el:${spec.prefKey}'),
       data: spec.prefKey,
@@ -1423,12 +1433,92 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
       onDragEnd: (_) {
         if (mounted) setState(() => _draggingElement = false);
       },
-      feedback: Material(
-        color: Colors.transparent,
-        child: Transform.scale(scale: 1.08, child: pill),
+      feedback: feedbackPill,
+      childWhenDragging: Opacity(opacity: 0.28, child: pill),
+      child: wrapped,
+    );
+  }
+}
+
+/// Rich procedural editorial sample poster used in Stage 1 & Stage 2 previews
+/// so sample cards look like real artworks without shipping extra image assets.
+class _SampleArtworkPoster extends StatelessWidget {
+  const _SampleArtworkPoster({
+    required this.index,
+    required this.contain,
+  });
+
+  final int index;
+  final bool contain;
+
+  static const _palettes = [
+    [Color(0xFF283655), Color(0xFF4D648D), Color(0xFFD0E1F9)],
+    [Color(0xFF3E206D), Color(0xFF916DD5), Color(0xFFF0D9FF)],
+    [Color(0xFF1B4332), Color(0xFF40916C), Color(0xFFB7E4C7)],
+    [Color(0xFF5C2018), Color(0xFFBC4639), Color(0xFFF3D250)],
+    [Color(0xFF14213D), Color(0xFFE5989B), Color(0xFFFFB4A2)],
+    [Color(0xFF1D3557), Color(0xFF457B9D), Color(0xFFA8DADC)],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _palettes[index % _palettes.length];
+    final canvas = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette[0], palette[1]],
+        ),
       ),
-      childWhenDragging: Opacity(opacity: 0.3, child: pill),
-      child: GestureDetector(onLongPress: _enterEditMode, child: wrapped),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: -24,
+            top: -18,
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette[2].withValues(alpha: 0.26),
+              ),
+            ),
+          ),
+          Positioned(
+            left: -26,
+            bottom: -24,
+            child: Container(
+              width: 132,
+              height: 92,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(48),
+                color: Colors.black.withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+          Center(
+            child: Icon(
+              Icons.auto_awesome_outlined,
+              size: 28,
+              color: palette[2].withValues(alpha: 0.55),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!contain) return canvas;
+    return ColoredBox(
+      color: const Color(0xFF10131A),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: canvas,
+        ),
+      ),
     );
   }
 }

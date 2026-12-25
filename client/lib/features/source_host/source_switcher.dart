@@ -673,8 +673,8 @@ class SourceSwitchOverlay extends ConsumerStatefulWidget {
 
 class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _orbSize = 50.0;
-  static const double _tuckOffset = 18.0;
+  static const double _orbSize = 56.0;
+  static const double _tuckOffset = 20.0;
 
   bool _dockRight = true;
   double _yRatio = 0.68;
@@ -907,8 +907,8 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
         : tokens.accent;
 
     final expandedOrbCenterY = (dockedTop + _orbSize / 2).clamp(
-      pad.top + 170.0,
-      (size.height - pad.bottom - 180.0).clamp(pad.top + 170.0, size.height),
+      pad.top + 210.0,
+      (size.height - pad.bottom - 220.0).clamp(pad.top + 210.0, size.height),
     );
     final expandedOrbCenterX = _dockRight
         ? size.width - 14.0 - _orbSize / 2
@@ -1019,56 +1019,65 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
               top: orbTop,
               width: _orbSize,
               height: _orbSize,
-              child: AnimatedOpacity(
+              child: AnimatedScale(
                 duration: reduced
                     ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                opacity: _tucked ? 0.78 : 0.98,
-                child: Semantics(
-                  button: true,
-                  label: ht('hSwitchSource379'),
-                  child: Tooltip(
-                    message: ht('hSwitchSource379'),
-                    child: GestureDetector(
-                      key: const Key('floating_source_orb'),
-                      onTap: _togglePanel,
-                      onPanStart: (_) {
-                        _idleTimer?.cancel();
-                        setState(() {
-                          _dragging = true;
-                          _tucked = false;
-                          _dragPos = Offset(orbLeft, orbTop);
-                        });
-                      },
-                      onPanUpdate: (details) {
-                        setState(() {
-                          _dragPos =
-                              (_dragPos ?? Offset(orbLeft, orbTop)) +
-                              details.delta;
-                        });
-                      },
-                      onPanEnd: (_) {
-                        final current = _dragPos ?? Offset(orbLeft, orbTop);
-                        final nextRight =
-                            current.dx + (_orbSize / 2) >= size.width / 2;
-                        final nextRatio = (current.dy / size.height).clamp(
-                          0.15,
-                          0.85,
-                        );
-                        setState(() {
-                          _dragging = false;
-                          _dragPos = null;
-                          _dockRight = nextRight;
-                          _yRatio = nextRatio;
-                        });
-                        _saveDock();
-                        _scheduleTuck();
-                      },
-                      child: _buildMainOrbVisual(
-                        context,
-                        tokens,
-                        accentColor,
-                        isExpanded: false,
+                    : const Duration(milliseconds: 150),
+                curve: Curves.easeOutBack,
+                scale: _dragging ? 1.10 : 1.0,
+                child: AnimatedOpacity(
+                  duration: reduced
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  opacity: _tucked ? 0.78 : 0.98,
+                  child: Semantics(
+                    button: true,
+                    label: ht('hSwitchSource379'),
+                    child: Tooltip(
+                      message: ht('hSwitchSource379'),
+                      child: GestureDetector(
+                        key: const Key('floating_source_orb'),
+                        onTap: _togglePanel,
+                        onPanStart: (_) {
+                          HapticFeedback.selectionClick();
+                          _idleTimer?.cancel();
+                          setState(() {
+                            _dragging = true;
+                            _tucked = false;
+                            _dragPos = Offset(orbLeft, orbTop);
+                          });
+                        },
+                        onPanUpdate: (details) {
+                          setState(() {
+                            _dragPos =
+                                (_dragPos ?? Offset(orbLeft, orbTop)) +
+                                details.delta;
+                          });
+                        },
+                        onPanEnd: (_) {
+                          final current = _dragPos ?? Offset(orbLeft, orbTop);
+                          final nextRight =
+                              current.dx + (_orbSize / 2) >= size.width / 2;
+                          final nextRatio = (current.dy / size.height).clamp(
+                            0.15,
+                            0.85,
+                          );
+                          HapticFeedback.lightImpact();
+                          setState(() {
+                            _dragging = false;
+                            _dragPos = null;
+                            _dockRight = nextRight;
+                            _yRatio = nextRatio;
+                          });
+                          _saveDock();
+                          _scheduleTuck();
+                        },
+                        child: _buildMainOrbVisual(
+                          context,
+                          tokens,
+                          accentColor,
+                          isExpanded: false,
+                        ),
                       ),
                     ),
                   ),
@@ -1155,17 +1164,22 @@ class _RadialSourceOrbitLayer extends StatefulWidget {
 
 class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
     with SingleTickerProviderStateMixin {
-  static const double _satSize = 48.0;
-  static const double _slotWidth = 74.0;
-  static const double _slotHeight = 68.0;
-  static const int _innerCapacity = 5;
-  static const int _outerCapacity = 7;
+  static const double _satSize = 62.0;
+  static const double _hubSize = 56.0;
+  static const double _slotWidth = 88.0;
+  static const double _slotHeight = 82.0;
+  static const int _innerCapacity = 4;
+  static const int _outerCapacity = 6;
   static const int _maxPerPage = _innerCapacity + _outerCapacity;
 
   int _page = 0;
   bool _editMode = false;
   String? _draggingSourceId;
+  String? _settlingSourceId;
   Offset? _dragPosition;
+  Offset _dragFingerOffset = Offset.zero;
+  DateTime? _lastSwapAt;
+  Timer? _settleTimer;
   List<String>? _liveOrderIds;
   final Set<String> _shatteringIds = {};
   final List<_ShatterEntry> _shatterBursts = [];
@@ -1177,28 +1191,126 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
 
   @override
   void dispose() {
+    _settleTimer?.cancel();
     _jiggleCtrl.dispose();
     super.dispose();
   }
 
-  void _enterEditMode() {
-    if (_editMode) return;
-    HapticFeedback.mediumImpact();
-    setState(() => _editMode = true);
-    if (!widget.reducedMotion) {
-      unawaited(_jiggleCtrl.repeat());
-    }
-  }
-
   void _exitEditMode() {
     if (!_editMode) return;
+    _settleTimer?.cancel();
     _jiggleCtrl.stop();
     setState(() {
       _editMode = false;
       _draggingSourceId = null;
+      _settlingSourceId = null;
       _dragPosition = null;
       _liveOrderIds = null;
     });
+  }
+
+  void _startOrbDrag(
+    String sourceId,
+    Offset slotCenter,
+    Offset globalPosition,
+    List<SourceInstance> ordered,
+  ) {
+    _settleTimer?.cancel();
+    if (!_editMode) {
+      HapticFeedback.mediumImpact();
+      if (!widget.reducedMotion) {
+        unawaited(_jiggleCtrl.repeat());
+      }
+    } else {
+      HapticFeedback.selectionClick();
+    }
+    final box = context.findRenderObject() as RenderBox?;
+    final localFinger = box?.globalToLocal(globalPosition) ?? slotCenter;
+    setState(() {
+      _editMode = true;
+      _settlingSourceId = null;
+      _draggingSourceId = sourceId;
+      _dragFingerOffset = slotCenter - localFinger;
+      _dragPosition = slotCenter;
+      _liveOrderIds = ordered.map((s) => s.id).toList();
+    });
+  }
+
+  void _updateOrbDrag(
+    String sourceId,
+    Offset globalPosition,
+    List<_RadialOrbitItem> visibleItems,
+    List<Offset> positions,
+  ) {
+    if (_draggingSourceId != sourceId) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final localFinger = box?.globalToLocal(globalPosition);
+    if (localFinger == null) return;
+    final nextPos = localFinger + _dragFingerOffset;
+
+    final currentVisibleIdx = visibleItems.indexWhere(
+      (item) => item.source?.id == sourceId,
+    );
+    final currentSlotDist = currentVisibleIdx >= 0
+        ? (positions[currentVisibleIdx] - nextPos).distance
+        : double.infinity;
+
+    var nearestIdx = -1;
+    var bestDist = 48.0;
+    for (var j = 0; j < visibleItems.length; j++) {
+      final other = visibleItems[j].source;
+      if (other == null || other.id == sourceId) continue;
+      final d = (positions[j] - nextPos).distance;
+      // Strict hysteresis margin prevents jittery back-and-forth boundary swaps.
+      if (d < bestDist && d < currentSlotDist - 8.0) {
+        bestDist = d;
+        nearestIdx = j;
+      }
+    }
+
+    final now = DateTime.now();
+    final canSwap =
+        _lastSwapAt == null ||
+        now.difference(_lastSwapAt!) >= const Duration(milliseconds: 150);
+
+    setState(() {
+      _dragPosition = nextPos;
+      if (nearestIdx >= 0 && canSwap && _liveOrderIds != null) {
+        final targetId = visibleItems[nearestIdx].source!.id;
+        final fromOrder = _liveOrderIds!.indexOf(sourceId);
+        final toOrder = _liveOrderIds!.indexOf(targetId);
+        if (fromOrder >= 0 && toOrder >= 0 && fromOrder != toOrder) {
+          _lastSwapAt = now;
+          HapticFeedback.selectionClick();
+          final moved = _liveOrderIds!.removeAt(fromOrder);
+          _liveOrderIds!.insert(toOrder, moved);
+        }
+      }
+    });
+  }
+
+  void _endOrbDrag(String sourceId) {
+    if (_draggingSourceId != sourceId) return;
+    final commitIds = _liveOrderIds;
+    HapticFeedback.lightImpact();
+    _settleTimer?.cancel();
+    setState(() {
+      _draggingSourceId = null;
+      _settlingSourceId = sourceId;
+      _dragPosition = null;
+    });
+    _settleTimer = Timer(const Duration(milliseconds: 260), () {
+      if (mounted) setState(() => _settlingSourceId = null);
+    });
+    if (commitIds != null && widget.registry != null) {
+      unawaited(
+        widget.registry!.store.saveSwitcherOrder(commitIds).then((_) {
+          if (mounted && _draggingSourceId == null) {
+            setState(() => _liveOrderIds = null);
+          }
+        }),
+      );
+    }
   }
 
   List<Offset> _computePositions(int count, Size screen, EdgeInsets pad) {
@@ -1219,22 +1331,22 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
           screen.width - _slotWidth / 2 - 8.0,
         );
         final clampedY = rawY.clamp(
-          pad.top + _slotHeight / 2 + 8.0,
-          screen.height - pad.bottom - _slotHeight / 2 - 12.0,
+          pad.top + _slotHeight / 2 + 12.0,
+          screen.height - pad.bottom - _slotHeight / 2 - 14.0,
         );
         positions.add(Offset(clampedX, clampedY));
       }
     }
 
     if (widget.dockRight) {
-      placeArc(innerCount, 98.0, 108.0, 252.0);
+      placeArc(innerCount, 116.0, 114.0, 246.0);
       if (outerCount > 0) {
-        placeArc(outerCount, 174.0, 99.0, 261.0);
+        placeArc(outerCount, 204.0, 100.0, 260.0);
       }
     } else {
-      placeArc(innerCount, 98.0, -72.0, 72.0);
+      placeArc(innerCount, 116.0, -66.0, 66.0);
       if (outerCount > 0) {
-        placeArc(outerCount, 174.0, -81.0, 81.0);
+        placeArc(outerCount, 204.0, -80.0, 80.0);
       }
     }
     return positions;
@@ -1370,13 +1482,129 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
           reverseCurve: Curves.easeInCubic,
         );
 
+        Widget buildSatelliteSlot(int i, double t, double safeOpacity) {
+          final item = visibleItems[i];
+          final source = item.source;
+          final isDraggingThis =
+              source != null && _draggingSourceId == source.id;
+          final isSettlingThis =
+              source != null && _settlingSourceId == source.id;
+          final slotCenter = positions[i];
+          final animatedCenter = isDraggingThis && _dragPosition != null
+              ? _dragPosition!
+              : Offset(
+                  widget.hubCenter.dx +
+                      (slotCenter.dx - widget.hubCenter.dx) * t,
+                  widget.hubCenter.dy +
+                      (slotCenter.dy - widget.hubCenter.dy) * t,
+                );
+
+          final satWidget = _RadialSatelliteButton(
+            item: item,
+            size: _satSize,
+            tokens: tokens,
+            accentColor: widget.accentColor,
+            editing: _editMode && source != null,
+            lifted: isDraggingThis,
+            jiggleAnimation: _jiggleCtrl,
+            phase: i * 0.7,
+            onLongPressStart: source == null
+                ? null
+                : (details) => _startOrbDrag(
+                    source.id,
+                    slotCenter,
+                    details.globalPosition,
+                    ordered,
+                  ),
+            onLongPressMoveUpdate: source == null
+                ? null
+                : (details) => _updateOrbDrag(
+                    source.id,
+                    details.globalPosition,
+                    visibleItems,
+                    positions,
+                  ),
+            onLongPressEnd: source == null
+                ? null
+                : (_) => _endOrbDrag(source.id),
+            onDelete: source == null
+                ? null
+                : () => _handleDeleteBadgeTap(source, slotCenter),
+            onPanStart: !_editMode || source == null
+                ? null
+                : (details) => _startOrbDrag(
+                    source.id,
+                    slotCenter,
+                    details.globalPosition,
+                    ordered,
+                  ),
+            onPanUpdate: !_editMode || source == null
+                ? null
+                : (details) => _updateOrbDrag(
+                    source.id,
+                    details.globalPosition,
+                    visibleItems,
+                    positions,
+                  ),
+            onPanEnd: !_editMode || source == null
+                ? null
+                : (_) => _endOrbDrag(source.id),
+          );
+
+          final posDuration =
+              isDraggingThis ||
+                  widget.reducedMotion ||
+                  widget.expandAnimation.isAnimating
+              ? Duration.zero
+              : const Duration(milliseconds: 240);
+          final posCurve = isSettlingThis
+              ? Curves.easeOutBack
+              : Curves.easeOutCubic;
+
+          return AnimatedPositioned(
+            key: ValueKey('radial-pos:${item.keyId}'),
+            duration: posDuration,
+            curve: posCurve,
+            left: animatedCenter.dx - _slotWidth / 2,
+            top: animatedCenter.dy - _slotHeight / 2,
+            width: _slotWidth,
+            height: _slotHeight,
+            child: Opacity(
+              opacity: safeOpacity,
+              child: AnimatedScale(
+                duration: widget.reducedMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
+                curve: Curves.easeOutBack,
+                scale:
+                    (0.55 + 0.45 * safeOpacity) *
+                    (isDraggingThis ? 1.16 : 1.0),
+                child: satWidget,
+              ),
+            ),
+          );
+        }
+
         return AnimatedBuilder(
           animation: expandCurve,
           builder: (context, _) {
             final t = expandCurve.value;
             final safeOpacity = widget.expandAnimation.value.clamp(0.0, 1.0);
+            final draggedIdx = _draggingSourceId == null
+                ? -1
+                : visibleItems.indexWhere(
+                    (it) => it.source?.id == _draggingSourceId,
+                  );
+
             return Stack(
               children: [
+                if (_editMode)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _exitEditMode,
+                    ),
+                  ),
                 if (_editMode)
                   Positioned(
                     top: media.padding.top + 16,
@@ -1393,8 +1621,8 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                             children: [
                               Text(
                                 isZh
-                                    ? '拖动圆球换位吸附 · 点 × 删除 · 点名称编辑'
-                                    : 'Drag to reorder · Tap × to delete',
+                                    ? '按住拖动圆球换位 · 点 × 删除 · 点名称编辑'
+                                    : 'Hold & drag to reorder · Tap × to delete',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
@@ -1419,151 +1647,42 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                       ),
                     ),
                   ),
-                for (var i = 0; i < visibleItems.length; i++)
-                  Builder(
-                    builder: (context) {
-                      final item = visibleItems[i];
-                      final source = item.source;
-                      final isDraggingThis =
-                          source != null && _draggingSourceId == source.id;
-                      final slotCenter = positions[i];
-                      final animatedCenter = isDraggingThis &&
-                              _dragPosition != null
-                          ? _dragPosition!
-                          : Offset(
-                              widget.hubCenter.dx +
-                                  (slotCenter.dx - widget.hubCenter.dx) * t,
-                              widget.hubCenter.dy +
-                                  (slotCenter.dy - widget.hubCenter.dy) * t,
-                            );
-
-                      Widget satWidget = _RadialSatelliteButton(
-                        item: item,
-                        size: _satSize,
-                        tokens: tokens,
-                        accentColor: widget.accentColor,
-                        editing: _editMode && source != null,
-                        lifted: isDraggingThis,
-                        jiggleAnimation: _jiggleCtrl,
-                        phase: i * 0.7,
-                        onLongPress: source == null ? null : _enterEditMode,
-                        onDelete: source == null
-                            ? null
-                            : () => _handleDeleteBadgeTap(source, slotCenter),
-                        onPanStart: !_editMode || source == null
-                            ? null
-                            : (_) {
-                                HapticFeedback.selectionClick();
-                                setState(() {
-                                  _draggingSourceId = source.id;
-                                  _dragPosition = slotCenter;
-                                  _liveOrderIds = ordered
-                                      .map((s) => s.id)
-                                      .toList();
-                                });
-                              },
-                        onPanUpdate: !_editMode || source == null
-                            ? null
-                            : (details) {
-                                final nextPos =
-                                    (_dragPosition ?? slotCenter) +
-                                    details.delta;
-                                // Check magnetic snap against other source slots
-                                var nearestIdx = -1;
-                                var bestDist = 56.0;
-                                for (var j = 0; j < visibleItems.length; j++) {
-                                  final other = visibleItems[j].source;
-                                  if (other == null || other.id == source.id) {
-                                    continue;
-                                  }
-                                  final d = (positions[j] - nextPos).distance;
-                                  if (d < bestDist) {
-                                    bestDist = d;
-                                    nearestIdx = j;
-                                  }
-                                }
-                                setState(() {
-                                  _dragPosition = nextPos;
-                                  if (nearestIdx >= 0 &&
-                                      _liveOrderIds != null) {
-                                    final targetId =
-                                        visibleItems[nearestIdx].source!.id;
-                                    final fromOrder = _liveOrderIds!.indexOf(
-                                      source.id,
-                                    );
-                                    final toOrder = _liveOrderIds!.indexOf(
-                                      targetId,
-                                    );
-                                    if (fromOrder >= 0 &&
-                                        toOrder >= 0 &&
-                                        fromOrder != toOrder) {
-                                      HapticFeedback.selectionClick();
-                                      final moved = _liveOrderIds!.removeAt(
-                                        fromOrder,
-                                      );
-                                      _liveOrderIds!.insert(toOrder, moved);
-                                    }
-                                  }
-                                });
-                              },
-                        onPanEnd: !_editMode || source == null
-                            ? null
-                            : (_) {
-                                final commitIds = _liveOrderIds;
-                                setState(() {
-                                  _draggingSourceId = null;
-                                  _dragPosition = null;
-                                });
-                                if (commitIds != null &&
-                                    widget.registry != null) {
-                                  unawaited(
-                                    widget.registry!.store
-                                        .saveSwitcherOrder(commitIds)
-                                        .then((_) {
-                                          if (mounted) {
-                                            setState(
-                                              () => _liveOrderIds = null,
-                                            );
-                                          }
-                                        }),
-                                  );
-                                }
-                              },
-                      );
-
-                      return AnimatedPositioned(
-                        key: ValueKey('radial-pos:${item.keyId}'),
-                        duration:
-                            isDraggingThis ||
-                                widget.reducedMotion ||
-                                widget.expandAnimation.isAnimating
-                            ? Duration.zero
-                            : const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        left: animatedCenter.dx - _slotWidth / 2,
-                        top: animatedCenter.dy - _slotHeight / 2,
-                        width: _slotWidth,
-                        height: _slotHeight,
-                        child: Opacity(
-                          opacity: safeOpacity,
-                          child: Transform.scale(
-                            scale:
-                                (0.55 + 0.45 * safeOpacity) *
-                                (isDraggingThis ? 1.14 : 1.0),
-                            child: satWidget,
+                // Soft magnetic landing halo indicating where the lifted orb will snap
+                if (draggedIdx >= 0 && draggedIdx < positions.length)
+                  AnimatedPositioned(
+                    key: const ValueKey('radial-magnetic-halo'),
+                    duration: widget.reducedMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    left: positions[draggedIdx].dx - (_satSize + 8) / 2,
+                    top: positions[draggedIdx].dy - _slotHeight / 2 - 2,
+                    width: _satSize + 8,
+                    height: _satSize + 8,
+                    child: IgnorePointer(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: widget.accentColor.withValues(alpha: 0.14),
+                          border: Border.all(
+                            color: widget.accentColor.withValues(alpha: 0.72),
+                            width: 1.8,
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
+                // Render non-dragged satellites first so the lifted orb always floats on top
+                for (var i = 0; i < visibleItems.length; i++)
+                  if (i != draggedIdx) buildSatelliteSlot(i, t, safeOpacity),
                 for (final burst in _shatterBursts)
                   Positioned(
                     key: ValueKey('shatter:${burst.id}'),
-                    left: burst.center.dx - 44,
-                    top: burst.center.dy - 44,
+                    left: burst.center.dx - 48,
+                    top: burst.center.dy - 48,
                     child: WowShatterBurst(
                       color: burst.color,
-                      size: 88,
+                      size: 96,
                       onCompleted: () {
                         if (mounted) {
                           setState(
@@ -1576,12 +1695,15 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                     ),
                   ),
                 Positioned(
-                  left: widget.hubCenter.dx - 25.0,
-                  top: widget.hubCenter.dy - 25.0,
-                  width: 50.0,
-                  height: 50.0,
+                  left: widget.hubCenter.dx - _hubSize / 2,
+                  top: widget.hubCenter.dy - _hubSize / 2,
+                  width: _hubSize,
+                  height: _hubSize,
                   child: widget.hubChild,
                 ),
+                // Render the currently lifted/dragged orb LAST so it sits above every other orb
+                if (draggedIdx >= 0)
+                  buildSatelliteSlot(draggedIdx, t, safeOpacity),
               ],
             );
           },
@@ -1601,7 +1723,9 @@ class _RadialSatelliteButton extends StatelessWidget {
     required this.lifted,
     required this.jiggleAnimation,
     required this.phase,
-    this.onLongPress,
+    this.onLongPressStart,
+    this.onLongPressMoveUpdate,
+    this.onLongPressEnd,
     this.onDelete,
     this.onPanStart,
     this.onPanUpdate,
@@ -1616,7 +1740,9 @@ class _RadialSatelliteButton extends StatelessWidget {
   final bool lifted;
   final Animation<double> jiggleAnimation;
   final double phase;
-  final VoidCallback? onLongPress;
+  final GestureLongPressStartCallback? onLongPressStart;
+  final GestureLongPressMoveUpdateCallback? onLongPressMoveUpdate;
+  final GestureLongPressEndCallback? onLongPressEnd;
   final VoidCallback? onDelete;
   final GestureDragStartCallback? onPanStart;
   final GestureDragUpdateCallback? onPanUpdate;
@@ -1634,13 +1760,16 @@ class _RadialSatelliteButton extends StatelessWidget {
           color: lifted || item.selected
               ? accentColor
               : Colors.white.withValues(alpha: 0.28),
-          width: lifted ? 2.6 : (item.selected ? 2.2 : 1.2),
+          width: lifted ? 2.8 : (item.selected ? 2.2 : 1.3),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: lifted ? 0.5 : 0.34),
-            blurRadius: lifted ? 18 : 12,
-            offset: const Offset(0, 4),
+            color: lifted
+                ? accentColor.withValues(alpha: 0.34)
+                : Colors.black.withValues(alpha: 0.36),
+            blurRadius: lifted ? 24 : 12,
+            spreadRadius: lifted ? 2 : 0,
+            offset: Offset(0, lifted ? 8 : 4),
           ),
         ],
       ),
@@ -1650,7 +1779,7 @@ class _RadialSatelliteButton extends StatelessWidget {
             : Center(
                 child: Icon(
                   item.icon ?? Icons.extension_outlined,
-                  size: 22,
+                  size: 26,
                   color: accentColor,
                 ),
               ),
@@ -1661,7 +1790,9 @@ class _RadialSatelliteButton extends StatelessWidget {
       key: ValueKey('radial-orb:${item.keyId}'),
       behavior: HitTestBehavior.opaque,
       onTap: item.onTap,
-      onLongPress: onLongPress,
+      onLongPressStart: onLongPressStart,
+      onLongPressMoveUpdate: onLongPressMoveUpdate,
+      onLongPressEnd: onLongPressEnd,
       onPanStart: onPanStart,
       onPanUpdate: onPanUpdate,
       onPanEnd: onPanEnd,
@@ -1681,19 +1812,19 @@ class _RadialSatelliteButton extends StatelessWidget {
           ),
           // Perimeter-hugging name pill tucked along the lower rim of the circle
           Positioned(
-            top: size - 9,
+            top: size - 8,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 72),
+              constraints: const BoxConstraints(maxWidth: 82),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xCC121418),
+                  color: const Color(0xD6121418),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: item.selected
-                        ? accentColor.withValues(alpha: 0.75)
+                    color: lifted || item.selected
+                        ? accentColor.withValues(alpha: 0.8)
                         : Colors.white.withValues(alpha: 0.16),
-                    width: 0.7,
+                    width: 0.8,
                   ),
                 ),
                 child: Text(
@@ -1703,7 +1834,7 @@ class _RadialSatelliteButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     height: 1.15,
                     fontWeight: FontWeight.w600,
                   ),
