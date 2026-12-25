@@ -576,6 +576,89 @@ class GalleryCreatorChip extends StatelessWidget {
   }
 }
 
+const String kGlobalSearchHeroTag = 'wow_global_search_bar_hero';
+
+/// Full-width top capsule search trigger with Hero morph support into the
+/// live search screen (T-22).
+class WowPillSearchTrigger extends StatelessWidget {
+  const WowPillSearchTrigger({
+    required this.hintText,
+    required this.onTap,
+    this.heroTag = kGlobalSearchHeroTag,
+    this.onImageSearch,
+    super.key,
+  });
+
+  final String hintText;
+  final VoidCallback onTap;
+  final String heroTag;
+  final VoidCallback? onImageSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
+    final theme = Theme.of(context);
+    final pillRadius = BorderRadius.circular(WowDesignTokens.pillRadius);
+
+    final pill = Material(
+      color: tokens.subtle,
+      shape: RoundedRectangleBorder(
+        borderRadius: pillRadius,
+        side: BorderSide(color: tokens.border.withValues(alpha: 0.7), width: 0.6),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('top_pill_search_trigger'),
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              Icon(Icons.search_rounded, size: 20, color: tokens.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  hintText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+              if (onImageSearch != null)
+                IconButton(
+                  key: const ValueKey('top_pill_image_search_button'),
+                  tooltip: ht('hImageSearchTitle'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.image_search_rounded,
+                    size: 20,
+                    color: tokens.muted,
+                  ),
+                  onPressed: onImageSearch,
+                )
+              else
+                const SizedBox(width: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Hero(
+      tag: heroTag,
+      flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
+        type: MaterialType.transparency,
+        child: toHeroContext.widget,
+      ),
+      child: pill,
+    );
+  }
+}
+
 /// Unified capsule search input shared across global search, single-source
 /// search, and in-page filter bars (Library, Creators, Downloads).
 class WowSearchBar extends StatefulWidget {

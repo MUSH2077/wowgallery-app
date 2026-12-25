@@ -167,6 +167,41 @@ void openCreatorMessages(GoRouter router) {
   router.push<void>('/messages');
 }
 
+Page<void> _searchTransitionPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final reduced = MediaQuery.disableAnimationsOf(context);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    reverseTransitionDuration: reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 190),
+    transitionsBuilder: (_, animation, _, page) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: page,
+        ),
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
@@ -191,11 +226,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 queryParameters: {...state.uri.queryParameters}
                   ..remove('instance'),
               ).toString(),
-        // The search scaffold paints its own viewport-anchored source switch.
-        // Match the primary shell's transition so it never travels with a page.
-        pageBuilder: (_, state) => NoTransitionPage<void>(
-          key: state.pageKey,
-          child: GlobalSearchScreen(
+        pageBuilder: (context, state) => _searchTransitionPage(
+          context,
+          state,
+          GlobalSearchScreen(
             initialInstance: state.uri.queryParameters['instance'],
             initialQuery: state.uri.queryParameters['query'],
           ),
@@ -304,11 +338,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/sources/:instance/search',
-        pageBuilder: (_, state) {
+        pageBuilder: (context, state) {
           final instance = state.pathParameters['instance']!;
-          return NoTransitionPage<void>(
-            key: state.pageKey,
-            child: SourceSessionHost(
+          return _searchTransitionPage(
+            context,
+            state,
+            SourceSessionHost(
               instance,
               SourceSearchScreen(
                 instance,
