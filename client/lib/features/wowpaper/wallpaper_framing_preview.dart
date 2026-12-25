@@ -230,10 +230,10 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
                         offsetX * viewport.width,
                         offsetY * viewport.height,
                       ),
-                      child: Transform.rotate(
-                        angle: clip.rotationDeg * math.pi / 180.0,
-                        child: Transform.scale(
-                          scale: scale,
+                      child: Transform.scale(
+                        scale: scale,
+                        child: Transform.rotate(
+                          angle: clip.rotationDeg * math.pi / 180.0,
                           child: _buildForeground(context, clip, viewport),
                         ),
                       ),
@@ -323,12 +323,17 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
       }
       final videoSize = player.value.size;
       if (videoSize.width > 0 && videoSize.height > 0) {
-        return FittedBox(
-          fit: fit,
-          child: SizedBox(
-            width: videoSize.width,
-            height: videoSize.height,
-            child: VideoPlayer(player),
+        return SizedBox(
+          width: viewport.width,
+          height: viewport.height,
+          child: FittedBox(
+            fit: fit,
+            clipBehavior: Clip.none,
+            child: SizedBox(
+              width: videoSize.width,
+              height: videoSize.height,
+              child: VideoPlayer(player),
+            ),
           ),
         );
       }
@@ -341,21 +346,29 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
         ),
       );
     }
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return Image.file(
-      File(path),
-      key: ValueKey('wallpaper-preview-img-${clip.asset}'),
-      fit: fit,
+    // Use unclipped FittedBox over the full original image so panning/zooming
+    // reveals the complete uncropped source pixels (matching Android's
+    // WallpaperFramingRenderer.buildMatrix 1:1 instead of truncating to the box).
+    return SizedBox(
       width: viewport.width,
       height: viewport.height,
-      cacheWidth: (viewport.width * dpr * 1.5).ceil().clamp(240, 1600),
-      semanticLabel: clip.title,
-      errorBuilder: (_, _, _) => Center(
-        child: Text(
-          ht('hWallpaperUnavailable'),
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: Colors.white70),
+      child: FittedBox(
+        fit: fit,
+        clipBehavior: Clip.none,
+        child: Image.file(
+          File(path),
+          key: ValueKey('wallpaper-preview-img-${clip.asset}'),
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          semanticLabel: clip.title,
+          errorBuilder: (_, _, _) => Center(
+            child: Text(
+              ht('hWallpaperUnavailable'),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: Colors.white70),
+            ),
+          ),
         ),
       ),
     );

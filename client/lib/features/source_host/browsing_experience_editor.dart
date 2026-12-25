@@ -1,0 +1,1524 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/design_tokens.dart';
+import '../../core/host_strings.dart';
+import '../../plugins/source_registry.dart';
+import '../../shared/widgets/gallery_card_view.dart';
+import '../../shared/widgets/gallery_source_label.dart';
+import '../../shared/widgets/wow_components.dart';
+import '../../shared/widgets/wow_containers.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
+import '../../shared/widgets/wow_toast.dart';
+import 'gallery_card_preview.dart';
+import 'settings_location.dart';
+import 'visual_browsing_studios.dart';
+
+const String _kCardSlotsPrefKey = 'wowgallery_declarative_card_slots_v1';
+
+class _CanvasComponentSpec {
+  const _CanvasComponentSpec({
+    required this.prefKey,
+    required this.zhLabel,
+    required this.enLabel,
+    required this.icon,
+    required this.defaultSlot,
+    this.defaultEnabled = true,
+  });
+
+  final String prefKey;
+  final String zhLabel;
+  final String enLabel;
+  final IconData icon;
+  final CardSnapSlot defaultSlot;
+  final bool defaultEnabled;
+
+  String label(bool isZh) => isZh ? zhLabel : enLabel;
+}
+
+const List<_CanvasComponentSpec> _kCanvasComponents = [
+  _CanvasComponentSpec(
+    prefKey: 'showTitle',
+    zhLabel: '作品标题',
+    enLabel: 'Title',
+    icon: Icons.title_rounded,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'showCreator',
+    zhLabel: '作者名',
+    enLabel: 'Creator',
+    icon: Icons.person_outline_rounded,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'showSourceBadge',
+    zhLabel: '来源角标',
+    enLabel: 'Source',
+    icon: Icons.layers_outlined,
+    defaultSlot: CardSnapSlot.topLeft,
+    defaultEnabled: true,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'showMediaBadges',
+    zhLabel: '媒体/AI 标',
+    enLabel: 'Media/AI',
+    icon: Icons.auto_awesome_outlined,
+    defaultSlot: CardSnapSlot.topRight,
+    defaultEnabled: true,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'showLocalStatus',
+    zhLabel: '本地状态',
+    enLabel: 'Status',
+    icon: Icons.star_outline_rounded,
+    defaultSlot: CardSnapSlot.bottomLeft,
+    defaultEnabled: true,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'showTime',
+    zhLabel: '发布时间',
+    enLabel: 'Date',
+    icon: Icons.schedule_rounded,
+    defaultSlot: CardSnapSlot.bottomRight,
+    defaultEnabled: false,
+  ),
+  _CanvasComponentSpec(
+    prefKey: 'restrictedMask',
+    zhLabel: '敏感遮罩',
+    enLabel: 'R-18 Mask',
+    icon: Icons.visibility_off_outlined,
+    defaultSlot: CardSnapSlot.topRight,
+    defaultEnabled: false,
+  ),
+];
+
+/// Stage 1: Full-page Browsing Experience Editor.
+/// Opens directly into a live interactive sample feed where the user can:
+/// - Switch overall feed layout, density, cover fit, and columns live
+/// - Pinch anywhere on the feed to resize card width smoothly
+/// - Double-tap ANY sample card to smoothly fly into Stage 2 ([CardCanvasEditorScreen])
+///   with a symmetric bidirectional Hero + scale/fade transition.
+class BrowsingExperienceEditorScreen extends StatefulWidget {
+  const BrowsingExperienceEditorScreen(
+    this.registry, {
+    this.instanceId,
+    super.key,
+  });
+
+  final SourceRegistry registry;
+  final String? instanceId;
+
+  @override
+  State<BrowsingExperienceEditorScreen> createState() =>
+      _BrowsingExperienceEditorScreenState();
+}
+
+class _BrowsingExperienceEditorScreenState
+    extends State<BrowsingExperienceEditorScreen> {
+  double? _pinchBaseWidth;
+  double? _draftWidth;
+  bool _pinching = false;
+
+  bool get _defaults => widget.instanceId == null;
+
+  Map<String, dynamic> get _committed => _defaults
+      ? widget.registry.gallery.defaultDisplay
+      : widget.registry.gallery.display(widget.instanceId!);
+
+  Future<void> _change(String key, dynamic value) async {
+    try {
+      if (_defaults) {
+        await widget.registry.gallery.setDefaultDisplay(key, value);
+      } else {
+        await widget.registry.gallery.setDisplay(
+          widget.instanceId!,
+          key,
+          value,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hCouldNotSaveDisplaySettingsTryAgain539'),
+          tone: WowToastTone.error,
+        );
+      }
+    }
+  }
+
+  double _effectiveWidth(Map<String, dynamic> values) {
+    if (_draftWidth != null) return _draftWidth!;
+    final raw = (values['columnWidth'] as num?)?.toDouble() ?? 0;
+    if (raw > 0) return raw.clamp(120.0, 320.0);
+    return switch (values['densityPortrait']) {
+      'compact' => 150.0,
+      'comfortable' => 240.0,
+      _ => 190.0,
+    };
+  }
+
+  Future<void> _openCardCanvas(int sampleIndex) async {
+    HapticFeedback.selectionClick();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    await Navigator.of(context).push<void>(
+      wowBidirectionalRoute<void>(
+        reducedMotion: reduced,
+        enterDuration: const Duration(milliseconds: 300),
+        exitDuration: const Duration(milliseconds: 260),
+        useScale: true,
+        builder: (_) => CardCanvasEditorScreen(
+          registry: widget.registry,
+          instanceId: widget.instanceId,
+          sampleIndex: sampleIndex,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final tokens = WowDesignTokens.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ListenableBuilder(
+      listenable: widget.registry.gallery,
+      builder: (context, _) {
+        final values = <String, dynamic>{
+          ..._committed,
+          if (_draftWidth != null) 'columnWidth': _draftWidth!.round(),
+        };
+        final layout = '${values['layout'] ?? 'masonry'}';
+        final densityKey =
+            MediaQuery.orientationOf(context) == Orientation.landscape
+            ? 'densityLandscape'
+            : 'densityPortrait';
+        final columnsKey =
+            MediaQuery.orientationOf(context) == Orientation.landscape
+            ? 'columnsLandscape'
+            : 'columnsPortrait';
+        final density = '${values[densityKey] ?? 'balanced'}';
+        final columns = (values[columnsKey] as num? ?? 0).toInt();
+        final coverContain = values['coverFit'] == 'contain';
+        final widthNow = _effectiveWidth(values);
+
+        final layouts = [
+          ('masonry', isZh ? '瀑布流' : 'Masonry', Icons.dashboard_outlined),
+          ('grid', isZh ? '网格' : 'Grid', Icons.grid_view_outlined),
+          ('image', isZh ? '纯图' : 'Images', Icons.photo_library_outlined),
+          ('list', isZh ? '列表' : 'List', Icons.view_agenda_outlined),
+          ('post', isZh ? '帖子流' : 'Feed', Icons.article_outlined),
+          ('timeline', isZh ? '时间线' : 'Timeline', Icons.view_timeline_outlined),
+        ];
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(isZh ? '浏览体验编辑' : 'Browsing Studio'),
+            actions: [
+              if (!_defaults)
+                IconButton(
+                  tooltip: ht('hBrowseResetGroup'),
+                  icon: const Icon(Icons.restore_rounded),
+                  onPressed: () => widget.registry.gallery.resetDisplayKeys(
+                    widget.instanceId!,
+                    const {
+                      'layout',
+                      'densityPortrait',
+                      'densityLandscape',
+                      'columnsPortrait',
+                      'columnsLandscape',
+                      'columnWidth',
+                      'coverFit',
+                      'showTitle',
+                      'showCreator',
+                      'showMediaBadges',
+                      'showSourceBadge',
+                      'showLocalStatus',
+                      'showTime',
+                      'restrictedMask',
+                    },
+                  ),
+                ),
+            ],
+          ),
+          body: Column(
+            children: [
+              // Subtle gesture guidance bar
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                color: colors.surfaceContainerLow,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.touch_app_outlined,
+                      size: 15,
+                      color: tokens.accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        isZh
+                            ? '双指捏合缩放列表 · 双击任意卡片进入卡片编辑画布'
+                            : 'Pinch feed to resize · Double-tap any card to edit card UI',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: tokens.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Live Interactive Sample Browsing Feed
+              Expanded(
+                child: GestureDetector(
+                  key: const ValueKey('browsing-experience-feed'),
+                  onScaleStart: (details) {
+                    if (details.pointerCount >= 2) {
+                      _pinchBaseWidth = widthNow;
+                      setState(() => _pinching = true);
+                    }
+                  },
+                  onScaleUpdate: (details) {
+                    if (!_pinching || _pinchBaseWidth == null) return;
+                    final next = (_pinchBaseWidth! * details.scale).clamp(
+                      120.0,
+                      320.0,
+                    );
+                    setState(() => _draftWidth = next);
+                  },
+                  onScaleEnd: (_) {
+                    if (!_pinching) return;
+                    final commit = _draftWidth?.round();
+                    setState(() {
+                      _pinching = false;
+                      _pinchBaseWidth = null;
+                      _draftWidth = null;
+                    });
+                    if (commit != null) {
+                      unawaited(_change('columnWidth', commit));
+                    }
+                  },
+                  child: Stack(
+                    children: [
+                      CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+                            sliver: GalleryCardSliver(
+                              settings: values,
+                              itemCount: galleryCardSamples.length,
+                              cardBuilder: (context, index, fixed) {
+                                final sample = galleryCardSamples[index];
+                                return Hero(
+                                  tag: 'browsing-card-hero:$index',
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: GestureDetector(
+                                      key: ValueKey('experience-card:$index'),
+                                      onDoubleTap: () => _openCardCanvas(index),
+                                      child: GalleryCardView(
+                                        settings: values,
+                                        badgeColor: colors.primary,
+                                        media: AspectRatio(
+                                          aspectRatio: fixed ? 1 : sample.ratio,
+                                          child: _SampleArtworkPoster(
+                                            index: index,
+                                            contain: coverContain,
+                                          ),
+                                        ),
+                                        title: ht(
+                                          index.isEven
+                                              ? 'hCardPreviewLongTitle'
+                                              : 'hCardPreviewShortTitle',
+                                          [index + 1],
+                                        ),
+                                        creatorName: ht(
+                                          index % 3 == 0
+                                              ? 'hCardPreviewLongCreator'
+                                              : 'hCardPreviewCreator',
+                                        ),
+                                        sourceBadge: GallerySourceLabel(
+                                          ht('hCardPreviewSource'),
+                                          foreground: colors.primary,
+                                          background: colors.primaryContainer,
+                                        ),
+                                        pageCount: sample.pages,
+                                        timestamps: [
+                                          if (values['showTime'] == true)
+                                            Text(
+                                              HostStrings.dateValue(
+                                                '2026-01-${(index + 1).toString().padLeft(2, '0')}T12:00:00Z',
+                                              ),
+                                              style: theme.textTheme.labelSmall,
+                                            ),
+                                        ],
+                                        localStates: [
+                                          if (values['showLocalStatus'] !=
+                                              false) ...[
+                                            if (sample.imported)
+                                              const WowCardStatusIcon(
+                                                Icons.photo_library,
+                                              ),
+                                            if (sample.starred)
+                                              const WowCardStatusIcon(
+                                                Icons.star,
+                                              ),
+                                            if (sample.saved)
+                                              const WowCardStatusIcon(
+                                                Icons.download_done,
+                                              ),
+                                          ],
+                                        ],
+                                        statuses: [
+                                          if (sample.ai &&
+                                              values['showMediaBadges'] !=
+                                                  false)
+                                            const WowStatusBadge(label: 'AI'),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_pinching)
+                        Positioned(
+                          top: 12,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD814171E),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: tokens.accent.withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Text(
+                                isZh
+                                    ? '卡片宽度 ${widthNow.round()} dp'
+                                    : 'Card width ${widthNow.round()} dp',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Compact Bottom Overall Feed Controls Dock
+              Container(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  border: Border(
+                    top: BorderSide(
+                      color: tokens.border.withValues(alpha: 0.6),
+                      width: 0.7,
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Row 1: Visual Layout Mode Strip
+                      SettingAnchor(
+                        'gallery:layout',
+                        child: SizedBox(
+                          height: 60,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                            itemCount: layouts.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, idx) {
+                              final (id, label, icon) = layouts[idx];
+                              final active = layout == id;
+                              return InkWell(
+                                key: ValueKey('feed-layout:$id'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  unawaited(_change('layout', id));
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? tokens.accent.withValues(alpha: 0.16)
+                                        : colors.surfaceContainerHighest
+                                              .withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: active
+                                          ? tokens.accent
+                                          : tokens.border.withValues(
+                                              alpha: 0.5,
+                                            ),
+                                      width: active ? 1.4 : 0.7,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        icon,
+                                        size: 16,
+                                        color: active
+                                            ? tokens.accent
+                                            : tokens.muted,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        label,
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                              color: active
+                                                  ? tokens.accent
+                                                  : null,
+                                              fontWeight: active
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      // Row 2: Density, Columns, Cover Fit pills
+                      SizedBox(
+                        height: 46,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                          children: [
+                            for (final item in [
+                              ('compact', ht('hCompact285')),
+                              ('balanced', ht('hBalanced292')),
+                              ('comfortable', ht('hRelaxed299')),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(item.$2),
+                                  selected: density == item.$1 && columns == 0,
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) {
+                                    HapticFeedback.selectionClick();
+                                    unawaited(_change(columnsKey, 0));
+                                    unawaited(_change('columnWidth', 0));
+                                    unawaited(_change(densityKey, item.$1));
+                                  },
+                                ),
+                              ),
+                            const VerticalDivider(width: 14, indent: 6, endIndent: 6),
+                            for (final col in const [2, 3, 4])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(isZh ? '$col 列' : '${col}c'),
+                                  selected: columns == col,
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) {
+                                    HapticFeedback.selectionClick();
+                                    unawaited(
+                                      _change(
+                                        columnsKey,
+                                        columns == col ? 0 : col,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            const VerticalDivider(width: 14, indent: 6, endIndent: 6),
+                            ChoiceChip(
+                              label: Text(
+                                coverContain
+                                    ? ht('hBrowseCoverContain')
+                                    : ht('hBrowseCoverCrop'),
+                              ),
+                              selected: coverContain,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) {
+                                HapticFeedback.selectionClick();
+                                unawaited(
+                                  _change(
+                                    'coverFit',
+                                    coverContain ? 'cover' : 'contain',
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ElementShatterEntry {
+  const _ElementShatterEntry({required this.id, required this.slot});
+  final String id;
+  final CardSnapSlot slot;
+}
+
+/// Stage 2: Direct-Manipulation Card Canvas Editor.
+/// Entered via smooth Hero zoom when double-tapping any card in Stage 1:
+/// - Pinch directly on the card to scale its width (like zooming an image)
+/// - Long-press any placed UI element -> launcher jiggle mode with top-right `×`
+///   delete button -> confirmation dialog -> 2D shatter disintegration animation
+/// - Drag elements directly across the card (or from the bottom UI Component Library)
+///   to magnetically snap onto any of the 5 declarative slots.
+class CardCanvasEditorScreen extends StatefulWidget {
+  const CardCanvasEditorScreen({
+    required this.registry,
+    required this.sampleIndex,
+    this.instanceId,
+    super.key,
+  });
+
+  final SourceRegistry registry;
+  final String? instanceId;
+  final int sampleIndex;
+
+  @override
+  State<CardCanvasEditorScreen> createState() => _CardCanvasEditorScreenState();
+}
+
+class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
+    with SingleTickerProviderStateMixin {
+  late final SharedPreferences _prefs = widget.registry.store.preferences;
+  late final Map<String, CardSnapSlot> _slots = _loadSlots();
+  late final AnimationController _jiggleCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+
+  bool _editElements = false;
+  bool _draggingElement = false;
+  bool _pinchingCard = false;
+  double? _pinchStartWidth;
+  double? _draftWidth;
+  final List<_ElementShatterEntry> _shatters = [];
+
+  bool get _defaults => widget.instanceId == null;
+  Map<String, dynamic> get _values => _defaults
+      ? widget.registry.gallery.defaultDisplay
+      : widget.registry.gallery.display(widget.instanceId!);
+
+  @override
+  void dispose() {
+    _jiggleCtrl.dispose();
+    super.dispose();
+  }
+
+  Map<String, CardSnapSlot> _loadSlots() {
+    final map = <String, CardSnapSlot>{
+      for (final c in _kCanvasComponents) c.prefKey: c.defaultSlot,
+    };
+    final raw = _prefs.getString(_kCardSlotsPrefKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          for (final entry in decoded.entries) {
+            final slot = CardSnapSlot.values
+                .where((s) => s.name == entry.value)
+                .firstOrNull;
+            if (slot != null) map['${entry.key}'] = slot;
+          }
+        }
+      } catch (_) {}
+    }
+    return map;
+  }
+
+  Future<void> _saveSlots() async {
+    await _prefs.setString(
+      _kCardSlotsPrefKey,
+      jsonEncode({
+        for (final entry in _slots.entries) entry.key: entry.value.name,
+      }),
+    );
+  }
+
+  Future<void> _change(String key, dynamic value) async {
+    try {
+      if (_defaults) {
+        await widget.registry.gallery.setDefaultDisplay(key, value);
+      } else {
+        await widget.registry.gallery.setDisplay(
+          widget.instanceId!,
+          key,
+          value,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hCouldNotSaveDisplaySettingsTryAgain539'),
+          tone: WowToastTone.error,
+        );
+      }
+    }
+  }
+
+  bool _isEnabled(_CanvasComponentSpec spec) {
+    final raw = _values[spec.prefKey];
+    if (raw is bool) return raw;
+    return spec.defaultEnabled;
+  }
+
+  double _currentCardWidth() {
+    if (_draftWidth != null) return _draftWidth!;
+    final raw = (_values['columnWidth'] as num?)?.toDouble() ?? 0;
+    if (raw > 0) return raw.clamp(120.0, 320.0);
+    return switch (_values['densityPortrait']) {
+      'compact' => 150.0,
+      'comfortable' => 240.0,
+      _ => 190.0,
+    };
+  }
+
+  void _enterEditMode() {
+    if (_editElements) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _editElements = true);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      unawaited(_jiggleCtrl.repeat());
+    }
+  }
+
+  void _exitEditMode() {
+    if (!_editElements) return;
+    _jiggleCtrl.stop();
+    setState(() => _editElements = false);
+  }
+
+  Future<void> _snapToSlot(String prefKey, CardSnapSlot slot) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _slots[prefKey] = slot;
+      _draggingElement = false;
+    });
+    await _saveSlots();
+    final spec = _kCanvasComponents.firstWhere((c) => c.prefKey == prefKey);
+    if (!_isEnabled(spec)) {
+      await _change(prefKey, true);
+    }
+  }
+
+  Future<void> _deleteElementWithShatter(
+    _CanvasComponentSpec spec,
+    CardSnapSlot slot,
+  ) async {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final confirmed = await showWowConfirmDialog(
+      context: context,
+      title: isZh
+          ? '移除「${spec.label(true)}」？'
+          : 'Remove "${spec.label(false)}"?',
+      message: isZh
+          ? '移除后该组件将回到下方可选 UI 库，随时可再次拖回卡片。'
+          : 'The element returns to the component library below and can be dragged back anytime.',
+      confirmLabel: isZh ? '确认移除' : 'Remove',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    HapticFeedback.heavyImpact();
+    final burstId = '${spec.prefKey}:${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _shatters.add(_ElementShatterEntry(id: burstId, slot: slot));
+    });
+    await _change(spec.prefKey, false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final tokens = WowDesignTokens.of(context);
+    final theme = Theme.of(context);
+
+    return ListenableBuilder(
+      listenable: widget.registry.gallery,
+      builder: (context, _) {
+        final values = _values;
+        final layout = '${values['layout'] ?? 'masonry'}';
+        final coverContain = values['coverFit'] == 'contain';
+        final widthDp = _currentCardWidth();
+        final sample =
+            galleryCardSamples[widget.sampleIndex % galleryCardSamples.length];
+
+        List<_CanvasComponentSpec> placedIn(CardSnapSlot slot) => [
+          for (final spec in _kCanvasComponents)
+            if (_isEnabled(spec) && _slots[spec.prefKey] == slot) spec,
+        ];
+
+        return Scaffold(
+          backgroundColor: tokens.canvas,
+          appBar: AppBar(
+            title: Text(isZh ? '卡片编辑画布' : 'Card Canvas Editor'),
+            actions: [
+              if (_editElements)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: FilledButton.tonal(
+                    key: const ValueKey('card-canvas-edit-done'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: _exitEditMode,
+                    child: Text(isZh ? '完成' : 'Done'),
+                  ),
+                ),
+              IconButton(
+                tooltip: isZh ? '恢复自动宽度' : 'Reset auto width',
+                icon: const Icon(Icons.fit_screen_outlined),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  setState(() => _draftWidth = null);
+                  unawaited(_change('columnWidth', 0));
+                },
+              ),
+            ],
+          ),
+          body: Column(
+            children: [
+              // Interactive Canvas Area — pinch directly on card to scale!
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final maxCardW = (constraints.maxWidth - 36).clamp(
+                      220.0,
+                      360.0,
+                    );
+                    final renderedWidth = (widthDp * 1.25).clamp(
+                      220.0,
+                      maxCardW,
+                    );
+                    return GestureDetector(
+                      key: const ValueKey('card-canvas-pinch-stage'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _editElements ? _exitEditMode : null,
+                      onScaleStart: (details) {
+                        if (details.pointerCount >= 2) {
+                          _pinchStartWidth = widthDp;
+                          setState(() => _pinchingCard = true);
+                        }
+                      },
+                      onScaleUpdate: (details) {
+                        if (!_pinchingCard || _pinchStartWidth == null) return;
+                        var next = (_pinchStartWidth! * details.scale).clamp(
+                          120.0,
+                          320.0,
+                        );
+                        // Gentle magnetic snap at key density widths
+                        for (final snap in const [150.0, 190.0, 240.0]) {
+                          if ((next - snap).abs() < 4.5) {
+                            next = snap;
+                            break;
+                          }
+                        }
+                        setState(() => _draftWidth = next);
+                      },
+                      onScaleEnd: (_) {
+                        if (!_pinchingCard) return;
+                        final commit = _draftWidth?.round();
+                        setState(() {
+                          _pinchingCard = false;
+                          _pinchStartWidth = null;
+                          _draftWidth = null;
+                        });
+                        if (commit != null) {
+                          unawaited(_change('columnWidth', commit));
+                        }
+                      },
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Top live gesture hint / pinch scale readout
+                          Positioned(
+                            top: 12,
+                            left: 16,
+                            right: 16,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _pinchingCard
+                                      ? tokens.accent.withValues(alpha: 0.22)
+                                      : tokens.surface.withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: _pinchingCard
+                                        ? tokens.accent
+                                        : tokens.border.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  _pinchingCard
+                                      ? (isZh
+                                            ? '双指缩放卡片宽度：${widthDp.round()} dp'
+                                            : 'Card width: ${widthDp.round()} dp')
+                                      : _editElements
+                                      ? (isZh
+                                            ? '点右上角 × 粉碎移除 · 拖动元素到槽位吸附'
+                                            : 'Tap × to shatter-remove · Drag to snap')
+                                      : (isZh
+                                            ? '在卡片上双指缩放大小 · 长按元素编辑删除 · 底部拖入吸附'
+                                            : 'Pinch card to scale · Long-press element to edit · Drag from below'),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: _pinchingCard
+                                        ? tokens.accent
+                                        : tokens.muted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // The Hero Card itself!
+                          Padding(
+                            padding: const EdgeInsets.only(top: 40, bottom: 8),
+                            child: SingleChildScrollView(
+                              clipBehavior: Clip.none,
+                              child: Hero(
+                                tag: 'browsing-card-hero:${widget.sampleIndex}',
+                                flightShuttleBuilder:
+                                    (
+                                      flightContext,
+                                      animation,
+                                      flightDirection,
+                                      fromHeroContext,
+                                      toHeroContext,
+                                    ) {
+                                      return FittedBox(
+                                        fit: BoxFit.contain,
+                                        child: Material(
+                                          type: MaterialType.transparency,
+                                          child: SizedBox(
+                                            width: renderedWidth,
+                                            child:
+                                                (toHeroContext.widget as Hero)
+                                                    .child,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: AnimatedContainer(
+                                    key: const ValueKey('card-canvas-hero-card'),
+                                    duration: _pinchingCard
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 180),
+                                    curve: Curves.easeOutCubic,
+                                    width: renderedWidth,
+                                    decoration: BoxDecoration(
+                                      color: tokens.surface,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: _pinchingCard || _draggingElement
+                                            ? tokens.accent
+                                            : tokens.border.withValues(
+                                                alpha: 0.75,
+                                              ),
+                                        width: _pinchingCard || _draggingElement
+                                            ? 2.0
+                                            : 0.9,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.28,
+                                          ),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
+                                        ),
+                                      ],
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        AspectRatio(
+                                          aspectRatio: layout == 'grid'
+                                              ? 1.0
+                                              : sample.ratio.clamp(0.75, 1.45),
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              _SampleArtworkPoster(
+                                                index: widget.sampleIndex,
+                                                contain: coverContain,
+                                              ),
+                                              if (_isEnabled(
+                                                _kCanvasComponents.last,
+                                              ))
+                                                ColoredBox(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.45),
+                                                  child: const Center(
+                                                    child: Icon(
+                                                      Icons
+                                                          .visibility_off_rounded,
+                                                      color: Colors.white70,
+                                                      size: 28,
+                                                    ),
+                                                  ),
+                                                ),
+                                              Positioned(
+                                                left: 8,
+                                                top: 8,
+                                                child: _buildSnapSlot(
+                                                  context,
+                                                  CardSnapSlot.topLeft,
+                                                  isZh ? '左上吸附' : 'Top-Left',
+                                                  placedIn(
+                                                    CardSnapSlot.topLeft,
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                right: 8,
+                                                top: 8,
+                                                child: _buildSnapSlot(
+                                                  context,
+                                                  CardSnapSlot.topRight,
+                                                  isZh ? '右上吸附' : 'Top-Right',
+                                                  placedIn(
+                                                    CardSnapSlot.topRight,
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                left: 8,
+                                                bottom: 8,
+                                                child: _buildSnapSlot(
+                                                  context,
+                                                  CardSnapSlot.bottomLeft,
+                                                  isZh ? '左下吸附' : 'Bottom-Left',
+                                                  placedIn(
+                                                    CardSnapSlot.bottomLeft,
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                right: 8,
+                                                bottom: 8,
+                                                child: _buildSnapSlot(
+                                                  context,
+                                                  CardSnapSlot.bottomRight,
+                                                  isZh
+                                                      ? '右下吸附'
+                                                      : 'Bottom-Right',
+                                                  placedIn(
+                                                    CardSnapSlot.bottomRight,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (layout != 'image' ||
+                                            _draggingElement ||
+                                            placedIn(
+                                              CardSnapSlot.footer,
+                                            ).isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: _buildSnapSlot(
+                                              context,
+                                              CardSnapSlot.footer,
+                                              isZh ? '底栏信息吸附槽' : 'Footer Slot',
+                                              placedIn(CardSnapSlot.footer),
+                                              isFooter: true,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              // Bottom Draggable UI Component Library
+              Container(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  border: Border(
+                    top: BorderSide(
+                      color: tokens.border.withValues(alpha: 0.65),
+                      width: 0.7,
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        child: Text(
+                          isZh
+                              ? '可选 UI 组件库（拖动组件到卡片任意槽位吸附）'
+                              : 'UI Component Library (Drag onto any card slot)',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: tokens.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        key: const ValueKey('card-canvas-palette'),
+                        height: 60,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                          itemCount: _kCanvasComponents.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, idx) {
+                            final spec = _kCanvasComponents[idx];
+                            final placed = _isEnabled(spec);
+                            final pill = Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: placed
+                                    ? tokens.accent.withValues(alpha: 0.14)
+                                    : theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: placed
+                                      ? tokens.accent.withValues(alpha: 0.55)
+                                      : tokens.border,
+                                  width: 0.9,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    placed
+                                        ? Icons.check_circle_rounded
+                                        : spec.icon,
+                                    size: 16,
+                                    color: placed
+                                        ? tokens.accent
+                                        : tokens.muted,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    spec.label(isZh),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: placed ? tokens.accent : null,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            return Draggable<String>(
+                              key: ValueKey('canvas-palette:${spec.prefKey}'),
+                              data: spec.prefKey,
+                              onDragStarted: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _draggingElement = true);
+                              },
+                              onDragEnd: (_) {
+                                if (mounted) {
+                                  setState(() => _draggingElement = false);
+                                }
+                              },
+                              feedback: Material(
+                                color: Colors.transparent,
+                                child: Transform.scale(scale: 1.08, child: pill),
+                              ),
+                              childWhenDragging: Opacity(
+                                opacity: 0.35,
+                                child: pill,
+                              ),
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  if (!placed) {
+                                    unawaited(
+                                      _snapToSlot(
+                                        spec.prefKey,
+                                        spec.defaultSlot,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: pill,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSnapSlot(
+    BuildContext context,
+    CardSnapSlot slot,
+    String hint,
+    List<_CanvasComponentSpec> items, {
+    bool isFooter = false,
+  }) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final tokens = WowDesignTokens.of(context);
+    final slotShatters = _shatters.where((s) => s.slot == slot).toList();
+
+    return DragTarget<String>(
+      key: ValueKey('canvas-slot:${slot.name}'),
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (details) => _snapToSlot(details.data, slot),
+      builder: (context, candidates, _) {
+        final hovered = candidates.isNotEmpty;
+        final showPlaceholder = _draggingElement || hovered;
+        if (items.isEmpty && !showPlaceholder && slotShatters.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              constraints: BoxConstraints(
+                minWidth: isFooter ? double.infinity : 54,
+                minHeight: isFooter ? 38 : 28,
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: hovered ? 8 : 4,
+                vertical: hovered ? 6 : 3,
+              ),
+              decoration: BoxDecoration(
+                color: hovered
+                    ? tokens.accent.withValues(alpha: 0.34)
+                    : showPlaceholder
+                    ? Colors.black.withValues(alpha: 0.48)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: showPlaceholder
+                    ? Border.all(
+                        color: hovered
+                            ? tokens.accent
+                            : Colors.white.withValues(alpha: 0.5),
+                        width: hovered ? 1.6 : 0.9,
+                      )
+                    : null,
+              ),
+              child: items.isEmpty
+                  ? Center(
+                      child: Text(
+                        hint,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          _buildPlacedChip(
+                            context,
+                            items[i],
+                            slot,
+                            isZh,
+                            phase: i * 0.8,
+                            isFooter: isFooter,
+                          ),
+                      ],
+                    ),
+            ),
+            for (final burst in slotShatters)
+              WowShatterBurst(
+                key: ValueKey('el-shatter:${burst.id}'),
+                color: tokens.accent,
+                size: 64,
+                onCompleted: () {
+                  if (mounted) {
+                    setState(
+                      () => _shatters.removeWhere((b) => b.id == burst.id),
+                    );
+                  }
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPlacedChip(
+    BuildContext context,
+    _CanvasComponentSpec spec,
+    CardSnapSlot slot,
+    bool isZh, {
+    required double phase,
+    required bool isFooter,
+  }) {
+    final tokens = WowDesignTokens.of(context);
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isFooter
+            ? tokens.accent.withValues(alpha: 0.16)
+            : const Color(0xD8121418),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isFooter
+              ? tokens.accent.withValues(alpha: 0.5)
+              : Colors.white.withValues(alpha: 0.28),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            spec.icon,
+            size: 12,
+            color: isFooter ? tokens.accent : Colors.white,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            spec.label(isZh),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: isFooter
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final wrapped = WowJiggleDeleteBadge(
+      editing: _editElements,
+      jiggleAnimation: _jiggleCtrl,
+      phase: phase,
+      badgeOffset: const Offset(6, -6),
+      deleteKey: ValueKey('canvas-delete:${spec.prefKey}'),
+      onDelete: () => unawaited(_deleteElementWithShatter(spec, slot)),
+      child: pill,
+    );
+
+    final feedbackPill = Material(
+      color: Colors.transparent,
+      child: Transform.scale(
+        scale: 1.12,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                color: tokens.accent.withValues(alpha: 0.38),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: pill,
+        ),
+      ),
+    );
+
+    if (!_editElements) {
+      return LongPressDraggable<String>(
+        key: ValueKey('canvas-el:${spec.prefKey}'),
+        delay: const Duration(milliseconds: 350),
+        data: spec.prefKey,
+        onDragStarted: () {
+          _enterEditMode();
+          setState(() => _draggingElement = true);
+        },
+        onDragEnd: (_) {
+          if (mounted) setState(() => _draggingElement = false);
+        },
+        feedback: feedbackPill,
+        childWhenDragging: Opacity(opacity: 0.28, child: pill),
+        child: wrapped,
+      );
+    }
+
+    return Draggable<String>(
+      key: ValueKey('canvas-el:${spec.prefKey}'),
+      data: spec.prefKey,
+      onDragStarted: () {
+        HapticFeedback.selectionClick();
+        setState(() => _draggingElement = true);
+      },
+      onDragEnd: (_) {
+        if (mounted) setState(() => _draggingElement = false);
+      },
+      feedback: feedbackPill,
+      childWhenDragging: Opacity(opacity: 0.28, child: pill),
+      child: wrapped,
+    );
+  }
+}
+
+/// Rich procedural editorial sample poster used in Stage 1 & Stage 2 previews
+/// so sample cards look like real artworks without shipping extra image assets.
+class _SampleArtworkPoster extends StatelessWidget {
+  const _SampleArtworkPoster({
+    required this.index,
+    required this.contain,
+  });
+
+  final int index;
+  final bool contain;
+
+  static const _palettes = [
+    [Color(0xFF283655), Color(0xFF4D648D), Color(0xFFD0E1F9)],
+    [Color(0xFF3E206D), Color(0xFF916DD5), Color(0xFFF0D9FF)],
+    [Color(0xFF1B4332), Color(0xFF40916C), Color(0xFFB7E4C7)],
+    [Color(0xFF5C2018), Color(0xFFBC4639), Color(0xFFF3D250)],
+    [Color(0xFF14213D), Color(0xFFE5989B), Color(0xFFFFB4A2)],
+    [Color(0xFF1D3557), Color(0xFF457B9D), Color(0xFFA8DADC)],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _palettes[index % _palettes.length];
+    final canvas = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette[0], palette[1]],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: -24,
+            top: -18,
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette[2].withValues(alpha: 0.26),
+              ),
+            ),
+          ),
+          Positioned(
+            left: -26,
+            bottom: -24,
+            child: Container(
+              width: 132,
+              height: 92,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(48),
+                color: Colors.black.withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+          Center(
+            child: Icon(
+              Icons.auto_awesome_outlined,
+              size: 28,
+              color: palette[2].withValues(alpha: 0.55),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!contain) return canvas;
+    return ColoredBox(
+      color: const Color(0xFF10131A),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: canvas,
+        ),
+      ),
+    );
+  }
+}

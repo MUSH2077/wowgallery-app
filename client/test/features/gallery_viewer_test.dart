@@ -20,7 +20,6 @@ import 'package:wowgallery/features/source_host/gallery_viewer.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_downloads.dart';
-import '../plugins/source_downloads_test.dart' show PausedQueue;
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 import '../support/native_image_frames.dart';
 
@@ -306,7 +305,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
   }
 
   testWidgets(
-    'web helper queues the exact original current page without site linkage',
+    'embedded image search quick sheet replaces web helper and preserves current page',
     (tester) async {
       await registry.store.save(
         registry.store
@@ -318,38 +317,24 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
               },
             ),
       );
-      final queue = PausedQueue(
-        registry,
-        SourceDownloadStore(registry.store.preferences),
-      );
-      addTearDown(queue.dispose);
-      await open(tester, initial: 1, queue: queue);
+      await open(tester, initial: 1);
       final mediaBefore = List.of(registry.assets);
-      await tester.tap(find.byTooltip(ht('hWebSearchTitle')));
-      await tester.pumpAndSettle();
-      final save = find.byKey(const ValueKey('web-search-save-current'));
-      await tester.scrollUntilVisible(
-        save,
-        150,
-        scrollable: find.byType(Scrollable).last,
+      expect(find.byTooltip(ht('hWebSearchTitle')), findsNothing);
+      final searchButton = find.byKey(
+        const ValueKey('viewer_embedded_image_search'),
       );
-      await tester.ensureVisible(save);
+      expect(searchButton, findsOneWidget);
+      await tester.tap(searchButton);
       await tester.pumpAndSettle();
-      await tester.tap(save);
-      await tester.pumpAndSettle();
-      expect(queue.value, hasLength(1));
-      expect(queue.value.single.ref.work.id, 'work');
-      expect(queue.value.single.ref.work.instanceId, 'sample.one');
-      expect(queue.value.single.ref.id, '1');
-      expect(queue.value.single.ref.quality, 'original');
-      expect(queue.value.single.format, 'original');
+      expect(find.text('内嵌搜图引擎 · 第 2 页'), findsOneWidget);
+      expect(find.text('尚未安装内嵌搜图引擎'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('web-search-save-current')),
+        findsNothing,
+      );
       expect(registry.calls, isNot(contains('favorite')));
       expect(registry.calls, isNot(contains('follow')));
       expect(registry.assets, mediaBefore);
-      expect(
-        find.text(ht('hDownloadEnqueueCounts', [1, 0, 0, 0])),
-        findsOneWidget,
-      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(
@@ -710,7 +695,8 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
     'narrow viewer keeps floating controls and long-press save/share menu reachable at large text',
     (tester) async {
       await open(tester, width: 320, textScale: 2);
-      expect(find.byTooltip('切换来源'), findsOneWidget);
+      expect(find.byTooltip('切换来源'), findsNothing);
+      expect(find.byTooltip('关闭查看器'), findsOneWidget);
       expect(find.text('1/3'), findsOneWidget);
       expect(find.byKey(const Key('viewer_floating_toolbar')), findsOneWidget);
       expect(find.byIcon(Icons.fullscreen), findsNothing);
@@ -734,6 +720,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       expect(tester.getSize(find.byType(PhotoViewGallery)), viewerSize);
       expect(find.byKey(const Key('viewer_floating_toolbar')), findsNothing);
       expect(find.byTooltip('切换来源'), findsNothing);
+      expect(find.byTooltip('关闭查看器'), findsNothing);
       expect(find.text('2/3'), findsNothing);
       expect(find.byIcon(Icons.fullscreen), findsNothing);
 
@@ -742,7 +729,8 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.getSize(find.byType(PhotoViewGallery)), viewerSize);
       expect(find.byKey(const Key('viewer_floating_toolbar')), findsOneWidget);
-      expect(find.byTooltip('切换来源'), findsOneWidget);
+      expect(find.byTooltip('切换来源'), findsNothing);
+      expect(find.byTooltip('关闭查看器'), findsOneWidget);
       expect(find.text('2/3'), findsOneWidget);
       expect(find.byIcon(Icons.fullscreen), findsNothing);
       expect(find.byTooltip('保存当前页'), findsNothing);
@@ -754,6 +742,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('viewer_floating_toolbar')), findsNothing);
       expect(find.byTooltip('切换来源'), findsNothing);
+      expect(find.byTooltip('关闭查看器'), findsNothing);
       expect(find.text('2/3'), findsNothing);
 
       // Swiping to next page keeps controls hidden.
@@ -1245,11 +1234,12 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('viewer_floating_toolbar')), findsOneWidget);
       expect(find.text('1/3'), findsOneWidget);
-      // Quick reading sheet hides manga-only controls for illustrations.
-      await tester.tap(find.byIcon(Icons.tune));
-      await tester.pumpAndSettle();
-      expect(find.text('音量键翻页'), findsNothing);
-      expect(find.text('左右边缘点击翻页'), findsNothing);
+      // Reading settings button is restricted to manga works and hidden for illustrations.
+      expect(
+        find.byKey(const ValueKey('viewer_manga_reading_settings')),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.tune), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1270,11 +1260,15 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
     await tester.pump(const Duration(milliseconds: 350));
     await settleNativeImageFrames(tester, registry.file);
     expect(find.byKey(const Key('viewer_floating_toolbar')), findsNothing);
-    // Center tap reveals toolbar and confirms page 2/3.
+    // Center tap reveals toolbar and confirms page 2/3 and manga reading settings.
     await tester.tapAt(const Offset(200, 300));
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('viewer_floating_toolbar')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('viewer_manga_reading_settings')),
+      findsOneWidget,
+    );
     expect(find.text('2/3'), findsOneWidget);
     // Left edge returns to page 1/3 in LTR.
     await tester.tapAt(const Offset(40, 300));

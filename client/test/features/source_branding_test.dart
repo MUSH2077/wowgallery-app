@@ -306,17 +306,19 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
     await tester.tap(find.byTooltip('切换来源'));
     await tester.pumpAndSettle();
+    final homeOrb = find.byKey(const ValueKey('radial-orb:home'));
+    expect(homeOrb, findsOneWidget);
     expect(
-      Theme.of(tester.element(find.text('返回首页'))).colorScheme.primary,
+      Theme.of(tester.element(homeOrb)).colorScheme.primary,
       const Color(0xff1447e6),
     );
-    await tester.tap(find.text('账号二'));
+    await tester.tap(find.byKey(const ValueKey('radial-orb:src:sample.two')));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/sources/sample.two');
     expect(currentColor(), const Color(0xff973c00));
     await tester.tap(find.byTooltip('切换来源'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('返回首页'));
+    await tester.tap(homeOrb);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/');
     expect(currentColor(), hostColor);
@@ -360,9 +362,7 @@ void main() {
         tester.element(find.byType(SourceScaffold).last),
       ).colorScheme.primary;
       final hostColor = currentColor();
-      await tester.tap(find.text('浏览与阅读'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('账号一'));
+      unawaited(router.push('/sources/sample.one/settings'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/sources/sample.one/settings');
       expect(currentColor(), const Color(0xff1447e6));
@@ -393,8 +393,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(currentColor(), const Color(0xff1447e6));
+      final historyTile = find.byKey(const ValueKey('source-settings:history'));
       await tester.scrollUntilVisible(
-        find.text('历史、屏蔽与本地标签'),
+        historyTile,
         160,
         scrollable: find.byWidgetPredicate(
           (widget) =>
@@ -403,11 +404,11 @@ void main() {
         ),
       );
       await Scrollable.ensureVisible(
-        tester.element(find.text('历史、屏蔽与本地标签')),
+        tester.element(historyTile),
         alignment: .3,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('历史、屏蔽与本地标签'));
+      await tester.tap(historyTile);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/sources/sample.one/history');
       expect(currentColor(), const Color(0xff1447e6));
@@ -462,7 +463,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('切换来源'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('返回首页'));
+      await tester.tap(find.byKey(const ValueKey('radial-orb:home')));
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
       expect(tester.takeException(), isNull);

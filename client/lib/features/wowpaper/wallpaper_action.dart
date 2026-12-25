@@ -178,7 +178,9 @@ class _WallpaperActionState extends State<WallpaperAction>
       return widget.builder(
         context,
         ready ? _apply : null,
-        ready && widget.media?.video == false
+        ready &&
+                (widget.media?.video == false ||
+                    widget.media?.hasDeviceIdentity == true)
             ? () => _apply(enqueue: true)
             : null,
       );

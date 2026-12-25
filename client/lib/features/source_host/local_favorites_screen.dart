@@ -491,6 +491,7 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
       SourceLocalScope.maybeOf(context)?.instanceId ??
       widget.initialQuery?.instanceId;
   late String _query = widget.initialQuery?.text ?? '';
+  late final _searchController = TextEditingController(text: _query);
   late String? _source = widget.initialQuery?.sourceId,
       _author = widget.initialQuery?.author;
   late final Set<String> _categories = {...?widget.initialQuery?.categories};
@@ -637,6 +638,7 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _selectionController.dispose();
     _session?.dispose();
     _scroll.dispose();
@@ -920,13 +922,6 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
             : HostStrings.number(groupTotal);
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-              child: WowSearchBar(
-                hintText: ht('hSearchLibraryWorksCreatorsTagsOrIds474'),
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ),
             GroupBreadcrumbBar(
               tree: tree,
               activeGroupId: activeBreadcrumbId,
@@ -1222,6 +1217,11 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
       ),
       child: SourceScaffold(
         title: ht('hLibrary491'),
+        titleWidget: WowSearchBar(
+          controller: _searchController,
+          hintText: ht('hSearchLibraryWorksCreatorsTagsOrIds474'),
+          onChanged: (v) => setState(() => _query = v),
+        ),
         index: 1,
         actions: state.asData == null || registry == null
             ? null

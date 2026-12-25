@@ -81,6 +81,300 @@ class SettingsSearchScreen extends ConsumerStatefulWidget {
       _SettingsSearchScreenState();
 }
 
+/// Inline settings search results list embedded directly inside [HostSettings]
+/// so users filter settings in place without navigating to a separate page.
+class SettingsInlineSearchBody extends ConsumerStatefulWidget {
+  const SettingsInlineSearchBody({
+    required this.query,
+    required this.destinations,
+    super.key,
+  });
+
+  final String query;
+  final List<SettingsSearchDestination> destinations;
+
+  @override
+  ConsumerState<SettingsInlineSearchBody> createState() =>
+      _SettingsInlineSearchBodyState();
+}
+
+class _SettingsInlineSearchBodyState
+    extends ConsumerState<SettingsInlineSearchBody> {
+  bool _opening = false;
+
+  bool _matches(String terms) => widget.query
+      .trim()
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .every(terms.contains);
+
+  Future<void> _open(WidgetBuilder builder, {String? target}) async {
+    if (_opening) return;
+    _opening = true;
+    FocusScope.of(context).unfocus();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) {
+            final page = builder(context);
+            return SettingsLocation(target: target, child: page);
+          },
+        ),
+      );
+    } finally {
+      _opening = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  bool _active(
+    SourceRegistry registry,
+    String id,
+    String plugin,
+    String activation,
+  ) {
+    final current = registry.store.metadata(id);
+    return identical(
+          ref.read(sourceRegistryProvider).asData?.value,
+          registry,
+        ) &&
+        current != null &&
+        current.pluginId == plugin &&
+        current.enabled &&
+        registry.packages.pluginIds.contains(plugin) &&
+        registry.packages.isEnabled(plugin) &&
+        registry.packages.activationContext(plugin) == activation;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final registry = ref.watch(sourceRegistryProvider).asData?.value;
+    final preferences = ref.watch(localPreferencesProvider);
+    final rows = <Widget>[];
+    final groups = <Widget>[];
+
+    for (final destination in widget.destinations) {
+      if (_matches(
+        bilingualSettingsTerms([
+          destination.title,
+          destination.hint,
+          ...destination.keywords,
+        ]),
+      )) {
+        groups.add(
+          SettingsMenuTile(
+            title: destination.title,
+            subtitle: destination.hint,
+            icon: destination.icon,
+            onTap: () => _open(destination.builder),
+          ),
+        );
+      }
+      for (final control in destination.controls) {
+        if (registry == null &&
+            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
+          continue;
+        }
+        final feature = control.feature;
+        if (registry != null &&
+            feature != null &&
+            !offersVideoSetting(registry, null, feature)) {
+          continue;
+        }
+        if (control.manualProxyOnly &&
+            preferences.proxyMode != ProxyMode.manual) {
+          continue;
+        }
+        if (!_matches(control.terms)) continue;
+        rows.add(
+          SettingsMenuTile(
+            key: ValueKey('settings-result:${control.id}'),
+            title: control.title,
+            subtitle:
+                '${HostStrings.messages.hSettingsSearchAppDefaults} · ${destination.title}',
+            icon: destination.icon,
+            onTap: () => _open(
+              (context) =>
+                  destination.controlBuilder?.call(
+                    context,
+                    control,
+                    registry,
+                  ) ??
+                  destination.builder(context),
+              target: control.id,
+            ),
+          ),
+        );
+      }
+    }
+
+    if (registry != null) {
+      final locale = Localizations.localeOf(context).languageCode == 'zh'
+          ? 'zh-Hans'
+          : 'en';
+      for (final source in registry.store.metadataInstances) {
+        if (!source.enabled ||
+            !registry.packages.pluginIds.contains(source.pluginId) ||
+            !registry.packages.isEnabled(source.pluginId)) {
+          continue;
+        }
+        final activation = registry.packages.activationContext(source.pluginId);
+        final description = registry.cachedDescription(source.id);
+        void openSource(String? section, {String? field, String? target}) {
+          if (!_active(registry, source.id, source.pluginId, activation) ||
+              registry.cachedDescription(source.id) != description) {
+            setState(() {});
+            return;
+          }
+          final snapshot = SourceSettingsSnapshot.capture(registry, source.id);
+          _open(
+            (_) => section == 'video'
+                ? VideoSettings(registry, instanceId: source.id)
+                : SourceSettings(
+                    source.id,
+                    section: section,
+                    localMetadataOnly: true,
+                    initialSnapshot: snapshot,
+                  ),
+            target: field == null ? target : 'field:$field',
+          );
+        }
+
+        final catalog = registry.messageCatalogs[source.pluginId];
+        if (description == null) {
+          if (_matches(
+            bilingualSettingsTerms([source.name, ht('hSourceSettings310')]),
+          )) {
+            groups.add(
+              SettingsMenuTile(
+                title: source.name,
+                subtitle: ht('hSourceSettings310'),
+                icon: Icons.extension_outlined,
+                onTap: () => openSource(null),
+              ),
+            );
+          }
+          continue;
+        }
+        for (final field in description.settings.fields) {
+          if (!searchableSettingField(field)) continue;
+          final labels = [
+            for (final language in ['en', 'zh-Hans'])
+              ...settingFieldLabels(field, catalog, language),
+            source.name,
+          ];
+          if (!_matches(labels.join(' ').toLowerCase())) continue;
+          final localized = settingFieldLabels(field, catalog, locale);
+          if (localized.first.trim().isEmpty) continue;
+          final group = sourceSettingGroup(field);
+          rows.add(
+            SettingsMenuTile(
+              key: ValueKey('settings-result:${source.id}:field:${field['key']}'),
+              title: localized.first,
+              subtitle:
+                  '${HostStrings.messages.hSettingsSearchSource} · ${source.name} · ${SourceSettingsTemplate.sectionTitle(group, description)}',
+              icon: Icons.tune_outlined,
+              onTap: () => openSource(group, field: '${field['key']}'),
+            ),
+          );
+        }
+        for (final control in [
+          ...gallerySettingControls,
+          if (description.playback.supported) ...[
+            ...videoControlsFor(playback: PlaybackCapabilities(description)),
+            videoResetControl,
+          ],
+        ]) {
+          final key = control.id.split(':').last;
+          if (key.endsWith('Quality') &&
+              description.mediaQualities.length <= 1) {
+            continue;
+          }
+          if (!_matches('${control.terms} ${source.name.toLowerCase()}')) {
+            continue;
+          }
+          final page = control.page == 'display' && key == 'shareTemplate'
+              ? 'sharing'
+              : control.page;
+          rows.add(
+            SettingsMenuTile(
+              key: ValueKey('settings-result:${source.id}:${control.id}'),
+              title: control.title,
+              subtitle:
+                  '${HostStrings.messages.hSettingsSearchSource} · ${source.name} · ${SourceSettingsTemplate.sectionTitle(page, description)}',
+              icon: Icons.tune_outlined,
+              onTap: () => openSource(page, target: control.id),
+            ),
+          );
+        }
+        for (final group in SourceSettingsTemplate.groups(description)) {
+          for (final entry in group.entries) {
+            if (entry.action != null ||
+                entry.id == 'history' ||
+                entry.id == 'local-tags' ||
+                entry.id == 'blocking' ||
+                entry.id == 'application-download') {
+              continue;
+            }
+            final unknown = [
+              for (final field in description.settings.fields)
+                if (sourceSettingGroup(field) == entry.id &&
+                    !searchableSettingField(field) &&
+                    field['hidden'] != true &&
+                    field['visible'] != false)
+                  for (final language in ['en', 'zh-Hans'])
+                    ...settingFieldLabels(field, catalog, language),
+            ];
+            if (!_matches(
+              bilingualSettingsTerms([
+                source.name,
+                entry.title,
+                entry.hint,
+                ...unknown,
+              ]),
+            )) {
+              continue;
+            }
+            groups.add(
+              SettingsMenuTile(
+                title: entry.title,
+                subtitle: '${source.name} · ${entry.hint}',
+                icon: entry.icon,
+                onTap: () => openSource(entry.id),
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    if (rows.isEmpty && groups.isEmpty) {
+      return SettingsPageBody(
+        children: [
+          WowEmptyState(
+            icon: Icons.search_off_rounded,
+            title: ht('hOpsNoMatch'),
+            subtitle: ht('hOpsSearchHint'),
+          ),
+        ],
+      );
+    }
+
+    return SettingsPageBody(
+      children: [
+        if (rows.isNotEmpty)
+          SettingsGroup(
+            HostStrings.messages.hSettingsSearchAppDefaults,
+            children: rows,
+          ),
+        if (groups.isNotEmpty)
+          SettingsGroup(ht('hSettings433'), children: groups),
+      ],
+    );
+  }
+}
+
 class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
   final _query = TextEditingController();
   final _scroll = ScrollController();
@@ -174,7 +468,7 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
       if (!searching) continue;
       for (final control in destination.controls) {
         if (registry == null &&
-            const {'display', 'reader', 'video'}.contains(control.page)) {
+            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
           continue;
         }
         final feature = control.feature;

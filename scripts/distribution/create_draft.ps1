@@ -2,7 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Offline')]
 param(
  [Parameter(Mandatory)][string]$Repository,
- [Parameter(Mandatory)][string]$Apk,
+ [Parameter(Mandatory)][string[]]$Apk,
  [Parameter(Mandatory)][string]$BuildTools,
  [Parameter(Mandatory)][string]$SourceKit,
  [Parameter(Mandatory)][string]$Notes,
@@ -12,7 +12,8 @@ param(
  [Parameter(ParameterSetName='Audit')][switch]$AuditPublished
 )
 $ErrorActionPreference='Stop'
-$options=@('--repo',$Repository,'--apk',$Apk,'--tools',$BuildTools,'--source',$SourceKit,'--notes',$Notes)
+$options=@('--repo',$Repository,'--tools',$BuildTools,'--source',$SourceKit,'--notes',$Notes)
+foreach($item in $Apk){$options+=@('--apk',$item)}
 if ($Review){$options+=@('--review',$Review)}
 if ($ConfirmRequest){$options+=@('--confirm',$ConfirmRequest)}
 if ($UploadDraft){$options+='--upload'}

@@ -36,6 +36,7 @@ class GlobalSearchResults extends StatefulWidget {
     this.onSortChanged,
     this.help,
     this.destination,
+    this.searchHeroTag,
     super.key,
   });
   final SourceRegistry registry;
@@ -47,12 +48,15 @@ class GlobalSearchResults extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>>? onSortChanged;
   final Widget? help;
   final String? destination;
+  final String? searchHeroTag;
   @override
   State<GlobalSearchResults> createState() => _GlobalSearchResultsState();
 }
 
 class _GlobalSearchResultsState extends State<GlobalSearchResults> {
   final _creatorSelection = CreatorSelectionController();
+  final _searchFocus = FocusNode();
+  Timer? _focusTimer;
   List<Map<String, dynamic>> get _visibleCreators => _controls
       .applyLoaded(group.page?.creators ?? [], _conditionValues)
       .where(
@@ -90,6 +94,13 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
     _scroll.addListener(_scrolled);
     _query.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillEmpty());
+    if (widget.onSubmit != null && _query.text.trim().isEmpty) {
+      _focusTimer = Timer(const Duration(milliseconds: 240), () {
+        if (mounted && !_searchFocus.hasFocus && _query.text.trim().isEmpty) {
+          _searchFocus.requestFocus();
+        }
+      });
+    }
   }
 
   void _changed() {
@@ -427,6 +438,28 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
       title: widget.onSubmit != null
           ? ht('hSearch465')
           : ht('hSearch467', [group.queryOverride ?? widget.controller.query]),
+      titleWidget: widget.onSubmit != null
+          ? Hero(
+              tag: widget.searchHeroTag ?? 'wow_source_search_${group.id}',
+              flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
+                type: MaterialType.transparency,
+                child: (toHeroContext.widget as Hero).child,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: WowSearchBar(
+                  hintText: ht('hSearchLinkId466'),
+                  controller: _query,
+                  focusNode: _searchFocus,
+                  showSubmitButton: true,
+                  onSubmitted: () {
+                    _searchFocus.unfocus();
+                    unawaited(_submitQuery());
+                  },
+                ),
+              ),
+            )
+          : null,
       actions: [if (widget.help case final help?) help, _options()],
       body: CreatorImportSelectionHost(
         registry: widget.registry,
@@ -463,6 +496,8 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
                       _description,
                       _query,
                       _submitQuery,
+                      focusNode: _searchFocus,
+                      showInputBar: false,
                     ),
                   ),
                 if (widget.onObjectChanged != null &&
@@ -767,6 +802,8 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
     _creatorSelection.dispose();
     _query.removeListener(_changed);
     _query.dispose();
+    _searchFocus.dispose();
+    _focusTimer?.cancel();
     _debounce?.cancel();
     _scroll.dispose();
     widget.controller.removeListener(_changed);

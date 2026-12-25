@@ -291,6 +291,13 @@ void main() {
             SourceBrowser(instanceId: state.pathParameters['instance']!),
       ),
       GoRoute(
+        path: '/sources/:instance/search',
+        builder: (context, state) => SourceSearchScreen(
+          state.pathParameters['instance']!,
+          parameters: state.uri.queryParameters,
+        ),
+      ),
+      GoRoute(
         path: '/search',
         builder: (context, state) =>
             SourceSearchScreen(state.uri.queryParameters['instance']!),
@@ -311,7 +318,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Fixture access failure'), findsOneWidget);
-      await tester.tap(find.byTooltip('搜索'));
+      await tester.tap(find.byKey(const ValueKey('top_pill_search_trigger')));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'another query');
@@ -351,7 +358,7 @@ void main() {
       await tester.ensureVisible(find.text('重试'));
       await tester.pumpAndSettle();
       expect(find.text('重试').hitTestable(), findsOneWidget);
-      await tester.tap(find.byTooltip('搜索'));
+      await tester.tap(find.byKey(const ValueKey('top_pill_search_trigger')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'another query');
       await tester.tap(find.byTooltip('搜索'));

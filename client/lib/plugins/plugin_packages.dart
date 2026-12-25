@@ -14,9 +14,57 @@ import 'video_playback_trace.dart';
 import 'distribution_policy.dart';
 
 class SourcePackage {
-  const SourcePackage(this.manifest, this.source);
+  const SourcePackage(this.manifest, this.source, {this.runtime = 'd4rt'});
   final PluginManifest manifest;
   final String source;
+  final String runtime;
+
+  bool get isJsRuntime => runtime == 'js-0.1';
+
+  static Map<String, dynamic> _normalizeJsManifest(Map<String, dynamic> raw) {
+    final normalized = <String, dynamic>{...raw};
+    normalized.putIfAbsent('sdkMajor', () => 1);
+    normalized.putIfAbsent('publisher', () => 'local-js-dev');
+    normalized.putIfAbsent('category', () => 'online');
+    // PluginManifest validates entry == 'main.dart'; runtime == 'js-0.1'
+    // governs actual index.js script loading and QuickJS dispatch.
+    normalized['entry'] = 'main.dart';
+    final rawPerms = raw['permissions'];
+    if (rawPerms is Map) {
+      final domains = <String>{
+        if (normalized['domains'] is List)
+          ...(normalized['domains'] as List).whereType<String>(),
+      };
+      if (rawPerms['domains'] is List) {
+        domains.addAll((rawPerms['domains'] as List).whereType<String>());
+      }
+      final net = rawPerms['network'];
+      if (net is Map && net['origins'] is List) {
+        for (final origin in (net['origins'] as List).whereType<String>()) {
+          final host = Uri.tryParse(origin)?.host;
+          if (host != null && host.isNotEmpty) {
+            domains.add(host);
+          }
+        }
+      }
+      normalized['domains'] = domains.toList();
+      final mappedPerms = <String>{};
+      if (domains.isNotEmpty || net != null) {
+        mappedPerms.add('http');
+      }
+      final caps = rawPerms['capabilities'];
+      if (caps is List) {
+        for (final cap in caps.whereType<String>()) {
+          final mapped = cap == 'network' ? 'http' : cap;
+          if (PluginManifest.allowedPermissions.contains(mapped)) {
+            mappedPerms.add(mapped);
+          }
+        }
+      }
+      normalized['permissions'] = mappedPerms.toList();
+    }
+    return normalized;
+  }
 
   factory SourcePackage.decode(List<int> bytes) {
     if (bytes.length > 4 * 1024 * 1024) {
@@ -26,15 +74,33 @@ class SourcePackage {
     if (files.length != 2 ||
         files.any((file) => !file.isFile || file.size > 2 * 1024 * 1024) ||
         files.map((file) => file.name).toSet().length != 2 ||
-        !files.any((file) => file.name == 'manifest.json') ||
-        !files.any((file) => file.name == 'main.dart')) {
-      throw const FormatException('插件包仅允许 manifest.json 和 main.dart');
+        !files.any((file) => file.name == 'manifest.json')) {
+      throw const FormatException('插件包仅允许 manifest.json 和主入口脚本（main.dart / index.js）');
     }
     final manifestText = utf8.decode(files.findFile('manifest.json')!.content);
-    final source = utf8.decode(files.findFile('main.dart')!.content);
+    final rawManifest = jsonMap(jsonDecode(manifestText));
+    final runtime = '${rawManifest['runtime'] ?? 'd4rt'}';
+    if (runtime == 'js-0.1') {
+      final jsFile = files.findFile('index.js');
+      if (jsFile == null) {
+        throw const FormatException('js-0.1 插件包必须包含 manifest.json 和 index.js');
+      }
+      final source = utf8.decode(jsFile.content);
+      return SourcePackage(
+        PluginManifest.fromJson(_normalizeJsManifest(rawManifest)),
+        source,
+        runtime: 'js-0.1',
+      );
+    }
+    final dartFile = files.findFile('main.dart');
+    if (dartFile == null) {
+      throw const FormatException('插件包仅允许 manifest.json 和 main.dart');
+    }
+    final source = utf8.decode(dartFile.content);
     return SourcePackage(
-      PluginManifest.fromJson(jsonMap(jsonDecode(manifestText))),
+      PluginManifest.fromJson(rawManifest),
       source,
+      runtime: 'd4rt',
     );
   }
 }
@@ -394,12 +460,22 @@ class PluginPackages {
     final manifestText = await File('$resolved/manifest.json').readAsString();
     trace?.mark('manifest_read_ready');
     trace?.mark('manifest_parse_begin');
-    final manifest = PluginManifest.fromJson(jsonMap(jsonDecode(manifestText)));
+    final rawManifest = jsonMap(jsonDecode(manifestText));
+    final runtime = '${rawManifest['runtime'] ?? 'd4rt'}';
+    final isJs = runtime == 'js-0.1';
+    final manifest = PluginManifest.fromJson(
+      isJs ? SourcePackage._normalizeJsManifest(rawManifest) : rawManifest,
+    );
     trace?.mark('manifest_parse_ready');
     trace?.mark('script_read_begin');
-    final source = await File('$resolved/main.dart').readAsString();
+    final entryName = isJs ? 'index.js' : 'main.dart';
+    final source = await File('$resolved/$entryName').readAsString();
     trace?.mark('script_read_ready');
-    final package = SourcePackage(manifest, source);
+    final package = SourcePackage(
+      manifest,
+      source,
+      runtime: isJs ? 'js-0.1' : 'd4rt',
+    );
     trace?.mark('digest_begin');
     final digestMatches = digest == null || _digest(package) == digest;
     trace?.mark('digest_ready');
@@ -409,13 +485,16 @@ class PluginPackages {
     return package;
   }
 
-  String _digest(SourcePackage package) => sha256
-      .convert(
-        utf8.encode(
-          '${jsonEncode(package.manifest.toJson())}\n${package.source}',
-        ),
-      )
-      .toString();
+  String _digest(SourcePackage package) {
+    final prefix = package.isJsRuntime ? '${package.runtime}\n' : '';
+    return sha256
+        .convert(
+          utf8.encode(
+            '$prefix${jsonEncode(package.manifest.toJson())}\n${package.source}',
+          ),
+        )
+        .toString();
+  }
   void _publishActivation(
     Map<String, dynamic> before,
     Map<String, dynamic> current,
@@ -485,11 +564,16 @@ class PluginPackages {
         '${manifest.id}/${manifest.version}-${DateTime.now().microsecondsSinceEpoch}';
     final directory = Directory('${root.path}/$relative');
     await directory.create(recursive: true);
+    final persistedManifest = <String, dynamic>{
+      ...manifest.toJson(),
+      if (package.isJsRuntime) 'runtime': package.runtime,
+    };
     await File(
       '${directory.path}/manifest.json',
-    ).writeAsString(jsonEncode(manifest.toJson()), flush: true);
+    ).writeAsString(jsonEncode(persistedManifest), flush: true);
+    final entryName = package.isJsRuntime ? 'index.js' : 'main.dart';
     await File(
-      '${directory.path}/main.dart',
+      '${directory.path}/$entryName',
     ).writeAsString(package.source, flush: true);
     return (relative, _digest(package));
   }

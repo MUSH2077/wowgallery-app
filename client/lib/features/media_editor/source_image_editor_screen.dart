@@ -53,8 +53,6 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
   EditorImageInfo? _info;
   EditorOutputFormat _format = EditorOutputFormat.png;
   Object? _error;
-  Timer? _preparationNotice;
-  bool _showPreparation = false;
   bool _busy = true, _preview = false, _expired = false, _decodedReady = false;
   Size? _decodedViewport;
   bool _renderOriginal = false;
@@ -93,18 +91,9 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
   Future<void> _prepare({int? longestEdge}) async {
     setState(() {
       _busy = true;
-      _showPreparation = false;
       _error = null;
       _exportError = false;
       _canUseSmallerCopy = false;
-    });
-    _preparationNotice?.cancel();
-    // A quick decode can finish while the original-image handoff is still
-    // moving. Keep the carried image visible without flashing a progress UI.
-    _preparationNotice = Timer(const Duration(milliseconds: 450), () {
-      if (mounted && !_expired && _input == null) {
-        setState(() => _showPreparation = true);
-      }
     });
     try {
       final info = _info ?? await _session.inspect();
@@ -126,7 +115,6 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
     } catch (error) {
       if (mounted && !_expired) setState(() => _error = error);
     } finally {
-      _preparationNotice?.cancel();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -574,7 +562,6 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
       hideWowToast();
     }
     WidgetsBinding.instance.removeObserver(this);
-    _preparationNotice?.cancel();
     unawaited(_closeSession());
     super.dispose();
   }
@@ -717,10 +704,25 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
         fit: StackFit.expand,
         children: [
           IgnorePointer(ignoring: _showOriginal, child: canvas),
-          if (widget.handoff != null)
+          if (widget.handoff != null || widget.loadingImage != null)
             Positioned.fill(
               child: IgnorePointer(
-                child: widget.handoff!.frame(context, show: !_decodedReady),
+                child: AnimatedOpacity(
+                  opacity: _decodedReady ? 0.0 : 1.0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  child: widget.handoff != null
+                      ? widget.handoff!.frame(context, show: true)
+                      : Image(
+                          image: widget.loadingImage!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                ),
               ),
             ),
           if (_showOriginal) ...[
@@ -813,31 +815,37 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
         if (_error != null) Text(_errorText(_error!, exporting: _exportError)),
       ]);
     }
-    final handoff = widget.handoff;
-    final animation = ModalRoute.of(context)?.animation;
-    if (handoff != null && animation != null) {
-      final loading = _loadingPage(context);
-      return AnimatedBuilder(
-        animation: animation,
-        child: _input == null && _busy ? loading : _editorPage(context),
-        builder: (_, child) =>
-            animation.status == AnimationStatus.forward ? loading : child!,
-      );
-    }
+    // Mount the real editor as soon as input bytes are ready (even while the
+    // route flight is still running) so decode finishes in parallel with zero
+    // loading flash or abrupt AppBar swap.
     return _input == null && _busy
         ? _loadingPage(context)
         : _editorPage(context);
   }
 
-  Widget _loadingPage(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(ht('hImageEditorTitle'))),
-    body: SafeArea(
-      top: false,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: kToolbarHeight),
+  Widget _loadingPage(BuildContext context) {
+    final c = EditorOptics(context);
+    return Scaffold(
+      backgroundColor: c.bed,
+      appBar: AppBar(
+        backgroundColor: c.bed,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        toolbarHeight: kToolbarHeight,
+        shape: Border(bottom: BorderSide(color: c.edge, width: 0.6)),
+        leadingWidth: 56,
+        leading: editorHeaderCircleButton(
+          context: context,
+          tooltip: ht('hImageEditorRootCancel'),
+          icon: Icons.close_rounded,
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: kToolbarHeight),
+          child: SizedBox.expand(
             child:
                 widget.handoff?.frame(context) ??
                 (widget.loadingImage == null
@@ -845,21 +853,15 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                     : Image(
                         image: widget.loadingImage!,
                         fit: BoxFit.contain,
+                        gaplessPlayback: true,
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       )),
           ),
-          if (_busy && _showPreparation)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: CircularProgressIndicator(
-                semanticsLabel: ht('hImageEditorPreparing'),
-              ),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _editorPage(BuildContext context) {
     if (_input == null) {

@@ -1,3 +1,4 @@
+import 'design_tokens.dart';
 import 'host_strings.dart';
 import '../features/source_host/creator_messages.dart';
 import '../features/source_host/creator_alert_settings.dart';
@@ -167,6 +168,41 @@ void openCreatorMessages(GoRouter router) {
   router.push<void>('/messages');
 }
 
+Page<void> _searchTransitionPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final reduced = MediaQuery.disableAnimationsOf(context);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: reduced
+        ? Duration.zero
+        : WowDesignTokens.standardMotion,
+    reverseTransitionDuration: reduced
+        ? Duration.zero
+        : WowDesignTokens.standardReverseMotion,
+    transitionsBuilder: (_, animation, _, page) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: WowDesignTokens.symmetricEnterCurve,
+        reverseCurve: WowDesignTokens.symmetricExitCurve,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: page,
+        ),
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
@@ -191,11 +227,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 queryParameters: {...state.uri.queryParameters}
                   ..remove('instance'),
               ).toString(),
-        // The search scaffold paints its own viewport-anchored source switch.
-        // Match the primary shell's transition so it never travels with a page.
-        pageBuilder: (_, state) => NoTransitionPage<void>(
-          key: state.pageKey,
-          child: GlobalSearchScreen(
+        pageBuilder: (context, state) => _searchTransitionPage(
+          context,
+          state,
+          GlobalSearchScreen(
             initialInstance: state.uri.queryParameters['instance'],
             initialQuery: state.uri.queryParameters['query'],
           ),
@@ -219,8 +254,47 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, ref, _) => ref
               .watch(sourceRegistryProvider)
               .when(
-                data: (registry) =>
-                    GalleryLibrary(registry, state.pathParameters['instance']!),
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.history,
+                ),
+                loading: () => const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Scaffold(body: SourceFailure(error)),
+              ),
+        ),
+      ),
+      _sourceRoute(
+        path: '/sources/:instance/local-tags',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ref
+              .watch(sourceRegistryProvider)
+              .when(
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.tags,
+                ),
+                loading: () => const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Scaffold(body: SourceFailure(error)),
+              ),
+        ),
+      ),
+      _sourceRoute(
+        path: '/sources/:instance/blocking',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ref
+              .watch(sourceRegistryProvider)
+              .when(
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.blocking,
+                ),
                 loading: () => const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
                 ),
@@ -279,10 +353,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: child,
             transitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 140 : 280),
+                : Duration(milliseconds: player ? 180 : 280),
             reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 180),
+                : Duration(milliseconds: player ? 180 : 260),
             transitionsBuilder: (_, animation, _, child) =>
                 GalleryDetailTransitionSurface(
                   animatePreview: !player,
@@ -304,11 +378,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/sources/:instance/search',
-        pageBuilder: (_, state) {
+        pageBuilder: (context, state) {
           final instance = state.pathParameters['instance']!;
-          return NoTransitionPage<void>(
-            key: state.pageKey,
-            child: SourceSessionHost(
+          return _searchTransitionPage(
+            context,
+            state,
+            SourceSessionHost(
               instance,
               SourceSearchScreen(
                 instance,
@@ -321,22 +396,33 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      _sourceRoute(
+      GoRoute(
         path: '/sources/:instance/browse/:operation',
-        builder: (context, state) =>
-            state.pathParameters['operation'] == 'search'
-            ? SourceSearchScreen(
-                state.pathParameters['instance']!,
-                parameters: state.uri.queryParameters,
-                autoSubmit: true,
-              )
-            : SourceBrowser(
-                key: ValueKey(state.uri.toString()),
-                instanceId: state.pathParameters['instance']!,
-                operation: state.pathParameters['operation']!,
-                title: state.extra is String ? state.extra as String : null,
-                parameters: state.uri.queryParameters,
-              ),
+        pageBuilder: (context, state) {
+          final instance = state.pathParameters['instance']!;
+          final operation = state.pathParameters['operation']!;
+          final child = SourceSessionHost(
+            instance,
+            operation == 'search'
+                ? SourceSearchScreen(
+                    instance,
+                    parameters: state.uri.queryParameters,
+                    autoSubmit: true,
+                  )
+                : SourceBrowser(
+                    key: ValueKey(state.uri.toString()),
+                    instanceId: instance,
+                    operation: operation,
+                    title: state.extra is String ? state.extra as String : null,
+                    parameters: state.uri.queryParameters,
+                  ),
+            key: ValueKey(instance),
+          );
+          if (operation == 'search') {
+            return _searchTransitionPage(context, state, child);
+          }
+          return MaterialPage<void>(key: state.pageKey, child: child);
+        },
       ),
       GoRoute(path: '/messages', builder: (_, __) => const CreatorMessages()),
       GoRoute(

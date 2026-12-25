@@ -237,13 +237,30 @@ def site_limits(action, inputs, parent):
 def command(args):
     action = args.action
     if args.phase == "finish":
-        finish(args.confirm, action, dict(sha256=digest(args.output)))
+        if action == "sign-apk":
+            require(args.output_arm64 and args.output_arm32, "Missing signed split APK outputs")
+            finish(args.confirm, action, dict(sha256={
+                "arm64-v8a": digest(args.output_arm64),
+                "armeabi-v7a": digest(args.output_arm32),
+            }))
+        else:
+            finish(args.confirm, action, dict(sha256=digest(args.output)))
         return
     if action == "sign-apk":
-        inputs = dict(unsignedSha256=digest(args.apk), previousCode=args.previous_code,
-                      tag=args.tag, certificate=CERT, package="io.wowgallery.wowgallery")
-        require(inputs["unsignedSha256"] == args.expected.lower(), "Wrong APK")
+        require(args.apk_arm64 and args.apk_arm32 and args.expected_arm64 and args.expected_arm32,
+                "Missing split APK inputs or digests")
+        apks = {
+            "arm64-v8a": digest(args.apk_arm64),
+            "armeabi-v7a": digest(args.apk_arm32),
+        }
+        expected = {
+            "arm64-v8a": args.expected_arm64.lower(),
+            "armeabi-v7a": args.expected_arm32.lower(),
+        }
+        require(apks == expected, "Wrong APK")
         require(args.previous_code >= 2 and args.tag, "Missing release identity")
+        inputs = dict(unsignedSha256=apks, previousCode=args.previous_code,
+                      tag=args.tag, certificate=CERT, package="io.wowgallery.wowgallery")
         minimum = 2
     else:
         role = "base" if action == "sign-base" else "sites"
@@ -266,11 +283,14 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["sign-apk", "sign-base", "sign-sites",
                                            "migrate-sites", "publish-sites"])
     parser.add_argument("phase", choices=["plan", "claim", "check", "finish"])
-    for flag in ("review", "source", "previous", "index", "apk", "output"):
+    for flag in ("review", "source", "previous", "index", "apk", "output",
+                 "apk-arm64", "apk-arm32", "output-arm64", "output-arm32"):
         parser.add_argument("--"+flag, type=Path)
     parser.add_argument("--parent")
     parser.add_argument("--confirm")
     parser.add_argument("--expected")
+    parser.add_argument("--expected-arm64")
+    parser.add_argument("--expected-arm32")
     parser.add_argument("--tag")
     parser.add_argument("--previous-code", type=int)
     command(parser.parse_args())

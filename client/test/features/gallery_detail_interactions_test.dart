@@ -290,9 +290,15 @@ void registerDetailCommentPagingTest() {
       expect(find.byTooltip('浏览选项'), findsNothing);
       expect(find.byTooltip('历史与屏蔽'), findsNothing);
       expect(find.byTooltip('切换来源'), findsOneWidget);
+      final sourceOrb = find.byKey(const Key('floating_source_orb'));
+      expect(sourceOrb, findsOneWidget);
       expect(
         tester.getTopLeft(find.byType(TabBar)).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(find.byTooltip('切换来源')).dy),
+        greaterThanOrEqualTo(mediaBounds.bottom),
+      );
+      expect(
+        tester.getRect(find.byType(TabBar)).overlaps(tester.getRect(sourceOrb)),
+        isFalse,
       );
       expect(find.text('收藏设置'), findsNothing);
       expect(find.text('编辑收藏'), findsNothing);
@@ -354,8 +360,8 @@ void registerDetailCommentPagingTest() {
       expect(find.text('一条评论').hitTestable(), findsOneWidget);
       expect(tester.element(image), same(media));
       final workTab = find.widgetWithText(Tab, '作品');
-      // The global source switcher stays above the scrolling detail.
-      outerScroll.jumpTo(outerScroll.position.maxScrollExtent - 56);
+      // Without the legacy top-left bar, the work tab stays directly tappable.
+      outerScroll.jumpTo(outerScroll.position.maxScrollExtent);
       await tester.pumpAndSettle();
       await tester.tap(workTab.hitTestable());
       await tester.pumpAndSettle();

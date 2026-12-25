@@ -185,7 +185,7 @@ void main() {
     },
   );
   testWidgets(
-    'history grid, local tags and rule form are three reachable tabs',
+    'history grid, local tags and rule form are three separate reachable sections',
     (tester) async {
       final registry = FrontendRegistry((await fixture()).store);
       await registry.gallery.record(
@@ -197,15 +197,43 @@ void main() {
       );
       await registry.gallery.toggleSavedTag('sample.one', 'saved tag');
       await tester.pumpWidget(
-        app(registry, GalleryLibrary(registry, 'sample.one')),
+        app(
+          registry,
+          GalleryLibrary(
+            registry,
+            'sample.one',
+            key: const ValueKey(GalleryLibrarySection.history),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(TabBar), findsNothing);
       expect(find.text('Visited'), findsOneWidget);
       expect(find.byType(GridView), findsOneWidget);
-      await tester.tap(find.text('本地标签'));
+      await tester.pumpWidget(
+        app(
+          registry,
+          GalleryLibrary(
+            registry,
+            'sample.one',
+            key: const ValueKey(GalleryLibrarySection.tags),
+            section: GalleryLibrarySection.tags,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('saved tag'), findsOneWidget);
-      await tester.tap(find.text('屏蔽管理'));
+      await tester.pumpWidget(
+        app(
+          registry,
+          GalleryLibrary(
+            registry,
+            'sample.one',
+            key: const ValueKey(GalleryLibrarySection.blocking),
+            section: GalleryLibrarySection.blocking,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('新增屏蔽规则'));
       await tester.pumpAndSettle();

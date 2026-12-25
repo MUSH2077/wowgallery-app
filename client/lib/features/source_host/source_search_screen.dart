@@ -11,6 +11,7 @@ import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_registry.dart';
 import 'global_search_results.dart';
 import 'source_widgets.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 /// Plugin-defined single-source search; the home aggregate owns a separate session.
@@ -43,13 +44,91 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   @override
   void initState() {
     super.initState();
+    _trySyncWarmInit();
     unawaited(_start());
+  }
+
+  void _trySyncWarmInit() {
+    final registry =
+        widget.registry ?? ref.read(sourceRegistryProvider).asData?.value;
+    if (registry == null) return;
+    final cached = registry.cachedDescription(widget.instanceId);
+    if (cached == null ||
+        !cached.capabilities.supports('search') ||
+        cached.search.targets.isEmpty) {
+      return;
+    }
+    try {
+      final instance = registry.store.find(widget.instanceId);
+      _registry = registry;
+      _initSearchWith(registry, instance, cached);
+    } catch (_) {
+      // Fall back cleanly to async _start().
+    }
+  }
+
+  void _initSearchWith(
+    SourceRegistry registry,
+    SourceInstance instance,
+    SourceDescription description,
+  ) {
+    _state = jsonMap(instance.navigation['sourceSearch']);
+    final requested =
+        widget.parameters['searchObject'] ?? widget.parameters['resultType'];
+    final object =
+        '${requested ?? (widget.autoSubmit ? 'works' : _state['object'])}';
+    final selected = description.search.supports(object)
+        ? object
+        : description.search.targets.first.id;
+    _account = registry.accountVersion(widget.instanceId);
+    _search?.removeListener(_changed);
+    _search?.dispose();
+    _search = GlobalSearchController((id, parameters, token) async {
+      final current = await registry.descriptionFor(id, cancellation: token);
+      token.check();
+      if (!current.capabilities.supports('search') ||
+          !current.search.supports('${parameters['searchObject']}')) {
+        throw PluginExecutionException(
+          ht('hThisAccountDoesNotSupportThisSearch160'),
+          code: 'permission',
+        );
+      }
+      if ('${parameters['query']}'.contains('://') &&
+          !current.search.acceptsUrlQuery(
+            '${parameters['query']}',
+            '${parameters['searchObject']}',
+          )) {
+        throw PluginExecutionException(
+          ht('hSelectADirectItemWithASource390'),
+          code: 'input',
+        );
+      }
+      _search!.replaceProvider(
+        SourceSearchProvider(registry.store.find(id), current),
+      );
+      return registry.call(
+        id,
+        'search',
+        {...parameters, 'inputMode': 'keyword'}..remove('searchObject'),
+        cancellation: token,
+      );
+    }, previewContextFor: registry.browseSessionContext);
+    _prepare(
+      SourceSearchProvider(instance, description),
+      selected,
+      '${widget.parameters['query'] ?? _state['query'] ?? ''}',
+      initial: true,
+    );
+    _search!.addListener(_changed);
+    registry.gallery.removeListener(_accountChanged);
+    registry.gallery.addListener(_accountChanged);
   }
 
   Future<void> _start() async {
     if (_starting) return;
     _starting = true;
-    if (mounted) setState(() => _error = null);
+    final alreadyReady = _search != null;
+    if (mounted && !alreadyReady) setState(() => _error = null);
     try {
       final SourceRegistry registry =
           widget.registry ?? await ref.read(sourceRegistryProvider.future);
@@ -66,58 +145,12 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
           code: 'unsupported',
         );
       }
-      _state = jsonMap(
-        registry.store.find(widget.instanceId).navigation['sourceSearch'],
-      );
-      final requested =
-          widget.parameters['searchObject'] ?? widget.parameters['resultType'];
-      final object =
-          '${requested ?? (widget.autoSubmit ? 'works' : _state['object'])}';
-      final selected = description.search.supports(object)
-          ? object
-          : description.search.targets.first.id;
-      _account = registry.accountVersion(widget.instanceId);
-      _search = GlobalSearchController((id, parameters, token) async {
-        final current = await registry.descriptionFor(id, cancellation: token);
-        token.check();
-        if (!current.capabilities.supports('search') ||
-            !current.search.supports('${parameters['searchObject']}')) {
-          throw PluginExecutionException(
-            ht('hThisAccountDoesNotSupportThisSearch160'),
-            code: 'permission',
-          );
-        }
-        if ('${parameters['query']}'.contains('://') &&
-            !current.search.acceptsUrlQuery(
-              '${parameters['query']}',
-              '${parameters['searchObject']}',
-            )) {
-          throw PluginExecutionException(
-            ht('hSelectADirectItemWithASource390'),
-            code: 'input',
-          );
-        }
-        _search!.replaceProvider(
-          SourceSearchProvider(registry.store.find(id), current),
-        );
-        return registry.call(
-          id,
-          'search',
-          {...parameters, 'inputMode': 'keyword'}..remove('searchObject'),
-          cancellation: token,
-        );
-      }, previewContextFor: registry.browseSessionContext);
-      _prepare(
-        SourceSearchProvider(
-          registry.store.find(widget.instanceId),
-          description,
-        ),
-        selected,
-        '${widget.parameters['query'] ?? _state['query'] ?? ''}',
-        initial: true,
-      );
-      _search!.addListener(_changed);
-      registry.gallery.addListener(_accountChanged);
+      final instance = registry.store.find(widget.instanceId);
+      if (!alreadyReady || _search == null) {
+        _initSearchWith(registry, instance, description);
+      } else {
+        _search!.replaceProvider(SourceSearchProvider(instance, description));
+      }
       if (mounted) setState(() {});
       if (widget.autoSubmit &&
           '${widget.parameters['query'] ?? ''}'.trim().isNotEmpty) {
@@ -310,12 +343,26 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final heroTag = 'wow_source_search_${widget.instanceId}';
     return _error != null || _search == null
         ? SourceScaffold(
             instanceId: widget.instanceId,
             resolveDescription: false,
             showNavigation: false,
             title: ht('hSearch465'),
+            titleWidget: Hero(
+              tag: heroTag,
+              flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
+                type: MaterialType.transparency,
+                child: (toHeroContext.widget as Hero).child,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: IgnorePointer(
+                  child: WowSearchBar(hintText: ht('hSearchLinkId466')),
+                ),
+              ),
+            ),
             description: _registry?.cachedDescription(widget.instanceId),
             destination: widget.parameters['destination'] as String?,
             body: _error == null
@@ -330,6 +377,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
             _search!,
             _group,
             destination: widget.parameters['destination'] as String?,
+            searchHeroTag: heroTag,
             key: ObjectKey(_group),
             onSubmit: _submit,
             onObjectChanged: _object,

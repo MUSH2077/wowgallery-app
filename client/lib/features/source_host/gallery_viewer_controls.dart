@@ -12,7 +12,6 @@ class _ViewerControls {
     required this.editCurrentPage,
     required this.canEdit,
     required this.wallpaper,
-    required this.webImageSearch,
     required this.imageSearch,
     required this.canImageSearch,
     required this.toggleAnnotations,
@@ -27,7 +26,6 @@ class _ViewerControls {
   final _ViewerPresentationSession _presentation;
   final VoidCallback toggleOriginal,
       editCurrentPage,
-      webImageSearch,
       imageSearch,
       toggleAnnotations;
   final String? annotationOperation;
@@ -92,20 +90,15 @@ class _ViewerControls {
       if (wallpaper case final Widget action) action,
       if (!commentImages && !_animation && _image)
         IconButton(
+          key: const ValueKey('viewer_embedded_image_search'),
           color: fg,
           tooltip: ht('hImageSearchTitle'),
-          icon: const Icon(Icons.search),
+          icon: const Icon(Icons.image_search_rounded),
           onPressed: canImageSearch() ? imageSearch : null,
         ),
-      if (!commentImages && !_animation && _image)
+      if (!commentImages && !_animation && _image && isMangaWork(_work))
         IconButton(
-          color: fg,
-          tooltip: ht('hWebSearchTitle'),
-          icon: const Icon(Icons.image_search_outlined),
-          onPressed: active() ? webImageSearch : null,
-        ),
-      if (!commentImages && !_animation && _image)
-        IconButton(
+          key: const ValueKey('viewer_manga_reading_settings'),
           color: fg,
           tooltip: ht('hBrowseReaderSettings'),
           icon: const Icon(Icons.tune),

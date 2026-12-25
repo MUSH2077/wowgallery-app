@@ -66,6 +66,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
   List<Map<String, dynamic>> _suggestions = [];
   bool _ready = false, _showHidden = false;
   bool _editingScheme = false;
+  bool _suggestionPanelOpen = false;
   SavedSearch? _runningScheme;
   final _schemeProblems = <String>[];
 
@@ -408,27 +409,48 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
 
   List<SourceSearchProvider> get _chosen =>
       _providers.where((p) => _selected.contains(p.instance.id)).toList();
+  List<SourceSearchProvider> get _suggestionProviders => _chosen
+      .where(
+        (p) =>
+            p.description.search.suggestions &&
+            p.description.capabilities.supports('searchSuggestions'),
+      )
+      .toList();
+
   void _setSuggestionSource() {
-    final sources = _chosen
-        .where(
-          (p) =>
-              p.description.search.suggestions &&
-              p.description.capabilities.supports('searchSuggestions'),
-        )
-        .toList();
+    final sources = _suggestionProviders;
     if (!sources.any((p) => p.instance.id == _suggestionSource)) {
       _suggestionSource = sources.firstOrNull?.instance.id;
     }
   }
 
+  void _selectSuggestionSource(String id) {
+    if (_suggestionSource == id) return;
+    setState(() {
+      _suggestionSource = id;
+      _suggestionPanelOpen = true;
+    });
+    _requestSuggestionsNow();
+    if (!_focus.hasFocus) {
+      _focus.requestFocus();
+    }
+  }
+
   void _inputChanged() {
+    if (_focus.hasFocus && !_editingScheme) {
+      _suggestionPanelOpen = true;
+    }
+    _requestSuggestionsNow();
+  }
+
+  void _requestSuggestionsNow() {
     _debounce?.cancel();
     _suggestionRequest?.cancel();
     final generation = ++_suggestionGeneration;
     _suggestions = [];
     if (mounted) setState(() {});
     final text = _text.text.trim();
-    if (!_focus.hasFocus ||
+    if (!_suggestionPanelOpen ||
         _editingScheme ||
         _suggestionSource == null ||
         text.isEmpty ||
@@ -436,7 +458,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
       return;
     }
     final word = text.split(RegExp(r'\s+')).last;
-    _debounce = Timer(const Duration(milliseconds: 350), () async {
+    _debounce = Timer(const Duration(milliseconds: 280), () async {
       final token = _suggestionRequest = PluginCancellation();
       try {
         final value = await _registry!.call(
@@ -483,6 +505,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
       return;
     }
     _focus.unfocus();
+    _suggestionPanelOpen = false;
     if (_runningScheme != null) {
       final current = _runningScheme!;
       final snapshot = _snapshot();
@@ -789,24 +812,43 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final tokens = WowDesignTokens.of(context);
+    final suggestionProviders = _suggestionProviders;
+    final activeSuggestionSource =
+        suggestionProviders.any((p) => p.instance.id == _suggestionSource)
+            ? _suggestionSource
+            : suggestionProviders.firstOrNull?.instance.id;
     final hasFocusedSuggestions =
-        _focus.hasFocus &&
-        (_suggestionSource != null ||
+        (_focus.hasFocus || _suggestionPanelOpen) &&
+        !_editingScheme &&
+        (activeSuggestionSource != null ||
             _suggestions.isNotEmpty ||
-            _chosen.any(
-              (p) =>
-                  p.instance.id == _suggestionSource &&
-                  p.description.capabilities.supports('trendingTags'),
-            ) ||
             (_chosen.length == 1 &&
                 _chosen.single.description.searchHints.isNotEmpty));
     return SourceScaffold(
       title: ht('hGlobalSearch405'),
+      titleWidget: Hero(
+        tag: kGlobalSearchHeroTag,
+        flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
+          type: MaterialType.transparency,
+          child: toHeroContext.widget,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: WowSearchBar(
+            hintText: ht('hSearchLinkId466'),
+            controller: _text,
+            focusNode: _focus,
+            autofocus: !widget.autoSubmit && (widget.initialQuery?.isEmpty ?? true),
+            showSubmitButton: true,
+            onSubmitted: _submit,
+          ),
+        ),
+      ),
       showNavigation: false,
       actions: [
         IconButton(
           tooltip: ht('hImageSearchTitle'),
-          icon: const Icon(Icons.image_search_outlined),
+          icon: const Icon(Icons.image_search_rounded),
           onPressed: () => context.push('/image-search'),
         ),
         if (_ready) ...[
@@ -852,17 +894,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                  child: WowSearchBar(
-                    hintText: ht('hSearchLinkId466'),
-                    controller: _text,
-                    focusNode: _focus,
-                    showSubmitButton: true,
-                    onSubmitted: _submit,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 4),
                   child: _targets(),
                 ),
                 _sourceChipStrip(),
@@ -948,119 +980,188 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                         ],
                         if (hasFocusedSuggestions)
                           WowSurfaceCard(
+                            key: const ValueKey('global_search_suggestion_card'),
                             margin: const EdgeInsets.only(bottom: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (_suggestionSource != null)
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _suggestionSource,
-                                    isExpanded: true,
-                                    decoration: InputDecoration(
-                                      labelText: ht('hSuggestionSource321'),
-                                    ),
-                                    items: [
-                                      for (final p in _chosen.where(
-                                        (p) =>
-                                            p.description.search.suggestions &&
-                                            p.description.capabilities.supports(
-                                              'searchSuggestions',
-                                            ),
-                                      ))
-                                        DropdownMenuItem(
-                                          value: p.instance.id,
-                                          child: Text(p.instance.name),
-                                        ),
-                                    ],
-                                    onChanged: (v) {
-                                      setState(() => _suggestionSource = v);
-                                      _inputChanged();
-                                    },
-                                  ),
-                                for (final tag in _suggestions)
-                                  ListTile(
-                                    dense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    title: Text('${tag['name']}'),
-                                    subtitle: tag['translatedName'] == null
-                                        ? null
-                                        : Text('${tag['translatedName']}'),
-                                    onTap: () => _insert(
-                                      '${tag['value'] ?? tag['name']}',
-                                    ),
-                                  ),
-                                if (_chosen.any(
-                                  (p) =>
-                                      p.instance.id == _suggestionSource &&
-                                      p.description.capabilities.supports(
-                                        'trendingTags',
-                                      ),
-                                ))
-                                  TextButton.icon(
-                                    icon: const Icon(
-                                      Icons.local_fire_department_outlined,
-                                      size: 18,
-                                    ),
-                                    onPressed: () async {
-                                      _debounce?.cancel();
-                                      _suggestionRequest?.cancel();
-                                      final generation =
-                                          ++_suggestionGeneration;
-                                      final token = _suggestionRequest =
-                                          PluginCancellation();
-                                      try {
-                                        final tags = await _registry!.call(
-                                          _suggestionSource!,
-                                          'trendingTags',
-                                          {},
-                                          cancellation: token,
-                                        );
-                                        if (mounted &&
-                                            generation ==
-                                                _suggestionGeneration) {
-                                          setState(
-                                            () => _suggestions = jsonMaps(
-                                              tags['tags'],
-                                            ),
-                                          );
-                                        }
-                                      } catch (error) {
-                                        if (generation ==
-                                            _suggestionGeneration) {
-                                          _message(error);
-                                        }
-                                      }
-                                    },
-                                    label: Text(ht('hPopularTags417')),
-                                  ),
-                                if (_chosen.length == 1 &&
-                                    _chosen
-                                        .single
-                                        .description
-                                        .searchHints
-                                        .isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
+                            child: Focus(
+                              canRequestFocus: false,
+                              descendantsAreFocusable: false,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (suggestionProviders.length >= 2) ...[
+                                    Row(
                                       children: [
-                                        for (final hint
-                                            in _chosen
-                                                .single
-                                                .description
-                                                .searchHints)
-                                          ActionChip(
-                                            label: Text('${hint['label']}'),
-                                            onPressed: () => _text.text =
-                                                '${_text.text.trim()} ${hint['suffix']}',
-                                          ),
+                                        Text(
+                                          ht('hSuggestionSource321'),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(color: tokens.muted),
+                                        ),
+                                        const Spacer(),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          iconSize: 16,
+                                          tooltip: ht('hCloseViewer223'),
+                                          icon: const Icon(Icons.close_rounded),
+                                          onPressed: () => setState(() {
+                                            _suggestionPanelOpen = false;
+                                            _focus.unfocus();
+                                          }),
+                                        ),
                                       ],
                                     ),
-                                  ),
-                              ],
+                                    const SizedBox(height: 6),
+                                    SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: [
+                                          for (final p in suggestionProviders) ...[
+                                            ChoiceChip(
+                                              key: ValueKey(
+                                                'suggestion-source-chip-${p.instance.id}',
+                                              ),
+                                              avatar: SourceIdentityIcon(
+                                                p.instance.id,
+                                                size: 16,
+                                              ),
+                                              label: Text(p.instance.name),
+                                              selected:
+                                                  p.instance.id ==
+                                                  activeSuggestionSource,
+                                              showCheckmark: false,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              onSelected: (_) =>
+                                                  _selectSuggestionSource(
+                                                    p.instance.id,
+                                                  ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ] else if (suggestionProviders.length == 1) ...[
+                                    Row(
+                                      children: [
+                                        SourceIdentityIcon(
+                                          suggestionProviders.single.instance.id,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '${ht('hSuggestionSource321')} · ${suggestionProviders.single.instance.name}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelMedium
+                                                ?.copyWith(color: tokens.muted),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          iconSize: 16,
+                                          tooltip: ht('hCloseViewer223'),
+                                          icon: const Icon(Icons.close_rounded),
+                                          onPressed: () => setState(() {
+                                            _suggestionPanelOpen = false;
+                                            _focus.unfocus();
+                                          }),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  for (final tag in _suggestions)
+                                    ListTile(
+                                      dense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                      title: Text('${tag['name']}'),
+                                      subtitle: tag['translatedName'] == null
+                                          ? null
+                                          : Text('${tag['translatedName']}'),
+                                      onTap: () => _insert(
+                                        '${tag['value'] ?? tag['name']}',
+                                      ),
+                                    ),
+                                  if (activeSuggestionSource != null &&
+                                      _chosen.any(
+                                        (p) =>
+                                            p.instance.id ==
+                                                activeSuggestionSource &&
+                                            p.description.capabilities.supports(
+                                              'trendingTags',
+                                            ),
+                                      ))
+                                    TextButton.icon(
+                                      icon: const Icon(
+                                        Icons.local_fire_department_outlined,
+                                        size: 18,
+                                      ),
+                                      onPressed: () async {
+                                        _debounce?.cancel();
+                                        _suggestionRequest?.cancel();
+                                        final generation =
+                                            ++_suggestionGeneration;
+                                        final token = _suggestionRequest =
+                                            PluginCancellation();
+                                        try {
+                                          final tags = await _registry!.call(
+                                            activeSuggestionSource,
+                                            'trendingTags',
+                                            {},
+                                            cancellation: token,
+                                          );
+                                          if (mounted &&
+                                              generation ==
+                                                  _suggestionGeneration) {
+                                            setState(
+                                              () => _suggestions = jsonMaps(
+                                                tags['tags'],
+                                              ),
+                                            );
+                                          }
+                                        } catch (error) {
+                                          if (generation ==
+                                              _suggestionGeneration) {
+                                            _message(error);
+                                          }
+                                        }
+                                      },
+                                      label: Text(ht('hPopularTags417')),
+                                    ),
+                                  if (_chosen.length == 1 &&
+                                      _chosen
+                                          .single
+                                          .description
+                                          .searchHints
+                                          .isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final hint
+                                              in _chosen
+                                                  .single
+                                                  .description
+                                                  .searchHints)
+                                            ActionChip(
+                                              label: Text('${hint['label']}'),
+                                              onPressed: () => _text.text =
+                                                  '${_text.text.trim()} ${hint['suffix']}',
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         if (!_search!.submitted) ...[

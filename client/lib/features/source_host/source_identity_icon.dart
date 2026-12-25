@@ -20,18 +20,21 @@ class SourceIdentityIcon extends ConsumerWidget {
     this.instanceId, {
     this.size = 40,
     this.enabled = true,
+    this.circular = false,
     super.key,
   }) : branding = null;
   const SourceIdentityIcon.branding(
     this.branding, {
     this.size = 40,
     this.enabled = true,
+    this.circular = false,
     super.key,
   }) : instanceId = null;
   final String? instanceId;
   final SourceBranding? branding;
   final double size;
   final bool enabled;
+  final bool circular;
 
   Widget _memoryAvatar(Uint8List bytes, Widget Function() fallback) =>
       Image.memory(
@@ -110,28 +113,31 @@ class SourceIdentityIcon extends ConsumerWidget {
       return buildColorAvatar(targetColor);
     }
 
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size / 4),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Opacity(opacity: enabled ? 1 : .6, child: buildBody()),
-              if (!enabled)
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: Icon(Icons.pause_circle_filled, size: size * .4),
-                  ),
-                ),
-            ],
-          ),
-        ),
+    final content = SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(opacity: enabled ? 1 : .6, child: buildBody()),
+          if (!enabled)
+            Align(
+              alignment: Alignment.bottomRight,
+              child: ColoredBox(
+                color: Theme.of(context).colorScheme.surface,
+                child: Icon(Icons.pause_circle_filled, size: size * .4),
+              ),
+            ),
+        ],
       ),
+    );
+    return ExcludeSemantics(
+      child: circular
+          ? ClipOval(child: content)
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(size / 4),
+              child: content,
+            ),
     );
   }
 }

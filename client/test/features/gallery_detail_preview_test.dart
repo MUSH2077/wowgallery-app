@@ -218,11 +218,20 @@ void main() {
       await tester.pumpWidget(
         app(registry, SourceWorkDetail(work.ref, preview: preview)),
       );
-      final thumbnailWait = await waitForDecodedImage(tester);
+      final sourceRawImage = find.descendant(
+        of: find.byType(SourceImage),
+        matching: find.byType(RawImage),
+      );
+      final thumbnailWait = await waitForDecodedImage(
+        tester,
+        until: () => tester
+            .widgetList<RawImage>(sourceRawImage)
+            .any((w) => w.image != null),
+      );
       final thumbnailState = tester.state(find.byType(SourceImage));
-      expect(find.byType(RawImage), findsOneWidget, reason: thumbnailWait);
+      expect(sourceRawImage, findsOneWidget, reason: thumbnailWait);
       expect(
-        tester.widget<RawImage>(find.byType(RawImage)).image,
+        tester.widget<RawImage>(sourceRawImage).image,
         isNotNull,
         reason: thumbnailWait,
       );
@@ -233,18 +242,32 @@ void main() {
         (w) => w is SourceImage && w.ref.quality == 'thumbnail',
       );
       expect(tester.state(thumbnailFinder), same(thumbnailState));
-      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+      expect(
+        tester
+            .widget<RawImage>(
+              find.descendant(
+                of: thumbnailFinder,
+                matching: find.byType(RawImage),
+              ),
+            )
+            .image,
+        isNotNull,
+      );
       expect(registry.hd.isCompleted, false);
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.state(thumbnailFinder), same(thumbnailState));
       registry.hd.complete(image);
       final hdWait = await waitForDecodedImage(
         tester,
-        until: () => thumbnailFinder.evaluate().isEmpty,
+        until: () =>
+            thumbnailFinder.evaluate().isEmpty &&
+            tester
+                .widgetList<RawImage>(sourceRawImage)
+                .any((w) => w.image != null),
       );
       expect(thumbnailFinder, findsNothing, reason: hdWait);
       expect(
-        tester.widget<RawImage>(find.byType(RawImage)).image,
+        tester.widget<RawImage>(sourceRawImage).image,
         isNotNull,
         reason: hdWait,
       );

@@ -916,6 +916,8 @@ class _GalleryVideoState extends State<GalleryVideo>
         // pause the engine unless the detail owns PiP or an audible session.
         allowPictureInPicture:
             !media.loop && (widget.detailControls || widget.handle != null),
+        mimeTypeHint: media.mimeType,
+        subtitleFormatsHint: const [],
         durationHint:
             media.durationMs != null &&
                 media.durationMs!.isFinite &&

@@ -73,6 +73,21 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resourceConfigurations += listOf("zh", "en")
+    }
+
+    packaging {
+        jniLibs {
+            // Compress shared objects inside sideload/release APKs (~55% size reduction).
+            useLegacyPackaging = true
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("../../native/plugin_js/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildTypes {
@@ -80,6 +95,12 @@ android {
             // Public candidates stay unsigned until the offline signing step.
             // Only isolated test identities may use a developer certificate.
             signingConfig = if (qaBuild || performanceBuild) signingConfigs.getByName("debug") else null
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (releaseQaBuild) proguardFiles("src/releaseQa/release-qa.pro")
         }
     }

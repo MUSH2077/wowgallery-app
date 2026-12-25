@@ -18,7 +18,14 @@ class ChannelTest(unittest.TestCase):
     stable = r.Version.parse("0.3.0+4")
 
     def test_names(self):
-        self.assertEqual(self.stable.manifest()["apk"], "WowGallery-0.3.0-4-release.apk")
+        self.assertEqual(self.stable.manifest()["apks"], {
+            "arm64-v8a": "WowGallery-0.3.0-4-arm64-v8a-release.apk",
+            "armeabi-v7a": "WowGallery-0.3.0-4-armeabi-v7a-release.apk",
+        })
+        self.assertEqual(self.stable.manifest()["abiVersionCodes"], {
+            "arm64-v8a": 2004,
+            "armeabi-v7a": 1004,
+        })
         self.assertEqual(self.beta.manifest()["source"], "WowGallery-0.3.0-beta.1-3-source.tar.gz")
         for bad in ["0.2.0", "01.0.0+1", "0.3.0-rc.1+4", "0.3.0-beta.0+3",
                     "0.3.0-beta.01+3", "0.3.0+03", "0.3.0+2100000001", "0.3.0+0"]:
@@ -59,10 +66,17 @@ class ChannelTest(unittest.TestCase):
     def test_package(self):
         good = f"package: name='{r.PACKAGE}' versionCode='3' versionName='0.3.0-beta.1'"
         r.identity(self.beta, good)
+        r.identity(self.beta, good.replace("'3'", "'2003'"), abi="arm64-v8a")
+        r.identity(self.beta, good.replace("'3'", "'1003'"), abi="armeabi-v7a")
+        self.assertEqual(r.native_abis(["native-code: 'arm64-v8a'"]), ["arm64-v8a"])
+        self.assertEqual(r.native_abis(["native-code: 'arm64-v8a' 'armeabi-v7a'"]),
+                         ["arm64-v8a", "armeabi-v7a"])
         for bad in [good.replace("'3'", "'4'"), good.replace("-beta.1", ""),
                     good.replace(r.PACKAGE, r.PACKAGE+".qa")]:
             with self.assertRaises(ValueError):
                 r.identity(self.beta, bad)
+        with self.assertRaises(ValueError):
+            r.identity(self.beta, good, abi="arm64-v8a")
         with self.assertRaises(ValueError):
             r.identity(self.beta, good, True)
 
@@ -83,7 +97,7 @@ class ChannelTest(unittest.TestCase):
             r.notes_text(v, doc)
             with self.assertRaises(ValueError):
                 r.notes_text(v, doc.split("## English")[0])
-            files = {str(i): (1, "sha256:abc") for i in range(4)}
+            files = {str(i): (1, "sha256:abc") for i in range(6)}
             rows = [dict(name=k, size=size, digest=h, state="uploaded") for k, (size,h) in files.items()]
             row = dict(name="WowGallery "+v.tag, tag_name=v.tag, draft=True,
                        prerelease=bool(v.beta), assets=rows, body=doc)
@@ -140,17 +154,22 @@ class ChannelTest(unittest.TestCase):
             (root/"review.json").write_text(json.dumps(window))
             for topic in delivery.PROOFS:
                 (root/(topic+".md")).write_text("fixture")
-            apk, kit = (root/v.manifest()[k] for k in ("apk", "source"))
-            for asset in (apk, kit):
+            apks = [root/v.manifest()["apks"][abi] for abi in r.ABIS]
+            kit = root/v.manifest()["source"]
+            for asset in (*apks, kit):
                 asset.write_bytes(b"fixture")
                 Path(str(asset)+".sha256").write_bytes(f"{r.digest(asset)}  {asset.name}\n".encode())
             notes = root/"notes"
             notes.write_text("# WowGallery v0.3.0 (+4) [stable]\n## 中文\n验证\n## English\nTest", encoding="utf-8")
-            opts = argparse.Namespace(repo=r.REPO, apk=apk, source=kit, notes=notes, tools=None,
+            opts = argparse.Namespace(repo=r.REPO, apk=apks, source=kit, notes=notes, tools=None,
                                       review=root, upload=True, confirm=None, audit=False,
                                       publish_handoff=False, tag_handoff=False)
             head = r.clean()
-            rows = r.assets([*r.checksum(apk), *r.checksum(kit)])
+            all_paths = []
+            for a in apks:
+                all_paths.extend(r.checksum(a))
+            all_paths.extend(r.checksum(kit))
+            rows = r.assets(all_paths)
             draft = dict(id=123, tag_name=v.tag, draft=True, prerelease=False,
                          name="WowGallery "+v.tag, body=notes.read_text(encoding="utf-8"),
                          assets=[dict(name=k, size=s, digest=h, state="uploaded")

@@ -167,24 +167,6 @@ class _MixedParticipantPickerState extends State<MixedParticipantPicker> {
                     : (v) => _change(c, [a], v == true, author: false),
               ),
             ),
-            IconButton(
-              tooltip: ht('hMixedAccountDetails'),
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  scrollable: true,
-                  title: Text(a.name),
-                  content: SelectableText(a.url.isEmpty ? a.creatorId : a.url),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(ht('hClose222')),
-                    ),
-                  ],
-                ),
-              ),
-              icon: const Icon(Icons.info_outline),
-            ),
           ],
         ),
         if (info.status == MixedParticipationStatus.unbound &&

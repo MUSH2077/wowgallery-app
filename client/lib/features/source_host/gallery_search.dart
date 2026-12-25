@@ -16,6 +16,8 @@ class GallerySearch extends StatefulWidget {
     this.description,
     this.controller,
     this.onSearch, {
+    this.focusNode,
+    this.showInputBar = true,
     super.key,
   });
   final SourceRegistry registry;
@@ -23,12 +25,15 @@ class GallerySearch extends StatefulWidget {
   final SourceDescription description;
   final TextEditingController controller;
   final Future<void> Function() onSearch;
+  final FocusNode? focusNode;
+  final bool showInputBar;
   @override
   State<GallerySearch> createState() => _GallerySearchState();
 }
 
 class _GallerySearchState extends State<GallerySearch> {
-  final _focus = FocusNode();
+  FocusNode? _ownedFocus;
+  FocusNode get _focus => widget.focusNode ?? (_ownedFocus ??= FocusNode());
   Timer? _timer;
   PluginCancellation? _request;
   int _generation = 0;
@@ -47,7 +52,8 @@ class _GallerySearchState extends State<GallerySearch> {
     _timer?.cancel();
     _request?.cancel();
     widget.controller.removeListener(_changed);
-    _focus.dispose();
+    _focus.removeListener(_changed);
+    _ownedFocus?.dispose();
     super.dispose();
   }
 
@@ -166,18 +172,27 @@ class _GallerySearchState extends State<GallerySearch> {
             (widget.controller.text.trim().isNotEmpty &&
                 widget.description.searchHints.isNotEmpty) ||
             (widget.controller.text.isEmpty && history.isNotEmpty));
+    if (!widget.showInputBar && !showTray) {
+      return const SizedBox.shrink();
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        widget.showInputBar ? 8 : 0,
+        12,
+        showTray || widget.showInputBar ? 6 : 0,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          WowSearchBar(
-            hintText: ht('hSearchLinkId466'),
-            controller: widget.controller,
-            focusNode: _focus,
-            showSubmitButton: true,
-            onSubmitted: _submit,
-          ),
+          if (widget.showInputBar)
+            WowSearchBar(
+              hintText: ht('hSearchLinkId466'),
+              controller: widget.controller,
+              focusNode: _focus,
+              showSubmitButton: true,
+              onSubmitted: _submit,
+            ),
           if (showTray)
             WowSurfaceCard(
               margin: const EdgeInsets.only(top: WowDesignTokens.space8),
