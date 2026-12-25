@@ -2606,9 +2606,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               heroTag: 'wow_source_search_${widget.instanceId}',
               onTap: () => context.push(
                 Uri(
-                  path: '/search',
+                  path:
+                      '/sources/${Uri.encodeComponent(widget.instanceId)}/search',
                   queryParameters: {
-                    'instance': widget.instanceId,
                     if (_destination != null) 'destination': _destination!,
                   },
                 ).toString(),
@@ -2652,9 +2652,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             icon: const Icon(Icons.search),
             onPressed: () => context.push(
               Uri(
-                path: '/search',
+                path:
+                    '/sources/${Uri.encodeComponent(widget.instanceId)}/search',
                 queryParameters: {
-                  'instance': widget.instanceId,
                   if (_destination != null) 'destination': _destination!,
                 },
               ).toString(),

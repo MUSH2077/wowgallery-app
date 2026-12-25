@@ -396,22 +396,33 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      _sourceRoute(
+      GoRoute(
         path: '/sources/:instance/browse/:operation',
-        builder: (context, state) =>
-            state.pathParameters['operation'] == 'search'
-            ? SourceSearchScreen(
-                state.pathParameters['instance']!,
-                parameters: state.uri.queryParameters,
-                autoSubmit: true,
-              )
-            : SourceBrowser(
-                key: ValueKey(state.uri.toString()),
-                instanceId: state.pathParameters['instance']!,
-                operation: state.pathParameters['operation']!,
-                title: state.extra is String ? state.extra as String : null,
-                parameters: state.uri.queryParameters,
-              ),
+        pageBuilder: (context, state) {
+          final instance = state.pathParameters['instance']!;
+          final operation = state.pathParameters['operation']!;
+          final child = SourceSessionHost(
+            instance,
+            operation == 'search'
+                ? SourceSearchScreen(
+                    instance,
+                    parameters: state.uri.queryParameters,
+                    autoSubmit: true,
+                  )
+                : SourceBrowser(
+                    key: ValueKey(state.uri.toString()),
+                    instanceId: instance,
+                    operation: operation,
+                    title: state.extra is String ? state.extra as String : null,
+                    parameters: state.uri.queryParameters,
+                  ),
+            key: ValueKey(instance),
+          );
+          if (operation == 'search') {
+            return _searchTransitionPage(context, state, child);
+          }
+          return MaterialPage<void>(key: state.pageKey, child: child);
+        },
       ),
       GoRoute(path: '/messages', builder: (_, __) => const CreatorMessages()),
       GoRoute(
