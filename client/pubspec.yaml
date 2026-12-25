@@ -87,6 +87,7 @@ flutter:
     - shaders/ambient_mesh_glow.frag
     - shaders/reveal_transition.frag
   assets:
+    - assets/icon/wowgallery_avatar.png
     - assets/licenses/
     - assets/source_plugins/
     - assets/source_plugins/packages/
