@@ -27,6 +27,30 @@ ThemeData buildLightTheme({Color accent = wowAccent}) {
   );
 }
 
+/// Warm archival paper light theme with high text contrast (T-11).
+ThemeData buildPaperTheme({Color accent = const Color(0xFF9A3412)}) {
+  final scheme = ColorScheme.fromSeed(seedColor: accent).copyWith(
+    primary: accent,
+    surface: const Color(0xFFFBF8F1),
+    onSurface: const Color(0xFF1F1B16),
+    outline: const Color(0x333F3223),
+    outlineVariant: const Color(0x1F3F3223),
+    error: const Color(0xFFB91C1C),
+  );
+  return _theme(
+    scheme,
+    canvas: const Color(0xFFF4EFE4),
+    surface: const Color(0xFFFBF8F1),
+    raised: const Color(0xFFFFFDF8),
+    subtle: const Color(0xFFECE5D5),
+    muted: const Color(0xFF6B5E4E),
+    success: const Color(0xFF15803D),
+    warning: const Color(0xFFB45309),
+    glassFill: const Color(0xDDFBF8F1),
+    glassBorder: const Color(0x2E3F3223),
+  );
+}
+
 ThemeData buildDarkTheme({bool amoled = false, Color accent = wowAccent}) {
   final canvas = amoled ? Colors.black : const Color(0xFF0B0D10);
   final surface = amoled ? const Color(0xFF0E0E10) : const Color(0xFF14171C);

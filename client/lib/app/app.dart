@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/router.dart';
 import '../core/theme.dart';
 import '../shared/widgets/host_action_theme.dart';
+import '../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../core/network/system_proxy.dart';
 import '../core/dynamic_color.dart';
 import '../plugins/source_auth.dart';
@@ -69,6 +70,7 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(WowShaderRegistry.warmupAll());
     ref.listenManual(sourceRegistryProvider, (_, next) {
       _sourceBackup?.setForeground(false);
       _sourceRegistry?.setCreatorMappingForeground(false);
@@ -128,7 +130,7 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
         : null;
     final themeMode = switch (preferences.theme) {
       WowThemePreference.system => ThemeMode.system,
-      WowThemePreference.light => ThemeMode.light,
+      WowThemePreference.light || WowThemePreference.paper => ThemeMode.light,
       WowThemePreference.dark || WowThemePreference.amoled => ThemeMode.dark,
     };
 
@@ -137,11 +139,13 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
         ? null
         : ref.watch(sourceBrandingProvider(instance)).asData?.value;
     final accent = dynamicAccent ?? wowAccent;
+    final paper = preferences.theme == WowThemePreference.paper;
     final amoled = preferences.theme == WowThemePreference.amoled;
     // Recreating equal-looking theme extensions notifies even retained panes.
     // Key by the actual palette, including overrides within the same instance.
     final inputs = (
       accent,
+      paper,
       amoled,
       brand?.color,
       brand?.light.foreground,
@@ -150,9 +154,11 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
       brand?.dark.background,
     );
     // A source route changes its own palette, never the host palette below it.
-    if (_hostInputs != (accent, amoled)) {
-      _hostInputs = (accent, amoled);
-      _hostLight = buildLightTheme(accent: accent);
+    if (_hostInputs != (accent, paper, amoled)) {
+      _hostInputs = (accent, paper, amoled);
+      _hostLight = paper
+          ? buildPaperTheme(accent: accent)
+          : buildLightTheme(accent: accent);
       _hostDark = buildDarkTheme(amoled: amoled, accent: accent);
     }
     if (inputs != _themeInputs) {

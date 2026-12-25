@@ -42,6 +42,22 @@ class WowDesignTokens extends ThemeExtension<WowDesignTokens> {
   static const Duration standardMotion = Duration(milliseconds: 260);
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
   static const Curve standardEasing = Cubic(0.2, 0.0, 0.0, 1.0);
+  // Interruptible 2D spring presets (T-13, zero 3D transforms).
+  static const SpringDescription fastSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 520.0,
+    damping: 36.0,
+  );
+  static const SpringDescription standardSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 340.0,
+    damping: 30.0,
+  );
+  static const SpringDescription gentleSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 220.0,
+    damping: 26.0,
+  );
 
   final Color canvas;
   final Color surface;
