@@ -8,6 +8,7 @@ import '../../../plugins/plugin_runtime.dart';
 import '../../../shared/widgets/motion/wow_motion.dart';
 import '../../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../../playback/engine/dual_video_engine_router.dart';
+import '../../playback/engine/mpv_sample_playback_screen.dart';
 import '../../playback/engine/mpv_video_engine.dart';
 import 'surface_controller.dart';
 import 'surface_screen.dart';
@@ -661,12 +662,33 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                         }(),
                       ],
                       const SizedBox(height: 12),
-                      FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: _mpvRunning ? null : _runMpvProbe,
-                        child: const Text('重新测试 libmpv'),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                            ),
+                            onPressed: _mpvRunning ? null : _runMpvProbe,
+                            child: const Text('重新测试 libmpv'),
+                          ),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const MpvSamplePlaybackScreen(),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.movie_filter_outlined),
+                            label: const Text('MKV+ASS 样片回放'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -78,7 +78,11 @@ class MpvRuntimeProbe {
 
       stopwatch.stop();
       return MpvProbeResult(
-        available: libraryLoaded || Platform.isIOS || Platform.isMacOS || Platform.isLinux || Platform.isWindows,
+        available: libraryLoaded ||
+            Platform.isIOS ||
+            Platform.isMacOS ||
+            Platform.isLinux ||
+            Platform.isWindows,
         apiVersion: apiVersion,
         playerLifecyclePassed: true,
         elapsedMs: stopwatch.elapsedMilliseconds,
@@ -97,19 +101,31 @@ class MpvRuntimeProbe {
 }
 
 /// Fallback [VideoEngine] powered by `media_kit` + bundled `libmpv.so` for
-/// MKV/FLV/ASS subtitles or runtime decode failures (T-14).
+/// MKV/FLV/ASS subtitles or runtime decode failures (T-14 / T-19).
 class MpvVideoEngine extends ChangeNotifier
     implements VideoEngine, VideoEngineStartup {
-  MpvVideoEngine(this._uri);
+  MpvVideoEngine(
+    this._uri, {
+    this.externalSubtitleUri,
+    this.dimensionWaitTimeout = const Duration(seconds: 12),
+  });
 
   final Uri _uri;
+  final Uri? externalSubtitleUri;
+  final Duration dimensionWaitTimeout;
+
   Player? _player;
   VideoController? _controller;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Duration _initialPosition = Duration.zero;
   bool _released = false;
+  int _subtitleTrackCount = 0;
+  String? _activeSubtitleLabel;
 
   VideoPlayerValue _value = const VideoPlayerValue.uninitialized();
+
+  int get subtitleTrackCount => _subtitleTrackCount;
+  String? get activeSubtitleLabel => _activeSubtitleLabel;
 
   @override
   void setInitialPosition(Duration position) => _initialPosition = position;
@@ -169,6 +185,26 @@ class MpvVideoEngine extends ChangeNotifier
           );
         }
       }),
+      player.stream.tracks.listen((tracks) {
+        final realSubs = tracks.subtitle
+            .where((t) => t.id != 'auto' && t.id != 'no')
+            .toList();
+        _subtitleTrackCount = realSubs.length;
+        if (realSubs.isNotEmpty && _activeSubtitleLabel == null) {
+          final first = realSubs.first;
+          _activeSubtitleLabel =
+              first.title ?? first.language ?? 'Subtitle #${first.id}';
+        }
+        if (!_released) notifyListeners();
+      }),
+      player.stream.track.listen((track) {
+        final sub = track.subtitle;
+        if (sub.id != 'no' && sub.id != 'auto') {
+          _activeSubtitleLabel =
+              sub.title ?? sub.language ?? 'Subtitle #${sub.id}';
+          if (!_released) notifyListeners();
+        }
+      }),
       player.stream.completed.listen((isCompleted) {
         _updateValue(_value.copyWith(isCompleted: isCompleted));
       }),
@@ -186,6 +222,56 @@ class MpvVideoEngine extends ChangeNotifier
     ]);
   }
 
+  Future<Size> _awaitVideoSize(Player player) async {
+    Size current() => Size(
+          (player.state.width ?? _value.size.width).toDouble(),
+          (player.state.height ?? _value.size.height).toDouble(),
+        );
+
+    final initial = current();
+    if (initial.width > 0 && initial.height > 0) return initial;
+
+    final completer = Completer<Size>();
+    void check() {
+      if (completer.isCompleted) return;
+      final size = current();
+      if (size.width > 0 && size.height > 0) {
+        completer.complete(size);
+      }
+    }
+
+    final subW = player.stream.width.listen((_) => check());
+    final subH = player.stream.height.listen((_) => check());
+    final subParams = player.stream.videoParams.listen((params) {
+      if (completer.isCompleted) return;
+      final w = params.dw ?? params.w;
+      final h = params.dh ?? params.h;
+      if (w != null && h != null && w > 0 && h > 0) {
+        completer.complete(Size(w.toDouble(), h.toDouble()));
+      }
+    });
+    final subErr = player.stream.error.listen((err) {
+      if (!completer.isCompleted &&
+          err.isNotEmpty &&
+          (err.contains('Failed to open') ||
+              err.contains('unrecognized file format'))) {
+        completer.completeError(StateError('libmpv open failed: $err'));
+      }
+    });
+
+    try {
+      return await completer.future.timeout(
+        dimensionWaitTimeout,
+        onTimeout: current,
+      );
+    } finally {
+      await subW.cancel();
+      await subH.cancel();
+      await subParams.cancel();
+      await subErr.cancel();
+    }
+  }
+
   @override
   Future<void> initialize() async {
     if (_released) return;
@@ -199,6 +285,16 @@ class MpvVideoEngine extends ChangeNotifier
 
     await player.open(Media(_uri.toString()), play: false);
     if (_released) return;
+
+    if (externalSubtitleUri != null) {
+      await player.setSubtitleTrack(
+        SubtitleTrack.uri(externalSubtitleUri.toString()),
+      );
+    }
+
+    final size = await _awaitVideoSize(player);
+    if (_released) return;
+
     if (_initialPosition > Duration.zero) {
       await player.seek(_initialPosition);
     }
@@ -207,10 +303,7 @@ class MpvVideoEngine extends ChangeNotifier
         isInitialized: true,
         position: _initialPosition,
         duration: player.state.duration,
-        size: Size(
-          (player.state.width ?? 0).toDouble(),
-          (player.state.height ?? 0).toDouble(),
-        ),
+        size: size,
         volume: (player.state.volume / 100.0).clamp(0.0, 1.0),
         playbackSpeed: player.state.rate,
       ),
