@@ -1,0 +1,531 @@
+{
+  "schema_version": 1,
+  "apk_name": "app-release.apk",
+  "total_bytes": 190678630,
+  "compressed_entries_bytes": 190147069,
+  "uncompressed_entries_bytes": 192393531,
+  "categories": {
+    "lib": {
+      "files": 53,
+      "compressed_bytes": 185380352,
+      "uncompressed_bytes": 185380352
+    },
+    "assets": {
+      "files": 30,
+      "compressed_bytes": 1877515,
+      "uncompressed_bytes": 2043968
+    },
+    "dex": {
+      "files": 1,
+      "compressed_bytes": 1748313,
+      "uncompressed_bytes": 3658136
+    },
+    "res": {
+      "files": 443,
+      "compressed_bytes": 812244,
+      "uncompressed_bytes": 915324
+    },
+    "resources_arsc": {
+      "files": 1,
+      "compressed_bytes": 303420,
+      "uncompressed_bytes": 303420
+    },
+    "other": {
+      "files": 83,
+      "compressed_bytes": 25225,
+      "uncompressed_bytes": 92331
+    }
+  },
+  "abis": {
+    "armeabi-v7a": {
+      "files": 23,
+      "compressed_bytes": 69625288,
+      "uncompressed_bytes": 69625288,
+      "uncompressed_so_files": [
+        "libapp.so",
+        "libavcodec.so",
+        "libavcodec_neon.so",
+        "libavdevice.so",
+        "libavdevice_neon.so",
+        "libavfilter.so",
+        "libavfilter_neon.so",
+        "libavformat.so",
+        "libavformat_neon.so",
+        "libavutil.so",
+        "libavutil_neon.so",
+        "libdartjni.so",
+        "libdatastore_shared_counter.so",
+        "libffmpegkit.so",
+        "libffmpegkit_abidetect.so",
+        "libffmpegkit_armv7a_neon.so",
+        "libflutter.so",
+        "libsmb2.so",
+        "libsqlite3.so",
+        "libswresample.so",
+        "libswresample_neon.so",
+        "libswscale.so",
+        "libswscale_neon.so"
+      ],
+      "libraries": [
+        {
+          "name": "libapp.so",
+          "compressed_bytes": 29557320,
+          "uncompressed_bytes": 29557320,
+          "stored": true
+        },
+        {
+          "name": "libavcodec_neon.so",
+          "compressed_bytes": 8678240,
+          "uncompressed_bytes": 8678240,
+          "stored": true
+        },
+        {
+          "name": "libflutter.so",
+          "compressed_bytes": 8615900,
+          "uncompressed_bytes": 8615900,
+          "stored": true
+        },
+        {
+          "name": "libavcodec.so",
+          "compressed_bytes": 8447144,
+          "uncompressed_bytes": 8447144,
+          "stored": true
+        },
+        {
+          "name": "libavfilter.so",
+          "compressed_bytes": 2592240,
+          "uncompressed_bytes": 2592240,
+          "stored": true
+        },
+        {
+          "name": "libavfilter_neon.so",
+          "compressed_bytes": 2587376,
+          "uncompressed_bytes": 2587376,
+          "stored": true
+        },
+        {
+          "name": "libavformat_neon.so",
+          "compressed_bytes": 2083140,
+          "uncompressed_bytes": 2083140,
+          "stored": true
+        },
+        {
+          "name": "libavformat.so",
+          "compressed_bytes": 2081844,
+          "uncompressed_bytes": 2081844,
+          "stored": true
+        },
+        {
+          "name": "libsqlite3.so",
+          "compressed_bytes": 1524844,
+          "uncompressed_bytes": 1524844,
+          "stored": true
+        },
+        {
+          "name": "libswscale_neon.so",
+          "compressed_bytes": 510748,
+          "uncompressed_bytes": 510748,
+          "stored": true
+        },
+        {
+          "name": "libswscale.so",
+          "compressed_bytes": 505140,
+          "uncompressed_bytes": 505140,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit_armv7a_neon.so",
+          "compressed_bytes": 461028,
+          "uncompressed_bytes": 461028,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit.so",
+          "compressed_bytes": 460884,
+          "uncompressed_bytes": 460884,
+          "stored": true
+        },
+        {
+          "name": "libavutil.so",
+          "compressed_bytes": 457788,
+          "uncompressed_bytes": 457788,
+          "stored": true
+        },
+        {
+          "name": "libavutil_neon.so",
+          "compressed_bytes": 454460,
+          "uncompressed_bytes": 454460,
+          "stored": true
+        },
+        {
+          "name": "libsmb2.so",
+          "compressed_bytes": 278828,
+          "uncompressed_bytes": 278828,
+          "stored": true
+        },
+        {
+          "name": "libdartjni.so",
+          "compressed_bytes": 76816,
+          "uncompressed_bytes": 76816,
+          "stored": true
+        },
+        {
+          "name": "libswresample_neon.so",
+          "compressed_bytes": 70652,
+          "uncompressed_bytes": 70652,
+          "stored": true
+        },
+        {
+          "name": "libswresample.so",
+          "compressed_bytes": 68236,
+          "uncompressed_bytes": 68236,
+          "stored": true
+        },
+        {
+          "name": "libavdevice_neon.so",
+          "compressed_bytes": 45836,
+          "uncompressed_bytes": 45836,
+          "stored": true
+        },
+        {
+          "name": "libavdevice.so",
+          "compressed_bytes": 45420,
+          "uncompressed_bytes": 45420,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit_abidetect.so",
+          "compressed_bytes": 16988,
+          "uncompressed_bytes": 16988,
+          "stored": true
+        },
+        {
+          "name": "libdatastore_shared_counter.so",
+          "compressed_bytes": 4416,
+          "uncompressed_bytes": 4416,
+          "stored": true
+        }
+      ],
+      "compression_ratio": 1.0
+    },
+    "x86_64": {
+      "files": 15,
+      "compressed_bytes": 59531664,
+      "uncompressed_bytes": 59531664,
+      "uncompressed_so_files": [
+        "libapp.so",
+        "libavcodec.so",
+        "libavdevice.so",
+        "libavfilter.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libdartjni.so",
+        "libdatastore_shared_counter.so",
+        "libffmpegkit.so",
+        "libffmpegkit_abidetect.so",
+        "libflutter.so",
+        "libsmb2.so",
+        "libsqlite3.so",
+        "libswresample.so",
+        "libswscale.so"
+      ],
+      "libraries": [
+        {
+          "name": "libapp.so",
+          "compressed_bytes": 27526024,
+          "uncompressed_bytes": 27526024,
+          "stored": true
+        },
+        {
+          "name": "libflutter.so",
+          "compressed_bytes": 13051424,
+          "uncompressed_bytes": 13051424,
+          "stored": true
+        },
+        {
+          "name": "libavcodec.so",
+          "compressed_bytes": 9478840,
+          "uncompressed_bytes": 9478840,
+          "stored": true
+        },
+        {
+          "name": "libavfilter.so",
+          "compressed_bytes": 3303336,
+          "uncompressed_bytes": 3303336,
+          "stored": true
+        },
+        {
+          "name": "libavformat.so",
+          "compressed_bytes": 2398208,
+          "uncompressed_bytes": 2398208,
+          "stored": true
+        },
+        {
+          "name": "libsqlite3.so",
+          "compressed_bytes": 1550040,
+          "uncompressed_bytes": 1550040,
+          "stored": true
+        },
+        {
+          "name": "libswscale.so",
+          "compressed_bytes": 601280,
+          "uncompressed_bytes": 601280,
+          "stored": true
+        },
+        {
+          "name": "libavutil.so",
+          "compressed_bytes": 539952,
+          "uncompressed_bytes": 539952,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit.so",
+          "compressed_bytes": 481424,
+          "uncompressed_bytes": 481424,
+          "stored": true
+        },
+        {
+          "name": "libsmb2.so",
+          "compressed_bytes": 309720,
+          "uncompressed_bytes": 309720,
+          "stored": true
+        },
+        {
+          "name": "libdartjni.so",
+          "compressed_bytes": 108616,
+          "uncompressed_bytes": 108616,
+          "stored": true
+        },
+        {
+          "name": "libswresample.so",
+          "compressed_bytes": 76600,
+          "uncompressed_bytes": 76600,
+          "stored": true
+        },
+        {
+          "name": "libavdevice.so",
+          "compressed_bytes": 56704,
+          "uncompressed_bytes": 56704,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit_abidetect.so",
+          "compressed_bytes": 43272,
+          "uncompressed_bytes": 43272,
+          "stored": true
+        },
+        {
+          "name": "libdatastore_shared_counter.so",
+          "compressed_bytes": 6224,
+          "uncompressed_bytes": 6224,
+          "stored": true
+        }
+      ],
+      "compression_ratio": 1.0
+    },
+    "arm64-v8a": {
+      "files": 15,
+      "compressed_bytes": 56223400,
+      "uncompressed_bytes": 56223400,
+      "uncompressed_so_files": [
+        "libapp.so",
+        "libavcodec.so",
+        "libavdevice.so",
+        "libavfilter.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libdartjni.so",
+        "libdatastore_shared_counter.so",
+        "libffmpegkit.so",
+        "libffmpegkit_abidetect.so",
+        "libflutter.so",
+        "libsmb2.so",
+        "libsqlite3.so",
+        "libswresample.so",
+        "libswscale.so"
+      ],
+      "libraries": [
+        {
+          "name": "libapp.so",
+          "compressed_bytes": 26936200,
+          "uncompressed_bytes": 26936200,
+          "stored": true
+        },
+        {
+          "name": "libflutter.so",
+          "compressed_bytes": 11747864,
+          "uncompressed_bytes": 11747864,
+          "stored": true
+        },
+        {
+          "name": "libavcodec.so",
+          "compressed_bytes": 8790584,
+          "uncompressed_bytes": 8790584,
+          "stored": true
+        },
+        {
+          "name": "libavfilter.so",
+          "compressed_bytes": 2888432,
+          "uncompressed_bytes": 2888432,
+          "stored": true
+        },
+        {
+          "name": "libavformat.so",
+          "compressed_bytes": 2186464,
+          "uncompressed_bytes": 2186464,
+          "stored": true
+        },
+        {
+          "name": "libsqlite3.so",
+          "compressed_bytes": 1526536,
+          "uncompressed_bytes": 1526536,
+          "stored": true
+        },
+        {
+          "name": "libavutil.so",
+          "compressed_bytes": 554840,
+          "uncompressed_bytes": 554840,
+          "stored": true
+        },
+        {
+          "name": "libswscale.so",
+          "compressed_bytes": 535968,
+          "uncompressed_bytes": 535968,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit.so",
+          "compressed_bytes": 463704,
+          "uncompressed_bytes": 463704,
+          "stored": true
+        },
+        {
+          "name": "libsmb2.so",
+          "compressed_bytes": 303080,
+          "uncompressed_bytes": 303080,
+          "stored": true
+        },
+        {
+          "name": "libdartjni.so",
+          "compressed_bytes": 124744,
+          "uncompressed_bytes": 124744,
+          "stored": true
+        },
+        {
+          "name": "libswresample.so",
+          "compressed_bytes": 72312,
+          "uncompressed_bytes": 72312,
+          "stored": true
+        },
+        {
+          "name": "libavdevice.so",
+          "compressed_bytes": 55328,
+          "uncompressed_bytes": 55328,
+          "stored": true
+        },
+        {
+          "name": "libffmpegkit_abidetect.so",
+          "compressed_bytes": 30232,
+          "uncompressed_bytes": 30232,
+          "stored": true
+        },
+        {
+          "name": "libdatastore_shared_counter.so",
+          "compressed_bytes": 7112,
+          "uncompressed_bytes": 7112,
+          "stored": true
+        }
+      ],
+      "compression_ratio": 1.0
+    }
+  },
+  "asset_checks": {
+    "material_icons_compressed_bytes": 32585,
+    "largest_asset": {
+      "name": "assets/flutter_assets/assets/icon/wowgallery.png",
+      "compressed_bytes": 1641490,
+      "uncompressed_bytes": 1641490
+    },
+    "shader_count": 4,
+    "shaders_compressed_bytes": 12877
+  },
+  "top_non_lib_entries": [
+    {
+      "name": "classes.dex",
+      "compressed_bytes": 1748313,
+      "uncompressed_bytes": 3658136
+    },
+    {
+      "name": "assets/flutter_assets/assets/icon/wowgallery.png",
+      "compressed_bytes": 1641490,
+      "uncompressed_bytes": 1641490
+    },
+    {
+      "name": "resources.arsc",
+      "compressed_bytes": 303420,
+      "uncompressed_bytes": 303420
+    },
+    {
+      "name": "res/CH.png",
+      "compressed_bytes": 226195,
+      "uncompressed_bytes": 226195
+    },
+    {
+      "name": "res/BM.png",
+      "compressed_bytes": 139055,
+      "uncompressed_bytes": 139055
+    },
+    {
+      "name": "assets/flutter_assets/NOTICES.Z",
+      "compressed_bytes": 115951,
+      "uncompressed_bytes": 118095
+    },
+    {
+      "name": "res/tP.png",
+      "compressed_bytes": 70724,
+      "uncompressed_bytes": 70724
+    },
+    {
+      "name": "res/o-.png",
+      "compressed_bytes": 58342,
+      "uncompressed_bytes": 58342
+    },
+    {
+      "name": "res/yi.png",
+      "compressed_bytes": 43848,
+      "uncompressed_bytes": 43848
+    },
+    {
+      "name": "res/RJ.png",
+      "compressed_bytes": 36045,
+      "uncompressed_bytes": 36045
+    },
+    {
+      "name": "assets/flutter_assets/fonts/MaterialIcons-Regular.otf",
+      "compressed_bytes": 32585,
+      "uncompressed_bytes": 59596
+    },
+    {
+      "name": "res/bB.png",
+      "compressed_bytes": 22238,
+      "uncompressed_bytes": 22238
+    },
+    {
+      "name": "assets/flutter_assets/assets/licenses/ffmpeg-kit-min-2.2.3-NOTICES.txt",
+      "compressed_bytes": 22233,
+      "uncompressed_bytes": 69978
+    },
+    {
+      "name": "res/FS.png",
+      "compressed_bytes": 18261,
+      "uncompressed_bytes": 18261
+    },
+    {
+      "name": "res/yn.png",
+      "compressed_bytes": 11252,
+      "uncompressed_bytes": 11252
+    }
+  ],
+  "budget_profile": "current_fat_baseline",
+  "violations": []
+}

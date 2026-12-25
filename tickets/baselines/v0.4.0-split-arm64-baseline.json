@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "apk_name": "app-arm64-v8a-release.apk",
+  "total_bytes": 26965081,
+  "compressed_entries_bytes": 26898164,
+  "uncompressed_entries_bytes": 59710192,
+  "categories": {
+    "lib": {
+      "files": 15,
+      "compressed_bytes": 23088622,
+      "uncompressed_bytes": 52160168
+    },
+    "dex": {
+      "files": 1,
+      "compressed_bytes": 2610783,
+      "uncompressed_bytes": 6014672
+    },
+    "res": {
+      "files": 443,
+      "compressed_bytes": 812244,
+      "uncompressed_bytes": 915324
+    },
+    "assets": {
+      "files": 29,
+      "compressed_bytes": 236870,
+      "uncompressed_bytes": 403281
+    },
+    "resources_arsc": {
+      "files": 1,
+      "compressed_bytes": 124416,
+      "uncompressed_bytes": 124416
+    },
+    "other": {
+      "files": 83,
+      "compressed_bytes": 25229,
+      "uncompressed_bytes": 92331
+    }
+  },
+  "abis": {
+    "arm64-v8a": {
+      "files": 15,
+      "compressed_bytes": 23088622,
+      "uncompressed_bytes": 52160168,
+      "uncompressed_so_files": [],
+      "libraries": [
+        {
+          "name": "libapp.so",
+          "compressed_bytes": 8899130,
+          "uncompressed_bytes": 22872968,
+          "stored": false
+        },
+        {
+          "name": "libflutter.so",
+          "compressed_bytes": 5478843,
+          "uncompressed_bytes": 11747864,
+          "stored": false
+        },
+        {
+          "name": "libavcodec.so",
+          "compressed_bytes": 4783094,
+          "uncompressed_bytes": 8790584,
+          "stored": false
+        },
+        {
+          "name": "libavfilter.so",
+          "compressed_bytes": 1189114,
+          "uncompressed_bytes": 2888432,
+          "stored": false
+        },
+        {
+          "name": "libavformat.so",
+          "compressed_bytes": 1084057,
+          "uncompressed_bytes": 2186464,
+          "stored": false
+        },
+        {
+          "name": "libsqlite3.so",
+          "compressed_bytes": 781176,
+          "uncompressed_bytes": 1526536,
+          "stored": false
+        },
+        {
+          "name": "libavutil.so",
+          "compressed_bytes": 238084,
+          "uncompressed_bytes": 554840,
+          "stored": false
+        },
+        {
+          "name": "libswscale.so",
+          "compressed_bytes": 231392,
+          "uncompressed_bytes": 535968,
+          "stored": false
+        },
+        {
+          "name": "libffmpegkit.so",
+          "compressed_bytes": 186036,
+          "uncompressed_bytes": 463704,
+          "stored": false
+        },
+        {
+          "name": "libsmb2.so",
+          "compressed_bytes": 124155,
+          "uncompressed_bytes": 303080,
+          "stored": false
+        },
+        {
+          "name": "libswresample.so",
+          "compressed_bytes": 34019,
+          "uncompressed_bytes": 72312,
+          "stored": false
+        },
+        {
+          "name": "libdartjni.so",
+          "compressed_bytes": 23713,
+          "uncompressed_bytes": 124744,
+          "stored": false
+        },
+        {
+          "name": "libavdevice.so",
+          "compressed_bytes": 22604,
+          "uncompressed_bytes": 55328,
+          "stored": false
+        },
+        {
+          "name": "libffmpegkit_abidetect.so",
+          "compressed_bytes": 10575,
+          "uncompressed_bytes": 30232,
+          "stored": false
+        },
+        {
+          "name": "libdatastore_shared_counter.so",
+          "compressed_bytes": 2630,
+          "uncompressed_bytes": 7112,
+          "stored": false
+        }
+      ],
+      "compression_ratio": 0.4426
+    }
+  },
+  "asset_checks": {
+    "material_icons_compressed_bytes": 32585,
+    "largest_asset": {
+      "name": "assets/flutter_assets/NOTICES.Z",
+      "compressed_bytes": 115951,
+      "uncompressed_bytes": 118095
+    },
+    "shader_count": 4,
+    "shaders_compressed_bytes": 12877
+  },
+  "top_non_lib_entries": [
+    {
+      "name": "classes.dex",
+      "compressed_bytes": 2610783,
+      "uncompressed_bytes": 6014672
+    },
+    {
+      "name": "res/CH.png",
+      "compressed_bytes": 226195,
+      "uncompressed_bytes": 226195
+    },
+    {
+      "name": "res/BM.png",
+      "compressed_bytes": 139055,
+      "uncompressed_bytes": 139055
+    },
+    {
+      "name": "resources.arsc",
+      "compressed_bytes": 124416,
+      "uncompressed_bytes": 124416
+    },
+    {
+      "name": "assets/flutter_assets/NOTICES.Z",
+      "compressed_bytes": 115951,
+      "uncompressed_bytes": 118095
+    },
+    {
+      "name": "res/tP.png",
+      "compressed_bytes": 70724,
+      "uncompressed_bytes": 70724
+    },
+    {
+      "name": "res/o-.png",
+      "compressed_bytes": 58342,
+      "uncompressed_bytes": 58342
+    },
+    {
+      "name": "res/yi.png",
+      "compressed_bytes": 43848,
+      "uncompressed_bytes": 43848
+    },
+    {
+      "name": "res/RJ.png",
+      "compressed_bytes": 36045,
+      "uncompressed_bytes": 36045
+    },
+    {
+      "name": "assets/flutter_assets/fonts/MaterialIcons-Regular.otf",
+      "compressed_bytes": 32585,
+      "uncompressed_bytes": 59596
+    },
+    {
+      "name": "res/bB.png",
+      "compressed_bytes": 22238,
+      "uncompressed_bytes": 22238
+    },
+    {
+      "name": "assets/flutter_assets/assets/licenses/ffmpeg-kit-min-2.2.3-NOTICES.txt",
+      "compressed_bytes": 22233,
+      "uncompressed_bytes": 69978
+    },
+    {
+      "name": "res/FS.png",
+      "compressed_bytes": 18261,
+      "uncompressed_bytes": 18261
+    },
+    {
+      "name": "res/yn.png",
+      "compressed_bytes": 11252,
+      "uncompressed_bytes": 11252
+    },
+    {
+      "name": "assets/flutter_assets/assets/licenses/libsmb2-LGPL-2.1.txt",
+      "compressed_bytes": 9350,
+      "uncompressed_bytes": 26530
+    }
+  ],
+  "budget_profile": "split_arm64_pre_mpv",
+  "baseline_diff": {
+    "baseline_total_bytes": 190678630,
+    "current_total_bytes": 26965081,
+    "total_delta_bytes": -163713549,
+    "category_deltas_bytes": {
+      "assets": -1640645,
+      "dex": 862470,
+      "lib": -162291730,
+      "other": 4,
+      "resources_arsc": -179004
+    },
+    "abi_deltas_bytes": {
+      "arm64-v8a": -33134778,
+      "armeabi-v7a": -69625288,
+      "x86_64": -59531664
+    }
+  },
+  "violations": []
+}
