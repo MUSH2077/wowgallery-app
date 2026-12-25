@@ -54,3 +54,18 @@ flowchart LR
 | [T-16](T-16.md) | 零依赖 Node.js 20+ 插件 CLI 与真机对齐 Host 模拟层 | Epic 6 | `wowgallery-plugins` | T-06, T-08 | `done` |
 | [T-17](T-17.md) | 官方示范模板库（纯数据 / 声明式主页 / 代理协议）与单测 | Epic 6 | `wowgallery-plugins` | T-16 | `done` |
 | [T-18](T-18.md) | 自动生成 `llms.txt` / `llms-full.txt` 与标准 Agent Skill 包 | Epic 6 | `wowgallery-plugins` | T-17 | `done` |
+
+---
+
+## Phase 2 工单进度表（主播放页 MKV/ASS + 前端交互重构 + 声明式全面升级）
+
+| ID | 标题 | Epic | 涉及仓库 | 依赖 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [T-19](T-19.md) | 主视频播放页接入 `DualVideoEngineRouter` + `MpvVideoEngine` 与真实 MKV/ASS 样片真机验收 | Phase 2 | `wowgallery-app` | T-14 | `done` |
+| [T-20](T-20.md) | 图片详情页瘦身（仅漫画显示阅读设置）与纯内嵌搜图重构 | Phase 2 | `wowgallery-app` | — | `done` |
+| [T-21](T-21.md) | 侧边收纳「全局来源悬浮球」、点击展开切源面板与顶部黑边清理 | Phase 2 | `wowgallery-app` | — | `done` |
+| [T-22](T-22.md) | 顶部通栏长条搜索框、Hero 平滑过渡、全局搜索重构与联想来源 Bug 修复 | Phase 2 | `wowgallery-app` | T-21 | `done` |
+| [T-23](T-23.md) | 宿主声明式 Chrome 与 5 大 `layoutPreset` 渲染引擎收口 | Phase 2 | `wowgallery-app` | T-22 | `done` |
+| [T-24](T-24.md) | 详情页声明式区块收敛与 `SurfaceScreen` 正式接入源路由 | Phase 2 | `wowgallery-app` | T-23 | `done` |
+| [T-25](T-25.md) | 全面补齐既有内容插件的声明式前端配置 | Phase 2 | `wowgallery-app` / `wowgallery-plugins` | T-24 | `done` |
+| [T-26](T-26.md) | Phase 2 全量回归、Pixel 9 Pro 真机 `v4` 验收与本地提交整理 | Phase 2 | 双仓 | T-19..T-25 | `done` |
