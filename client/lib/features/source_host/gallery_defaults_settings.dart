@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
+import 'browsing_experience_editor.dart';
 import 'gallery_controls.dart';
 import 'gallery_settings_body.dart';
+import 'settings_location.dart';
 
 /// Layered browsing subpage modes so Feed/Cards, Image, Manga, and Sharing
 /// stay cleanly separated instead of bundled into two monolithic pages.
@@ -27,6 +29,11 @@ class GalleryDefaultsSettings extends StatelessWidget {
     HostStrings.bind(context);
     final isZh = HostStrings.locale.languageCode == 'zh';
     final effective = _effectiveMode;
+    if (effective == GalleryDefaultsMode.feed &&
+        mode == GalleryDefaultsMode.feed &&
+        SettingsLocation.of(context) == null) {
+      return BrowsingExperienceEditorScreen(registry);
+    }
     final title = switch (effective) {
       GalleryDefaultsMode.feed => isZh ? '列表与卡片' : 'Feed & Cards',
       GalleryDefaultsMode.image => isZh ? '图片浏览' : 'Image Browsing',

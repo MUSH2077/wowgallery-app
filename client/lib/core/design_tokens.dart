@@ -40,8 +40,12 @@ class WowDesignTokens extends ThemeExtension<WowDesignTokens> {
   static const double expandedBreakpoint = 840;
   static const Duration fastMotion = Duration(milliseconds: 140);
   static const Duration standardMotion = Duration(milliseconds: 260);
+  static const Duration standardReverseMotion = Duration(milliseconds: 240);
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
   static const Curve standardEasing = Cubic(0.2, 0.0, 0.0, 1.0);
+  // Symmetric bidirectional route motion curves (forward & return matched).
+  static const Curve symmetricEnterCurve = Curves.easeOutCubic;
+  static const Curve symmetricExitCurve = Curves.easeInCubic;
   // Interruptible 2D spring presets (T-13, zero 3D transforms).
   static const SpringDescription fastSpring = SpringDescription(
     mass: 1.0,

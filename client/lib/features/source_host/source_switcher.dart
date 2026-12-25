@@ -19,6 +19,7 @@ import '../../plugins/source_registry.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart' hide WowGlassSurface;
+import '../../shared/widgets/wow_motion_kit.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'source_branding.dart';
 import 'source_identity_icon.dart';
@@ -670,7 +671,8 @@ class SourceSwitchOverlay extends ConsumerStatefulWidget {
       _SourceSwitchOverlayState();
 }
 
-class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
+class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
+    with SingleTickerProviderStateMixin {
   static const double _orbSize = 50.0;
   static const double _tuckOffset = 18.0;
 
@@ -682,6 +684,11 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
   Offset? _dragPos;
   Timer? _idleTimer;
   bool _loadedPrefs = false;
+  late final AnimationController _expandCtrl = AnimationController(
+    vsync: this,
+    duration: WowDesignTokens.standardMotion,
+    reverseDuration: WowDesignTokens.standardReverseMotion,
+  );
 
   @override
   void initState() {
@@ -692,6 +699,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
   @override
   void dispose() {
     _idleTimer?.cancel();
+    _expandCtrl.dispose();
     super.dispose();
   }
 
@@ -727,14 +735,27 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
   void openPanel() {
     if (!mounted) return;
     _idleTimer?.cancel();
+    final reduced = MediaQuery.disableAnimationsOf(context);
     setState(() {
       _tucked = false;
       _expanded = true;
     });
+    if (reduced) {
+      _expandCtrl.value = 1.0;
+    } else {
+      unawaited(_expandCtrl.forward());
+    }
   }
 
-  void _closePanel() {
+  Future<void> _closePanel() async {
     if (!mounted || !_expanded) return;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced) {
+      _expandCtrl.value = 0.0;
+    } else {
+      await _expandCtrl.reverse();
+    }
+    if (!mounted) return;
     setState(() => _expanded = false);
     _scheduleTuck();
   }
@@ -742,152 +763,67 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
   void _togglePanel() {
     HapticFeedback.selectionClick();
     if (_expanded) {
-      _closePanel();
+      unawaited(_closePanel());
     } else {
       openPanel();
     }
   }
 
-  Future<void> _onSatelliteLongPress(
+  Future<void> _renameSource(
     BuildContext context,
     SourceRegistry registry,
-    List<SourceInstance> ordered,
-    int index,
+    SourceInstance source,
   ) async {
-    final source = ordered[index];
-    HapticFeedback.mediumImpact();
     final isZh = HostStrings.locale.languageCode == 'zh';
-    final tokens = WowDesignTokens.of(context);
-    final router = GoRouter.of(context);
-    final action = await showWowActionSheet<String>(
+    final controller = TextEditingController(text: source.name);
+    final nextName = await showDialog<String>(
       context: context,
-      builder: (sheet) => WowActionSheet(
-        title: source.name,
-        sections: [
-          WowActionSection(
-            children: [
-              ListTile(
-                leading: SourceIdentityIcon(
-                  source.id,
-                  size: 32,
-                  circular: true,
-                ),
-                title: Text(source.name),
-                subtitle: Text(
-                  isZh
-                      ? '插件：${source.pluginId}'
-                      : 'Plugin: ${source.pluginId}',
-                ),
-                trailing: TextButton(
-                  onPressed: () => Navigator.pop(sheet, 'rename'),
-                  child: Text(isZh ? '重命名' : 'Rename'),
-                ),
-              ),
-              if (index > 0)
-                ListTile(
-                  leading: const Icon(Icons.arrow_upward_rounded),
-                  title: Text(isZh ? '向前换位' : 'Move earlier'),
-                  onTap: () => Navigator.pop(sheet, 'move_prev'),
-                ),
-              if (index < ordered.length - 1)
-                ListTile(
-                  leading: const Icon(Icons.arrow_downward_rounded),
-                  title: Text(isZh ? '向后换位' : 'Move later'),
-                  onTap: () => Navigator.pop(sheet, 'move_next'),
-                ),
-              ListTile(
-                leading: const Icon(Icons.tune_rounded),
-                title: Text(ht('hSourceSettings310')),
-                onTap: () => Navigator.pop(sheet, 'settings'),
-              ),
-            ],
+      builder: (dialog) => AlertDialog(
+        title: Text(isZh ? '展示 / 重命名来源' : 'Source Name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: ht('hInstanceName440'),
+            helperText: isZh
+                ? '插件 ID：${source.pluginId}'
+                : 'Plugin: ${source.pluginId}',
           ),
-          WowActionSection(
-            destructive: true,
-            children: [
-              ListTile(
-                leading: Icon(Icons.delete_outline, color: tokens.danger),
-                title: Text(
-                  isZh ? '删除此来源实例' : 'Remove source instance',
-                  style: TextStyle(color: tokens.danger),
-                ),
-                onTap: () => Navigator.pop(sheet, 'delete'),
-              ),
-            ],
+          onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(ht('hCancel393')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
+            child: Text(ht('hSave44')),
           ),
         ],
       ),
     );
-    if (!mounted || !context.mounted || action == null) return;
-    if (action == 'settings') {
-      _closePanel();
-      router.go('${sourcePath(source.id)}/settings');
-      return;
+    controller.dispose();
+    if (nextName != null && nextName.isNotEmpty && nextName != source.name) {
+      await registry.store.save(source.copyWith(name: nextName));
+      if (mounted) setState(() {});
     }
-    if (action == 'move_prev' || action == 'move_next') {
-      final ids = ordered.map((s) => s.id).toList();
-      final target = action == 'move_prev' ? index - 1 : index + 1;
-      if (target >= 0 && target < ids.length) {
-        final item = ids.removeAt(index);
-        ids.insert(target, item);
-        await registry.store.saveSwitcherOrder(ids);
-        if (mounted) setState(() {});
-      }
-      return;
-    }
-    if (action == 'rename') {
-      final controller = TextEditingController(text: source.name);
-      final nextName = await showDialog<String>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text(isZh ? '重命名来源' : 'Rename source'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: ht('hInstanceName440'),
-            ),
-            onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: Text(ht('hCancel393')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, controller.text.trim()),
-              child: Text(ht('hSave44')),
-            ),
-          ],
-        ),
-      );
-      controller.dispose();
-      if (nextName != null && nextName.isNotEmpty && nextName != source.name) {
-        await registry.store.save(source.copyWith(name: nextName));
-        if (mounted) setState(() {});
-      }
-      return;
-    }
-    if (action == 'delete') {
-      final confirmed = await showWowConfirmDialog(
-        context: context,
-        title: isZh ? '删除来源实例？' : 'Remove source instance?',
-        message: isZh
-            ? '将从来源列表中移除「${source.name}」，可随时在插件与仓库中重新添加。'
-            : 'Remove "${source.name}" from your source list. You can re-add it anytime.',
-        confirmLabel: isZh ? '删除' : 'Remove',
-        destructive: true,
-      );
-      if (!confirmed || !mounted) return;
-      final deletingCurrent = widget.instanceId == source.id;
-      await registry.store.remove(source.id);
-      if (deletingCurrent && mounted) {
-        _closePanel();
-        router.go('/');
-      } else if (mounted) {
-        setState(() {});
-      }
-    }
+  }
+
+  Future<bool> _confirmDeleteSource(
+    BuildContext context,
+    SourceInstance source,
+  ) async {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return showWowConfirmDialog(
+      context: context,
+      title: isZh ? '删除「${source.name}」？' : 'Remove "${source.name}"?',
+      message: isZh
+          ? '确认后将移除此来源实例，之后可随时在插件与仓库中重新添加。'
+          : 'This removes the source instance. You can re-add it anytime from Plugins.',
+      confirmLabel: isZh ? '确认删除' : 'Remove',
+      destructive: true,
+    );
   }
 
   Widget _buildMainOrbVisual(
@@ -970,7 +906,6 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
         ? SourceBrandColors.resolve(Theme.of(context), brand).background
         : tokens.accent;
 
-    // Anchor center when expanded so all radial satellites stay inside viewport.
     final expandedOrbCenterY = (dockedTop + _orbSize / 2).clamp(
       pad.top + 170.0,
       (size.height - pad.bottom - 180.0).clamp(pad.top + 170.0, size.height),
@@ -995,14 +930,16 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
           widget.child,
           if (_expanded)
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _closePanel,
-                child: AnimatedContainer(
-                  duration: reduced
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  color: Colors.black.withValues(alpha: 0.42),
+              child: AnimatedBuilder(
+                animation: _expandCtrl,
+                builder: (_, _) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => unawaited(_closePanel()),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(
+                      alpha: 0.44 * _expandCtrl.value,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1014,40 +951,55 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
                 currentInstance: widget.instanceId,
                 dockRight: _dockRight,
                 hubCenter: Offset(expandedOrbCenterX, expandedOrbCenterY),
+                expandAnimation: _expandCtrl,
                 reducedMotion: reduced,
                 accentColor: accentColor,
-                onClose: _closePanel,
+                onClose: () => unawaited(_closePanel()),
                 onSelectHome: () {
                   final router = GoRouter.of(context);
-                  _closePanel();
-                  router.go('/');
+                  unawaited(_closePanel().then((_) => router.go('/')));
                 },
                 onSelectSource: (source) {
                   final router = GoRouter.of(context);
-                  _closePanel();
-                  router.go(sourcePath(source.id));
+                  unawaited(
+                    _closePanel().then((_) => router.go(sourcePath(source.id))),
+                  );
                 },
                 onAddSource: () {
                   final router = GoRouter.of(context);
-                  _closePanel();
                   unawaited(
-                    _handleSwitchSelection(
-                      context,
-                      router,
-                      registry,
-                      _SourceSwitchAction.add,
-                    ),
+                    _closePanel().then((_) async {
+                      if (!mounted) return;
+                      await _handleSwitchSelection(
+                        this.context,
+                        router,
+                        registry,
+                        _SourceSwitchAction.add,
+                      );
+                    }),
                   );
                 },
-                onLongPressSource: (ordered, index) {
+                onRenameSource: (source) {
                   if (registry == null) return;
-                  unawaited(
-                    _onSatelliteLongPress(context, registry, ordered, index),
-                  );
+                  unawaited(_renameSource(context, registry, source));
+                },
+                onConfirmDeleteSource: (source) =>
+                    _confirmDeleteSource(context, source),
+                onDeleteSourceCommitted: (source) async {
+                  if (registry == null) return;
+                  final deletingCurrent = widget.instanceId == source.id;
+                  final router = GoRouter.of(context);
+                  await registry.store.remove(source.id);
+                  if (deletingCurrent && mounted) {
+                    await _closePanel();
+                    router.go('/');
+                  } else if (mounted) {
+                    setState(() {});
+                  }
                 },
                 hubChild: GestureDetector(
                   key: const Key('floating_source_orb_hub'),
-                  onTap: _closePanel,
+                  onTap: () => unawaited(_closePanel()),
                   child: _buildMainOrbVisual(
                     context,
                     tokens,
@@ -1090,7 +1042,8 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
                       },
                       onPanUpdate: (details) {
                         setState(() {
-                          _dragPos = (_dragPos ?? Offset(orbLeft, orbTop)) +
+                          _dragPos =
+                              (_dragPos ?? Offset(orbLeft, orbTop)) +
                               details.delta;
                         });
                       },
@@ -1133,8 +1086,7 @@ class _RadialOrbitItem {
     required this.keyId,
     required this.label,
     required this.onTap,
-    this.onLongPress,
-    this.sourceId,
+    this.source,
     this.icon,
     this.selected = false,
   });
@@ -1142,10 +1094,23 @@ class _RadialOrbitItem {
   final String keyId;
   final String label;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final String? sourceId;
+  final SourceInstance? source;
   final IconData? icon;
   final bool selected;
+
+  String? get sourceId => source?.id;
+}
+
+class _ShatterEntry {
+  const _ShatterEntry({
+    required this.id,
+    required this.center,
+    required this.color,
+  });
+
+  final String id;
+  final Offset center;
+  final Color color;
 }
 
 class _RadialSourceOrbitLayer extends StatefulWidget {
@@ -1154,13 +1119,16 @@ class _RadialSourceOrbitLayer extends StatefulWidget {
     required this.currentInstance,
     required this.dockRight,
     required this.hubCenter,
+    required this.expandAnimation,
     required this.reducedMotion,
     required this.accentColor,
     required this.onClose,
     required this.onSelectHome,
     required this.onSelectSource,
     required this.onAddSource,
-    required this.onLongPressSource,
+    required this.onRenameSource,
+    required this.onConfirmDeleteSource,
+    required this.onDeleteSourceCommitted,
     required this.hubChild,
   });
 
@@ -1168,13 +1136,16 @@ class _RadialSourceOrbitLayer extends StatefulWidget {
   final String? currentInstance;
   final bool dockRight;
   final Offset hubCenter;
+  final Animation<double> expandAnimation;
   final bool reducedMotion;
   final Color accentColor;
   final VoidCallback onClose;
   final VoidCallback onSelectHome;
   final ValueChanged<SourceInstance> onSelectSource;
   final VoidCallback onAddSource;
-  final void Function(List<SourceInstance> ordered, int index) onLongPressSource;
+  final ValueChanged<SourceInstance> onRenameSource;
+  final Future<bool> Function(SourceInstance) onConfirmDeleteSource;
+  final Future<void> Function(SourceInstance) onDeleteSourceCommitted;
   final Widget hubChild;
 
   @override
@@ -1182,7 +1153,8 @@ class _RadialSourceOrbitLayer extends StatefulWidget {
       _RadialSourceOrbitLayerState();
 }
 
-class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
+class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
+    with SingleTickerProviderStateMixin {
   static const double _satSize = 48.0;
   static const double _slotWidth = 74.0;
   static const double _slotHeight = 68.0;
@@ -1191,6 +1163,43 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
   static const int _maxPerPage = _innerCapacity + _outerCapacity;
 
   int _page = 0;
+  bool _editMode = false;
+  String? _draggingSourceId;
+  Offset? _dragPosition;
+  List<String>? _liveOrderIds;
+  final Set<String> _shatteringIds = {};
+  final List<_ShatterEntry> _shatterBursts = [];
+
+  late final AnimationController _jiggleCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+
+  @override
+  void dispose() {
+    _jiggleCtrl.dispose();
+    super.dispose();
+  }
+
+  void _enterEditMode() {
+    if (_editMode) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _editMode = true);
+    if (!widget.reducedMotion) {
+      unawaited(_jiggleCtrl.repeat());
+    }
+  }
+
+  void _exitEditMode() {
+    if (!_editMode) return;
+    _jiggleCtrl.stop();
+    setState(() {
+      _editMode = false;
+      _draggingSourceId = null;
+      _dragPosition = null;
+      _liveOrderIds = null;
+    });
+  }
 
   List<Offset> _computePositions(int count, Size screen, EdgeInsets pad) {
     if (count == 0) return const [];
@@ -1231,6 +1240,32 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
     return positions;
   }
 
+  Future<void> _handleDeleteBadgeTap(
+    SourceInstance source,
+    Offset center,
+  ) async {
+    final confirmed = await widget.onConfirmDeleteSource(source);
+    if (!confirmed || !mounted) return;
+    HapticFeedback.heavyImpact();
+    final burstId = '${source.id}:${DateTime.now().microsecondsSinceEpoch}';
+    setState(() {
+      _shatteringIds.add(source.id);
+      _shatterBursts.add(
+        _ShatterEntry(
+          id: burstId,
+          center: center,
+          color: widget.accentColor,
+        ),
+      );
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 340));
+    if (!mounted) return;
+    await widget.onDeleteSourceCommitted(source);
+    if (mounted) {
+      setState(() => _shatteringIds.remove(source.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = WowDesignTokens.of(context);
@@ -1242,7 +1277,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
         if (widget.registry != null) widget.registry!.store,
       ]),
       builder: (context, _) {
-        final ordered = widget.registry == null
+        final rawSources = widget.registry == null
             ? const <SourceInstance>[]
             : widget.registry!.store.switcherOrder(
                 widget.registry!.store.instances
@@ -1250,10 +1285,24 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
                       (s) =>
                           s.role == SourcePluginRole.content &&
                           s.enabled &&
+                          !_shatteringIds.contains(s.id) &&
                           widget.registry!.packages.isEnabled(s.pluginId),
                     )
                     .toList(),
               );
+
+        // Apply live in-flight drag-reorder list so slots swap smoothly.
+        final ordered = <SourceInstance>[];
+        if (_liveOrderIds != null) {
+          final byId = {for (final s in rawSources) s.id: s};
+          for (final id in _liveOrderIds!) {
+            final item = byId.remove(id);
+            if (item != null) ordered.add(item);
+          }
+          ordered.addAll(byId.values);
+        } else {
+          ordered.addAll(rawSources);
+        }
 
         final allItems = <_RadialOrbitItem>[
           if (widget.currentInstance != null)
@@ -1263,14 +1312,19 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
               icon: Icons.home_rounded,
               onTap: widget.onSelectHome,
             ),
-          for (var i = 0; i < ordered.length; i++)
+          for (final source in ordered)
             _RadialOrbitItem(
-              keyId: 'src:${ordered[i].id}',
-              label: ordered[i].name,
-              sourceId: ordered[i].id,
-              selected: ordered[i].id == widget.currentInstance,
-              onTap: () => widget.onSelectSource(ordered[i]),
-              onLongPress: () => widget.onLongPressSource(ordered, i),
+              keyId: 'src:${source.id}',
+              label: source.name,
+              source: source,
+              selected: source.id == widget.currentInstance,
+              onTap: () {
+                if (_editMode) {
+                  widget.onRenameSource(source);
+                } else {
+                  widget.onSelectSource(source);
+                }
+              },
             ),
           if (widget.registry != null)
             _RadialOrbitItem(
@@ -1310,40 +1364,215 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
           media.padding,
         );
 
-        return TweenAnimationBuilder<double>(
-          key: ValueKey('radial-page-$_page'),
-          tween: Tween(begin: 0.0, end: 1.0),
-          duration: widget.reducedMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 240),
+        final expandCurve = CurvedAnimation(
+          parent: widget.expandAnimation,
           curve: Curves.easeOutBack,
-          builder: (context, t, _) {
-            final safeT = t.clamp(0.0, 1.0);
+          reverseCurve: Curves.easeInCubic,
+        );
+
+        return AnimatedBuilder(
+          animation: expandCurve,
+          builder: (context, _) {
+            final t = expandCurve.value;
+            final safeOpacity = widget.expandAnimation.value.clamp(0.0, 1.0);
             return Stack(
               children: [
-                for (var i = 0; i < visibleItems.length; i++)
+                if (_editMode)
                   Positioned(
-                    left:
-                        (widget.hubCenter.dx +
-                            (positions[i].dx - widget.hubCenter.dx) * t) -
-                        _slotWidth / 2,
-                    top:
-                        (widget.hubCenter.dy +
-                            (positions[i].dy - widget.hubCenter.dy) * t) -
-                        _slotHeight / 2,
-                    width: _slotWidth,
-                    height: _slotHeight,
-                    child: Opacity(
-                      opacity: safeT,
-                      child: Transform.scale(
-                        scale: 0.55 + 0.45 * safeT,
-                        child: _RadialSatelliteButton(
-                          item: visibleItems[i],
-                          size: _satSize,
-                          tokens: tokens,
-                          accentColor: widget.accentColor,
+                    top: media.padding.top + 16,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Material(
+                        color: const Color(0xD814171E),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isZh
+                                    ? '拖动圆球换位吸附 · 点 × 删除 · 点名称编辑'
+                                    : 'Drag to reorder · Tap × to delete',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                key: const ValueKey('radial-edit-done'),
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                onPressed: _exitEditMode,
+                                child: Text(isZh ? '完成' : 'Done'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                    ),
+                  ),
+                for (var i = 0; i < visibleItems.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final item = visibleItems[i];
+                      final source = item.source;
+                      final isDraggingThis =
+                          source != null && _draggingSourceId == source.id;
+                      final slotCenter = positions[i];
+                      final animatedCenter = isDraggingThis &&
+                              _dragPosition != null
+                          ? _dragPosition!
+                          : Offset(
+                              widget.hubCenter.dx +
+                                  (slotCenter.dx - widget.hubCenter.dx) * t,
+                              widget.hubCenter.dy +
+                                  (slotCenter.dy - widget.hubCenter.dy) * t,
+                            );
+
+                      Widget satWidget = _RadialSatelliteButton(
+                        item: item,
+                        size: _satSize,
+                        tokens: tokens,
+                        accentColor: widget.accentColor,
+                        editing: _editMode && source != null,
+                        lifted: isDraggingThis,
+                        jiggleAnimation: _jiggleCtrl,
+                        phase: i * 0.7,
+                        onLongPress: source == null ? null : _enterEditMode,
+                        onDelete: source == null
+                            ? null
+                            : () => _handleDeleteBadgeTap(source, slotCenter),
+                        onPanStart: !_editMode || source == null
+                            ? null
+                            : (_) {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _draggingSourceId = source.id;
+                                  _dragPosition = slotCenter;
+                                  _liveOrderIds = ordered
+                                      .map((s) => s.id)
+                                      .toList();
+                                });
+                              },
+                        onPanUpdate: !_editMode || source == null
+                            ? null
+                            : (details) {
+                                final nextPos =
+                                    (_dragPosition ?? slotCenter) +
+                                    details.delta;
+                                // Check magnetic snap against other source slots
+                                var nearestIdx = -1;
+                                var bestDist = 56.0;
+                                for (var j = 0; j < visibleItems.length; j++) {
+                                  final other = visibleItems[j].source;
+                                  if (other == null || other.id == source.id) {
+                                    continue;
+                                  }
+                                  final d = (positions[j] - nextPos).distance;
+                                  if (d < bestDist) {
+                                    bestDist = d;
+                                    nearestIdx = j;
+                                  }
+                                }
+                                setState(() {
+                                  _dragPosition = nextPos;
+                                  if (nearestIdx >= 0 &&
+                                      _liveOrderIds != null) {
+                                    final targetId =
+                                        visibleItems[nearestIdx].source!.id;
+                                    final fromOrder = _liveOrderIds!.indexOf(
+                                      source.id,
+                                    );
+                                    final toOrder = _liveOrderIds!.indexOf(
+                                      targetId,
+                                    );
+                                    if (fromOrder >= 0 &&
+                                        toOrder >= 0 &&
+                                        fromOrder != toOrder) {
+                                      HapticFeedback.selectionClick();
+                                      final moved = _liveOrderIds!.removeAt(
+                                        fromOrder,
+                                      );
+                                      _liveOrderIds!.insert(toOrder, moved);
+                                    }
+                                  }
+                                });
+                              },
+                        onPanEnd: !_editMode || source == null
+                            ? null
+                            : (_) {
+                                final commitIds = _liveOrderIds;
+                                setState(() {
+                                  _draggingSourceId = null;
+                                  _dragPosition = null;
+                                });
+                                if (commitIds != null &&
+                                    widget.registry != null) {
+                                  unawaited(
+                                    widget.registry!.store
+                                        .saveSwitcherOrder(commitIds)
+                                        .then((_) {
+                                          if (mounted) {
+                                            setState(
+                                              () => _liveOrderIds = null,
+                                            );
+                                          }
+                                        }),
+                                  );
+                                }
+                              },
+                      );
+
+                      return AnimatedPositioned(
+                        key: ValueKey('radial-pos:${item.keyId}'),
+                        duration:
+                            isDraggingThis ||
+                                widget.reducedMotion ||
+                                widget.expandAnimation.isAnimating
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        left: animatedCenter.dx - _slotWidth / 2,
+                        top: animatedCenter.dy - _slotHeight / 2,
+                        width: _slotWidth,
+                        height: _slotHeight,
+                        child: Opacity(
+                          opacity: safeOpacity,
+                          child: Transform.scale(
+                            scale:
+                                (0.55 + 0.45 * safeOpacity) *
+                                (isDraggingThis ? 1.14 : 1.0),
+                            child: satWidget,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                for (final burst in _shatterBursts)
+                  Positioned(
+                    key: ValueKey('shatter:${burst.id}'),
+                    left: burst.center.dx - 44,
+                    top: burst.center.dy - 44,
+                    child: WowShatterBurst(
+                      color: burst.color,
+                      size: 88,
+                      onCompleted: () {
+                        if (mounted) {
+                          setState(
+                            () => _shatterBursts.removeWhere(
+                              (b) => b.id == burst.id,
+                            ),
+                          );
+                        }
+                      },
                     ),
                   ),
                 Positioned(
@@ -1368,59 +1597,87 @@ class _RadialSatelliteButton extends StatelessWidget {
     required this.size,
     required this.tokens,
     required this.accentColor,
+    required this.editing,
+    required this.lifted,
+    required this.jiggleAnimation,
+    required this.phase,
+    this.onLongPress,
+    this.onDelete,
+    this.onPanStart,
+    this.onPanUpdate,
+    this.onPanEnd,
   });
 
   final _RadialOrbitItem item;
   final double size;
   final WowDesignTokens tokens;
   final Color accentColor;
+  final bool editing;
+  final bool lifted;
+  final Animation<double> jiggleAnimation;
+  final double phase;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onDelete;
+  final GestureDragStartCallback? onPanStart;
+  final GestureDragUpdateCallback? onPanUpdate;
+  final GestureDragEndCallback? onPanEnd;
 
   @override
   Widget build(BuildContext context) {
+    final orbCircle = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: tokens.surface,
+        border: Border.all(
+          color: lifted || item.selected
+              ? accentColor
+              : Colors.white.withValues(alpha: 0.28),
+          width: lifted ? 2.6 : (item.selected ? 2.2 : 1.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: lifted ? 0.5 : 0.34),
+            blurRadius: lifted ? 18 : 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: item.sourceId != null
+            ? SourceIdentityIcon(item.sourceId!, size: size, circular: true)
+            : Center(
+                child: Icon(
+                  item.icon ?? Icons.extension_outlined,
+                  size: 22,
+                  color: accentColor,
+                ),
+              ),
+      ),
+    );
+
     return GestureDetector(
       key: ValueKey('radial-orb:${item.keyId}'),
       behavior: HitTestBehavior.opaque,
       onTap: item.onTap,
-      onLongPress: item.onLongPress,
+      onLongPress: onLongPress,
+      onPanStart: onPanStart,
+      onPanUpdate: onPanUpdate,
+      onPanEnd: onPanEnd,
       child: Stack(
         alignment: Alignment.topCenter,
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: tokens.surface,
-              border: Border.all(
-                color: item.selected
-                    ? accentColor
-                    : Colors.white.withValues(alpha: 0.28),
-                width: item.selected ? 2.4 : 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.34),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipOval(
-              child: item.sourceId != null
-                  ? SourceIdentityIcon(
-                      item.sourceId!,
-                      size: size,
-                      circular: true,
-                    )
-                  : Center(
-                      child: Icon(
-                        item.icon ?? Icons.extension_outlined,
-                        size: 22,
-                        color: accentColor,
-                      ),
-                    ),
-            ),
+          WowJiggleDeleteBadge(
+            editing: editing && !lifted,
+            jiggleAnimation: jiggleAnimation,
+            phase: phase,
+            deleteKey: item.sourceId == null
+                ? null
+                : ValueKey('radial-delete:${item.sourceId}'),
+            onDelete: onDelete,
+            child: orbCircle,
           ),
           // Perimeter-hugging name pill tucked along the lower rim of the circle
           Positioned(

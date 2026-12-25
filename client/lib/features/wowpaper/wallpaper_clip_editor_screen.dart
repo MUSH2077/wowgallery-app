@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import '../../shared/widgets/wow_toast.dart';
 import '../media_editor/editor_configs.dart';
 import '../media_editor/editor_filters.dart';
@@ -38,7 +39,8 @@ class WallpaperClipEditorScreen extends StatefulWidget {
     required WallpaperClip clip,
     Future<WallpaperClip?> Function(Uint8List pngBytes)? onReplaceMedia,
   }) => Navigator.of(context).push<WallpaperClip>(
-    MaterialPageRoute(
+    wowBidirectionalRoute<WallpaperClip>(
+      reducedMotion: MediaQuery.disableAnimationsOf(context),
       builder: (_) =>
           WallpaperClipEditorScreen(clip: clip, onReplaceMedia: onReplaceMedia),
     ),
@@ -148,31 +150,12 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final aspectRatio = phoneWallpaperAspectRatio(context);
     final bytes = await Navigator.of(context).push<Uint8List>(
-      PageRouteBuilder<Uint8List>(
-        transitionDuration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 240),
-        reverseTransitionDuration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 200),
-        pageBuilder: (_, _, _) => _WallpaperProImageBridgeScreen(
+      wowBidirectionalRoute<Uint8List>(
+        reducedMotion: reduceMotion,
+        builder: (_) => _WallpaperProImageBridgeScreen(
           filePath: path,
           wallpaperAspectRatio: aspectRatio,
         ),
-        transitionsBuilder: (_, animation, _, child) {
-          if (reduceMotion) return child;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
     if (bytes == null || !mounted) return;

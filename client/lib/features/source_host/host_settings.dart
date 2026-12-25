@@ -18,6 +18,7 @@ import '../../plugins/source_downloads.dart';
 import '../../plugins/source_backup.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'network_settings.dart';
 import 'plugin_manager.dart';
@@ -659,7 +660,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                             : 'Image quality, viewer background, zoom, and save',
                         icon: Icons.photo_outlined,
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          wowBidirectionalRoute<void>(
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.image,
@@ -673,7 +674,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         subtitle: ht('hDefaultMuteSpeedVersionAndPosition353'),
                         icon: Icons.play_circle_outline,
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          wowBidirectionalRoute<void>(
                             builder: (_) => VideoSettings(registry),
                           ),
                         ),
@@ -686,7 +687,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                             : 'Manga quality, reading direction, paging, and progress',
                         icon: Icons.menu_book_outlined,
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          wowBidirectionalRoute<void>(
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.manga,
@@ -707,7 +708,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         ),
                         icon: Icons.grid_view_outlined,
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          wowBidirectionalRoute<void>(
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.feed,
@@ -721,7 +722,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         subtitle: ht('hWorkShareTextTemplate690'),
                         icon: Icons.share_outlined,
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          wowBidirectionalRoute<void>(
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.sharing,

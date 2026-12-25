@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/features/source_host/browsing_experience_editor.dart';
 import 'package:wowgallery/features/source_host/gallery_declarative_layouts.dart';
 import 'package:wowgallery/features/source_host/gallery_reader_layout.dart';
 import 'package:wowgallery/features/source_host/host_settings.dart';
@@ -10,7 +11,10 @@ import 'package:wowgallery/features/source_host/source_switcher.dart';
 import 'package:wowgallery/features/source_host/surface/source_surface_host.dart';
 import 'package:wowgallery/features/source_host/visual_browsing_studios.dart';
 import 'package:wowgallery/l10n/app_localizations.dart';
+import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/wow_components.dart';
+import 'package:wowgallery/shared/widgets/wow_motion_kit.dart';
+import 'source_host_test.dart' show FixtureRegistry;
 
 void main() {
   group('T-20/T-21/T-22/T-23/T-24 Phase 2 UX & Declarative Frontend', () {
@@ -222,6 +226,107 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('studio-layout:grid')));
       await tester.pumpAndSettle();
       expect(changes, contains(('layout', 'grid')));
+    });
+
+    testWidgets(
+      'BrowsingExperienceEditorScreen -> double-tap card -> CardCanvasEditorScreen jiggle delete & shatter',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final store = SourceStore(
+          prefs,
+          SourceSecrets(
+            read: (_) async => null,
+            write: (_, __) async {},
+            delete: (_) async {},
+          ),
+        );
+        final registry = FixtureRegistry(store);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('zh'),
+            home: BrowsingExperienceEditorScreen(registry),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Stage 1: live sample browsing feed renders.
+        expect(
+          find.byKey(const ValueKey('browsing-experience-feed')),
+          findsOneWidget,
+        );
+        final firstCard = find.byKey(const ValueKey('experience-card:0'));
+        expect(firstCard, findsOneWidget);
+
+        // Double-tap sample card -> smooth Hero transition into Stage 2 Card Canvas.
+        final center = tester.getCenter(firstCard);
+        await tester.tapAt(center);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(center);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('card-canvas-palette')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('canvas-el:showSourceBadge')),
+          findsOneWidget,
+        );
+
+        // Long-press a placed card element -> enters launcher jiggle mode with top-right × delete badge.
+        await tester.longPress(
+          find.byKey(const ValueKey('canvas-el:showSourceBadge')),
+        );
+        await tester.pump(const Duration(milliseconds: 120));
+
+        final deleteBadge = find.byKey(
+          const ValueKey('canvas-delete:showSourceBadge'),
+        );
+        expect(deleteBadge, findsOneWidget);
+
+        // Tap top-right × -> confirmation dialog -> confirm removes element with shatter burst.
+        await tester.tap(deleteBadge);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('移除「来源角标」？'), findsOneWidget);
+
+        await tester.tap(find.text('确认移除'));
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(registry.gallery.defaultDisplay['showSourceBadge'], isFalse);
+
+        // Let shatter burst finish cleanly.
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(
+          find.byKey(const ValueKey('canvas-el:showSourceBadge')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('WowShatterBurst plays and notifies onCompleted cleanly', (
+      tester,
+    ) async {
+      var completed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: WowShatterBurst(
+                color: Colors.blueAccent,
+                size: 64,
+                onCompleted: () => completed = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(completed, isFalse);
+      await tester.pumpAndSettle();
+      expect(completed, isTrue);
     });
   });
 }

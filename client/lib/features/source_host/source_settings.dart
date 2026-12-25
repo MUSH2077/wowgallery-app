@@ -30,6 +30,8 @@ import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/host_bridge.dart';
 import 'source_widgets.dart';
+import 'browsing_experience_editor.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import 'video_settings.dart';
 import 'gallery_controls.dart';
 import 'gallery_actions.dart';
@@ -580,7 +582,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     if (page == 'video') {
       final catalogSettingsAvailable = hasCatalogVideoSettings(_description);
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        wowBidirectionalRoute<void>(
           builder: (_) => VideoSettings(
             _registry!,
             instanceId: widget.instanceId,
@@ -591,7 +593,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      wowBidirectionalRoute<void>(
         builder: (_) => SourceSettings(
           widget.instanceId,
           section: page,
@@ -1881,6 +1883,15 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    if (widget.section == 'display' &&
+        _registry != null &&
+        _error == null &&
+        SettingsLocation.of(context) == null) {
+      return BrowsingExperienceEditorScreen(
+        _registry!,
+        instanceId: widget.instanceId,
+      );
+    }
     final searchingInline =
         widget.section == null &&
         _searchQuery.trim().isNotEmpty &&

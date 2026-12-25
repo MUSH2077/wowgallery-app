@@ -1,3 +1,4 @@
+import 'design_tokens.dart';
 import 'host_strings.dart';
 import '../features/source_host/creator_messages.dart';
 import '../features/source_host/creator_alert_settings.dart';
@@ -178,15 +179,15 @@ Page<void> _searchTransitionPage(
     child: child,
     transitionDuration: reduced
         ? Duration.zero
-        : const Duration(milliseconds: 240),
+        : WowDesignTokens.standardMotion,
     reverseTransitionDuration: reduced
         ? Duration.zero
-        : const Duration(milliseconds: 190),
+        : WowDesignTokens.standardReverseMotion,
     transitionsBuilder: (_, animation, _, page) {
       final curved = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
+        curve: WowDesignTokens.symmetricEnterCurve,
+        reverseCurve: WowDesignTokens.symmetricExitCurve,
       );
       return FadeTransition(
         opacity: curved,
@@ -352,10 +353,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: child,
             transitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 140 : 280),
+                : Duration(milliseconds: player ? 180 : 280),
             reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 180),
+                : Duration(milliseconds: player ? 180 : 260),
             transitionsBuilder: (_, animation, _, child) =>
                 GalleryDetailTransitionSurface(
                   animatePreview: !player,
