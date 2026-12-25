@@ -3,7 +3,6 @@ import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'download_enqueue_feedback.dart';
-import 'web_image_search.dart';
 import '../../core/host_cache.dart';
 import 'dart:async';
 import 'dart:io';
@@ -30,7 +29,6 @@ import 'gallery_reader_layout.dart';
 import 'gallery_controls.dart';
 import 'gallery_download_actions.dart';
 import 'source_widgets.dart';
-import 'source_switcher.dart';
 import 'gallery_sequence.dart';
 import 'source_branding.dart';
 import 'gallery_annotations.dart';
@@ -44,6 +42,7 @@ import '../../core/network/system_proxy.dart';
 import '../media_editor/source_image_editor_screen.dart';
 import '../media_editor/editor_source_policy.dart';
 import '../image_search/image_search_screen.dart';
+import '../image_search/quick_image_search_sheet.dart';
 import '../wowpaper/wallpaper_action.dart';
 import '../wowpaper/wallpaper_local_media.dart';
 import '../wowpaper/wallpaper_queue_screen.dart';
@@ -284,6 +283,13 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
     final quality = _media.loadedQuality[page] ?? _media.quality;
     setState(() => _openingImageSearch = true);
     try {
+      final choice = await showQuickEmbeddedImageSearchSheet(
+        context,
+        registry: widget.registry,
+        previewFile: _media.files[page],
+        pageNumber: widget.work.assets.length > 1 ? page + 1 : null,
+      );
+      if (choice == null || !mounted || _session.invalidated) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => SourceImageSearchScreen(
@@ -291,6 +297,9 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
             widget.work,
             page: page,
             quality: quality,
+            initialEngineIds: choice.engineIds,
+            autoSubmit: choice.autoSubmit,
+            startWithCrop: choice.startWithCrop,
           ),
         ),
       );
@@ -743,40 +752,6 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
     }
   }
 
-  Future<void> _webImageSearch() async {
-    final page = _layout.index;
-    final instance = widget.work.instanceId;
-    final expectedContext = widget.registry.browseSessionContext(instance);
-    await showWebImageSearch(
-      context,
-      registry: widget.registry,
-      preferences: widget.registry.store.preferences,
-      page: page + 1,
-      saveCurrentImage:
-          !SourceMediaPolicy(
-            widget.registry.cachedDescription(instance),
-          ).imageDownload(widget.work, widget.work.mediaItems[page])
-          ? null
-          : (force) async {
-              final queue = await ref.read(sourceDownloadsProvider.future);
-              if (!mounted ||
-                  _session.invalidated ||
-                  expectedContext !=
-                      widget.registry.browseSessionContext(instance)) {
-                throw FormatException(
-                  ht('hAccountChangedReturnToTheMixedPage636'),
-                );
-              }
-              return queue.enqueue(
-                widget.work,
-                assetIds: {'${widget.work.assets[page]['id']}'},
-                applyBookmark: false,
-                resaveUnavailable: force,
-              );
-            },
-    );
-  }
-
   Future<void> _action(bool share) async {
     try {
       if (share) {
@@ -943,7 +918,6 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       editCurrentPage: _editCurrentPage,
       canEdit: () => _canOpenEditor,
       wallpaper: _wallpaperAction(context),
-      webImageSearch: _webImageSearch,
       imageSearch: _searchCurrentPage,
       canImageSearch: () => _canOpenImageSearch,
       toggleAnnotations: _toggleAnnotations,
