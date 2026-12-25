@@ -5,6 +5,9 @@ import 'dart:isolate';
 import 'package:d4rt/d4rt.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+import 'engine/js_plugin_engine.dart';
+import 'engine/plugin_execution_engine.dart';
+
 typedef PluginHostCall =
     Future<Object?> Function(String operation, Map<String, dynamic> arguments);
 
@@ -102,11 +105,16 @@ class PluginRuntime {
     Duration? deadline,
     this.maxSteps = 1000000,
     this.diagnostics = false,
+    this.jsEngine,
   }) : deadline = deadline ?? const Duration(seconds: 30),
        _usesDefaultDeadline = deadline == null;
   final Duration deadline;
   final bool _usesDefaultDeadline;
   final int maxSteps;
+
+  /// Optional custom [JsPluginEngine] for `js-0.1` packages (defaults to
+  /// native QuickJS/JSC FFI transport).
+  final JsPluginEngine? jsEngine;
 
   /// Enable only in tests with synthetic credentials; production errors omit payloads.
   final bool diagnostics;
@@ -115,9 +123,21 @@ class PluginRuntime {
     required String source,
     required Map<String, dynamic> request,
     required PluginHostCall host,
+    String runtime = 'd4rt',
     void Function()? onCancel,
     PluginCancellation? cancellation,
   }) async {
+    final kind = PluginRuntimeKind.parse(runtime);
+    if (kind == PluginRuntimeKind.js01) {
+      final engine = jsEngine ?? JsPluginEngine(deadline: deadline);
+      return engine.execute(
+        source: source,
+        request: request,
+        host: host,
+        onCancel: onCancel,
+        cancellation: cancellation,
+      );
+    }
     // A reviewed image search can include a bounded public preflight followed
     // by a signed queued-response upload of at most 90 seconds. The bounded
     // worker margin must not terminate that owned request prematurely.

@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart' as cryptography;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/playback/loopback_stream_proxy.dart';
+import 'package:wowgallery/features/source_host/settings_template.dart';
 import 'package:wowgallery/plugins/engine/d4rt_plugin_engine.dart';
 import 'package:wowgallery/plugins/engine/js_plugin_engine.dart';
 import 'package:wowgallery/plugins/engine/plugin_execution_engine.dart';
 import 'package:wowgallery/plugins/host_bridge/js_host_bridge.dart';
 import 'package:wowgallery/plugins/host_bridge/memory_lru_cache.dart';
 import 'package:wowgallery/plugins/host_bridge/sm3_and_crypto.dart';
+import 'package:wowgallery/plugins/plugin_packages.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 
 class _FakeJsTransport implements JsRuntimeTransport {
@@ -335,6 +339,117 @@ void main() {
         proxy.closeSession(session.token);
         await proxy.dispose();
       }
+    });
+  });
+
+  group('Production js-0.1 packaging, PluginRuntime dispatch & unified SourceSettings groups', () {
+    List<int> zipFiles(Map<String, String> entries) {
+      final archive = Archive();
+      for (final entry in entries.entries) {
+        final bytes = utf8.encode(entry.value);
+        archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
+      }
+      return ZipEncoder().encode(archive);
+    }
+
+    test('SourcePackage.decode supports js-0.1 (.wgp with index.js) and preserves d4rt', () {
+      final jsZip = zipFiles({
+        'manifest.json': jsonEncode({
+          'id': 'demo.js.source',
+          'name': 'Demo JS Source',
+          'version': '1.0.0',
+          'runtime': 'js-0.1',
+          'permissions': {
+            'network': {
+              'origins': ['https://api.example.com'],
+            },
+            'capabilities': ['network'],
+          },
+        }),
+        'index.js': 'export default function() { return { search() { return {}; } }; }',
+      });
+      final jsPkg = SourcePackage.decode(jsZip);
+      expect(jsPkg.isJsRuntime, isTrue);
+      expect(jsPkg.runtime, 'js-0.1');
+      expect(jsPkg.manifest.id, 'demo.js.source');
+      expect(jsPkg.manifest.domains, ['api.example.com']);
+      expect(jsPkg.manifest.permissions, {'http'});
+      expect(jsPkg.manifest.sdkMajor, 1);
+      expect(jsPkg.source, contains('export default function'));
+
+      // Missing index.js for js-0.1 must fail loudly.
+      final badJsZip = zipFiles({
+        'manifest.json': jsonEncode({
+          'id': 'demo.js.bad',
+          'name': 'Bad JS',
+          'version': '1.0.0',
+          'runtime': 'js-0.1',
+        }),
+        'main.dart': 'void main() {}',
+      });
+      expect(() => SourcePackage.decode(badJsZip), throwsFormatException);
+
+      // Standard d4rt package keeps runtime == 'd4rt'.
+      final d4rtZip = zipFiles({
+        'manifest.json': jsonEncode({
+          'id': 'demo.d4rt.source',
+          'name': 'Demo D4rt',
+          'version': '1.0.0',
+          'sdkMajor': 1,
+          'publisher': 'wowgallery.test',
+          'category': 'online',
+          'domains': <String>[],
+          'permissions': <String>[],
+        }),
+        'main.dart': 'dynamic run(dynamic req, dynamic host) => {};',
+      });
+      final d4rtPkg = SourcePackage.decode(d4rtZip);
+      expect(d4rtPkg.isJsRuntime, isFalse);
+      expect(d4rtPkg.runtime, 'd4rt');
+      expect(d4rtPkg.manifest.id, 'demo.d4rt.source');
+    });
+
+    test('PluginRuntime.execute dispatches runtime=js-0.1 to JsPluginEngine', () async {
+      final runtime = PluginRuntime(
+        jsEngine: JsPluginEngine(
+          transport: _FakeJsTransport((source, method, req, host) async {
+            return {
+              'dispatched': 'js-0.1',
+              'method': method,
+              'surfaceId': req['surfaceId'],
+            };
+          }),
+        ),
+      );
+      final out = await runtime.execute(
+        source: 'export default function() { return {}; }',
+        request: {'operation': 'renderSurface', 'surfaceId': 'home'},
+        host: (_, _) async => null,
+        runtime: 'js-0.1',
+      );
+      expect(out, {
+        'dispatched': 'js-0.1',
+        'method': 'renderSurface',
+        'surfaceId': 'home',
+      });
+    });
+
+    test('SourceSettingsTemplate.groups separates account, search, and connection', () {
+      final desc = SourceDescription.fromJson({
+        'auth': {'kind': 'token', 'fields': <dynamic>[]},
+        'settings': [
+          {'key': 'default_query', 'label': 'Default Query', 'group': 'search'},
+          {'key': 'base_url', 'label': 'Base URL', 'group': 'connection'},
+          {'key': 'rating', 'label': 'Rating', 'group': 'content'},
+        ],
+      });
+      final groups = SourceSettingsTemplate.groups(desc);
+      final entryIdsByGroup = groups
+          .map((g) => g.entries.map((e) => e.id).toList())
+          .toList();
+      expect(entryIdsByGroup.any((ids) => ids.contains('account') && !ids.contains('connection')), isTrue);
+      expect(entryIdsByGroup.any((ids) => ids.contains('search') && !ids.contains('account') && !ids.contains('connection')), isTrue);
+      expect(entryIdsByGroup.any((ids) => ids.contains('connection') && !ids.contains('account') && !ids.contains('search')), isTrue);
     });
   });
 }

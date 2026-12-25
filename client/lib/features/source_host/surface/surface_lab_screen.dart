@@ -270,6 +270,155 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
     };
   }
 
+  static const String _jsSurfacePluginSource = r'''
+export default function () {
+  function buildView(period) {
+    return {
+      schemaVersion: 1,
+      title: 'QuickJS 真实驱动独立界面',
+      state: { period: period },
+      layout: {
+        refreshable: true,
+        header: {
+          id: 'qjs_period',
+          type: 'filter_bar',
+          stateKey: 'period',
+          selected: period,
+          options: [
+            { value: 'day', label: '日榜' },
+            { value: 'week', label: '周榜' },
+            { value: 'month', label: '月榜' }
+          ],
+          onChange: { type: 'dispatch', event: 'change_period' }
+        },
+        body: [
+          {
+            type: 'notice_banner',
+            title: '由 libwowgallery_js.so (QuickJS) 实时生成',
+            message: '当前界面 ViewSpec JSON 由 js-0.1 插件通过 PluginRuntime → JsPluginEngine 在原生 QuickJS 沙箱内计算返回。',
+            tone: 'accent'
+          },
+          {
+            id: 'qjs_feed',
+            type: 'masonry_grid',
+            columns: 2,
+            items: [
+              {
+                type: 'media_card',
+                itemId: 'qjs-1',
+                title: 'QuickJS 实时作品 #' + period,
+                subtitle: 'js-0.1 · 原生沙箱输出',
+                badge: 'JS-0.1',
+                onTap: { type: 'open_detail', itemId: 'qjs-1', title: 'QuickJS 实时作品' }
+              },
+              {
+                type: 'media_card',
+                itemId: 'qjs-2',
+                title: '声明式卡片 B (' + period + ')',
+                subtitle: '32 MiB 堆硬限 · 无 DOM',
+                badge: 'LIVE',
+                onTap: { type: 'open_detail', itemId: 'qjs-2', title: '声明式卡片 B' }
+              }
+            ]
+          }
+        ]
+      }
+    };
+  }
+  return {
+    renderSurface: function (req) {
+      var st = (req && req.parameters && req.parameters.state) || {};
+      var period = st.period || 'day';
+      return buildView(period);
+    },
+    onAction: function (req) {
+      var p = (req && req.parameters) || {};
+      if (p.event === 'change_period') {
+        var next = (p.payload && p.payload.value) || 'day';
+        return { patchState: { period: next }, view: buildView(next) };
+      }
+      return {};
+    }
+  };
+}
+''';
+
+  void _openQuickJsSurface() {
+    final tier = effectiveVisualQualityTier(context, ref);
+    const runtime = PluginRuntime(deadline: Duration(seconds: 5));
+    final controller = SurfaceController(
+      surfaceId: 'qjs_home',
+      loader: ({
+        required surfaceId,
+        required params,
+        required state,
+        required cancellation,
+      }) async {
+        final raw = await runtime.execute(
+          runtime: 'js-0.1',
+          source: _jsSurfacePluginSource,
+          request: {
+            'operation': 'renderSurface',
+            'parameters': {
+              'surfaceId': surfaceId,
+              'params': params,
+              'state': state,
+            },
+          },
+          host: (_, _) async => <String, dynamic>{},
+          cancellation: cancellation,
+        );
+        return Map<String, dynamic>.from(raw as Map);
+      },
+      actionInvoker: ({
+        required surfaceId,
+        required event,
+        required payload,
+        required state,
+        required cancellation,
+      }) async {
+        final raw = await runtime.execute(
+          runtime: 'js-0.1',
+          source: _jsSurfacePluginSource,
+          request: {
+            'operation': 'onAction',
+            'parameters': {
+              'surfaceId': surfaceId,
+              'event': event,
+              'payload': payload,
+              'state': state,
+            },
+          },
+          host: (_, _) async => <String, dynamic>{},
+          cancellation: cancellation,
+        );
+        return Map<String, dynamic>.from(raw as Map);
+      },
+    );
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeCtx) => SurfaceScreen(
+          controller: controller,
+          tier: tier,
+          showDiagnostics: true,
+          onOpenDetail: (itemId, {mediaType, title}) async {
+            if (!routeCtx.mounted) return;
+            ScaffoldMessenger.of(routeCtx).showSnackBar(
+              SnackBar(content: Text('QuickJS 插件打开详情：$itemId（${title ?? ''}）')),
+            );
+          },
+          onNavigateSurface: (nextSurfaceId, nextParams) async {
+            if (!routeCtx.mounted) return;
+            ScaffoldMessenger.of(routeCtx).showSnackBar(
+              SnackBar(content: Text('QuickJS 请求跳转界面：$nextSurfaceId')),
+            );
+          },
+        ),
+      ),
+    ).whenComplete(controller.dispose);
+  }
+
   void _openDemoSurface({
     String surfaceId = 'home',
     Map<String, dynamic> params = const {},
@@ -559,6 +708,16 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                         ),
                         onPressed: () => _openDemoSurface(),
                         child: const Text('打开声明式独立界面演示'),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('open-quickjs-surface-demo'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                        ),
+                        onPressed: _openQuickJsSurface,
+                        icon: const Icon(Icons.javascript_rounded),
+                        label: const Text('用真实 QuickJS 运行 js-0.1 独立界面'),
                       ),
                     ],
                   ),
