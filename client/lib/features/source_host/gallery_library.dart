@@ -13,10 +13,18 @@ import 'source_local_scope.dart';
 import 'work_selection_overlay.dart';
 import '../../shared/widgets/wow_toast.dart';
 
+enum GalleryLibrarySection { history, blocking, tags }
+
 class GalleryLibrary extends StatefulWidget {
-  const GalleryLibrary(this.registry, this.instanceId, {super.key});
+  const GalleryLibrary(
+    this.registry,
+    this.instanceId, {
+    this.section = GalleryLibrarySection.history,
+    super.key,
+  });
   final SourceRegistry registry;
   final String instanceId;
+  final GalleryLibrarySection section;
   @override
   State<GalleryLibrary> createState() => _GalleryLibraryState();
 }
@@ -145,384 +153,340 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                   .contains(_query.toLowerCase()),
             )
             .toList();
-        return DefaultTabController(
-          length: 3,
-          child: SourceScaffold(
+        final inLocalScope = SourceLocalScope.maybeOf(context) != null;
+        if (widget.section == GalleryLibrarySection.blocking) {
+          return SourceScaffold(
             instanceId: widget.instanceId,
-            title: ht('hBrowsingRecords325'),
-            titleWidget: WowSearchBar(
-              controller: _searchController,
-              hintText: ht('hSearchHistoricalWorks470'),
-              onChanged: (v) => setState(() => _query = v),
-            ),
-            actions: [
-              IconButton(
-                tooltip: ht('hSeenHistoryPolicy'),
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    scrollable: true,
-                    title: Text(ht('hSeenHistoryPolicy')),
-                    content: Text(ht('hHistorySeenHint')),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(ht('hClose222')),
-                      ),
-                    ],
+            title: ht('hManageBlocking367'),
+            showNavigation: inLocalScope,
+            resolveDescription: inLocalScope,
+            body: ListView(
+              children: [
+                SwitchListTile(
+                  title: Text(ht('hBlockAiWorks365')),
+                  value: jsonMaps(
+                    state['blocked'],
+                  ).any((r) => r['kind'] == 'ai'),
+                  onChanged: (v) => _change(
+                    (s) => {
+                      ...s,
+                      'blocked': [
+                        ...jsonMaps(
+                          s['blocked'],
+                        ).where((r) => r['kind'] != 'ai'),
+                        if (v) {'kind': 'ai', 'value': 'all'},
+                      ],
+                    },
                   ),
                 ),
-              ),
-            ],
-            showNavigation: SourceLocalScope.maybeOf(context) != null,
-            resolveDescription: SourceLocalScope.maybeOf(context) != null,
-            appBarBottom: TabBar(
-              tabs: [
-                Tab(text: ht('hBrowsingHistory329')),
-                Tab(text: ht('hManageBlocking367')),
-                Tab(text: ht('hLocalTags58')),
-              ],
-            ),
-            body: TabBarView(
-              children: [
-                Column(
-                  children: [
-                    SwitchListTile(
-                      title: Text(ht('hRecordBrowsingHistory258')),
-                      value: state['recordHistory'] != false,
-                      onChanged: (v) =>
-                          _change((s) => {...s, 'recordHistory': v}),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        try {
-                          await widget.registry.gallery.clearHistory(
-                            widget.instanceId,
-                          );
-                        } catch (error) {
-                          if (context.mounted) {
-                            showWowToast(
-                              context,
-                              sourceError(error),
-                              tone: WowToastTone.error,
-                            );
-                          }
-                        }
-                      },
-                      child: Text(ht('hClearHistorySeen')),
-                    ),
-                    Expanded(
-                      child: history.isEmpty
-                          ? Center(child: Text(ht('hNoBrowsingHistory338')))
-                          : WorkSelectionHost(
-                              registry: widget.registry,
-                              controller: _historySelection,
-                              scopeKey: 'history|${widget.instanceId}|$_query',
-                              scrollController: _historyScroll,
-                              allLoadedWorks: () => [
-                                for (final item in history)
-                                  widget.registry.gallery.present(
-                                    SourceWork.fromJson(
-                                      widget.instanceId,
-                                      item,
-                                    ),
-                                  ),
-                              ],
-                              batchActionsBuilder: (ctx, selected) => [
-                                WorkBatchAction(
-                                  icon: Icons.favorite_outline_rounded,
-                                  label: ht('hSelectionSaveToLibrary'),
-                                  onPressed: (works) async {
-                                    if (works.isEmpty) return;
-                                    final store =
-                                        ProviderScope.containerOf(
-                                              ctx,
-                                              listen: false,
-                                            )
-                                            .read(localFavoritesProvider)
-                                            .asData
-                                            ?.value;
-                                    if (store == null) return;
-                                    var saved = 0;
-                                    for (final work in works) {
-                                      final source = widget.registry.store
-                                          .findOrNull(work.instanceId);
-                                      if (source == null) continue;
-                                      await store.add(work, source);
-                                      saved++;
-                                    }
-                                    if (!ctx.mounted) return;
-                                    showWowToast(
-                                      ctx,
-                                      ht('hSelectionSavedToLibraryCount', [
-                                        saved,
-                                      ]),
-                                      tone: WowToastTone.success,
-                                    );
-                                    if (mounted) _historySelection.clear();
-                                  },
-                                ),
-                                WorkBatchAction(
-                                  icon: Icons.delete_outline_rounded,
-                                  label: ht('hDeleteRecord423'),
-                                  destructive: true,
-                                  onPressed: (works) async {
-                                    if (works.isEmpty) return;
-                                    final ids = {
-                                      for (final work in works) work.id,
-                                    };
-                                    await _change(
-                                      (s) => {
-                                        ...s,
-                                        'history': jsonMaps(s['history'])
-                                            .where(
-                                              (v) => !ids.contains(v['id']),
-                                            )
-                                            .toList(),
-                                      },
-                                    );
-                                    _historySelection.clear();
-                                  },
-                                ),
-                              ],
-                              child: GridView.builder(
-                                controller: _historyScroll,
-                                padding: const EdgeInsets.all(8),
-                                itemCount: history.length,
-                                gridDelegate:
-                                    SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 250,
-                                      mainAxisExtent:
-                                          190 +
-                                          105 *
-                                              MediaQuery.textScalerOf(
-                                                context,
-                                              ).scale(1),
-                                    ),
-                                itemBuilder: (context, index) {
-                                  final item = history[index];
-                                  final work = widget.registry.gallery.present(
-                                    SourceWork.fromJson(
-                                      widget.instanceId,
-                                      item,
-                                    ),
-                                  );
-                                  return GalleryDetailLink(
-                                    siblings: () => history.map(
-                                      (w) => SourceWork.fromJson(
-                                        widget.instanceId,
-                                        w,
-                                      ),
-                                    ),
-                                    selectable: true,
-                                    key: ValueKey(item['id']),
-                                    registry: widget.registry,
-                                    work: work,
-                                    media: _HistoryImage(
-                                      widget.registry,
-                                      widget.instanceId,
-                                      item,
-                                      key: ValueKey(item['id']),
-                                    ),
-                                    builder: (media, open) {
-                                      final selection =
-                                          WorkSelectionScope.readOf(context);
-                                      return Card(
-                                        clipBehavior: Clip.antiAlias,
-                                        child: InkWell(
-                                          onTap: () {
-                                            if (selection != null &&
-                                                selection.showSelectionBar) {
-                                              selection.toggle(work);
-                                              return;
-                                            }
-                                            open();
-                                          },
-                                          onLongPress: selection == null
-                                              ? null
-                                              : () => selection.startDragSelect(
-                                                  work,
-                                                ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Expanded(
-                                                child: SizedBox(
-                                                  width: double.infinity,
-                                                  child: media,
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                    ),
-                                                child: Text(
-                                                  '${item['title']}',
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                            left: 8,
-                                                          ),
-                                                      child: Text(
-                                                        galleryDate(
-                                                          item['visitedAt'],
-                                                        ),
-                                                        style: Theme.of(
-                                                          context,
-                                                        ).textTheme.labelSmall,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  IconButton(
-                                                    tooltip: ht(
-                                                      'hDeleteRecord423',
-                                                    ),
-                                                    icon: const Icon(
-                                                      Icons.close,
-                                                      size: 18,
-                                                    ),
-                                                    onPressed: () => _change(
-                                                      (s) => {
-                                                        ...s,
-                                                        'history':
-                                                            jsonMaps(
-                                                                  s['history'],
-                                                                )
-                                                                .where(
-                                                                  (v) =>
-                                                                      v['id'] !=
-                                                                      item['id'],
-                                                                )
-                                                                .toList(),
-                                                      },
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                    ),
-                  ],
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: Text(ht('hAddBlockingRule552')),
+                  onTap: _addRule,
                 ),
-                ListView(
-                  children: [
-                    SwitchListTile(
-                      title: Text(ht('hBlockAiWorks365')),
-                      value: jsonMaps(
-                        state['blocked'],
-                      ).any((r) => r['kind'] == 'ai'),
-                      onChanged: (v) => _change(
+                for (final rule in jsonMaps(state['blocked']))
+                  ListTile(
+                    title: Text(
+                      '${{'work': ht('hWork686'), 'creator': ht('hCreator695'), 'tag': hostLabel('标签'), 'tagPattern': ht('hTagExpression66'), 'ai': 'AI', 'comment': hostLabel('评论')}[rule['kind']] ?? rule['kind']} · ${rule['value']}',
+                    ),
+                    trailing: TextButton(
+                      child: Text(ht('hUnlink274')),
+                      onPressed: () => _change(
                         (s) => {
                           ...s,
-                          'blocked': [
-                            ...jsonMaps(
-                              s['blocked'],
-                            ).where((r) => r['kind'] != 'ai'),
-                            if (v) {'kind': 'ai', 'value': 'all'},
-                          ],
+                          'blocked': jsonMaps(s['blocked'])
+                              .where(
+                                (r) =>
+                                    r['kind'] != rule['kind'] ||
+                                    r['value'] != rule['value'],
+                              )
+                              .toList(),
                         },
                       ),
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.add),
-                      title: Text(ht('hAddBlockingRule552')),
-                      onTap: _addRule,
-                    ),
-                    for (final rule in jsonMaps(state['blocked']))
-                      ListTile(
-                        title: Text(
-                          '${{'work': ht('hWork686'), 'creator': ht('hCreator695'), 'tag': hostLabel('标签'), 'tagPattern': ht('hTagExpression66'), 'ai': 'AI', 'comment': hostLabel('评论')}[rule['kind']] ?? rule['kind']} · ${rule['value']}',
-                        ),
-                        trailing: TextButton(
-                          child: Text(ht('hUnlink274')),
-                          onPressed: () => _change(
-                            (s) => {
-                              ...s,
-                              'blocked': jsonMaps(s['blocked'])
-                                  .where(
-                                    (r) =>
-                                        r['kind'] != rule['kind'] ||
-                                        r['value'] != rule['value'],
-                                  )
-                                  .toList(),
-                            },
+                  ),
+                if (jsonMaps(state['blocked']).isEmpty)
+                  ListTile(title: Text(ht('hNoBlockedEntries341'))),
+              ],
+            ),
+          );
+        }
+        if (widget.section == GalleryLibrarySection.tags) {
+          return SourceScaffold(
+            instanceId: widget.instanceId,
+            title: ht('hLocalTags58'),
+            titleWidget: WowSearchBar(
+              controller: _searchController,
+              hintText: ht('hFilterLocallyFavoritedTags418'),
+              onChanged: (v) => setState(() => _tagQuery = v),
+            ),
+            showNavigation: inLocalScope,
+            resolveDescription: inLocalScope,
+            body: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(ht('hFavoriteTagsInTheWorkDetailTag617')),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final tag
+                          in (state['savedTags'] as List? ?? []).where(
+                            (v) => '$v'.toLowerCase().contains(
+                              _tagQuery.toLowerCase(),
+                            ),
+                          ))
+                        ListTile(
+                          title: Text('$tag'),
+                          onTap: () => context.push(
+                            browsePath(widget.instanceId, 'search', {
+                              'query': '$tag',
+                            }),
+                          ),
+                          trailing: IconButton(
+                            tooltip: ht('hRemoveTag570'),
+                            icon: const Icon(Icons.close),
+                            onPressed: () => _change(
+                              (s) => {
+                                ...s,
+                                'savedTags': (s['savedTags'] as List? ?? [])
+                                    .where((v) => v != tag)
+                                    .toList(),
+                              },
+                            ),
                           ),
                         ),
-                      ),
-                    if (jsonMaps(state['blocked']).isEmpty)
-                      ListTile(title: Text(ht('hNoBlockedEntries341'))),
-                  ],
-                ),
-                Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          labelText: ht('hFilterLocallyFavoritedTags418'),
-                          prefixIcon: Icon(Icons.search),
-                        ),
-                        onChanged: (v) => setState(() => _tagQuery = v),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text(ht('hFavoriteTagsInTheWorkDetailTag617')),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final tag
-                              in (state['savedTags'] as List? ?? []).where(
-                                (v) => '$v'.toLowerCase().contains(
-                                  _tagQuery.toLowerCase(),
-                                ),
-                              ))
-                            ListTile(
-                              title: Text('$tag'),
-                              onTap: () => context.push(
-                                browsePath(widget.instanceId, 'search', {
-                                  'query': '$tag',
-                                }),
-                              ),
-                              trailing: IconButton(
-                                tooltip: ht('hRemoveTag570'),
-                                icon: const Icon(Icons.close),
-                                onPressed: () => _change(
-                                  (s) => {
-                                    ...s,
-                                    'savedTags': (s['savedTags'] as List? ?? [])
-                                        .where((v) => v != tag)
-                                        .toList(),
-                                  },
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
+          );
+        }
+        return SourceScaffold(
+          instanceId: widget.instanceId,
+          title: ht('hBrowsingHistory329'),
+          titleWidget: WowSearchBar(
+            controller: _searchController,
+            hintText: ht('hSearchHistoricalWorks470'),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          showNavigation: inLocalScope,
+          resolveDescription: inLocalScope,
+          body: Column(
+            children: [
+              SwitchListTile(
+                title: Text(ht('hRecordBrowsingHistory258')),
+                value: state['recordHistory'] != false,
+                onChanged: (v) => _change((s) => {...s, 'recordHistory': v}),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await widget.registry.gallery.clearHistory(
+                      widget.instanceId,
+                    );
+                  } catch (error) {
+                    if (context.mounted) {
+                      showWowToast(
+                        context,
+                        sourceError(error),
+                        tone: WowToastTone.error,
+                      );
+                    }
+                  }
+                },
+                child: Text(ht('hClearHistorySeen')),
+              ),
+              Expanded(
+                child: history.isEmpty
+                    ? Center(child: Text(ht('hNoBrowsingHistory338')))
+                    : WorkSelectionHost(
+                        registry: widget.registry,
+                        controller: _historySelection,
+                        scopeKey: 'history|${widget.instanceId}|$_query',
+                        scrollController: _historyScroll,
+                        allLoadedWorks: () => [
+                          for (final item in history)
+                            widget.registry.gallery.present(
+                              SourceWork.fromJson(widget.instanceId, item),
+                            ),
+                        ],
+                        batchActionsBuilder: (ctx, selected) => [
+                          WorkBatchAction(
+                            icon: Icons.favorite_outline_rounded,
+                            label: ht('hSelectionSaveToLibrary'),
+                            onPressed: (works) async {
+                              if (works.isEmpty) return;
+                              final store =
+                                  ProviderScope.containerOf(
+                                        ctx,
+                                        listen: false,
+                                      )
+                                      .read(localFavoritesProvider)
+                                      .asData
+                                      ?.value;
+                              if (store == null) return;
+                              var saved = 0;
+                              for (final work in works) {
+                                final source = widget.registry.store
+                                    .findOrNull(work.instanceId);
+                                if (source == null) continue;
+                                await store.add(work, source);
+                                saved++;
+                              }
+                              if (!ctx.mounted) return;
+                              showWowToast(
+                                ctx,
+                                ht('hSelectionSavedToLibraryCount', [saved]),
+                                tone: WowToastTone.success,
+                              );
+                              if (mounted) _historySelection.clear();
+                            },
+                          ),
+                          WorkBatchAction(
+                            icon: Icons.delete_outline_rounded,
+                            label: ht('hDeleteRecord423'),
+                            destructive: true,
+                            onPressed: (works) async {
+                              if (works.isEmpty) return;
+                              final ids = {for (final work in works) work.id};
+                              await _change(
+                                (s) => {
+                                  ...s,
+                                  'history': jsonMaps(s['history'])
+                                      .where((v) => !ids.contains(v['id']))
+                                      .toList(),
+                                },
+                              );
+                              _historySelection.clear();
+                            },
+                          ),
+                        ],
+                        child: GridView.builder(
+                          controller: _historyScroll,
+                          padding: const EdgeInsets.all(8),
+                          itemCount: history.length,
+                          gridDelegate:
+                              SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 250,
+                                mainAxisExtent:
+                                    190 +
+                                    105 *
+                                        MediaQuery.textScalerOf(
+                                          context,
+                                        ).scale(1),
+                              ),
+                          itemBuilder: (context, index) {
+                            final item = history[index];
+                            final work = widget.registry.gallery.present(
+                              SourceWork.fromJson(widget.instanceId, item),
+                            );
+                            return GalleryDetailLink(
+                              siblings: () => history.map(
+                                (w) =>
+                                    SourceWork.fromJson(widget.instanceId, w),
+                              ),
+                              selectable: true,
+                              key: ValueKey(item['id']),
+                              registry: widget.registry,
+                              work: work,
+                              media: _HistoryImage(
+                                widget.registry,
+                                widget.instanceId,
+                                item,
+                                key: ValueKey(item['id']),
+                              ),
+                              builder: (media, open) {
+                                final selection = WorkSelectionScope.readOf(
+                                  context,
+                                );
+                                return Card(
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () {
+                                      if (selection != null &&
+                                          selection.showSelectionBar) {
+                                        selection.toggle(work);
+                                        return;
+                                      }
+                                      open();
+                                    },
+                                    onLongPress: selection == null
+                                        ? null
+                                        : () =>
+                                              selection.startDragSelect(work),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: SizedBox(
+                                            width: double.infinity,
+                                            child: media,
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          child: Text(
+                                            '${item['title']}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 8,
+                                                ),
+                                                child: Text(
+                                                  galleryDate(
+                                                    item['visitedAt'],
+                                                  ),
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.labelSmall,
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              tooltip: ht('hDeleteRecord423'),
+                                              icon: const Icon(
+                                                Icons.close,
+                                                size: 18,
+                                              ),
+                                              onPressed: () => _change(
+                                                (s) => {
+                                                  ...s,
+                                                  'history':
+                                                      jsonMaps(s['history'])
+                                                          .where(
+                                                            (v) =>
+                                                                v['id'] !=
+                                                                item['id'],
+                                                          )
+                                                          .toList(),
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
           ),
         );
       },

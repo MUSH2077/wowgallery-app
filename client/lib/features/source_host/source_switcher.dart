@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -670,7 +671,7 @@ class SourceSwitchOverlay extends ConsumerStatefulWidget {
 }
 
 class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
-  static const double _orbSize = 48.0;
+  static const double _orbSize = 50.0;
   static const double _tuckOffset = 18.0;
 
   bool _dockRight = true;
@@ -747,6 +748,194 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
     }
   }
 
+  Future<void> _onSatelliteLongPress(
+    BuildContext context,
+    SourceRegistry registry,
+    List<SourceInstance> ordered,
+    int index,
+  ) async {
+    final source = ordered[index];
+    HapticFeedback.mediumImpact();
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final tokens = WowDesignTokens.of(context);
+    final router = GoRouter.of(context);
+    final action = await showWowActionSheet<String>(
+      context: context,
+      builder: (sheet) => WowActionSheet(
+        title: source.name,
+        sections: [
+          WowActionSection(
+            children: [
+              ListTile(
+                leading: SourceIdentityIcon(
+                  source.id,
+                  size: 32,
+                  circular: true,
+                ),
+                title: Text(source.name),
+                subtitle: Text(
+                  isZh
+                      ? '插件：${source.pluginId}'
+                      : 'Plugin: ${source.pluginId}',
+                ),
+                trailing: TextButton(
+                  onPressed: () => Navigator.pop(sheet, 'rename'),
+                  child: Text(isZh ? '重命名' : 'Rename'),
+                ),
+              ),
+              if (index > 0)
+                ListTile(
+                  leading: const Icon(Icons.arrow_upward_rounded),
+                  title: Text(isZh ? '向前换位' : 'Move earlier'),
+                  onTap: () => Navigator.pop(sheet, 'move_prev'),
+                ),
+              if (index < ordered.length - 1)
+                ListTile(
+                  leading: const Icon(Icons.arrow_downward_rounded),
+                  title: Text(isZh ? '向后换位' : 'Move later'),
+                  onTap: () => Navigator.pop(sheet, 'move_next'),
+                ),
+              ListTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: Text(ht('hSourceSettings310')),
+                onTap: () => Navigator.pop(sheet, 'settings'),
+              ),
+            ],
+          ),
+          WowActionSection(
+            destructive: true,
+            children: [
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: tokens.danger),
+                title: Text(
+                  isZh ? '删除此来源实例' : 'Remove source instance',
+                  style: TextStyle(color: tokens.danger),
+                ),
+                onTap: () => Navigator.pop(sheet, 'delete'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !context.mounted || action == null) return;
+    if (action == 'settings') {
+      _closePanel();
+      router.go('${sourcePath(source.id)}/settings');
+      return;
+    }
+    if (action == 'move_prev' || action == 'move_next') {
+      final ids = ordered.map((s) => s.id).toList();
+      final target = action == 'move_prev' ? index - 1 : index + 1;
+      if (target >= 0 && target < ids.length) {
+        final item = ids.removeAt(index);
+        ids.insert(target, item);
+        await registry.store.saveSwitcherOrder(ids);
+        if (mounted) setState(() {});
+      }
+      return;
+    }
+    if (action == 'rename') {
+      final controller = TextEditingController(text: source.name);
+      final nextName = await showDialog<String>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(isZh ? '重命名来源' : 'Rename source'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: ht('hInstanceName440'),
+            ),
+            onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(ht('hCancel393')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, controller.text.trim()),
+              child: Text(ht('hSave44')),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (nextName != null && nextName.isNotEmpty && nextName != source.name) {
+        await registry.store.save(source.copyWith(name: nextName));
+        if (mounted) setState(() {});
+      }
+      return;
+    }
+    if (action == 'delete') {
+      final confirmed = await showWowConfirmDialog(
+        context: context,
+        title: isZh ? '删除来源实例？' : 'Remove source instance?',
+        message: isZh
+            ? '将从来源列表中移除「${source.name}」，可随时在插件与仓库中重新添加。'
+            : 'Remove "${source.name}" from your source list. You can re-add it anytime.',
+        confirmLabel: isZh ? '删除' : 'Remove',
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+      final deletingCurrent = widget.instanceId == source.id;
+      await registry.store.remove(source.id);
+      if (deletingCurrent && mounted) {
+        _closePanel();
+        router.go('/');
+      } else if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  Widget _buildMainOrbVisual(
+    BuildContext context,
+    WowDesignTokens tokens,
+    Color accentColor, {
+    required bool isExpanded,
+  }) {
+    return Container(
+      width: _orbSize,
+      height: _orbSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: tokens.glassFill,
+        border: Border.all(
+          color: isExpanded
+              ? accentColor
+              : accentColor.withValues(alpha: 0.65),
+          width: isExpanded ? 2.2 : 1.6,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isExpanded ? 0.34 : 0.24),
+            blurRadius: isExpanded ? 18 : 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: widget.instanceId != null
+            ? SourceIdentityIcon(
+                widget.instanceId!,
+                size: _orbSize,
+                circular: true,
+              )
+            : Container(
+                color: tokens.surface,
+                alignment: Alignment.center,
+                child: Icon(
+                  isExpanded ? Icons.close_rounded : Icons.layers_rounded,
+                  size: 24,
+                  color: accentColor,
+                ),
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
@@ -768,8 +957,8 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
     final orbLeft = _dragging && _dragPos != null
         ? _dragPos!.dx.clamp(4.0, size.width - _orbSize - 4.0)
         : _dockRight
-        ? size.width - _orbSize + (_tucked ? _tuckOffset : -10.0)
-        : (_tucked ? -_tuckOffset : 10.0);
+        ? size.width - _orbSize + (_tucked ? _tuckOffset : -12.0)
+        : (_tucked ? -_tuckOffset : 12.0);
     final orbTop = _dragging && _dragPos != null
         ? _dragPos!.dy.clamp(minTop, maxTop)
         : dockedTop;
@@ -781,14 +970,14 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
         ? SourceBrandColors.resolve(Theme.of(context), brand).background
         : tokens.accent;
 
-    final panelMaxHeight = (size.height * 0.56).clamp(240.0, 440.0);
-    final panelMinTop = pad.top + 16.0;
-    final panelMaxTop = (size.height - pad.bottom - panelMaxHeight - 24.0)
-        .clamp(panelMinTop, size.height);
-    final panelTop = (dockedTop - panelMaxHeight * 0.45).clamp(
-      panelMinTop,
-      panelMaxTop,
+    // Anchor center when expanded so all radial satellites stay inside viewport.
+    final expandedOrbCenterY = (dockedTop + _orbSize / 2).clamp(
+      pad.top + 170.0,
+      (size.height - pad.bottom - 180.0).clamp(pad.top + 170.0, size.height),
     );
+    final expandedOrbCenterX = _dockRight
+        ? size.width - 14.0 - _orbSize / 2
+        : 14.0 + _orbSize / 2;
 
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -813,63 +1002,57 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
                   duration: reduced
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  color: Colors.black.withValues(alpha: 0.28),
+                  color: Colors.black.withValues(alpha: 0.42),
                 ),
               ),
             ),
           if (_expanded)
-            Positioned(
-              top: panelTop,
-              left: _dockRight ? null : 14,
-              right: _dockRight ? 14 : null,
-              child: Material(
-                color: Colors.transparent,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.92, end: 1.0),
-                  duration: reduced
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, scale, child) => Transform.scale(
-                    scale: scale,
-                    alignment: _dockRight
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: child,
-                  ),
-                  child: _FloatingSourcePanelCard(
-                    registry: registry,
-                    currentInstance: widget.instanceId,
-                    onClose: _closePanel,
-                    onAction: (action) {
-                      final router = GoRouter.of(context);
-                      _closePanel();
-                      unawaited(
-                        _handleSwitchSelection(
-                          context,
-                          router,
-                          registry,
-                          action,
-                        ),
-                      );
-                    },
-                    onSelectSource: (id) {
-                      final router = GoRouter.of(context);
-                      _closePanel();
-                      router.go(sourcePath(id));
-                    },
-                    onSelectPackage: (pkg) {
-                      final router = GoRouter.of(context);
-                      _closePanel();
-                      unawaited(
-                        _handleSwitchSelection(context, router, registry, pkg),
-                      );
-                    },
-                    onOpenSettings: (source) {
-                      final router = GoRouter.of(context);
-                      _closePanel();
-                      router.go('${sourcePath(source.id)}/settings');
-                    },
+            Positioned.fill(
+              key: const Key('source_orb_popover_panel'),
+              child: _RadialSourceOrbitLayer(
+                registry: registry,
+                currentInstance: widget.instanceId,
+                dockRight: _dockRight,
+                hubCenter: Offset(expandedOrbCenterX, expandedOrbCenterY),
+                reducedMotion: reduced,
+                accentColor: accentColor,
+                onClose: _closePanel,
+                onSelectHome: () {
+                  final router = GoRouter.of(context);
+                  _closePanel();
+                  router.go('/');
+                },
+                onSelectSource: (source) {
+                  final router = GoRouter.of(context);
+                  _closePanel();
+                  router.go(sourcePath(source.id));
+                },
+                onAddSource: () {
+                  final router = GoRouter.of(context);
+                  _closePanel();
+                  unawaited(
+                    _handleSwitchSelection(
+                      context,
+                      router,
+                      registry,
+                      _SourceSwitchAction.add,
+                    ),
+                  );
+                },
+                onLongPressSource: (ordered, index) {
+                  if (registry == null) return;
+                  unawaited(
+                    _onSatelliteLongPress(context, registry, ordered, index),
+                  );
+                },
+                hubChild: GestureDetector(
+                  key: const Key('floating_source_orb_hub'),
+                  onTap: _closePanel,
+                  child: _buildMainOrbVisual(
+                    context,
+                    tokens,
+                    accentColor,
+                    isExpanded: true,
                   ),
                 ),
               ),
@@ -888,7 +1071,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
                 duration: reduced
                     ? Duration.zero
                     : const Duration(milliseconds: 200),
-                opacity: _tucked ? 0.72 : 0.98,
+                opacity: _tucked ? 0.78 : 0.98,
                 child: Semantics(
                   button: true,
                   label: ht('hSwitchSource379'),
@@ -928,37 +1111,349 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay> {
                         _saveDock();
                         _scheduleTuck();
                       },
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: tokens.glassFill,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: accentColor.withValues(alpha: 0.55),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.22),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: widget.instanceId != null
-                              ? SourceIdentityIcon(widget.instanceId!, size: 24)
-                              : Icon(
-                                  Icons.layers_rounded,
-                                  size: 22,
-                                  color: accentColor,
-                                ),
-                        ),
+                      child: _buildMainOrbVisual(
+                        context,
+                        tokens,
+                        accentColor,
+                        isExpanded: false,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadialOrbitItem {
+  const _RadialOrbitItem({
+    required this.keyId,
+    required this.label,
+    required this.onTap,
+    this.onLongPress,
+    this.sourceId,
+    this.icon,
+    this.selected = false,
+  });
+
+  final String keyId;
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final String? sourceId;
+  final IconData? icon;
+  final bool selected;
+}
+
+class _RadialSourceOrbitLayer extends StatefulWidget {
+  const _RadialSourceOrbitLayer({
+    required this.registry,
+    required this.currentInstance,
+    required this.dockRight,
+    required this.hubCenter,
+    required this.reducedMotion,
+    required this.accentColor,
+    required this.onClose,
+    required this.onSelectHome,
+    required this.onSelectSource,
+    required this.onAddSource,
+    required this.onLongPressSource,
+    required this.hubChild,
+  });
+
+  final SourceRegistry? registry;
+  final String? currentInstance;
+  final bool dockRight;
+  final Offset hubCenter;
+  final bool reducedMotion;
+  final Color accentColor;
+  final VoidCallback onClose;
+  final VoidCallback onSelectHome;
+  final ValueChanged<SourceInstance> onSelectSource;
+  final VoidCallback onAddSource;
+  final void Function(List<SourceInstance> ordered, int index) onLongPressSource;
+  final Widget hubChild;
+
+  @override
+  State<_RadialSourceOrbitLayer> createState() =>
+      _RadialSourceOrbitLayerState();
+}
+
+class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer> {
+  static const double _satSize = 48.0;
+  static const double _slotWidth = 74.0;
+  static const double _slotHeight = 68.0;
+  static const int _innerCapacity = 5;
+  static const int _outerCapacity = 7;
+  static const int _maxPerPage = _innerCapacity + _outerCapacity;
+
+  int _page = 0;
+
+  List<Offset> _computePositions(int count, Size screen, EdgeInsets pad) {
+    if (count == 0) return const [];
+    final positions = <Offset>[];
+    final innerCount = math.min(count, _innerCapacity);
+    final outerCount = count - innerCount;
+
+    void placeArc(int ringCount, double radius, double startDeg, double endDeg) {
+      for (var i = 0; i < ringCount; i++) {
+        final t = ringCount == 1 ? 0.5 : i / (ringCount - 1);
+        final deg = startDeg + (endDeg - startDeg) * t;
+        final rad = deg * math.pi / 180.0;
+        final rawX = widget.hubCenter.dx + math.cos(rad) * radius;
+        final rawY = widget.hubCenter.dy + math.sin(rad) * radius;
+        final clampedX = rawX.clamp(
+          _slotWidth / 2 + 8.0,
+          screen.width - _slotWidth / 2 - 8.0,
+        );
+        final clampedY = rawY.clamp(
+          pad.top + _slotHeight / 2 + 8.0,
+          screen.height - pad.bottom - _slotHeight / 2 - 12.0,
+        );
+        positions.add(Offset(clampedX, clampedY));
+      }
+    }
+
+    if (widget.dockRight) {
+      placeArc(innerCount, 98.0, 108.0, 252.0);
+      if (outerCount > 0) {
+        placeArc(outerCount, 174.0, 99.0, 261.0);
+      }
+    } else {
+      placeArc(innerCount, 98.0, -72.0, 72.0);
+      if (outerCount > 0) {
+        placeArc(outerCount, 174.0, -81.0, 81.0);
+      }
+    }
+    return positions;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WowDesignTokens.of(context);
+    final media = MediaQuery.of(context);
+    final isZh = HostStrings.locale.languageCode == 'zh';
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        if (widget.registry != null) widget.registry!.store,
+      ]),
+      builder: (context, _) {
+        final ordered = widget.registry == null
+            ? const <SourceInstance>[]
+            : widget.registry!.store.switcherOrder(
+                widget.registry!.store.instances
+                    .where(
+                      (s) =>
+                          s.role == SourcePluginRole.content &&
+                          s.enabled &&
+                          widget.registry!.packages.isEnabled(s.pluginId),
+                    )
+                    .toList(),
+              );
+
+        final allItems = <_RadialOrbitItem>[
+          if (widget.currentInstance != null)
+            _RadialOrbitItem(
+              keyId: 'home',
+              label: isZh ? '首页' : 'Home',
+              icon: Icons.home_rounded,
+              onTap: widget.onSelectHome,
+            ),
+          for (var i = 0; i < ordered.length; i++)
+            _RadialOrbitItem(
+              keyId: 'src:${ordered[i].id}',
+              label: ordered[i].name,
+              sourceId: ordered[i].id,
+              selected: ordered[i].id == widget.currentInstance,
+              onTap: () => widget.onSelectSource(ordered[i]),
+              onLongPress: () => widget.onLongPressSource(ordered, i),
+            ),
+          if (widget.registry != null)
+            _RadialOrbitItem(
+              keyId: 'add',
+              label: isZh ? '添加' : 'Add',
+              icon: Icons.add_rounded,
+              onTap: widget.onAddSource,
+            ),
+        ];
+
+        final List<_RadialOrbitItem> visibleItems;
+        if (allItems.length <= _maxPerPage) {
+          visibleItems = allItems;
+        } else {
+          const perPage = _maxPerPage - 1;
+          final totalPages = (allItems.length / perPage).ceil();
+          final safePage = _page % totalPages;
+          final start = safePage * perPage;
+          final end = math.min(start + perPage, allItems.length);
+          visibleItems = [
+            ...allItems.sublist(start, end),
+            _RadialOrbitItem(
+              keyId: 'more',
+              label: '${safePage + 1}/$totalPages',
+              icon: Icons.sync_rounded,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _page = (safePage + 1) % totalPages);
+              },
+            ),
+          ];
+        }
+
+        final positions = _computePositions(
+          visibleItems.length,
+          media.size,
+          media.padding,
+        );
+
+        return TweenAnimationBuilder<double>(
+          key: ValueKey('radial-page-$_page'),
+          tween: Tween(begin: 0.0, end: 1.0),
+          duration: widget.reducedMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeOutBack,
+          builder: (context, t, _) {
+            final safeT = t.clamp(0.0, 1.0);
+            return Stack(
+              children: [
+                for (var i = 0; i < visibleItems.length; i++)
+                  Positioned(
+                    left:
+                        (widget.hubCenter.dx +
+                            (positions[i].dx - widget.hubCenter.dx) * t) -
+                        _slotWidth / 2,
+                    top:
+                        (widget.hubCenter.dy +
+                            (positions[i].dy - widget.hubCenter.dy) * t) -
+                        _slotHeight / 2,
+                    width: _slotWidth,
+                    height: _slotHeight,
+                    child: Opacity(
+                      opacity: safeT,
+                      child: Transform.scale(
+                        scale: 0.55 + 0.45 * safeT,
+                        child: _RadialSatelliteButton(
+                          item: visibleItems[i],
+                          size: _satSize,
+                          tokens: tokens,
+                          accentColor: widget.accentColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: widget.hubCenter.dx - 25.0,
+                  top: widget.hubCenter.dy - 25.0,
+                  width: 50.0,
+                  height: 50.0,
+                  child: widget.hubChild,
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _RadialSatelliteButton extends StatelessWidget {
+  const _RadialSatelliteButton({
+    required this.item,
+    required this.size,
+    required this.tokens,
+    required this.accentColor,
+  });
+
+  final _RadialOrbitItem item;
+  final double size;
+  final WowDesignTokens tokens;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: ValueKey('radial-orb:${item.keyId}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: item.onTap,
+      onLongPress: item.onLongPress,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tokens.surface,
+              border: Border.all(
+                color: item.selected
+                    ? accentColor
+                    : Colors.white.withValues(alpha: 0.28),
+                width: item.selected ? 2.4 : 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.34),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: item.sourceId != null
+                  ? SourceIdentityIcon(
+                      item.sourceId!,
+                      size: size,
+                      circular: true,
+                    )
+                  : Center(
+                      child: Icon(
+                        item.icon ?? Icons.extension_outlined,
+                        size: 22,
+                        color: accentColor,
+                      ),
+                    ),
+            ),
+          ),
+          // Perimeter-hugging name pill tucked along the lower rim of the circle
+          Positioned(
+            top: size - 9,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 72),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xCC121418),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: item.selected
+                        ? accentColor.withValues(alpha: 0.75)
+                        : Colors.white.withValues(alpha: 0.16),
+                    width: 0.7,
+                  ),
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

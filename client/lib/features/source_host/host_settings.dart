@@ -50,6 +50,8 @@ enum HostSettingsSection {
   privacy,
   network,
   library,
+  localTags,
+  blocking,
   creators,
   backup,
   about,
@@ -72,7 +74,9 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.ingestion: 'hSettingsIngestionTitle',
     HostSettingsSection.privacy: 'hPrivacy',
     HostSettingsSection.network: 'hNetworkAndProxy512',
-    HostSettingsSection.library: 'hHistoryAndBlocking315',
+    HostSettingsSection.library: 'hBrowsingHistory329',
+    HostSettingsSection.localTags: 'hLocalTags58',
+    HostSettingsSection.blocking: 'hManageBlocking367',
     HostSettingsSection.creators: 'hCreatorLibraryAndMappings700',
     HostSettingsSection.backup: 'hBackupAndRestore57',
     HostSettingsSection.about: 'hAboutWowgallery228',
@@ -95,7 +99,9 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.privacy: 'hPrivacyHint',
     HostSettingsSection.network:
         'hSystemProxyManualProxyAndExcludedAddresses525',
-    HostSettingsSection.library: 'hBrowsingRecordsLocalTagsAndBlockingRules326',
+    HostSettingsSection.library: 'hBrowsingRecords325',
+    HostSettingsSection.localTags: 'hFilterLocallyFavoritedTags418',
+    HostSettingsSection.blocking: 'hAddLocalBlockingRule550',
     HostSettingsSection.creators: 'hCrossSiteAccountLinksMappingSourcesAnd298',
     HostSettingsSection.backup:
         'hImportAndExportSettingsAndDownloadReferences434',
@@ -122,6 +128,8 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.privacy: Icons.lock_outline,
     HostSettingsSection.network: Icons.public_outlined,
     HostSettingsSection.library: Icons.history_outlined,
+    HostSettingsSection.localTags: Icons.label_outline,
+    HostSettingsSection.blocking: Icons.block_outlined,
     HostSettingsSection.creators: Icons.people_outline,
     HostSettingsSection.backup: Icons.settings_backup_restore_outlined,
     HostSettingsSection.about: Icons.info_outline,
@@ -145,6 +153,8 @@ class HostSettings extends ConsumerStatefulWidget {
         HostSettingsSection.ingestion,
         HostSettingsSection.downloads,
         HostSettingsSection.library,
+        HostSettingsSection.localTags,
+        HostSettingsSection.blocking,
         HostSettingsSection.creators,
       ],
       ht('hDataAndManagement462'): [
@@ -276,41 +286,50 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     BuildContext context,
     WidgetRef ref, {
     String? page,
-    bool library = false,
+    String? localSection,
   }) => ref
       .watch(sourceRegistryProvider)
       .when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => SourceFailure(error),
-        data: (registry) => Column(
-          children: [
-            for (final instance in registry.store.instances.where(
-              (i) => !library || i.role == SourcePluginRole.content,
-            ))
-              ListTile(
-                leading: SourceIdentityIcon(instance.id),
-                title: Text(instance.name),
-                subtitle: library
-                    ? Text(
-                        ht('hHistoryEntriesBlockedEntries25', [
-                          jsonMaps(
-                            registry.gallery.local(instance.id)['history'],
-                          ).length,
-                          jsonMaps(
-                            registry.gallery.local(instance.id)['blocked'],
-                          ).length,
-                        ]),
-                      )
-                    : null,
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(
-                  library
-                      ? '${sourcePath(instance.id)}/history'
-                      : '${sourcePath(instance.id)}/settings${page == null ? '' : '/$page'}',
+        data: (registry) {
+          final isZh = HostStrings.locale.languageCode == 'zh';
+          return Column(
+            children: [
+              for (final instance in registry.store.instances.where(
+                (i) => localSection == null || i.role == SourcePluginRole.content,
+              ))
+                ListTile(
+                  leading: SourceIdentityIcon(instance.id),
+                  title: Text(instance.name),
+                  subtitle: switch (localSection) {
+                    'history' => Text(
+                      isZh
+                          ? '${jsonMaps(registry.gallery.local(instance.id)['history']).length} 条浏览记录'
+                          : '${jsonMaps(registry.gallery.local(instance.id)['history']).length} history items',
+                    ),
+                    'local-tags' => Text(
+                      isZh
+                          ? '${(registry.gallery.local(instance.id)['savedTags'] as List? ?? const []).length} 个本地标签'
+                          : '${(registry.gallery.local(instance.id)['savedTags'] as List? ?? const []).length} saved tags',
+                    ),
+                    'blocking' => Text(
+                      isZh
+                          ? '${jsonMaps(registry.gallery.local(instance.id)['blocked']).length} 条屏蔽规则'
+                          : '${jsonMaps(registry.gallery.local(instance.id)['blocked']).length} blocking rules',
+                    ),
+                    _ => null,
+                  },
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(
+                    localSection != null
+                        ? '${sourcePath(instance.id)}/$localSection'
+                        : '${sourcePath(instance.id)}/settings${page == null ? '' : '/$page'}',
+                  ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          );
+        },
       );
 
   @override
@@ -869,9 +888,25 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     } else if (section == HostSettingsSection.library) {
       controls.add(
         SettingsGroup(
-          ht('hRecordsAndContentManagement260'),
+          ht('hBrowsingHistory329'),
           footer: ht('hEachSourceKeepsItsLatestHistoryEntries344'),
-          children: [_sources(context, ref, library: true)],
+          children: [_sources(context, ref, localSection: 'history')],
+        ),
+      );
+    } else if (section == HostSettingsSection.localTags) {
+      controls.add(
+        SettingsGroup(
+          ht('hLocalTags58'),
+          footer: ht('hFavoriteTagsInTheWorkDetailTag617'),
+          children: [_sources(context, ref, localSection: 'local-tags')],
+        ),
+      );
+    } else if (section == HostSettingsSection.blocking) {
+      controls.add(
+        SettingsGroup(
+          ht('hManageBlocking367'),
+          footer: ht('hAddLocalBlockingRule550'),
+          children: [_sources(context, ref, localSection: 'blocking')],
         ),
       );
     } else if (section == HostSettingsSection.backup) {

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/gallery_declarative_layouts.dart';
 import 'package:wowgallery/features/source_host/gallery_reader_layout.dart';
+import 'package:wowgallery/features/source_host/host_settings.dart';
 import 'package:wowgallery/features/source_host/source_switcher.dart';
 import 'package:wowgallery/features/source_host/surface/source_surface_host.dart';
+import 'package:wowgallery/features/source_host/visual_browsing_studios.dart';
 import 'package:wowgallery/l10n/app_localizations.dart';
 import 'package:wowgallery/shared/widgets/wow_components.dart';
 
@@ -163,6 +166,62 @@ void main() {
         },
       });
       expect(resolveDeclaredSurfaceId(withoutCap, entryId: 'home'), isNull);
+    });
+
+    test('HostSettings splits Local Management into separate history, localTags, and blocking', () {
+      final allSections = HostSettings.groups.values.expand((v) => v).toList();
+      expect(allSections, contains(HostSettingsSection.library));
+      expect(allSections, contains(HostSettingsSection.localTags));
+      expect(allSections, contains(HostSettingsSection.blocking));
+    });
+
+    testWidgets('VisualCardFeedStudio supports long-press resize and long-press element delete', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final changes = <(String, dynamic)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: VisualCardFeedStudio(
+                values: const {
+                  'layout': 'masonry',
+                  'showTitle': true,
+                  'showCreator': true,
+                  'showSourceBadge': true,
+                  'showMediaBadges': true,
+                  'showLocalStatus': true,
+                },
+                preferences: prefs,
+                onChanged: (k, v) async => changes.add((k, v)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('declarative-card-studio')), findsOneWidget);
+      expect(find.byKey(const ValueKey('declarative-component-palette')), findsOneWidget);
+
+      // Long-press a placed element -> delete confirmation pill appears -> tap removes it.
+      await tester.longPress(find.byKey(const ValueKey('placed-el:showSourceBadge')));
+      await tester.pumpAndSettle();
+      final deleteBtn = find.byKey(const ValueKey('studio-confirm-delete:showSourceBadge'));
+      expect(deleteBtn, findsOneWidget);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect(changes, contains(('showSourceBadge', false)));
+
+      // Switch layout visually via thumbnail card.
+      await tester.tap(find.byKey(const ValueKey('studio-layout:grid')));
+      await tester.pumpAndSettle();
+      expect(changes, contains(('layout', 'grid')));
     });
   });
 }

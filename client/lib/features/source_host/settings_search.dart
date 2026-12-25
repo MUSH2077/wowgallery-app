@@ -312,6 +312,8 @@ class _SettingsInlineSearchBodyState
           for (final entry in group.entries) {
             if (entry.action != null ||
                 entry.id == 'history' ||
+                entry.id == 'local-tags' ||
+                entry.id == 'blocking' ||
                 entry.id == 'application-download') {
               continue;
             }

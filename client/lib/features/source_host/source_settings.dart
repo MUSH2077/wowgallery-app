@@ -1090,6 +1090,14 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                         context.push(
                           '${sourcePath(widget.instanceId)}/history',
                         );
+                      } else if (entry.id == 'local-tags') {
+                        context.push(
+                          '${sourcePath(widget.instanceId)}/local-tags',
+                        );
+                      } else if (entry.id == 'blocking') {
+                        context.push(
+                          '${sourcePath(widget.instanceId)}/blocking',
+                        );
                       } else if (entry.id == 'application-download') {
                         context.push('/settings/downloads');
                       } else {
@@ -1801,6 +1809,10 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                   );
                 } else if (entry.id == 'history') {
                   context.push('${sourcePath(widget.instanceId)}/history');
+                } else if (entry.id == 'local-tags') {
+                  context.push('${sourcePath(widget.instanceId)}/local-tags');
+                } else if (entry.id == 'blocking') {
+                  context.push('${sourcePath(widget.instanceId)}/blocking');
                 } else if (entry.id == 'application-download') {
                   context.push('/settings/downloads');
                 } else {
@@ -1922,6 +1934,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? GallerySettingsBody(
               _registry!,
               instanceId: widget.instanceId,
+              showVisualStudio: true,
               sections: switch (widget.section) {
                 'display' => const [
                   GalleryDisplaySection.layout,

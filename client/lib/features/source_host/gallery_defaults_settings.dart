@@ -53,7 +53,11 @@ class GalleryDefaultsSettings extends StatelessWidget {
     };
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: GallerySettingsBody(registry, sections: sections),
+      body: GallerySettingsBody(
+        registry,
+        sections: sections,
+        showVisualStudio: true,
+      ),
     );
   }
 }

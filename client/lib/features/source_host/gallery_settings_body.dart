@@ -6,6 +6,7 @@ import 'gallery_card_fields.dart';
 import 'gallery_controls.dart';
 import 'gallery_card_preview.dart';
 import 'settings_template.dart';
+import 'visual_browsing_studios.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 class GallerySettingsBody extends StatefulWidget {
@@ -16,6 +17,7 @@ class GallerySettingsBody extends StatefulWidget {
     this.qualities,
     this.cardFields = const [],
     this.extraChildren = const [],
+    this.showVisualStudio = false,
     super.key,
   });
   final SourceRegistry registry;
@@ -24,6 +26,7 @@ class GallerySettingsBody extends StatefulWidget {
   final List<String>? qualities;
   final List<SourceBlock> cardFields;
   final List<Widget> extraChildren;
+  final bool showVisualStudio;
   @override
   State<GallerySettingsBody> createState() => _GallerySettingsBodyState();
 }
@@ -79,6 +82,25 @@ class _GallerySettingsBodyState extends State<GallerySettingsBody> {
             Expanded(
               child: SettingsPageBody(
                 children: [
+                  if (widget.showVisualStudio &&
+                      widget.sections.contains(GalleryDisplaySection.layout))
+                    VisualCardFeedStudio(
+                      values: values,
+                      preferences: widget.registry.store.preferences,
+                      onChanged: _change,
+                      onPreviewWidth: (width) =>
+                          setState(() => _draftWidth = width),
+                    ),
+                  if (widget.showVisualStudio &&
+                      widget.sections.contains(
+                        GalleryDisplaySection.imageViewer,
+                      ))
+                    VisualImageBrowsingPreview(values: values),
+                  if (widget.showVisualStudio &&
+                      widget.sections.contains(
+                        GalleryDisplaySection.mangaReading,
+                      ))
+                    VisualMangaBrowsingPreview(values: values),
                   if (!_defaults) ...[
                     SettingsGroup(
                       '',

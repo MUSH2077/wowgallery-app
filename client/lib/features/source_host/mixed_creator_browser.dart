@@ -1314,6 +1314,7 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
     displayBuilder: (context, refresh) =>
         GalleryBrowseDisplay.host(widget.registry, _settingsKey),
   );
+  // ignore: unused_element
   Future<void> _showStatuses() => showWowFormSheet<void>(
     context: context,
     builder: (context) => SizedBox(
@@ -1717,12 +1718,6 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                                         : 'hMixedWorksLoadedResults257',
                                   ),
                                 ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('mixed-feed-details'),
-                                tooltip: ht('hMixedDiagnostics'),
-                                icon: const Icon(Icons.info_outline),
-                                onPressed: _showStatuses,
                               ),
                               _options(),
                             ],

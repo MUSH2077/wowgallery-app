@@ -555,6 +555,33 @@ class SourceStore extends ChangeNotifier {
     return instance;
   }
 
+  /// Removes a source instance from persisted instances and switcher order.
+  Future<void> remove(String id) async {
+    final values = instances.where((item) => item.id != id).toList();
+    await commitLocalPreference(
+      preferences,
+      instancesKey,
+      jsonEncode(
+        values
+            .map(
+              (item) => item.toJson()
+                ..['navigation'] = (Map<String, dynamic>.from(item.navigation)
+                  ..removeWhere(
+                    (key, _) => database != null && key == 'searchHistory',
+                  )),
+            )
+            .toList(),
+      ),
+    );
+    final order = (preferences.getStringList(_switcherOrderKey) ?? const [])
+        .where((item) => item != id)
+        .toList();
+    if (order.isNotEmpty) {
+      await commitLocalPreference(preferences, _switcherOrderKey, order);
+    }
+    notifyListeners();
+  }
+
   /// Fresh installations seed only shipped plugins. Old instances and
   /// pre-plugin credentials must remain recoverable after a package split.
   Future<void> migrate({Set<String>? bundledIds}) async {

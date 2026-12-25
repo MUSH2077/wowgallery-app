@@ -253,8 +253,47 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, ref, _) => ref
               .watch(sourceRegistryProvider)
               .when(
-                data: (registry) =>
-                    GalleryLibrary(registry, state.pathParameters['instance']!),
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.history,
+                ),
+                loading: () => const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Scaffold(body: SourceFailure(error)),
+              ),
+        ),
+      ),
+      _sourceRoute(
+        path: '/sources/:instance/local-tags',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ref
+              .watch(sourceRegistryProvider)
+              .when(
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.tags,
+                ),
+                loading: () => const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Scaffold(body: SourceFailure(error)),
+              ),
+        ),
+      ),
+      _sourceRoute(
+        path: '/sources/:instance/blocking',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ref
+              .watch(sourceRegistryProvider)
+              .when(
+                data: (registry) => GalleryLibrary(
+                  registry,
+                  state.pathParameters['instance']!,
+                  section: GalleryLibrarySection.blocking,
+                ),
                 loading: () => const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
                 ),

@@ -11,6 +11,7 @@ import 'gallery_controls.dart';
 import 'gallery_danmaku.dart';
 import 'source_widgets.dart';
 import 'settings_template.dart';
+import 'visual_browsing_studios.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 class VideoSettings extends StatefulWidget {
@@ -173,6 +174,11 @@ class _VideoSettingsState extends State<VideoSettings> {
           children: [
             SettingsPageBody(
               children: [
+                VisualVideoBrowsingPreview(
+                  values: values,
+                  previewMode:
+                      '${(widget.instanceId == null ? widget.registry.gallery.defaultDisplay : widget.registry.gallery.display(widget.instanceId!))['videoPreviewMode'] ?? 'cover'}',
+                ),
                 SettingsGroup(
                   ht('hBrowsePreviewGroup'),
                   children: [

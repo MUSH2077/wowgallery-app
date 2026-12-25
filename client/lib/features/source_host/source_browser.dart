@@ -2662,13 +2662,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           ),
         if (!_isPersonalHub && registry != null && _description != null)
           _options(),
-        if (registry != null)
-          IconButton(
-            tooltip: ht('hHistoryAndBlocking315'),
-            icon: const Icon(Icons.history),
-            onPressed: () =>
-                context.push('${sourcePath(widget.instanceId)}/history'),
-          ),
       ],
       body: GalleryInteractionScope(ready: _entryReady, child: body),
     );

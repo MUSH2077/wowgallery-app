@@ -128,9 +128,21 @@ class SourceSettingsTemplate {
     ),
     'history': SourceSettingsEntry(
       'history',
-      ht('hHistoryBlockingAndLocalTags314'),
-      ht('hManageOnlyThisSourceSRecordsIn278'),
+      ht('hBrowsingHistory329'),
+      isZh ? '仅管理此来源的浏览记录' : 'Manage browsing history for this source',
       Icons.history_outlined,
+    ),
+    'local-tags': SourceSettingsEntry(
+      'local-tags',
+      ht('hLocalTags58'),
+      isZh ? '管理此来源本地收藏的标签' : 'Manage locally saved tags for this source',
+      Icons.label_outline,
+    ),
+    'blocking': SourceSettingsEntry(
+      'blocking',
+      ht('hManageBlocking367'),
+      isZh ? '管理此来源的屏蔽规则与 AI 过滤' : 'Manage blocking rules for this source',
+      Icons.block_outlined,
     ),
     'user-backup': SourceSettingsEntry(
       'user-backup',
@@ -222,6 +234,8 @@ class SourceSettingsTemplate {
       SourceSettingsGroup(ht('hLocalManagement60'), [
         entries['application-download']!,
         entries['history']!,
+        entries['local-tags']!,
+        entries['blocking']!,
         entries['user-backup']!,
       ]),
       SourceSettingsGroup(ht('hInstancesAndPlugins442'), [
