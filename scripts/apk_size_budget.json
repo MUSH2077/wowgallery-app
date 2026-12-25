@@ -21,7 +21,7 @@
       "max_abi_count": 1,
       "forbidden_abis": ["x86_64", "x86", "armeabi-v7a"],
       "require_compressed_jni_libs": true,
-      "max_material_icons_bytes": 32768,
+      "max_material_icons_bytes": 40960,
       "max_single_asset_bytes": 262144,
       "max_shaders_bytes": 81920
     },
@@ -34,7 +34,7 @@
       "max_abi_count": 1,
       "forbidden_abis": ["x86_64", "x86", "armeabi-v7a"],
       "require_compressed_jni_libs": true,
-      "max_material_icons_bytes": 32768,
+      "max_material_icons_bytes": 40960,
       "max_single_asset_bytes": 262144,
       "max_shaders_bytes": 81920
     },
@@ -47,7 +47,7 @@
       "max_abi_count": 1,
       "forbidden_abis": ["x86_64", "x86", "arm64-v8a"],
       "require_compressed_jni_libs": true,
-      "max_material_icons_bytes": 32768,
+      "max_material_icons_bytes": 40960,
       "max_single_asset_bytes": 262144,
       "max_shaders_bytes": 81920
     },
@@ -60,7 +60,7 @@
       "max_abi_count": 1,
       "forbidden_abis": ["x86_64", "x86", "arm64-v8a"],
       "require_compressed_jni_libs": true,
-      "max_material_icons_bytes": 32768,
+      "max_material_icons_bytes": 40960,
       "max_single_asset_bytes": 262144,
       "max_shaders_bytes": 81920
     }

@@ -3,6 +3,7 @@ import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../plugins/playback_capabilities.dart';
 import '../../core/design_tokens.dart';
 import 'gallery_declarative_layouts.dart';
+import 'surface/source_surface_host.dart';
 import 'work_selection_overlay.dart';
 import 'gallery_browse_display.dart';
 import '../../core/host_strings.dart';
@@ -36,6 +37,7 @@ import 'gallery_episode_picker.dart';
 import 'gallery_scroll_restore.dart';
 import 'gallery_interactions.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../plugins/gallery_state.dart';
 import 'primary_navigation.dart';
@@ -513,15 +515,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   Map<String, dynamic>? _presetDisplayOverride(SourceRegistry registry) {
     final preset = _entryPresentation?.layoutPreset;
     if (preset != 'feed_post' && preset != 'editorial_masonry') return null;
-    if (registry.gallery
-        .displayOverrides(widget.instanceId)
-        .containsKey('layout')) {
-      return null;
-    }
-    return {
-      ...registry.gallery.display(widget.instanceId),
-      'layout': preset == 'feed_post' ? 'post' : 'masonry',
-    };
+    final overrides = registry.gallery.displayOverrides(widget.instanceId);
+    return resolveDeclarativeDisplayOverrides(
+      _entryPresentation,
+      currentDisplay: registry.gallery.display(widget.instanceId),
+      userOverrideKeys: overrides.keys.toSet(),
+    );
   }
 
   Map<String, dynamic> _requestParameters({bool more = false}) {
@@ -2549,11 +2548,27 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     if (widget.nested) {
       return GalleryInteractionScope(ready: _entryReady, child: body);
     }
+    final effectiveSpec = _description ?? _navigationDeclaration;
+    final canSearch =
+        _description?.canOpenPage('search') == true &&
+        _description!.search.targets.isNotEmpty;
+    final usePillSearchBar =
+        canSearch &&
+        !widget.personalSubpage &&
+        !_isPersonalHub &&
+        (effectiveSpec?.presentation.chrome.searchBarStyle != 'standard' ||
+            widget.operation == 'browse');
+    final sourceLabel =
+        widget.title ??
+        (widget.showSourceName
+            ? registry?.store.metadata(widget.instanceId)?.name
+            : null);
+
     return SourceScaffold(
       immersive: widget.immersive,
       showNavigation: widget.operation == 'browse' && !widget.personalSubpage,
       instanceId: widget.instanceId,
-      description: _description ?? _navigationDeclaration,
+      description: effectiveSpec,
       resolveDescription: false,
       destination: _destination,
       section: _section,
@@ -2561,10 +2576,24 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       onDestinationSelected: (tab) => _selectDestination(tab),
       title: widget.personalSubpage
           ? (_currentDestinationLabel ?? widget.title)
-          : (widget.title ??
-                (widget.showSourceName
-                    ? registry?.store.metadata(widget.instanceId)?.name
-                    : null)),
+          : sourceLabel,
+      titleWidget: usePillSearchBar
+          ? WowPillSearchTrigger(
+              hintText: sourceLabel != null && sourceLabel.isNotEmpty
+                  ? '$sourceLabel · ${ht('hSearch465')}'
+                  : ht('hSearchLinkId466'),
+              heroTag: 'wow_source_search_${widget.instanceId}',
+              onTap: () => context.push(
+                Uri(
+                  path: '/search',
+                  queryParameters: {
+                    'instance': widget.instanceId,
+                    if (_destination != null) 'destination': _destination!,
+                  },
+                ).toString(),
+              ),
+            )
+          : null,
       actions: [
         if (widget.personalSubpage && _personalDestinations.length > 1)
           IconButton(
@@ -2596,8 +2625,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             icon: const Icon(Icons.grid_view_rounded),
             onPressed: _cycleTimelineColumns,
           ),
-        if (_description?.canOpenPage('search') == true &&
-            _description!.search.targets.isNotEmpty)
+        if (canSearch && !usePillSearchBar)
           IconButton(
             tooltip: ht('hSearch465'),
             icon: const Icon(Icons.search),
@@ -2627,6 +2655,22 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
 
   Widget _body(BuildContext context) {
     final registry = _registry;
+    final declaredSurfaceId = resolveDeclaredSurfaceId(
+      _description,
+      entryId: _entry,
+    );
+    if (registry != null &&
+        declaredSurfaceId != null &&
+        !_isPersonalHub &&
+        widget.operation == 'browse') {
+      return SourceDeclarativeSurfaceHost(
+        key: ValueKey('surface:${widget.instanceId}:$declaredSurfaceId'),
+        registry: registry,
+        instanceId: widget.instanceId,
+        surfaceId: declaredSurfaceId,
+        params: widget.parameters,
+      );
+    }
     if (registry != null &&
         _description != null &&
         _entry == null &&
@@ -3534,7 +3578,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   12,
-                  widget.immersive ? 80 : 12,
+                  widget.immersive ? 16 : 12,
                   12,
                   12,
                 ),

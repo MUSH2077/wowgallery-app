@@ -71,6 +71,46 @@ String inferTimelineGroupBy(List<SourceWork> works) {
   return (descOk >= threshold || ascOk >= threshold) ? 'day' : 'none';
 }
 
+/// Resolves declarative [SourceEntryPresentation] layout presets and
+/// `layoutConfig` parameters into host gallery display settings without
+/// clobbering explicit user overrides (T-23).
+Map<String, dynamic>? resolveDeclarativeDisplayOverrides(
+  SourceEntryPresentation? presentation, {
+  required Map<String, dynamic> currentDisplay,
+  required Set<String> userOverrideKeys,
+}) {
+  final preset = presentation?.layoutPreset;
+  if (preset == null) return null;
+  final resolved = <String, dynamic>{...currentDisplay};
+  var changed = false;
+
+  if (!userOverrideKeys.contains('layout')) {
+    final mappedLayout = switch (preset) {
+      'feed_post' => 'post',
+      'editorial_masonry' => 'masonry',
+      'media_timeline' => 'timeline',
+      _ => null,
+    };
+    if (mappedLayout != null && resolved['layout'] != mappedLayout) {
+      resolved['layout'] = mappedLayout;
+      changed = true;
+    }
+  }
+
+  final declaredColumns = presentation?.columns;
+  if (declaredColumns != null &&
+      declaredColumns >= 1 &&
+      !userOverrideKeys.contains('columns')) {
+    final clamped = declaredColumns.clamp(1, 6);
+    if (resolved['columns'] != clamped) {
+      resolved['columns'] = clamped;
+      changed = true;
+    }
+  }
+
+  return changed ? resolved : null;
+}
+
 /// Responsive column count for `media_timeline` given a base phone density.
 int resolveTimelineColumns(BuildContext context, int base) {
   final clamped = base.clamp(2, 5);
