@@ -236,18 +236,32 @@ class DeliveryTest(unittest.TestCase):
         qa_dir = self.root/"device-qa"
         smoke_run = qa_dir/"smoke/run-test1"
         dl_run = qa_dir/"download-commit/run-test1"
+        rel_run = qa_dir/"release-smoke/run-test1"
         smoke_run.mkdir(parents=True)
         dl_run.mkdir(parents=True)
-        verified_payload = d.encode(dict(revision="1"*40, package="io.wowgallery.wowgallery.qa"))
+        rel_run.mkdir(parents=True)
+        profile_verified = d.encode(dict(
+            revision="1"*40, package="io.wowgallery.wowgallery.qa", mode="profile",
+        ))
+        release_verified = d.encode(dict(
+            revision="1"*40, package="io.wowgallery.wowgallery.qa",
+            mode="release", r8Minified=True, r8MappingSha256="a"*64,
+        ))
         for run_dir in (smoke_run, dl_run):
-            (run_dir/"verified.json").write_bytes(verified_payload)
+            (run_dir/"verified.json").write_bytes(profile_verified)
             (run_dir/"protection.json").write_bytes(d.encode(dict(unchanged=True)))
+        (rel_run/"verified.json").write_bytes(release_verified)
+        (rel_run/"protection.json").write_bytes(d.encode(dict(unchanged=True)))
         (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
             suite="qa-isolation", completed=True, creatorWorker=True,
             d4rtBridge=True, secureStorage=True, webviewInit=True,
         )))
         (dl_run/"download-commit-results.json").write_bytes(d.encode(dict(
             suite="download-commit", completed=True,
+        )))
+        (rel_run/"release-smoke-results.json").write_bytes(d.encode(dict(
+            suite="release-smoke", completed=True, creatorWorker=True,
+            d4rtBridge=True, secureStorage=True, webviewInit=True,
         )))
         args = argparse.Namespace(
             action="sign-apk", phase="plan", review=self.root, source=None,
@@ -260,22 +274,32 @@ class DeliveryTest(unittest.TestCase):
         # Missing device QA directory must block signing plan.
         with self.assertRaisesRegex(ValueError, "device-qa-dir"):
             d.command(args)
-        # Revision mismatch in device QA receipt must block signing plan.
+        # Profile-mode / unminified release-smoke receipt must block signing plan.
         args.device_qa_dir = qa_dir
-        (smoke_run/"verified.json").write_bytes(d.encode(dict(revision="2"*40, package="io.wowgallery.wowgallery.qa")))
-        with self.assertRaisesRegex(ValueError, "smoke"):
+        (rel_run/"verified.json").write_bytes(d.encode(dict(
+            revision="1"*40, package="io.wowgallery.wowgallery.qa",
+            mode="profile", r8Minified=False,
+        )))
+        with self.assertRaisesRegex(ValueError, "release-smoke"):
             d.command(args)
-        # Incomplete smoke bridge/storage/webview checks must block signing plan.
-        (smoke_run/"verified.json").write_bytes(verified_payload)
-        (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
-            suite="qa-isolation", completed=True, creatorWorker=True,
-            d4rtBridge=False, secureStorage=True, webviewInit=True,
+        # Revision mismatch in device QA receipt must block signing plan.
+        (rel_run/"verified.json").write_bytes(release_verified)
+        (smoke_run/"verified.json").write_bytes(d.encode(dict(
+            revision="2"*40, package="io.wowgallery.wowgallery.qa", mode="profile",
         )))
         with self.assertRaisesRegex(ValueError, "smoke"):
             d.command(args)
+        # Incomplete smoke bridge/storage/webview checks must block signing plan.
+        (smoke_run/"verified.json").write_bytes(profile_verified)
+        (rel_run/"release-smoke-results.json").write_bytes(d.encode(dict(
+            suite="release-smoke", completed=True, creatorWorker=True,
+            d4rtBridge=False, secureStorage=True, webviewInit=True,
+        )))
+        with self.assertRaisesRegex(ValueError, "release-smoke"):
+            d.command(args)
         # Restore passing receipt and verify full sign-apk lifecycle.
-        (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
-            suite="qa-isolation", completed=True, creatorWorker=True,
+        (rel_run/"release-smoke-results.json").write_bytes(d.encode(dict(
+            suite="release-smoke", completed=True, creatorWorker=True,
             d4rtBridge=True, secureStorage=True, webviewInit=True,
         )))
         with redirect_stdout(io.StringIO()) as out:
@@ -288,6 +312,7 @@ class DeliveryTest(unittest.TestCase):
         })
         self.assertIn("smoke", plan["request"]["inputs"]["deviceQa"])
         self.assertIn("download-commit", plan["request"]["inputs"]["deviceQa"])
+        self.assertIn("release-smoke", plan["request"]["inputs"]["deviceQa"])
         key = plan["requestSha256"]
         (self.root/"decision.json").write_bytes(d.encode(
             dict(operation="sign-apk", decision="approve", requestSha256=key, schema=3)))

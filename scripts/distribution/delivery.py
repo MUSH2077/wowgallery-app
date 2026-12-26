@@ -235,12 +235,17 @@ def site_limits(action, inputs, parent):
 
 
 def device_qa(qa_dir, revision):
-    """Require passing isolated real-device QA receipts bound to the exact revision."""
+    """Require passing isolated real-device QA receipts (including Release R8 AOT) bound to the exact revision."""
     require(qa_dir is not None, "Missing real-device QA receipt directory (--device-qa-dir)")
     root = Path(qa_dir).resolve()
     require(root.is_dir(), "Real-device QA directory does not exist")
     receipts = {}
-    for suite, report in (("smoke", "qa-isolation"), ("download-commit", "download-commit")):
+    suites = (
+        ("smoke", "qa-isolation", False),
+        ("download-commit", "download-commit", False),
+        ("release-smoke", "release-smoke", True),
+    )
+    for suite, report, require_release_r8 in suites:
         suite_dir = root / suite
         require(suite_dir.is_dir(), f"Missing real-device QA suite: {suite}")
         matched = None
@@ -261,7 +266,13 @@ def device_qa(qa_dir, revision):
                     or results.get("suite") != report
                     or results.get("completed") is not True):
                 continue
-            if suite == "smoke" and not (
+            if require_release_r8 and (
+                verified.get("mode") != "release"
+                or verified.get("r8Minified") is not True
+                or not re.fullmatch(r"[a-f0-9]{64}", str(verified.get("r8MappingSha256") or ""))
+            ):
+                continue
+            if suite in ("smoke", "release-smoke") and not (
                 results.get("creatorWorker") is True
                 and results.get("d4rtBridge") is True
                 and results.get("secureStorage") is True
