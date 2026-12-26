@@ -23,6 +23,29 @@ final _coordinators = Expando<_InlineVideos>();
 /// The existing authorized player, selected by viewport rather than list build.
 /// Fullscreen keeps the same engine and transport; inactive cards own no engine.
 class GalleryInlineVideo extends StatefulWidget {
+  static Future<void> visitCreator(
+    SourceRegistry registry,
+    WorkRef work,
+    Future<void> Function() navigate,
+  ) {
+    for (final item
+        in _coordinators[registry]?._items ?? <_GalleryInlineVideoState>{}) {
+      if (item.widget.videoDetail &&
+          item._selected &&
+          item._current &&
+          item._route?.isCurrent == true &&
+          item.widget.work.ref == work) {
+        return item._handle.visitCreator(
+          navigate,
+          reselect: () {
+            if (item._current && item.measure() != null) item._play();
+          },
+        );
+      }
+    }
+    return navigate();
+  }
+
   static void playDetail(
     SourceRegistry registry,
     WorkRef work,
@@ -328,8 +351,10 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
       return;
     }
     if (!_current) return;
-    _requested = true;
-    _playRequest++;
+    setState(() {
+      _requested = true;
+      _playRequest++;
+    });
     _videos.manual = this;
     _videos.update();
   }

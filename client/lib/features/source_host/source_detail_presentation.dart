@@ -1385,7 +1385,11 @@ class _WorkDetailPresentation {
         '${work.creator['lookupKey'] ?? work.creator['id'] ?? ''}';
     final VoidCallback? openCreator = registry == null || creatorId.isEmpty
         ? null
-        : () => context.push(creatorPath(work.instanceId, creatorId));
+        : () => GalleryInlineVideo.visitCreator(
+            registry,
+            work.ref,
+            () => context.push<void>(creatorPath(work.instanceId, creatorId)),
+          );
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: SizedBox.square(
