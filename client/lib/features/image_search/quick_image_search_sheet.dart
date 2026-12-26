@@ -41,7 +41,10 @@ class _EmbeddedEngineEntry {
   final bool enabled;
 
   bool get ready =>
-      enabled && configured && provider.structuredEnabled && provider.delivery != 'web';
+      enabled &&
+      configured &&
+      provider.structuredEnabled &&
+      provider.delivery != 'web';
 }
 
 /// Shows a sleek 2D glass embedded-only image search quick sheet (T-20).
@@ -129,7 +132,10 @@ class _QuickEmbeddedImageSearchSheetState
 
       final prefs = widget.registry.store.preferences;
       final saved = prefs.getStringList(_kQuickImageSearchEnginesPrefKey) ?? [];
-      final readyIds = items.where((e) => e.ready).map((e) => e.instance.id).toSet();
+      final readyIds = items
+          .where((e) => e.ready)
+          .map((e) => e.instance.id)
+          .toSet();
       final preselected = saved.where(readyIds.contains).toSet();
       if (preselected.isEmpty) {
         preselected.addAll(readyIds);
@@ -276,10 +282,7 @@ class _QuickEmbeddedImageSearchSheetState
             else if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '$_error',
-                  style: TextStyle(color: tokens.danger),
-                ),
+                child: Text('$_error', style: TextStyle(color: tokens.danger)),
               )
             else if (_entries.isEmpty)
               Container(

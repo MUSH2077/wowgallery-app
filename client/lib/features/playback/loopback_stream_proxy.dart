@@ -150,7 +150,10 @@ class LoopbackStreamProxy {
       }
 
       req.response.statusCode = reply.status;
-      req.response.headers.set(HttpHeaders.contentTypeHeader, reply.contentType);
+      req.response.headers.set(
+        HttpHeaders.contentTypeHeader,
+        reply.contentType,
+      );
       reply.headers.forEach((k, v) {
         req.response.headers.set(k, v);
       });

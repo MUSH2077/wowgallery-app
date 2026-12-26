@@ -85,11 +85,7 @@ class MemoryLruByteCache {
     return Uint8List.sublistView(raw, offset, end);
   }
 
-  int concat(
-    String destKey,
-    List<Uint8List> chunks, {
-    int? ttlMs,
-  }) {
+  int concat(String destKey, List<Uint8List> chunks, {int? ttlMs}) {
     final builder = BytesBuilder(copy: false);
     for (final c in chunks) {
       builder.add(c);

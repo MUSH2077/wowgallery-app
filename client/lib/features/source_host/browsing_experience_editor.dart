@@ -229,25 +229,23 @@ class _BrowsingExperienceEditorScreenState
                 IconButton(
                   tooltip: ht('hBrowseResetGroup'),
                   icon: const Icon(Icons.restore_rounded),
-                  onPressed: () => widget.registry.gallery.resetDisplayKeys(
-                    widget.instanceId!,
-                    const {
-                      'layout',
-                      'densityPortrait',
-                      'densityLandscape',
-                      'columnsPortrait',
-                      'columnsLandscape',
-                      'columnWidth',
-                      'coverFit',
-                      'showTitle',
-                      'showCreator',
-                      'showMediaBadges',
-                      'showSourceBadge',
-                      'showLocalStatus',
-                      'showTime',
-                      'restrictedMask',
-                    },
-                  ),
+                  onPressed: () => widget.registry.gallery
+                      .resetDisplayKeys(widget.instanceId!, const {
+                        'layout',
+                        'densityPortrait',
+                        'densityLandscape',
+                        'columnsPortrait',
+                        'columnsLandscape',
+                        'columnWidth',
+                        'coverFit',
+                        'showTitle',
+                        'showCreator',
+                        'showMediaBadges',
+                        'showSourceBadge',
+                        'showLocalStatus',
+                        'showTime',
+                        'restrictedMask',
+                      }),
                 ),
             ],
           ),
@@ -549,7 +547,11 @@ class _BrowsingExperienceEditorScreenState
                                   },
                                 ),
                               ),
-                            const VerticalDivider(width: 14, indent: 6, endIndent: 6),
+                            const VerticalDivider(
+                              width: 14,
+                              indent: 6,
+                              endIndent: 6,
+                            ),
                             for (final col in const [2, 3, 4])
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
@@ -568,7 +570,11 @@ class _BrowsingExperienceEditorScreenState
                                   },
                                 ),
                               ),
-                            const VerticalDivider(width: 14, indent: 6, endIndent: 6),
+                            const VerticalDivider(
+                              width: 14,
+                              indent: 6,
+                              endIndent: 6,
+                            ),
                             ChoiceChip(
                               label: Text(
                                 coverContain
@@ -959,7 +965,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                 child: Material(
                                   type: MaterialType.transparency,
                                   child: AnimatedContainer(
-                                    key: const ValueKey('card-canvas-hero-card'),
+                                    key: const ValueKey(
+                                      'card-canvas-hero-card',
+                                    ),
                                     duration: _pinchingCard
                                         ? Duration.zero
                                         : const Duration(milliseconds: 180),
@@ -1197,7 +1205,10 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                               },
                               feedback: Material(
                                 color: Colors.transparent,
-                                child: Transform.scale(scale: 1.08, child: pill),
+                                child: Transform.scale(
+                                  scale: 1.08,
+                                  child: pill,
+                                ),
                               ),
                               childWhenDragging: Opacity(
                                 opacity: 0.35,
@@ -1443,10 +1454,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
 /// Rich procedural editorial sample poster used in Stage 1 & Stage 2 previews
 /// so sample cards look like real artworks without shipping extra image assets.
 class _SampleArtworkPoster extends StatelessWidget {
-  const _SampleArtworkPoster({
-    required this.index,
-    required this.contain,
-  });
+  const _SampleArtworkPoster({required this.index, required this.contain});
 
   final int index;
   final bool contain;
@@ -1514,10 +1522,7 @@ class _SampleArtworkPoster extends StatelessWidget {
       color: const Color(0xFF10131A),
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: canvas,
-        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: canvas),
       ),
     );
   }

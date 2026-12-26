@@ -319,19 +319,16 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                             label: ht('hSelectionSaveToLibrary'),
                             onPressed: (works) async {
                               if (works.isEmpty) return;
-                              final store =
-                                  ProviderScope.containerOf(
-                                        ctx,
-                                        listen: false,
-                                      )
-                                      .read(localFavoritesProvider)
-                                      .asData
-                                      ?.value;
+                              final store = ProviderScope.containerOf(
+                                ctx,
+                                listen: false,
+                              ).read(localFavoritesProvider).asData?.value;
                               if (store == null) return;
                               var saved = 0;
                               for (final work in works) {
-                                final source = widget.registry.store
-                                    .findOrNull(work.instanceId);
+                                final source = widget.registry.store.findOrNull(
+                                  work.instanceId,
+                                );
                                 if (source == null) continue;
                                 await store.add(work, source);
                                 saved++;
@@ -415,8 +412,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                                     },
                                     onLongPress: selection == null
                                         ? null
-                                        : () =>
-                                              selection.startDragSelect(work),
+                                        : () => selection.startDragSelect(work),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,

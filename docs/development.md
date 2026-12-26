@@ -43,6 +43,10 @@ separate checkout's locked dependencies, build, catalog and admission tests.
 It never stages or publishes a catalog. Use a clean, trusted checkout.
 Public CI uses separate hosted machines and read-only permissions.
 
+After `prepare`, run `dart scripts/dev_execution.dart check-format` from the
+host root for a quick, read-only check. It uses the same formatter options
+and paths as `verify`. Full CI runs this check before Flutter analysis and tests.
+
 ## 真机 / Device
 
 在准备、验证通过的干净提交上运行。配置 ANDROID_HOME，使用已授权设备序号。smoke 检查独立窗口、基础插件离线加载、后台引擎和合成 SQLite 写入。download-commit 检查提交失败、队列、翻页、设置及浏览位置。正式包只比较安装信息与 APK 摘要。失败即停止，禁止卸载、清数据、自动恢复或修改网络设置。

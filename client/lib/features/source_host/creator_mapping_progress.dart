@@ -146,7 +146,9 @@ class _MappingNotificationBannerState
         _dismissedTotal = -1;
         return const SizedBox.shrink();
       }
-      if (!batch.running && !batch.attention && _dismissedTotal == batch.total) {
+      if (!batch.running &&
+          !batch.attention &&
+          _dismissedTotal == batch.total) {
         return const SizedBox.shrink();
       }
       final tokens = WowDesignTokens.of(context);
@@ -211,11 +213,7 @@ class _MappingNotificationBannerState
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: accent,
-                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: accent),
                     if (!batch.running)
                       IconButton(
                         visualDensity: VisualDensity.compact,
