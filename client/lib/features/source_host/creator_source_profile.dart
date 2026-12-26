@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import 'gallery_creator_display.dart';
 import 'gallery_rich_text.dart';
 import 'source_branding.dart';
 import 'source_identity_icon.dart';
@@ -87,7 +88,21 @@ Map<String, Widget> creatorProfileSections(
   String profileUrl,
 ) {
   final theme = Theme.of(context);
-  final stats = creatorStatistics(profile);
+  // An explicit list (including an empty one) belongs to the source. Older
+  // sources return individual counts, not necessarily a four-field art profile.
+  final stats = profile.containsKey('statistics')
+      ? creatorStatistics(profile)
+      : [
+          for (final metric in galleryCreatorCardMetrics(
+            profile,
+            isZh: HostStrings.locale.languageCode == 'zh',
+          ))
+            {'label': metric.label, 'value': metric.value},
+          if (profile['totalManga'] != null)
+            {'label': ht('rManga285'), 'value': profile['totalManga']},
+          if (profile['totalBookmarks'] != null)
+            {'label': ht('hFavorite449'), 'value': profile['totalBookmarks']},
+        ];
   final description = '${profile['description'] ?? ''}'.trim();
   return {
     if (stats.isNotEmpty)
@@ -117,14 +132,11 @@ Map<String, Widget> creatorProfileSections(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      profile.containsKey('statistics')
-                          ? '${v['label']}'
-                          : hostLabel('${v['label']}'),
+                      '${v['label']}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-
                     Text(
                       HostStrings.value(v['value']),
                       style: theme.textTheme.labelMedium?.copyWith(
