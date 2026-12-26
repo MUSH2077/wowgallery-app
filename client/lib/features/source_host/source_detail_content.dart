@@ -81,6 +81,7 @@ class _WorkDetailContent {
   int? _retainedPage;
   double? _retainedOffset;
   final videoHeaderScroll = ScrollController(keepScrollOffset: false);
+  final danmakuControls = DetailDanmakuController();
   final videoHeaderPlaying = ValueNotifier<({String assetId, bool playing})?>(
     null,
   );
@@ -867,6 +868,7 @@ class _WorkDetailContent {
     _scroll?.dispose();
     _pages?.dispose();
     videoHeaderScroll.dispose();
+    danmakuControls.dispose();
     videoHeaderPlaying.dispose();
     registry?.gallery.presentation.removeListener(changed);
   }

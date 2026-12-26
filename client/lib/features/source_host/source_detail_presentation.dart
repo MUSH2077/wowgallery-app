@@ -596,10 +596,11 @@ class _WorkDetailPresentation {
     }
     final commentAssetId = commentAsset?.id;
     final commentDuration = commentAsset?.durationMs;
+    final controls = pinned ? _content.danmakuControls : null;
+    final strip = _swipeableDetailTabs(tabs);
+    final header = controls?.beside(strip) ?? strip;
     final pages = GalleryDetailPanel(
-      header: choices.isEmpty
-          ? _swipeableDetailTabs(tabs)
-          : Column(children: [...choices, _swipeableDetailTabs(tabs)]),
+      header: choices.isEmpty ? header : Column(children: [...choices, header]),
       body: TabBarView(
         controller: tabs,
         children: [
@@ -645,18 +646,21 @@ class _WorkDetailPresentation {
         ],
       ),
     );
-    return GalleryCommentTabScope(
-      work: work.ref,
-      showComments: () => tabs.animateTo(1),
-      child: sharedMedia
-          ? _detailLayout(
-              work,
-              media,
-              const [],
-              panel: pages,
-              videoHeader: videoHeader,
-            )
-          : pages,
+    return DetailDanmakuScope(
+      controller: controls,
+      child: GalleryCommentTabScope(
+        work: work.ref,
+        showComments: () => tabs.animateTo(1),
+        child: sharedMedia
+            ? _detailLayout(
+                work,
+                media,
+                const [],
+                panel: pages,
+                videoHeader: videoHeader,
+              )
+            : pages,
+      ),
     );
   }
 

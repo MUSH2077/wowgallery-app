@@ -65,7 +65,13 @@ import '../../shared/widgets/wow_toast.dart';
 import 'gallery_action_bar.dart';
 import 'video_orientation.dart';
 import 'video_player_controls.dart'
-    show VideoFlowChrome, FlowSleep, VideoFlowMenu, VideoFlowProgress;
+    show
+        VideoFlowChrome,
+        FlowSleep,
+        VideoFlowMenu,
+        VideoFlowProgress,
+        DetailDanmakuScope,
+        DetailDanmakuController;
 import '../../plugins/gallery_continuation.dart';
 
 part 'gallery_video_flow.dart';
