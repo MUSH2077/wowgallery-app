@@ -1563,6 +1563,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                               }
                               open();
                             },
+                            enableFeedback: false,
                             onLongPress: selection == null
                                 ? null
                                 : () => selection.startDragSelect(work),

@@ -174,7 +174,7 @@ class _GalleryFollowButtonState extends State<GalleryFollowButton> {
                     onLongPress: !enabled || widget.settings == null
                         ? null
                         : () => _follow(current, edit: true),
-                    style: buttonStyle,
+                    style: buttonStyle.copyWith(enableFeedback: false),
                     child: WowActivationBurst(
                       active: followed,
                       color: scheme.primary,
@@ -357,6 +357,7 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
+                  enableFeedback: false,
                   onLongPress: selection == null ? null : startSelection,
                   onTap: openCreator,
                   child: Padding(
@@ -455,6 +456,7 @@ class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
                               child: InkWell(
+                                enableFeedback: false,
                                 onLongPress: selection == null
                                     ? null
                                     : startSelection,

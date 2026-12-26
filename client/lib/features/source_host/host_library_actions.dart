@@ -146,6 +146,7 @@ class WorkLibraryActions extends ConsumerWidget {
                 message: ht('hWorkMetadataStaysOnThisDeviceOriginals693'),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
+                  enableFeedback: false,
                   onLongPress: busy || store == null
                       ? null
                       : () => editLocalFavorite(context, ref, registry, work),

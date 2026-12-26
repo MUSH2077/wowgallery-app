@@ -1101,6 +1101,7 @@ class _WorkDetailPresentation {
             index: index,
             sequence: sequence,
             builder: (media, open) => InkWell(
+              enableFeedback: false,
               onLongPress: readonly
                   ? null
                   : () => showGallerySaveMenu(

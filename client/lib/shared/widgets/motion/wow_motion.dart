@@ -1,3 +1,4 @@
+import '../../../core/haptics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +69,12 @@ class _WowSpringPressState extends State<WowSpringPress>
         ? widget.child
         : InkWell(
             onTap: widget.enabled ? widget.onTap : null,
-            onLongPress: widget.enabled ? widget.onLongPress : null,
+            onLongPress: !widget.enabled || widget.onLongPress == null
+                ? null
+                : () {
+                    WowHaptics.selectionClick();
+                    widget.onLongPress!();
+                  },
             splashFactory: NoSplash.splashFactory,
             highlightColor: Colors.transparent,
             enableFeedback: false,

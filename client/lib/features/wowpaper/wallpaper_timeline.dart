@@ -945,6 +945,7 @@ class _WallpaperTimelineState extends State<WallpaperTimeline>
                           _select(clip);
                         }
                       },
+                      enableFeedback: false,
                       onLongPress: () => _enterSelection(clip),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),

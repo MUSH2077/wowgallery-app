@@ -807,6 +807,7 @@ class _CreatorLibraryTileState extends State<_CreatorLibraryTile> {
           );
         },
       ),
+      enableFeedback: false,
       onLongPress: selection == null
           ? null
           : () => selection.startDragSelect(widget.selectable),
@@ -1647,6 +1648,7 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
                               }
                             }
                           : null,
+                      enableFeedback: false,
                       onLongPress: () => creatorUiAction(
                         context,
                         () => editCreatorAccount(
