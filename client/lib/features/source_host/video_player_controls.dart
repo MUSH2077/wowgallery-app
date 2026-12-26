@@ -1,3 +1,4 @@
+import '../../shared/widgets/inertial_scrub.dart';
 import '../../core/haptics.dart';
 import '../../core/design_tokens.dart';
 import 'dart:async';
@@ -1316,53 +1317,62 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final accent = Theme.of(context).colorScheme.primary;
     final trackHeight = _dragging ? 5.0 : 3.0;
     final thumbRadius = _dragging ? 8.0 : 5.5;
-    final slider = SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        trackHeight: trackHeight,
-        activeTrackColor: accent,
-        inactiveTrackColor: Colors.white24,
-        secondaryActiveTrackColor: Colors.white54,
-        thumbColor: Colors.white,
-        overlayColor: accent.withValues(alpha: 0.24),
-        thumbShape: RoundSliderThumbShape(
-          enabledThumbRadius: thumbRadius,
-          elevation: _dragging ? 4 : 1.5,
-          pressedElevation: 6,
+    void start(double _) {
+      _seekEpoch++;
+      setState(() => _dragging = true);
+      _hide?.cancel();
+    }
+
+    void preview(double value) => setState(() => _position = value);
+    void stopPreview() {
+      setState(() {
+        _position = null;
+        _dragging = false;
+      });
+      _scheduleHide();
+    }
+
+    Future<void> seek(double value) async {
+      final epoch = _seekEpoch;
+      await _perform(() => player.seek(Duration(milliseconds: value.toInt())));
+      if (mounted && epoch == _seekEpoch) stopPreview();
+    }
+
+    final slider = InertialScrub(
+      enabled: enabled,
+      target: (player, max),
+      inset: 12,
+      tick: (fraction) => (fraction * max / 5000).floor(),
+      onStart: () => start(0),
+      onPreview: (fraction) => preview(fraction * max),
+      onCommit: (fraction) => seek(fraction * max),
+      onCancel: stopPreview,
+      child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          trackHeight: trackHeight,
+          activeTrackColor: accent,
+          inactiveTrackColor: Colors.white24,
+          secondaryActiveTrackColor: Colors.white54,
+          thumbColor: Colors.white,
+          overlayColor: accent.withValues(alpha: 0.24),
+          thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: thumbRadius,
+            elevation: _dragging ? 4 : 1.5,
+            pressedElevation: 6,
+          ),
+          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
         ),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-      ),
-      child: Slider(
-        secondaryTrackValue: buffered?.clamp(0, max > 0 ? max : 1),
-        semanticFormatterCallback: (v) =>
-            '${videoTime(Duration(milliseconds: v.toInt()))} / ${videoTime(value?.duration ?? Duration.zero)}',
-        value: (_position ?? value?.position.inMilliseconds.toDouble() ?? 0)
-            .clamp(0, max > 0 ? max : 1),
-        max: max > 0 ? max : 1,
-        onChangeStart: enabled
-            ? (_) {
-                unawaited(WowHaptics.selectionClick());
-                _seekEpoch++;
-                setState(() => _dragging = true);
-                _hide?.cancel();
-              }
-            : null,
-        onChanged: enabled ? (v) => setState(() => _position = v) : null,
-        onChangeEnd: enabled
-            ? (v) async {
-                unawaited(WowHaptics.selectionClick());
-                final epoch = _seekEpoch;
-                await _perform(
-                  () => player.seek(Duration(milliseconds: v.toInt())),
-                );
-                if (mounted && epoch == _seekEpoch) {
-                  setState(() {
-                    _position = null;
-                    _dragging = false;
-                  });
-                  _scheduleHide();
-                }
-              }
-            : null,
+        child: Slider(
+          secondaryTrackValue: buffered?.clamp(0, max > 0 ? max : 1),
+          semanticFormatterCallback: (v) =>
+              '${videoTime(Duration(milliseconds: v.toInt()))} / ${videoTime(value?.duration ?? Duration.zero)}',
+          value: (_position ?? value?.position.inMilliseconds.toDouble() ?? 0)
+              .clamp(0, max > 0 ? max : 1),
+          max: max > 0 ? max : 1,
+          onChangeStart: enabled ? start : null,
+          onChanged: enabled ? preview : null,
+          onChangeEnd: enabled ? seek : null,
+        ),
       ),
     );
     if (widget.timelineSegments.isEmpty || max <= 0) return slider;

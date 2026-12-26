@@ -651,6 +651,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  bool _slowThumbnail = false;
   Size? _size;
   int _generation = 0;
   bool _reportedResult = false;
@@ -814,6 +815,8 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   void _load() {
+    final latency = Stopwatch()..start();
+    _slowThumbnail = false;
     _retryableFailure = false;
     final hint = _usedHint = _thumbnailHint();
     final generation = ++_generation;
@@ -883,6 +886,9 @@ class _SourceImageState extends State<SourceImage> {
           if (mounted &&
               generation == _generation &&
               token?.isCancelled != true) {
+            _slowThumbnail =
+                widget.ref.quality == 'thumbnail' &&
+                latency.elapsed > WowDesignTokens.badgeMotion;
             _lease = widget.registry.retainMedia(file);
           }
           return file;
@@ -977,6 +983,7 @@ class _SourceImageState extends State<SourceImage> {
           return CancellableSourceFileImage(
             file: state.data!,
             cancellation: token,
+            fadeIn: _slowThumbnail,
             fit: widget.fit,
             cacheWidth:
                 widget.cacheWidth ??
@@ -1023,15 +1030,12 @@ class _SourceImageState extends State<SourceImage> {
                   FileImage(state.data!),
                 ),
           fit: widget.fit,
-          frameBuilder:
-              widget.onImageResult == null && widget.loadingPlaceholder == null
-              ? null
-              : (context, child, frame, synchronous) {
-                  if (frame != null) _reportResult(null);
-                  return frame == null
-                      ? widget.loadingPlaceholder ?? child
-                      : child;
-                },
+          frameBuilder: (context, child, frame, synchronous) {
+            if (frame == null) return widget.loadingPlaceholder ?? child;
+            _reportResult(null);
+            if (!_slowThumbnail || synchronous) return child;
+            return ThumbnailReveal(key: ValueKey(_generation), child: child);
+          },
           errorBuilder: (context, error, stack) {
             final failure = SourceImageFailure(
               SourceImageFailurePhase.decode,

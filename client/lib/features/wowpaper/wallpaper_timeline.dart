@@ -1,3 +1,4 @@
+import '../../shared/widgets/inertial_scrub.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:io';
@@ -1367,18 +1368,13 @@ class _SegmentedTimelineScrub extends StatefulWidget {
 class _SegmentedTimelineScrubState extends State<_SegmentedTimelineScrub> {
   double? _draftMs;
 
-  void _scrubTo(double localX, double width) {
-    if (!widget.enabled || widget.total <= 0 || width <= 0) return;
-    final ratio = (localX / width).clamp(0.0, 1.0);
-    final ms = ratio * widget.total;
-    setState(() => _draftMs = ms);
-  }
-
-  void _commitScrub() {
-    final value = _draftMs;
-    if (value == null) return;
-    setState(() => _draftMs = null);
-    widget.onSeek(value.round().clamp(0, widget.total));
+  int _tick(double fraction) {
+    var cursor = fraction * widget.total;
+    for (var i = 0; i < widget.clips.length; i++) {
+      cursor -= widget.clips[i].duration;
+      if (cursor < 0) return i;
+    }
+    return widget.clips.length - 1;
   }
 
   @override
@@ -1400,22 +1396,20 @@ class _SegmentedTimelineScrubState extends State<_SegmentedTimelineScrub> {
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final thumbSize = dragging ? 18.0 : 14.0;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: !widget.enabled
-                ? null
-                : (d) {
-                    _scrubTo(d.localPosition.dx, width);
-                    _commitScrub();
-                  },
-            onHorizontalDragStart: !widget.enabled
-                ? null
-                : (d) => _scrubTo(d.localPosition.dx, width),
-            onHorizontalDragUpdate: !widget.enabled
-                ? null
-                : (d) => _scrubTo(d.localPosition.dx, width),
-            onHorizontalDragEnd: !widget.enabled ? null : (_) => _commitScrub(),
-            onHorizontalDragCancel: () => setState(() => _draftMs = null),
+          return InertialScrub(
+            enabled: widget.enabled && widget.total > 0,
+            target: Object.hash(
+              widget.total,
+              Object.hashAll(widget.clips.map((c) => c.id)),
+            ),
+            tick: _tick,
+            onPreview: (fraction) =>
+                setState(() => _draftMs = fraction * widget.total),
+            onCancel: () => setState(() => _draftMs = null),
+            onCommit: (fraction) {
+              setState(() => _draftMs = null);
+              widget.onSeek((fraction * widget.total).round());
+            },
             child: SizedBox(
               height: 44,
               child: Stack(
@@ -1437,7 +1431,9 @@ class _SegmentedTimelineScrubState extends State<_SegmentedTimelineScrub> {
                       math.max(0.0, width - thumbSize),
                     ),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : WowDesignTokens.badgeMotion,
                       width: thumbSize,
                       height: thumbSize,
                       decoration: BoxDecoration(
