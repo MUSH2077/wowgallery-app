@@ -1933,7 +1933,7 @@ class _DetailImagePagerState extends State<_DetailImagePager> {
                               _showIndicator ||
                                   MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : WowDesignTokens.standardMotion,
+                              : WowDesignTokens.badgeMotion,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .7),

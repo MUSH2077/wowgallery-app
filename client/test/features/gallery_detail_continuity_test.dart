@@ -1,3 +1,4 @@
+import 'package:wowgallery/core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -577,7 +578,7 @@ void main() {
     expect(tester.widget<AnimatedOpacity>(nextBadge).opacity, 0);
     expect(
       tester.widget<AnimatedOpacity>(nextBadge).duration,
-      const Duration(milliseconds: 250),
+      WowDesignTokens.badgeMotion,
     );
     await tester.pump(const Duration(milliseconds: 250));
     expect(
@@ -652,7 +653,7 @@ void main() {
       );
       registry.details.single.complete(work);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.fling(
         find.byType(GalleryDetailLayout),
         const Offset(-400, 0),
@@ -970,7 +971,7 @@ void main() {
       final visual = tester
           .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
           .transition!;
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.tap(find.byKey(const Key('detail-held-retry')));
       await tester.pump();
       registry.highResolution.last.complete(file);
@@ -987,6 +988,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('reversing a partial entry retraces the painted rectangle', (
+    tester,
+  ) async {
+    final (_, router) = await enterDetails(tester, fromCard: true);
+    Rect bounds() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<GalleryPreviewFlight>()
+        .single
+        .lastPaintedBounds!;
+    final early = bounds();
+    await tester.pump(const Duration(milliseconds: 64));
+    final before = bounds();
+    expect(before, isNot(early));
+    router.pop();
+    await tester.pump();
+    expect(bounds(), before);
+    await tester.pump(const Duration(milliseconds: 64));
+    expect((bounds().center - early.center).distance, lessThan(1));
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'fresh geometry cannot teleport the image at the same animation time',
     (tester) async {
@@ -1069,7 +1091,7 @@ void main() {
         const PluginExecutionException('offline', code: 'network'),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byType(SourceFailure),
@@ -1122,7 +1144,7 @@ void main() {
         registry.details.single.complete(fresh);
         await tester.pump();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(WowDesignTokens.sharedElementMotion);
         final held = find.byKey(const Key('detail-held-pixels'));
         expect(held, findsOneWidget);
         final bounds = tester.getRect(held);
@@ -1171,7 +1193,7 @@ void main() {
       await tester.pump();
       registry.details.single.complete(pictureWork());
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsNothing);
       expect(registry.highResolution, isEmpty);
       expect(find.byType(SourceFailure), findsOneWidget);
@@ -1236,7 +1258,7 @@ void main() {
       registry.details.single.complete(pictureWork());
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsOneWidget);
       final detailReads = registry.highResolution.length;
       registry.highResolution.last.completeError(

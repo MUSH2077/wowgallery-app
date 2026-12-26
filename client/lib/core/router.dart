@@ -339,10 +339,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: child,
             transitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 180 : 280),
+                : player
+                ? WowDesignTokens.fastMotion
+                : WowDesignTokens.sharedElementMotion,
             reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 180 : 260),
+                : player
+                ? WowDesignTokens.fastMotion
+                : WowDesignTokens.sharedElementMotion,
             transitionsBuilder: (_, animation, _, child) =>
                 GalleryDetailTransitionSurface(
                   animatePreview: !player,

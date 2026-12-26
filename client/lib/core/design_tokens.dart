@@ -53,6 +53,7 @@ class WowDesignTokens extends ThemeExtension<WowDesignTokens> {
   static const Curve outQuintEnter = Cubic(0.23, 1, 0.32, 1);
   static const Curve outQuadExit = Cubic(0.25, 0.46, 0.45, 0.94);
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+  static const Curve flightFade = Interval(.55, 1, curve: Curves.easeOut);
   static const Curve standardEasing = Cubic(0.2, 0.0, 0.0, 1.0);
   // Symmetric bidirectional route motion curves (forward & return matched).
   static const Curve symmetricEnterCurve = outQuintEnter;
