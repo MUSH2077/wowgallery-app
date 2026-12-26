@@ -51,8 +51,7 @@ class ZeroCopyDirectoryLinkManager extends ChangeNotifier {
   final Map<String, LinkedDirectoryRecord> _records =
       <String, LinkedDirectoryRecord>{};
 
-  List<LinkedDirectoryRecord> get links =>
-      List.unmodifiable(_records.values);
+  List<LinkedDirectoryRecord> get links => List.unmodifiable(_records.values);
 
   LinkedDirectoryRecord? byId(String id) => _records[id];
 

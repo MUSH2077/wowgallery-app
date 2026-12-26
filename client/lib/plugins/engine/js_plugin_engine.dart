@@ -174,7 +174,9 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
     }
     final alloc = lib.lookupFunction<_AllocNative, _AllocDart>('wg_js_alloc');
     final free = lib.lookupFunction<_FreeNative, _FreeDart>('wg_js_free_str');
-    final create = lib.lookupFunction<_CreateNative, _CreateDart>('wg_js_create');
+    final create = lib.lookupFunction<_CreateNative, _CreateDart>(
+      'wg_js_create',
+    );
     final evalExpr = lib.lookupFunction<_EvalExprNative, _EvalExprDart>(
       'wg_js_eval_expr',
     );
@@ -212,7 +214,9 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
       sw.stop();
       if (resPtr == ffi.nullptr) {
         final msg = _readCString(lastErr(ctx));
-        final code = statsPtr.ref.timedOut != 0 ? 'timeout' : 'plugin_sandbox_error';
+        final code = statsPtr.ref.timedOut != 0
+            ? 'timeout'
+            : 'plugin_sandbox_error';
         throw PluginExecutionException(
           msg.isEmpty ? 'QuickJS 执行失败' : msg,
           code: code,

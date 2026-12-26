@@ -38,7 +38,8 @@ Future<void> showSourceSwitcher(
   SourceRegistry? registry, {
   String? currentInstance,
 }) async {
-  final overlayState = context.findAncestorStateOfType<_SourceSwitchOverlayState>();
+  final overlayState = context
+      .findAncestorStateOfType<_SourceSwitchOverlayState>();
   if (overlayState != null) {
     overlayState.openPanel();
     return;
@@ -153,11 +154,7 @@ class _FloatingSourcePanelCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(14, 2, 6, 6),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.layers_rounded,
-                      size: 18,
-                      color: tokens.accent,
-                    ),
+                    Icon(Icons.layers_rounded, size: 18, color: tokens.accent),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -839,9 +836,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
         shape: BoxShape.circle,
         color: tokens.glassFill,
         border: Border.all(
-          color: isExpanded
-              ? accentColor
-              : accentColor.withValues(alpha: 0.65),
+          color: isExpanded ? accentColor : accentColor.withValues(alpha: 0.65),
           width: isExpanded ? 2.2 : 1.6,
         ),
         boxShadow: [
@@ -1319,7 +1314,12 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
     final innerCount = math.min(count, _innerCapacity);
     final outerCount = count - innerCount;
 
-    void placeArc(int ringCount, double radius, double startDeg, double endDeg) {
+    void placeArc(
+      int ringCount,
+      double radius,
+      double startDeg,
+      double endDeg,
+    ) {
       for (var i = 0; i < ringCount; i++) {
         final t = ringCount == 1 ? 0.5 : i / (ringCount - 1);
         final deg = startDeg + (endDeg - startDeg) * t;
@@ -1363,11 +1363,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
     setState(() {
       _shatteringIds.add(source.id);
       _shatterBursts.add(
-        _ShatterEntry(
-          id: burstId,
-          center: center,
-          color: widget.accentColor,
-        ),
+        _ShatterEntry(id: burstId, center: center, color: widget.accentColor),
       );
     });
     await Future<void>.delayed(const Duration(milliseconds: 340));
@@ -1577,8 +1573,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                     : const Duration(milliseconds: 150),
                 curve: Curves.easeOutBack,
                 scale:
-                    (0.55 + 0.45 * safeOpacity) *
-                    (isDraggingThis ? 1.16 : 1.0),
+                    (0.55 + 0.45 * safeOpacity) * (isDraggingThis ? 1.16 : 1.0),
                 child: satWidget,
               ),
             ),

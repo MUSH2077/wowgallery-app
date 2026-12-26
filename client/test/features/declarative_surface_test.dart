@@ -56,7 +56,11 @@ Map<String, dynamic> _sampleDiscoverView({String period = 'day'}) => {
               'title': '雾港晨光',
               'subtitle': 'Atelier A',
               'badge': '4K',
-              'onTap': {'type': 'open_detail', 'itemId': 'work-1', 'mediaType': 'gallery'},
+              'onTap': {
+                'type': 'open_detail',
+                'itemId': 'work-1',
+                'mediaType': 'gallery',
+              },
             },
           ],
         },
@@ -68,200 +72,214 @@ Map<String, dynamic> _sampleDiscoverView({String period = 'day'}) => {
 
 void main() {
   group('SurfaceSpecValidator ceilings and graceful fallback', () {
-    test('skips unknown node with warning and enforces depth/node ceilings', () {
-      final parsed = SurfaceSpecValidator.parse(_sampleDiscoverView());
-      expect(parsed.view.title, '精选发现');
-      expect(parsed.warnings, isNotEmpty);
-      expect(parsed.warnings.first, contains('future_unknown_widget'));
+    test(
+      'skips unknown node with warning and enforces depth/node ceilings',
+      () {
+        final parsed = SurfaceSpecValidator.parse(_sampleDiscoverView());
+        expect(parsed.view.title, '精选发现');
+        expect(parsed.warnings, isNotEmpty);
+        expect(parsed.warnings.first, contains('future_unknown_widget'));
 
-      // Exceeding maxDepth > 8 must throw FormatException.
-      Map<String, dynamic> deep = {
-        'type': 'markdown_block',
-        'markdown': 'leaf',
-      };
-      for (var i = 0; i < 10; i++) {
-        deep = {'type': 'section', 'title': 'L$i', 'child': deep};
-      }
-      expect(
-        () => SurfaceSpecValidator.parse({
-          'schemaVersion': 1,
-          'title': 'Deep',
-          'layout': {'body': [deep]},
-        }),
-        throwsFormatException,
-      );
+        // Exceeding maxDepth > 8 must throw FormatException.
+        Map<String, dynamic> deep = {
+          'type': 'markdown_block',
+          'markdown': 'leaf',
+        };
+        for (var i = 0; i < 10; i++) {
+          deep = {'type': 'section', 'title': 'L$i', 'child': deep};
+        }
+        expect(
+          () => SurfaceSpecValidator.parse({
+            'schemaVersion': 1,
+            'title': 'Deep',
+            'layout': {
+              'body': [deep],
+            },
+          }),
+          throwsFormatException,
+        );
 
-      // Exceeding maxNodes > 500 must throw FormatException.
-      final tooMany = List.generate(
-        505,
-        (i) => {'type': 'media_card', 'itemId': 'id-$i', 'title': 'T$i'},
-      );
-      expect(
-        () => SurfaceSpecValidator.parse({
-          'schemaVersion': 1,
-          'title': 'Huge',
-          'layout': {
-            'body': [
-              {'type': 'list', 'items': tooMany},
-            ],
-          },
-        }),
-        throwsFormatException,
-      );
-    });
+        // Exceeding maxNodes > 500 must throw FormatException.
+        final tooMany = List.generate(
+          505,
+          (i) => {'type': 'media_card', 'itemId': 'id-$i', 'title': 'T$i'},
+        );
+        expect(
+          () => SurfaceSpecValidator.parse({
+            'schemaVersion': 1,
+            'title': 'Huge',
+            'layout': {
+              'body': [
+                {'type': 'list', 'items': tooMany},
+              ],
+            },
+          }),
+          throwsFormatException,
+        );
+      },
+    );
   });
 
   group('SurfaceScreen end-to-end flows', () {
-    testWidgets('supports filter dispatch, pagination, navigate_surface, open_detail, and web auth reload', (tester) async {
-      var loadCount = 0;
-      String? openedItemId;
-      String? navigatedSurfaceId;
-      Uri? webAuthUri;
+    testWidgets(
+      'supports filter dispatch, pagination, navigate_surface, open_detail, and web auth reload',
+      (tester) async {
+        var loadCount = 0;
+        String? openedItemId;
+        String? navigatedSurfaceId;
+        Uri? webAuthUri;
 
-      final controller = SurfaceController(
-        surfaceId: 'home',
-        loader: ({
-          required surfaceId,
-          required params,
-          required state,
-          required cancellation,
-        }) async {
-          loadCount += 1;
-          return _sampleDiscoverView(period: state['period']?.toString() ?? 'day');
-        },
-        actionInvoker: ({
-          required surfaceId,
-          required event,
-          required payload,
-          required state,
-          required cancellation,
-        }) async {
-          if (event == 'change_period') {
-            final next = payload['value']?.toString() ?? 'week';
-            return {
-              'patchState': {'period': next},
-              'view': _sampleDiscoverView(period: next),
-            };
-          }
-          if (event == 'load_more') {
-            return {
-              'appendItems': {
-                'targetId': 'discover_grid',
-                'items': [
-                  {
-                    'type': 'media_card',
-                    'itemId': 'work-2',
-                    'title': '夜行铁道',
-                    'onTap': {'type': 'open_detail', 'itemId': 'work-2'},
-                  },
-                ],
-                'pagination': {'cursor': null, 'hasMore': false},
+        final controller = SurfaceController(
+          surfaceId: 'home',
+          loader:
+              ({
+                required surfaceId,
+                required params,
+                required state,
+                required cancellation,
+              }) async {
+                loadCount += 1;
+                return _sampleDiscoverView(
+                  period: state['period']?.toString() ?? 'day',
+                );
               },
-            };
-          }
-          return {};
-        },
-      );
+          actionInvoker:
+              ({
+                required surfaceId,
+                required event,
+                required payload,
+                required state,
+                required cancellation,
+              }) async {
+                if (event == 'change_period') {
+                  final next = payload['value']?.toString() ?? 'week';
+                  return {
+                    'patchState': {'period': next},
+                    'view': _sampleDiscoverView(period: next),
+                  };
+                }
+                if (event == 'load_more') {
+                  return {
+                    'appendItems': {
+                      'targetId': 'discover_grid',
+                      'items': [
+                        {
+                          'type': 'media_card',
+                          'itemId': 'work-2',
+                          'title': '夜行铁道',
+                          'onTap': {'type': 'open_detail', 'itemId': 'work-2'},
+                        },
+                      ],
+                      'pagination': {'cursor': null, 'hasMore': false},
+                    },
+                  };
+                }
+                return {};
+              },
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildPaperTheme(),
-          home: SurfaceScreen(
-            controller: controller,
-            tier: VisualQualityTier.tier0Lite,
-            showDiagnostics: true,
-            onOpenDetail: (id, {mediaType, title}) async {
-              openedItemId = id;
-            },
-            onNavigateSurface: (sid, params) async {
-              navigatedSurfaceId = sid;
-            },
-            onOpenWebAuth: (url, origins, {title}) async {
-              webAuthUri = url;
-              return true;
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildPaperTheme(),
+            home: SurfaceScreen(
+              controller: controller,
+              tier: VisualQualityTier.tier0Lite,
+              showDiagnostics: true,
+              onOpenDetail: (id, {mediaType, title}) async {
+                openedItemId = id;
+              },
+              onNavigateSurface: (sid, params) async {
+                navigatedSurfaceId = sid;
+              },
+              onOpenWebAuth: (url, origins, {title}) async {
+                webAuthUri = url;
+                return true;
+              },
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('雾港晨光'), findsOneWidget);
-      expect(find.textContaining('Schema 诊断'), findsOneWidget);
+        expect(find.text('雾港晨光'), findsOneWidget);
+        expect(find.textContaining('Schema 诊断'), findsOneWidget);
 
-      // 1. Filter bar dispatch
-      await tester.tap(find.text('周榜'));
-      await tester.pumpAndSettle();
-      expect(controller.state['period'], 'week');
+        // 1. Filter bar dispatch
+        await tester.tap(find.text('周榜'));
+        await tester.pumpAndSettle();
+        expect(controller.state['period'], 'week');
 
-      final verticalScroll = find
-          .descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          )
-          .first;
+        final verticalScroll = find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
 
-      // 2. Cursor pagination appendItems (scroll into view for Sliver virtualization)
-      await tester.scrollUntilVisible(
-        find.text('加载更多'),
-        200,
-        scrollable: verticalScroll,
-      );
-      await tester.tap(find.text('加载更多'));
-      await tester.pumpAndSettle();
-      expect(find.text('夜行铁道'), findsOneWidget);
-      expect(find.text('加载更多'), findsNothing);
+        // 2. Cursor pagination appendItems (scroll into view for Sliver virtualization)
+        await tester.scrollUntilVisible(
+          find.text('加载更多'),
+          200,
+          scrollable: verticalScroll,
+        );
+        await tester.tap(find.text('加载更多'));
+        await tester.pumpAndSettle();
+        expect(find.text('夜行铁道'), findsOneWidget);
+        expect(find.text('加载更多'), findsNothing);
 
-      // 3. open_detail
-      await tester.tap(find.text('夜行铁道'));
-      await tester.pumpAndSettle();
-      expect(openedItemId, 'work-2');
+        // 3. open_detail
+        await tester.tap(find.text('夜行铁道'));
+        await tester.pumpAndSettle();
+        expect(openedItemId, 'work-2');
 
-      // 4. navigate_surface (scroll back up to section header)
-      await tester.scrollUntilVisible(
-        find.text('查看榜单'),
-        -200,
-        scrollable: verticalScroll,
-      );
-      await tester.tap(find.text('查看榜单'));
-      await tester.pumpAndSettle();
-      expect(navigatedSurfaceId, 'ranking');
+        // 4. navigate_surface (scroll back up to section header)
+        await tester.scrollUntilVisible(
+          find.text('查看榜单'),
+          -200,
+          scrollable: verticalScroll,
+        );
+        await tester.tap(find.text('查看榜单'));
+        await tester.pumpAndSettle();
+        expect(navigatedSurfaceId, 'ranking');
 
-      // 5. open_web_auth triggers reload
-      final loadsBeforeAuth = loadCount;
-      await tester.scrollUntilVisible(
-        find.text('前往登录'),
-        -200,
-        scrollable: verticalScroll,
-      );
-      await tester.tap(find.text('前往登录'));
-      await tester.pumpAndSettle();
-      expect(webAuthUri?.toString(), 'https://auth.example.com/login');
-      expect(loadCount, loadsBeforeAuth + 1);
+        // 5. open_web_auth triggers reload
+        final loadsBeforeAuth = loadCount;
+        await tester.scrollUntilVisible(
+          find.text('前往登录'),
+          -200,
+          scrollable: verticalScroll,
+        );
+        await tester.tap(find.text('前往登录'));
+        await tester.pumpAndSettle();
+        expect(webAuthUri?.toString(), 'https://auth.example.com/login');
+        expect(loadCount, loadsBeforeAuth + 1);
 
-      controller.dispose();
-    });
+        controller.dispose();
+      },
+    );
 
     testWidgets('contains plugin errors with retry card', (tester) async {
       var attempts = 0;
       final controller = SurfaceController(
         surfaceId: 'broken',
-        loader: ({
-          required surfaceId,
-          required params,
-          required state,
-          required cancellation,
-        }) async {
-          attempts += 1;
-          if (attempts == 1) throw StateError('sandbox crashed');
-          return _sampleDiscoverView();
-        },
-        actionInvoker: ({
-          required surfaceId,
-          required event,
-          required payload,
-          required state,
-          required cancellation,
-        }) async => {},
+        loader:
+            ({
+              required surfaceId,
+              required params,
+              required state,
+              required cancellation,
+            }) async {
+              attempts += 1;
+              if (attempts == 1) throw StateError('sandbox crashed');
+              return _sampleDiscoverView();
+            },
+        actionInvoker:
+            ({
+              required surfaceId,
+              required event,
+              required payload,
+              required state,
+              required cancellation,
+            }) async => {},
       );
 
       await tester.pumpWidget(

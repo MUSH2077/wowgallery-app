@@ -260,11 +260,7 @@ class JsHostBridge {
       'hex' => hexToBytes(value),
       _ => Uint8List.fromList(utf8.encode(value)),
     };
-    return cache.setBytes(
-      key,
-      bytes,
-      ttlMs: (args['ttlMs'] as num?)?.toInt(),
-    );
+    return cache.setBytes(key, bytes, ttlMs: (args['ttlMs'] as num?)?.toInt());
   }
 
   int _handleCacheConcat(Map<String, dynamic> args) {
@@ -339,8 +335,7 @@ class JsHostBridge {
           'html': el.innerHtml,
           'outerHtml': el.outerHtml,
           'attrs': {
-            for (final e in el.attributes.entries)
-              e.key.toString(): e.value,
+            for (final e in el.attributes.entries) e.key.toString(): e.value,
           },
         },
     ];

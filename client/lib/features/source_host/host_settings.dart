@@ -235,8 +235,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 _ => HostSettings(section: s),
               },
           keywords: [
-            for (final key
-                in hostSettingsSearchKeys[s.name] ?? <String>[])
+            for (final key in hostSettingsSearchKeys[s.name] ?? <String>[])
               ht(key),
             if (s == HostSettingsSection.appearance) ...[
               HostStrings.messages.language,
@@ -265,7 +264,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
         SettingsSearchDestination(
           ht('hWowPaperSettings'),
-          isZh ? '原生动态壁纸、静态轮换池与定时切换条件' : 'Native live wallpaper & rotation pool',
+          isZh
+              ? '原生动态壁纸、静态轮换池与定时切换条件'
+              : 'Native live wallpaper & rotation pool',
           Icons.wallpaper_outlined,
           (_) => const WowPaperSettingsScreen(),
           titleKey: 'hWowPaperSettings',
@@ -298,7 +299,8 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           return Column(
             children: [
               for (final instance in registry.store.instances.where(
-                (i) => localSection == null || i.role == SourcePluginRole.content,
+                (i) =>
+                    localSection == null || i.role == SourcePluginRole.content,
               ))
                 ListTile(
                   leading: SourceIdentityIcon(instance.id),

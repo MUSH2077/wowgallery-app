@@ -55,8 +55,11 @@ class MpvRuntimeProbe {
         final lib = ffi.DynamicLibrary.open('libmpv.so');
         libraryLoaded = true;
         try {
-          final fn = lib.lookupFunction<_MpvClientApiVersionNative,
-              _MpvClientApiVersionDart>('mpv_client_api_version');
+          final fn = lib
+              .lookupFunction<
+                _MpvClientApiVersionNative,
+                _MpvClientApiVersionDart
+              >('mpv_client_api_version');
           final raw = fn();
           final major = raw >> 16;
           final minor = raw & 0xffff;
@@ -78,7 +81,8 @@ class MpvRuntimeProbe {
 
       stopwatch.stop();
       return MpvProbeResult(
-        available: libraryLoaded ||
+        available:
+            libraryLoaded ||
             Platform.isIOS ||
             Platform.isMacOS ||
             Platform.isLinux ||
@@ -139,10 +143,7 @@ class MpvVideoEngine extends ChangeNotifier
     if (controller == null || _released) {
       return const SizedBox.shrink();
     }
-    return Video(
-      controller: controller,
-      controls: NoVideoControls,
-    );
+    return Video(controller: controller, controls: NoVideoControls);
   }
 
   void _updateValue(VideoPlayerValue next) {
@@ -224,9 +225,9 @@ class MpvVideoEngine extends ChangeNotifier
 
   Future<Size> _awaitVideoSize(Player player) async {
     Size current() => Size(
-          (player.state.width ?? _value.size.width).toDouble(),
-          (player.state.height ?? _value.size.height).toDouble(),
-        );
+      (player.state.width ?? _value.size.width).toDouble(),
+      (player.state.height ?? _value.size.height).toDouble(),
+    );
 
     final initial = current();
     if (initial.width > 0 && initial.height > 0) return initial;

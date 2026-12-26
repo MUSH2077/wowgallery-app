@@ -54,9 +54,7 @@ class GalleryDefaultsSettings extends StatelessWidget {
         GalleryDisplaySection.mangaReading,
         GalleryDisplaySection.progress,
       ],
-      GalleryDefaultsMode.sharing => const [
-        GalleryDisplaySection.sharing,
-      ],
+      GalleryDefaultsMode.sharing => const [GalleryDisplaySection.sharing],
     };
     return Scaffold(
       appBar: AppBar(title: Text(title)),

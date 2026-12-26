@@ -96,9 +96,9 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
 
       case 'toast':
         if (action.message != null && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(action.message!)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(action.message!)));
         }
         return;
 
@@ -133,7 +133,8 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final title = widget.controller.view?.title ?? widget.controller.surfaceId;
+        final title =
+            widget.controller.view?.title ?? widget.controller.surfaceId;
         return Scaffold(
           appBar: AppBar(title: Text(title)),
           body: SurfaceRenderer(

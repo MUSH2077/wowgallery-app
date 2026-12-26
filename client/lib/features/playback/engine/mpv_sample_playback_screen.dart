@@ -159,7 +159,9 @@ class _MpvSamplePlaybackScreenState extends State<MpvSamplePlaybackScreen> {
                                 padding: const EdgeInsets.all(16),
                                 child: Text(
                                   controller!.error!,
-                                  style: const TextStyle(color: Colors.redAccent),
+                                  style: const TextStyle(
+                                    color: Colors.redAccent,
+                                  ),
                                   textAlign: TextAlign.center,
                                 ),
                               )

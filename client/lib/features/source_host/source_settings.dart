@@ -1793,7 +1793,9 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
 
     for (final group in SourceSettingsTemplate.groups(description)) {
       for (final entry in group.entries) {
-        if (matches('${group.title} ${entry.title} ${entry.hint} ${entry.id}')) {
+        if (matches(
+          '${group.title} ${entry.title} ${entry.hint} ${entry.id}',
+        )) {
           matchedEntries.add(
             SettingsMenuTile(
               key: ValueKey('source-settings-search-entry:${entry.id}'),
@@ -1939,9 +1941,13 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? SourceUserBackupSettings(_registry!, widget.instanceId)
           : widget.section == 'appearance'
           ? SourceAppearanceSettings(_registry!, widget.instanceId)
-          : ['display', 'image', 'manga', 'reader', 'sharing'].contains(
-              widget.section,
-            )
+          : [
+              'display',
+              'image',
+              'manga',
+              'reader',
+              'sharing',
+            ].contains(widget.section)
           ? GallerySettingsBody(
               _registry!,
               instanceId: widget.instanceId,

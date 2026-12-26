@@ -172,7 +172,11 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                   'title': 'No.1 · 雾港晨光',
                   'subtitle': 'Atelier A · $period',
                   'badge': 'TOP 1',
-                  'onTap': {'type': 'open_detail', 'itemId': 'rank-1', 'title': '雾港晨光'},
+                  'onTap': {
+                    'type': 'open_detail',
+                    'itemId': 'rank-1',
+                    'title': '雾港晨光',
+                  },
                 },
                 {
                   'type': 'media_card',
@@ -180,7 +184,11 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                   'title': 'No.2 · 山巅初晴',
                   'subtitle': 'Studio B · $period',
                   'badge': 'TOP 2',
-                  'onTap': {'type': 'open_detail', 'itemId': 'rank-2', 'title': '山巅初晴'},
+                  'onTap': {
+                    'type': 'open_detail',
+                    'itemId': 'rank-2',
+                    'title': '山巅初晴',
+                  },
                 },
               ],
             },
@@ -227,7 +235,11 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                   'title': '静默档案',
                   'subtitle': 'Featured · $period',
                   'badge': '4K',
-                  'onTap': {'type': 'open_detail', 'itemId': 'feat-1', 'title': '静默档案'},
+                  'onTap': {
+                    'type': 'open_detail',
+                    'itemId': 'feat-1',
+                    'title': '静默档案',
+                  },
                 },
                 {
                   'type': 'media_card',
@@ -235,7 +247,11 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
                   'title': '潮汐声场',
                   'subtitle': 'Audio Lab',
                   'badge': 'FLAC',
-                  'onTap': {'type': 'open_detail', 'itemId': 'feat-2', 'title': '潮汐声场'},
+                  'onTap': {
+                    'type': 'open_detail',
+                    'itemId': 'feat-2',
+                    'title': '潮汐声场',
+                  },
                 },
               ],
             },
@@ -244,24 +260,42 @@ class _SurfaceLabScreenState extends ConsumerState<SurfaceLabScreen> {
             'id': 'discover_feed',
             'type': 'masonry_grid',
             'columns': 2,
-            'pagination': {'cursor': '2', 'hasMore': true, 'event': 'load_more'},
+            'pagination': {
+              'cursor': '2',
+              'hasMore': true,
+              'event': 'load_more',
+            },
             'items': [
               {
                 'type': 'media_card',
                 'itemId': 'work-1',
                 'title': '雾港晨光',
                 'subtitle': 'Atelier A · $period',
-                'cover': {'url': 'https://example.com/1.webp', 'aspectRatio': 0.72},
+                'cover': {
+                  'url': 'https://example.com/1.webp',
+                  'aspectRatio': 0.72,
+                },
                 'badge': 'NEW',
-                'onTap': {'type': 'open_detail', 'itemId': 'work-1', 'title': '雾港晨光'},
+                'onTap': {
+                  'type': 'open_detail',
+                  'itemId': 'work-1',
+                  'title': '雾港晨光',
+                },
               },
               {
                 'type': 'media_card',
                 'itemId': 'work-2',
                 'title': '夜行铁道',
                 'subtitle': 'Atelier B · $period',
-                'cover': {'url': 'https://example.com/2.webp', 'aspectRatio': 0.92},
-                'onTap': {'type': 'open_detail', 'itemId': 'work-2', 'title': '夜行铁道'},
+                'cover': {
+                  'url': 'https://example.com/2.webp',
+                  'aspectRatio': 0.92,
+                },
+                'onTap': {
+                  'type': 'open_detail',
+                  'itemId': 'work-2',
+                  'title': '夜行铁道',
+                },
               },
             ],
           },
@@ -348,75 +382,81 @@ export default function () {
     const runtime = PluginRuntime(deadline: Duration(seconds: 5));
     final controller = SurfaceController(
       surfaceId: 'qjs_home',
-      loader: ({
-        required surfaceId,
-        required params,
-        required state,
-        required cancellation,
-      }) async {
-        final raw = await runtime.execute(
-          runtime: 'js-0.1',
-          source: _jsSurfacePluginSource,
-          request: {
-            'operation': 'renderSurface',
-            'parameters': {
-              'surfaceId': surfaceId,
-              'params': params,
-              'state': state,
-            },
+      loader:
+          ({
+            required surfaceId,
+            required params,
+            required state,
+            required cancellation,
+          }) async {
+            final raw = await runtime.execute(
+              runtime: 'js-0.1',
+              source: _jsSurfacePluginSource,
+              request: {
+                'operation': 'renderSurface',
+                'parameters': {
+                  'surfaceId': surfaceId,
+                  'params': params,
+                  'state': state,
+                },
+              },
+              host: (_, _) async => <String, dynamic>{},
+              cancellation: cancellation,
+            );
+            return Map<String, dynamic>.from(raw as Map);
           },
-          host: (_, _) async => <String, dynamic>{},
-          cancellation: cancellation,
-        );
-        return Map<String, dynamic>.from(raw as Map);
-      },
-      actionInvoker: ({
-        required surfaceId,
-        required event,
-        required payload,
-        required state,
-        required cancellation,
-      }) async {
-        final raw = await runtime.execute(
-          runtime: 'js-0.1',
-          source: _jsSurfacePluginSource,
-          request: {
-            'operation': 'onAction',
-            'parameters': {
-              'surfaceId': surfaceId,
-              'event': event,
-              'payload': payload,
-              'state': state,
-            },
+      actionInvoker:
+          ({
+            required surfaceId,
+            required event,
+            required payload,
+            required state,
+            required cancellation,
+          }) async {
+            final raw = await runtime.execute(
+              runtime: 'js-0.1',
+              source: _jsSurfacePluginSource,
+              request: {
+                'operation': 'onAction',
+                'parameters': {
+                  'surfaceId': surfaceId,
+                  'event': event,
+                  'payload': payload,
+                  'state': state,
+                },
+              },
+              host: (_, _) async => <String, dynamic>{},
+              cancellation: cancellation,
+            );
+            return Map<String, dynamic>.from(raw as Map);
           },
-          host: (_, _) async => <String, dynamic>{},
-          cancellation: cancellation,
-        );
-        return Map<String, dynamic>.from(raw as Map);
-      },
     );
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeCtx) => SurfaceScreen(
-          controller: controller,
-          tier: tier,
-          showDiagnostics: true,
-          onOpenDetail: (itemId, {mediaType, title}) async {
-            if (!routeCtx.mounted) return;
-            ScaffoldMessenger.of(routeCtx).showSnackBar(
-              SnackBar(content: Text('QuickJS 插件打开详情：$itemId（${title ?? ''}）')),
-            );
-          },
-          onNavigateSurface: (nextSurfaceId, nextParams) async {
-            if (!routeCtx.mounted) return;
-            ScaffoldMessenger.of(routeCtx).showSnackBar(
-              SnackBar(content: Text('QuickJS 请求跳转界面：$nextSurfaceId')),
-            );
-          },
-        ),
-      ),
-    ).whenComplete(controller.dispose);
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (routeCtx) => SurfaceScreen(
+              controller: controller,
+              tier: tier,
+              showDiagnostics: true,
+              onOpenDetail: (itemId, {mediaType, title}) async {
+                if (!routeCtx.mounted) return;
+                ScaffoldMessenger.of(routeCtx).showSnackBar(
+                  SnackBar(
+                    content: Text('QuickJS 插件打开详情：$itemId（${title ?? ''}）'),
+                  ),
+                );
+              },
+              onNavigateSurface: (nextSurfaceId, nextParams) async {
+                if (!routeCtx.mounted) return;
+                ScaffoldMessenger.of(routeCtx).showSnackBar(
+                  SnackBar(content: Text('QuickJS 请求跳转界面：$nextSurfaceId')),
+                );
+              },
+            ),
+          ),
+        )
+        .whenComplete(controller.dispose);
   }
 
   void _openDemoSurface({
@@ -427,79 +467,85 @@ export default function () {
     final controller = SurfaceController(
       surfaceId: surfaceId,
       initialParams: params,
-      loader: ({
-        required surfaceId,
-        required params,
-        required state,
-        required cancellation,
-      }) async {
-        final period =
-            state['period']?.toString() ?? params['period']?.toString() ?? 'day';
-        return _demoSurfaceSpec(surfaceId: surfaceId, period: period);
-      },
-      actionInvoker: ({
-        required surfaceId,
-        required event,
-        required payload,
-        required state,
-        required cancellation,
-      }) async {
-        if (event == 'change_period') {
-          final next = payload['value']?.toString() ?? 'day';
-          return {
-            'patchState': {'period': next},
-            'view': _demoSurfaceSpec(surfaceId: surfaceId, period: next),
-          };
-        }
-        if (event == 'load_more') {
-          final period = state['period']?.toString() ?? 'day';
-          return {
-            'appendItems': {
-              'targetId': 'discover_feed',
-              'items': [
-                {
-                  'type': 'media_card',
-                  'itemId': 'work-3',
-                  'title': '海风回廊（第 2 页）',
-                  'subtitle': 'Cursor Page 2 · $period',
-                  'cover': {
-                    'url': 'https://example.com/3.webp',
-                    'aspectRatio': 0.85,
-                  },
-                  'badge': 'P2',
-                  'onTap': {
-                    'type': 'open_detail',
-                    'itemId': 'work-3',
-                    'title': '海风回廊（第 2 页）',
-                  },
+      loader:
+          ({
+            required surfaceId,
+            required params,
+            required state,
+            required cancellation,
+          }) async {
+            final period =
+                state['period']?.toString() ??
+                params['period']?.toString() ??
+                'day';
+            return _demoSurfaceSpec(surfaceId: surfaceId, period: period);
+          },
+      actionInvoker:
+          ({
+            required surfaceId,
+            required event,
+            required payload,
+            required state,
+            required cancellation,
+          }) async {
+            if (event == 'change_period') {
+              final next = payload['value']?.toString() ?? 'day';
+              return {
+                'patchState': {'period': next},
+                'view': _demoSurfaceSpec(surfaceId: surfaceId, period: next),
+              };
+            }
+            if (event == 'load_more') {
+              final period = state['period']?.toString() ?? 'day';
+              return {
+                'appendItems': {
+                  'targetId': 'discover_feed',
+                  'items': [
+                    {
+                      'type': 'media_card',
+                      'itemId': 'work-3',
+                      'title': '海风回廊（第 2 页）',
+                      'subtitle': 'Cursor Page 2 · $period',
+                      'cover': {
+                        'url': 'https://example.com/3.webp',
+                        'aspectRatio': 0.85,
+                      },
+                      'badge': 'P2',
+                      'onTap': {
+                        'type': 'open_detail',
+                        'itemId': 'work-3',
+                        'title': '海风回廊（第 2 页）',
+                      },
+                    },
+                  ],
+                  'pagination': {'cursor': null, 'hasMore': false},
                 },
-              ],
-              'pagination': {'cursor': null, 'hasMore': false},
-            },
-          };
-        }
-        return {};
-      },
+              };
+            }
+            return {};
+          },
     );
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeCtx) => SurfaceScreen(
-          controller: controller,
-          tier: tier,
-          showDiagnostics: true,
-          onOpenDetail: (itemId, {mediaType, title}) async {
-            if (!routeCtx.mounted) return;
-            ScaffoldMessenger.of(routeCtx).showSnackBar(
-              SnackBar(content: Text('打开详情：$itemId（${title ?? ''}）')),
-            );
-          },
-          onNavigateSurface: (nextSurfaceId, nextParams) async {
-            _openDemoSurface(surfaceId: nextSurfaceId, params: nextParams);
-          },
-        ),
-      ),
-    ).whenComplete(controller.dispose);
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (routeCtx) => SurfaceScreen(
+              controller: controller,
+              tier: tier,
+              showDiagnostics: true,
+              onOpenDetail: (itemId, {mediaType, title}) async {
+                if (!routeCtx.mounted) return;
+                ScaffoldMessenger.of(routeCtx).showSnackBar(
+                  SnackBar(content: Text('打开详情：$itemId（${title ?? ''}）')),
+                );
+              },
+              onNavigateSurface: (nextSurfaceId, nextParams) async {
+                _openDemoSurface(surfaceId: nextSurfaceId, params: nextParams);
+              },
+            ),
+          ),
+        )
+        .whenComplete(controller.dispose);
   }
 
   @override
@@ -547,7 +593,9 @@ export default function () {
                               SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                               SizedBox(width: 10),
                               Text('正在执行真机 QuickJS 探针…'),
@@ -563,7 +611,9 @@ export default function () {
                         Text(
                           'QuickJS 引擎状态：${_qjs.hasQuickJs ? "已加载 (真实 QuickJS)" : "仅 ABI 桩"}',
                           style: TextStyle(
-                            color: _qjs.hasQuickJs ? tokens.success : tokens.warning,
+                            color: _qjs.hasQuickJs
+                                ? tokens.success
+                                : tokens.warning,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -743,7 +793,9 @@ export default function () {
                               SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                               SizedBox(width: 10),
                               Text('正在执行真机 libmpv 探针…'),

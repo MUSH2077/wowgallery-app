@@ -50,7 +50,10 @@ String sm3Hex(Uint8List input) {
     var a = v0, b = v1, c = v2, d = v3, e = v4, f = v5, g = v6, h = v7;
     for (var j = 0; j < 64; j++) {
       final t = j < 16 ? 0x79cc4519 : 0x7a879d8a;
-      final ss1 = _rotl32((_rotl32(a, 12) + e + _rotl32(t, j % 32)) & 0xffffffff, 7);
+      final ss1 = _rotl32(
+        (_rotl32(a, 12) + e + _rotl32(t, j % 32)) & 0xffffffff,
+        7,
+      );
       final ss2 = (ss1 ^ _rotl32(a, 12)) & 0xffffffff;
       final ff = j < 16
           ? (a ^ b ^ c) & 0xffffffff
@@ -133,7 +136,9 @@ class HostCryptoSuite {
   String hmacSha256(String key, String text, {String encoding = 'hex'}) {
     final hmac = crypto.Hmac(crypto.sha256, utf8.encode(key));
     final digest = hmac.convert(utf8.encode(text));
-    return encoding == 'base64' ? base64Encode(digest.bytes) : digest.toString();
+    return encoding == 'base64'
+        ? base64Encode(digest.bytes)
+        : digest.toString();
   }
 
   /// Batch unaligned AES-CTR decryption operating directly on [cache] keys.
@@ -176,9 +181,9 @@ class HostCryptoSuite {
 
       final input = seg.skipBytes > 0
           ? (BytesBuilder(copy: false)
-              ..add(Uint8List(seg.skipBytes))
-              ..add(slice))
-            .takeBytes()
+                  ..add(Uint8List(seg.skipBytes))
+                  ..add(slice))
+                .takeBytes()
           : slice;
       final plain = await cipher.decrypt(
         cryptography.SecretBox(
@@ -188,9 +193,7 @@ class HostCryptoSuite {
         ),
         secretKey: secretKey,
       );
-      final outSlice = seg.skipBytes > 0
-          ? plain.sublist(seg.skipBytes)
-          : plain;
+      final outSlice = seg.skipBytes > 0 ? plain.sublist(seg.skipBytes) : plain;
       builder.add(outSlice);
     }
 

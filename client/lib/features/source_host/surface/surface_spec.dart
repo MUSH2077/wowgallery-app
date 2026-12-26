@@ -295,10 +295,10 @@ class SurfaceViewSpec {
   ) {
     SurfaceNodeSpec updateNode(SurfaceNodeSpec node) {
       if (node.id == targetId) {
-        return node.copyWithItems(
-          [...node.items, ...extraItems],
-          nextPagination,
-        );
+        return node.copyWithItems([
+          ...node.items,
+          ...extraItems,
+        ], nextPagination);
       }
       if (node.child != null) {
         final updatedChild = updateNode(node.child!);

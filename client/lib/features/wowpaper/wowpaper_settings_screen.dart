@@ -449,8 +449,13 @@ class _WowPaperSettingsScreenState extends State<WowPaperSettingsScreen>
                               onPressed: nextTitle == null
                                   ? null
                                   : () => _candidateAction(apply: false),
-                              icon: const Icon(Icons.skip_next_rounded, size: 18),
-                              label: Text(ht('hWallpaperRotationSkipCandidate')),
+                              icon: const Icon(
+                                Icons.skip_next_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                ht('hWallpaperRotationSkipCandidate'),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -463,7 +468,9 @@ class _WowPaperSettingsScreenState extends State<WowPaperSettingsScreen>
                                   ? null
                                   : () => _candidateAction(apply: true),
                               icon: const Icon(Icons.check_rounded, size: 18),
-                              label: Text(ht('hWallpaperRotationApplyCandidate')),
+                              label: Text(
+                                ht('hWallpaperRotationApplyCandidate'),
+                              ),
                             ),
                           ),
                         ],
