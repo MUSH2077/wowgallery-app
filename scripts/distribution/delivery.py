@@ -112,22 +112,53 @@ def verified_push(repo, revision, ref):
             ["gh", "api", "--hostname", "github.com", f"repos/{repo}/actions/{path}"],
             timeout=30, encoding="utf-8"))
 
-    runs = api(f"workflows/verify.yml/runs?event=push&branch={ref}&head_sha={revision}&per_page=1")
-    require(runs["total_count"] == 1 and len(runs["workflow_runs"]) == 1,
-            f"Missing or ambiguous verify run for {ref}")
-    run = runs["workflow_runs"][0]
-    require(run["repository"]["full_name"] == repo and run["event"] == "push"
-            and run["path"] == ".github/workflows/verify.yml" and run["head_branch"] == ref
-            and run["head_sha"] == revision and run["status"] == "completed"
-            and run["conclusion"] == "success", f"Unverified push for {ref}")
-    run_id, attempt = run["id"], run["run_attempt"]
-    jobs = api(f"runs/{run_id}/attempts/{attempt}/jobs")
-    checks = [job for job in jobs["jobs"] if job["name"] == "verify"]
-    require(len(checks) == 1 and checks[0]["run_id"] == run_id
-            and checks[0]["run_attempt"] == attempt and checks[0]["head_sha"] == revision
-            and checks[0]["status"] == "completed" and checks[0]["conclusion"] == "success",
-            f"Missing or unsuccessful verify job for {ref}")
-    return dict(ref=ref, revision=revision, run=run_id, attempt=attempt, job=checks[0]["id"])
+    # A main push may legitimately skip release-only steps. A version tag
+    # must pass every push workflow, including the tag-only artifact upload.
+    tag = ref != "main"
+    endpoint = "runs" if tag else "workflows/verify.yml/runs"
+    page = api(f"{endpoint}?event=push&branch={ref}&head_sha={revision}&per_page=100")
+    runs = page["workflow_runs"]
+    require(page["total_count"] == len(runs) and
+            sum(run["path"] == ".github/workflows/verify.yml" for run in runs) == 1,
+            f"Incomplete or ambiguous verify runs for {ref}")
+
+    def passed(item):
+        return item["status"] == "completed" and item["conclusion"] == "success"
+
+    evidence = []
+    receipt = None
+    for run in sorted(runs, key=lambda item: item["id"]):
+        require(run["repository"]["full_name"] == repo and run["event"] == "push"
+                and run["head_branch"] == ref and run["head_sha"] == revision and passed(run),
+                f"Unverified push for {ref}: {run['path']}")
+        run_id, attempt = run["id"], run["run_attempt"]
+        page = api(f"runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
+        jobs = page["jobs"]
+        require(jobs and page["total_count"] == len(jobs),
+                f"Incomplete job list for {ref} run {run_id}")
+        for job in jobs:
+            require(job["run_id"] == run_id and job["run_attempt"] == attempt
+                    and job["head_sha"] == revision and passed(job),
+                    f"Unsuccessful job for {ref}: {job['name']}")
+            if tag:
+                require(job["steps"] and all(passed(step) for step in job["steps"]),
+                        f"Incomplete tag steps for {ref}: {job['name']}")
+        if run["path"] == ".github/workflows/verify.yml":
+            checks = [job for job in jobs if job["name"] == "verify"]
+            require(len(checks) == 1, f"Missing or ambiguous verify job for {ref}")
+            if tag:
+                required = {"Check release identity and retry policy", "Analyze and test Flutter",
+                            "Build APKs and run Android native regressions with JDK 17",
+                            "Check actual APK", "Upload unsigned host APKs for tag"}
+                missing = required - {step["name"] for step in checks[0]["steps"]}
+                require(not missing, f"Missing tag checks for {ref}: {sorted(missing)}")
+            receipt = dict(ref=ref, revision=revision, run=run_id, attempt=attempt, job=checks[0]["id"])
+        evidence.append(dict(path=run["path"], run=run_id, attempt=attempt,
+                             jobs=sorted(job["id"] for job in jobs)))
+    require(receipt is not None, f"Missing verify evidence for {ref}")
+    if tag:
+        receipt["workflows"] = evidence
+    return receipt
 
 
 class Gate:
@@ -167,7 +198,9 @@ class Gate:
         if action in ("tag-host", "upload-draft", "publish-host"):
             refs = ["main"]
             if action != "tag-host":
-                refs.append(self.inputs["identity"]["tag"])
+                tag = self.inputs["identity"]["tag"]
+                require(tag != "main", "Expected a version tag")
+                refs.append(tag)
             self.request["checks"] = [verified_push(repo, self.request["revision"], ref)
                                       for ref in refs]
         elif action in ("publish-sites", "first-sites"):

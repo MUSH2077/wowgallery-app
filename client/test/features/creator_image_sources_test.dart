@@ -19,6 +19,8 @@ import 'package:wowgallery/plugins/creator_library.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 
+import '../support/wait_for_observable.dart';
+import '../support/widget_library_database.dart';
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 
 class ImageRegistry extends FixtureRegistry {
@@ -92,10 +94,12 @@ Future<
     LibraryCreator creator,
     ImageRegistry registry,
     GoRouter router,
+    WidgetLibraryDatabase? sqlite,
   })
 >
 openLinkedCreator(
   WidgetTester tester, {
+  bool useSqlite = false,
   int accounts = 2,
   Completer<Map<String, dynamic>>? delayed,
   ThemeData? theme,
@@ -112,7 +116,16 @@ openLinkedCreator(
       await directory.delete(recursive: true);
     });
   });
-  final library = CreatorLibraryStore(directory, writeFile: writeFile);
+  final registry = ImageRegistry((await fixture()).store)
+    ..delayed = delayed
+    ..mediaFile = mediaFile;
+  final sqlite = useSqlite ? WidgetLibraryDatabase(directory) : null;
+  await sqlite?.open(tester, registry.store);
+  final library = CreatorLibraryStore(
+    directory,
+    writeFile: writeFile,
+    database: sqlite?.database,
+  );
   final creator = (await tester.runAsync(() async {
     final creator = await library.add('Local creator');
     for (var i = 0; i < accounts; i++) {
@@ -129,9 +142,6 @@ openLinkedCreator(
     }
     return library.find(creator.id)!;
   }))!;
-  final registry = ImageRegistry((await fixture()).store)
-    ..delayed = delayed
-    ..mediaFile = mediaFile;
   final router = GoRouter(
     initialLocation: '/creator-library/${creator.id}',
     routes: [
@@ -174,6 +184,7 @@ openLinkedCreator(
     creator: creator,
     registry: registry,
     router: router,
+    sqlite: sqlite,
   );
 }
 
@@ -460,47 +471,68 @@ void main() {
     },
   );
 
-  testWidgets('header selection keeps the avatar source and primary account', (
-    tester,
-  ) async {
-    final setup = await openLinkedCreator(tester);
-    await tester.longPress(find.bySemanticsLabel(RegExp(r'^作者头图')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Beta account'));
-    await tester.pumpAndSettle();
-    for (
-      var i = 0;
-      i < 30 && setup.library.find(setup.creator.id)!.headerAccountId != 'two';
-      i++
-    ) {
+  for (final useSqlite in [false, true]) {
+    testWidgets('header selection keeps the avatar source and primary account'
+        "${useSqlite ? ' after SQLite reopen' : ''}", (tester) async {
+      final setup = await openLinkedCreator(tester, useSqlite: useSqlite);
+      await tester.longPress(find.bySemanticsLabel(RegExp(r'^作者头图')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beta account'));
+      await tester.pumpAndSettle();
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        () => waitForObservable(
+          tester,
+          () => setup.library.find(setup.creator.id)?.headerAccountId == 'two',
+          reason:
+              'The creator header source was not saved for the second account',
+        ),
       );
       await tester.pumpAndSettle();
-    }
-    expect(setup.library.find(setup.creator.id)!.headerAccountId, 'two');
-    expect(setup.library.find(setup.creator.id)!.avatarAccountId, isNull);
-    expect(setup.library.find(setup.creator.id)!.primaryAccount, 'one');
-    final images = tester.widgetList<SourceImage>(find.byType(SourceImage));
-    expect(
-      images
-          .singleWhere((image) => image.ref.id == 'background')
-          .ref
-          .work
-          .instanceId,
-      'sample.two',
-    );
-    expect(
-      images
-          .singleWhere((image) => image.ref.id == 'avatar')
-          .ref
-          .work
-          .instanceId,
-      'sample.one',
-    );
-    expect(tester.takeException(), isNull);
-  });
+      void checkSelection(CreatorLibraryStore library) {
+        final creator = library.find(setup.creator.id)!;
+        expect(creator.headerAccountId, 'two');
+        expect(creator.avatarAccountId, isNull);
+        expect(creator.primaryAccount, 'one');
+      }
 
+      checkSelection(setup.library);
+      final images = tester.widgetList<SourceImage>(find.byType(SourceImage));
+      expect(
+        images
+            .singleWhere((image) => image.ref.id == 'background')
+            .ref
+            .work
+            .instanceId,
+        'sample.two',
+      );
+      expect(
+        images
+            .singleWhere((image) => image.ref.id == 'avatar')
+            .ref
+            .work
+            .instanceId,
+        'sample.one',
+      );
+      if (setup.sqlite case final sqlite?) {
+        await tester.pumpWidget(const SizedBox());
+        setup.library.dispose();
+        await tester.runAsync(() async {
+          await sqlite.reopen();
+          final restored = CreatorLibraryStore(
+            sqlite.directory,
+            database: sqlite.database,
+          );
+          try {
+            await restored.load();
+            checkSelection(restored);
+          } finally {
+            restored.dispose();
+          }
+        });
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('the last image choice wins while an earlier save is blocked', (
     tester,
   ) async {
