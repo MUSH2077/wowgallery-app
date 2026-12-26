@@ -9,9 +9,10 @@
 -keep class io.flutter.embedding.** { *; }
 -keep class io.wowgallery.wowgallery.** { *; }
 
-# Secure credential storage (flutter_secure_storage + Google Tink / EncryptedSharedPreferences)
+# Secure credential storage (flutter_secure_storage; Tink ships its own protobuf consumer rules)
 -keep class com.it_nomads.fluttersecurestorage.** { *; }
--keep class com.google.crypto.tink.** { *; }
+-keep class com.google.crypto.tink.aead.** { *; }
+-keep class com.google.crypto.tink.daead.** { *; }
 -dontwarn com.google.crypto.tink.**
 
 # OAuth deep links & WebView / WebKit bridges (bilibili, pixiv, etc.)
