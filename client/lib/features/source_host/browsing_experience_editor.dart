@@ -1,3 +1,4 @@
+import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -132,16 +133,14 @@ class _BrowsingExperienceEditorScreenState
       ? widget.registry.gallery.defaultDisplay
       : widget.registry.gallery.display(widget.instanceId!);
 
-  Future<void> _change(String key, dynamic value) async {
+  Future<void> _change(String key, dynamic value) => _changeAll({key: value});
+  Future<void> _changeAll(Map<String, dynamic> values) async {
     try {
+      final gallery = widget.registry.gallery;
       if (_defaults) {
-        await widget.registry.gallery.setDefaultDisplay(key, value);
+        await gallery.changeDefaults(values);
       } else {
-        await widget.registry.gallery.setDisplay(
-          widget.instanceId!,
-          key,
-          value,
-        );
+        await gallery.changeDisplay(widget.instanceId!, values);
       }
     } catch (_) {
       if (mounted) {
@@ -235,6 +234,9 @@ class _BrowsingExperienceEditorScreenState
                         'columnsPortrait',
                         'columnsLandscape',
                         'columnWidth',
+                        'spacingDp',
+                        'tileRadius',
+                        'cardPalette',
                         'coverFit',
                         'showTitle',
                         'showCreator',
@@ -249,6 +251,26 @@ class _BrowsingExperienceEditorScreenState
           ),
           body: Column(
             children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final mood in moods)
+                      ChoiceChip(
+                        key: ValueKey('mood-${mood.nameEn}'),
+                        selected: mood.matches(values),
+                        showCheckmark: false,
+                        label: Text(isZh ? mood.nameZh : mood.nameEn),
+                        onSelected: (_) => _changeAll(mood.values),
+                      ),
+                  ],
+                ),
+              ),
               // Subtle gesture guidance bar
               Container(
                 width: double.infinity,
@@ -317,6 +339,7 @@ class _BrowsingExperienceEditorScreenState
                             sliver: GalleryCardSliver(
                               settings: values,
                               itemCount: galleryCardSamples.length,
+                              itemKey: (i) => i,
                               cardBuilder: (context, index, fixed) {
                                 final sample = galleryCardSamples[index];
                                 return Hero(

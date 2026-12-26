@@ -125,7 +125,9 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
       _nativeLocale = localeCode;
       unawaited(_updateNativeLocale(localeCode));
     }
-    final dynamicAccent = preferences.dynamicColor
+    final dynamicAccent = preferences.fixedAccent != 0
+        ? Color(preferences.fixedAccent)
+        : preferences.dynamicColor
         ? ref.watch(dynamicAccentProvider).asData?.value
         : null;
     final themeMode = switch (preferences.theme) {

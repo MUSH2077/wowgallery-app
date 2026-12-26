@@ -1,3 +1,4 @@
+import '../../core/theme.dart';
 import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -255,6 +256,7 @@ class GalleryCardView extends StatelessWidget {
     }
     return wrapBadgeTheme(
       GalleryWorkCard(
+        radius: (settings['tileRadius'] as num? ?? 24).toDouble(),
         media: media,
         title: showTitle ? title : '',
         onTap: onTap,
@@ -488,6 +490,11 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         : density == 'comfortable'
         ? 240.0
         : 190.0;
+    final gap = (settings['spacingDp'] as num? ?? 8).toDouble();
+    final dense =
+        settings['showTitle'] == false &&
+        settings['showCreator'] == false &&
+        settings['showMediaBadges'] == false;
     final width = (settings['columnWidth'] as num? ?? 0).toDouble();
     final extent = width > 0 ? width.clamp(120, 320) : densityExtent;
     final requested =
@@ -505,7 +512,9 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
                     : (constraints.crossAxisExtent / extent).ceil())
                 .clamp(
                   1,
-                  (constraints.crossAxisExtent / 140).floor().clamp(1, 8),
+                  (constraints.crossAxisExtent / (dense ? 72 : 140))
+                      .floor()
+                      .clamp(1, 8),
                 );
         // Scroll offsets change the constraints every frame. Reuse the child
         // while columns stay the same; render objects still receive new sizes.
@@ -525,12 +534,12 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           child = SliverList.builder(
             itemCount: rows,
             itemBuilder: (context, row) => Padding(
-              padding: EdgeInsets.only(bottom: row + 1 < rows ? 8 : 0),
+              padding: EdgeInsets.only(bottom: row + 1 < rows ? gap : 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var column = 0; column < columns; column++) ...[
-                    if (column > 0) const SizedBox(width: 8),
+                    if (column > 0) SizedBox(width: gap),
                     Expanded(
                       child: row * columns + column < itemCount
                           ? cardBuilder(context, row * columns + column, true)
@@ -544,8 +553,8 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         } else {
           child = SliverMasonryGrid.count(
             crossAxisCount: columns,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
+            mainAxisSpacing: gap,
+            crossAxisSpacing: gap,
             childCount: itemCount,
             itemBuilder: (context, index) => cardBuilder(context, index, false),
           );
@@ -556,14 +565,26 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
             if (_restoreOffset != null) GalleryScrollRestore(_restoreOffset!),
             SliverPadding(
               key: const ValueKey('gallery-cards'),
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(gap),
               sliver: child,
             ),
           ],
         );
       },
     );
-    if (widget.itemKey == null || widget.sliverBuilder != null) return sliver;
+    final palette = switch (settings['cardPalette']) {
+      'paper' => _paper,
+      'darkroom' => _darkroom,
+      _ => null,
+    };
+    final styled = Theme(
+      data: palette ?? Theme.of(context),
+      child: DecoratedSliver(
+        decoration: BoxDecoration(color: palette?.scaffoldBackgroundColor),
+        sliver: sliver,
+      ),
+    );
+    if (widget.itemKey == null || widget.sliverBuilder != null) return styled;
     return FlipLayoutSwitcher(
       mode: switch (settings['layout']) {
         'list' || 'post' => FlipViewMode.list,
@@ -571,7 +592,10 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         _ => FlipViewMode.masonry,
       },
       itemKeys: Iterable<int>.generate(itemCount).map(_identity),
-      child: sliver,
+      child: styled,
     );
   }
+
+  static final _paper = buildPaperTheme();
+  static final _darkroom = buildDarkroomTheme();
 }

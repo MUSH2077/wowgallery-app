@@ -1,3 +1,4 @@
+import 'mood_presets.dart';
 import 'haptics.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -53,6 +54,7 @@ class LocalAppPreferences {
     this.incognitoMode = false,
     this.hapticsEnabled = true,
     this.hapticsIntensity = HapticIntensity.medium,
+    this.fixedAccent = 0,
     this.doubleBackToExit = false,
   });
 
@@ -88,6 +90,9 @@ class LocalAppPreferences {
         json['hapticsIntensity'],
         fallback.hapticsIntensity,
       ),
+      fixedAccent: accentPalette.containsKey(json['fixedAccent'])
+          ? json['fixedAccent'] as int
+          : 0,
       doubleBackToExit:
           json['doubleBackToExit'] as bool? ?? fallback.doubleBackToExit,
       showAiBadge: json['showAiBadge'] as bool? ?? fallback.showAiBadge,
@@ -150,6 +155,7 @@ class LocalAppPreferences {
   final bool incognitoMode;
   final bool hapticsEnabled;
   final HapticIntensity hapticsIntensity;
+  final int fixedAccent;
   final bool doubleBackToExit;
 
   LocalAppPreferences copyWith({
@@ -174,6 +180,7 @@ class LocalAppPreferences {
     bool? incognitoMode,
     bool? hapticsEnabled,
     HapticIntensity? hapticsIntensity,
+    int? fixedAccent,
     bool? doubleBackToExit,
   }) {
     return LocalAppPreferences(
@@ -188,6 +195,7 @@ class LocalAppPreferences {
       incognitoMode: incognitoMode ?? this.incognitoMode,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hapticsIntensity: hapticsIntensity ?? this.hapticsIntensity,
+      fixedAccent: fixedAccent ?? this.fixedAccent,
       doubleBackToExit: doubleBackToExit ?? this.doubleBackToExit,
       showAiBadge: showAiBadge ?? this.showAiBadge,
       pageSize: pageSize ?? this.pageSize,
@@ -215,6 +223,7 @@ class LocalAppPreferences {
     'incognitoMode': incognitoMode,
     'hapticsEnabled': hapticsEnabled,
     'hapticsIntensity': hapticsIntensity.name,
+    'fixedAccent': fixedAccent,
     'doubleBackToExit': doubleBackToExit,
     'showAiBadge': showAiBadge,
     'pageSize': pageSize,
@@ -262,7 +271,7 @@ LocalAppPreferences loadLocalAppPreferences(SharedPreferences prefs) {
       'wowgallery_theme_mode',
       WowThemePreference.system,
     ),
-    dynamicColor: prefs.getBool('wowgallery_dynamic_color') ?? false,
+    dynamicColor: prefs.getBool('wowgallery_dynamic_color') ?? true,
     proxyMode: _legacyEnum(
       prefs,
       ProxyMode.values,

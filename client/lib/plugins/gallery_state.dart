@@ -204,10 +204,13 @@ class GalleryState extends ChangeNotifier {
   }
 
   Future<void> setDefaultDisplay(String key, dynamic value) =>
+      changeDefaults({key: value});
+
+  Future<void> changeDefaults(Map<String, dynamic> changes) =>
       _serialize(() async {
         await _writeDisplay(_defaultsKey, {
           ..._readDisplay(_defaultsKey),
-          key: value,
+          ...changes,
         });
         notifyListeners();
       });
@@ -302,6 +305,9 @@ class GalleryState extends ChangeNotifier {
   }
 
   Future<void> setDisplay(String id, String key, dynamic value) =>
+      changeDisplay(id, {key: value});
+
+  Future<void> changeDisplay(String id, Map<String, dynamic> changes) =>
       _serialize(() async {
         final instance = store.find(id);
         await _saveDisplay(
@@ -311,7 +317,7 @@ class GalleryState extends ChangeNotifier {
               'galleryVersion': 2,
               'gallery': GalleryPreferences.validate({
                 ...displayOverrides(id),
-                key: value,
+                ...changes,
               }),
             },
           ),

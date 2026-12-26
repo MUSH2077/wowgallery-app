@@ -400,6 +400,7 @@ class WowAsyncSection extends StatelessWidget {
 
 class GalleryWorkCard extends StatelessWidget {
   const GalleryWorkCard({
+    this.radius = WowDesignTokens.sheetRadius,
     required this.media,
     required this.title,
     required this.onTap,
@@ -416,6 +417,7 @@ class GalleryWorkCard extends StatelessWidget {
     super.key,
   });
 
+  final double radius;
   final Widget media;
   final String title;
   final String? subtitle;
@@ -444,6 +446,7 @@ class GalleryWorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     return GalleryPanel(
+      radius: radius,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Column(

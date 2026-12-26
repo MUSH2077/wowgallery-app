@@ -1,3 +1,4 @@
+import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'source_identity_icon.dart';
 import '../../core/host_strings.dart';
@@ -570,8 +571,57 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                   ht('hTheAppFollowsDeviceColorsSourcesRetain595'),
                 ),
                 value: preferences.dynamicColor,
-                onChanged: (v) =>
-                    update((current) => current.copyWith(dynamicColor: v)),
+                onChanged: (v) => update(
+                  (current) =>
+                      current.copyWith(dynamicColor: v, fixedAccent: 0),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 2,
+                runSpacing: 4,
+                children: [
+                  for (final entry in accentPalette.entries)
+                    Semantics(
+                      selected: preferences.fixedAccent == entry.key,
+                      child: IconButton(
+                        tooltip: zh ? entry.value.$1 : entry.value.$2,
+                        icon: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
+                            color: Color(entry.key),
+                          ),
+                          child: SizedBox.square(
+                            dimension: 32,
+                            child: preferences.fixedAccent == entry.key
+                                ? Icon(
+                                    Icons.check,
+                                    size: 19,
+                                    color:
+                                        Color(entry.key).computeLuminance() > .2
+                                        ? Colors.black
+                                        : Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        onPressed: () => update(
+                          (p) => p.copyWith(
+                            fixedAccent: p.fixedAccent == entry.key
+                                ? 0
+                                : entry.key,
+                            dynamicColor: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             SettingAnchor(

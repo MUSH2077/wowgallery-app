@@ -95,12 +95,14 @@ RawDialogRoute<T> galleryPlayerPanel<T>(
 /// The same outlined surface for browse cards and gallery panels.
 class GalleryPanel extends StatelessWidget {
   const GalleryPanel({
+    this.radius = WowDesignTokens.sheetRadius,
     required this.child,
     this.onTap,
     this.onLongPress,
     super.key,
   });
 
+  final double radius;
   final Widget child;
   final VoidCallback? onTap, onLongPress;
 
@@ -111,7 +113,7 @@ class GalleryPanel extends StatelessWidget {
       color: tokens.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: tokens.border),
-        borderRadius: BorderRadius.circular(WowDesignTokens.sheetRadius),
+        borderRadius: BorderRadius.circular(radius),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null && onLongPress == null
