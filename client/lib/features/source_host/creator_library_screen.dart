@@ -34,7 +34,7 @@ import 'gallery_creator_header.dart';
 import 'gallery_creator_pages.dart';
 import 'gallery_actions.dart';
 import 'gallery_rich_text.dart';
-import 'source_branding.dart';
+import 'creator_source_profile.dart';
 import 'source_identity_icon.dart';
 import 'source_widgets.dart';
 import '../../library/library_providers.dart';
@@ -2329,155 +2329,51 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
 
   Widget _buildAccountProfileCard(CreatorAccount a) {
     final theme = Theme.of(context);
-    final tokens = WowDesignTokens.of(context);
     final profile = _profiles[a.id];
     final error = _profileErrors[a.id];
     final loading = _loading.contains(a.id);
     final sourceName = _service?.registry.store.metadata(a.instanceId)?.name;
-    final stats = profile == null || _service == null
-        ? const <Map<String, dynamic>>[]
-        : creatorStatistics(
-            _service!.registry.presentUi(a.instanceId, profile),
-          );
-    final description = '${profile?['description'] ?? ''}'.trim();
-    return Material(
-      color: tokens.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: tokens.border),
-        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return CreatorSourceProfileCard(
+      instanceId: a.instanceId,
+      name: a.name,
+      sourceName: sourceName,
+      profileUrl: a.url,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (loading && profile == null) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 10),
             Row(
               children: [
-                SourceIdentityIcon(a.instanceId),
-                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SourceBrandHeading(a.instanceId, a.name),
-                      if (sourceName != null && sourceName.isNotEmpty)
-                        Text(
-                          sourceName,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (a.url.isNotEmpty)
-                  IconButton(
-                    tooltip: ht('hOpenOriginalWebpage144'),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    onPressed: () => launchUrl(
-                      Uri.parse(a.url),
-                      mode: LaunchMode.externalApplication,
+                  child: Text(
+                    sourceError(error),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
                     ),
                   ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final key = _profileKeys[a.id];
+                    if (key != null) unawaited(_profile(a, key));
+                  },
+                  child: Text(ht('hRetry659')),
+                ),
               ],
             ),
-            if (loading && profile == null) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
-            ],
-            if (error != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      sourceError(error),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      final key = _profileKeys[a.id];
-                      if (key != null) unawaited(_profile(a, key));
-                    },
-                    child: Text(ht('hRetry659')),
-                  ),
-                ],
-              ),
-            ],
-            if (stats.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final v in stats)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.4,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            profile!.containsKey('statistics')
-                                ? '${v['label']}'
-                                : hostLabel('${v['label']}'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            HostStrings.value(v['value']),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            if (profile != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: description.isEmpty
-                    ? Text(
-                        ht('rExtraNoDescriptionYet30'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      )
-                    : GalleryRichText(
-                        description,
-                        baseUrl: a.url.isEmpty ? null : a.url,
-                      ),
-              ),
-            ],
           ],
-        ),
+          if (profile != null)
+            ...creatorProfileSections(
+              context,
+              _service?.registry.presentUi(a.instanceId, profile) ?? profile,
+              a.url,
+            ).values,
+        ],
       ),
     );
   }

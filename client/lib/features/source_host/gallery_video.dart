@@ -1701,7 +1701,12 @@ class _GalleryVideoState extends State<GalleryVideo>
                 builder: (_, setSheetState) => SafeArea(
                   top: false,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      0,
+                      20,
+                      20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+                    ),
                     child: DanmakuSettingsPanel(
                       value: _danmakuPrefs,
                       onChanged: (next) {
@@ -1984,25 +1989,10 @@ class _GalleryVideoState extends State<GalleryVideo>
       danmakuSettingsBuilder: canShowDanmaku
           ? (close) => SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: close,
-                    ),
-                  ),
-                  DanmakuSettingsPanel(
-                    value: _danmakuPrefs,
-                    onChanged: _updateDanmakuPreferences,
-                  ),
-                ],
+              child: DanmakuSettingsPanel(
+                value: _danmakuPrefs,
+                onChanged: _updateDanmakuPreferences,
+                onClose: close,
               ),
             )
           : null,

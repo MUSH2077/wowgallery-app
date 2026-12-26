@@ -333,50 +333,69 @@ class GalleryCardView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 72, height: 90, child: media),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (showTitle)
-                              Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            if (creator != null) creator,
-                            ...timestamps,
-                            if (localStates.isNotEmpty)
-                              Wrap(children: localStates),
-                            if (settings['showMediaBadges'] != false ||
-                                statuses.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Wrap(
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (settings['showMediaBadges'] != false)
-                                      WowStatusBadge(
-                                        label: '${pageCount}P',
-                                        icon: pageCount > 1
-                                            ? Icons.layers_outlined
-                                            : null,
-                                      ),
-                                    ...statuses,
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      ?listTrailing,
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Leave space for the download row's two trailing controls.
+                      final width =
+                          constraints.maxWidth -
+                          (listTrailing == null ? 0 : 96);
+                      final coverWidth = (width * .44).clamp(0.0, 220.0);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            key: const ValueKey('gallery-list-cover'),
+                            width: coverWidth,
+                            height: coverWidth * 9 / 16,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: media,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (showTitle)
+                                  Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                if (creator != null) creator,
+                                ...timestamps,
+                                if (localStates.isNotEmpty)
+                                  Wrap(children: localStates),
+                                if (settings['showMediaBadges'] != false ||
+                                    statuses.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Wrap(
+                                      spacing: 4,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        if (settings['showMediaBadges'] !=
+                                            false)
+                                          WowStatusBadge(
+                                            label: '${pageCount}P',
+                                            icon: pageCount > 1
+                                                ? Icons.layers_outlined
+                                                : null,
+                                          ),
+                                        ...statuses,
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          ?listTrailing,
+                        ],
+                      );
+                    },
                   ),
                 ),
                 ?listFooter,

@@ -164,7 +164,7 @@ class _WorkDetailPresentation {
           ? null
           : _headerActions(registry, work),
       immersiveBottomLeft:
-          imageDetail &&
+          (imageDetail || work?.type == 'video') &&
               tabs?.index != 1 &&
               registry != null &&
               work != null &&
@@ -296,7 +296,7 @@ class _WorkDetailPresentation {
     key: const ValueKey('detail-link-dock'),
     child: WowGlassSurface(
       borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Material(
         type: MaterialType.transparency,
         child: Row(
@@ -305,7 +305,8 @@ class _WorkDetailPresentation {
             registry,
             work,
             IconButton.styleFrom(
-              minimumSize: const Size.square(48),
+              minimumSize: const Size.square(56),
+              iconSize: 26,
               foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -324,6 +325,7 @@ class _WorkDetailPresentation {
         WowCopyActionButton(
           tooltip: ht(action.label),
           icon: Icons.copy_rounded,
+          iconSize: null,
           style: style,
           onPressed: () => _runLinkAction(registry, work, action),
         )
@@ -332,7 +334,7 @@ class _WorkDetailPresentation {
           child: IconButton(
             tooltip: ht(action.label),
             style: style,
-            icon: Icon(action.icon, size: 20),
+            icon: Icon(action.icon),
             onPressed: () => _runLinkAction(registry, work, action),
           ),
         ),
@@ -686,7 +688,7 @@ class _WorkDetailPresentation {
   }) => ListView(
     primary: nested ? true : null,
     key: PageStorageKey(('detail-information', work.instanceId, work.id)),
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
     children: information,
   );
 
@@ -1548,6 +1550,7 @@ class _WorkDetailPresentation {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
     final linkIconStyle = IconButton.styleFrom(
+      iconSize: 20,
       backgroundColor: scheme.surfaceContainerHigh,
       foregroundColor: scheme.onSurfaceVariant,
       side: BorderSide(
@@ -1753,7 +1756,9 @@ class _WorkDetailPresentation {
                 ],
               ),
             ),
-          if (!_usesImageDetailLayout(work) && work.pageUrl != null)
+          if (!_usesImageDetailLayout(work) &&
+              work.type != 'video' &&
+              work.pageUrl != null)
             'hostActions': Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Wrap(

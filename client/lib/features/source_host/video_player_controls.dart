@@ -619,10 +619,9 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     _scheduleHide();
   }
 
-  bool get _hasDanmakuButton =>
-      widget.fullscreen &&
-      widget.danmakuEnabled &&
-      widget.danmakuSettingsBuilder != null;
+  bool get _hasDanmakuButton => widget.fullscreen
+      ? widget.danmakuSettingsBuilder != null
+      : widget.detailControls && widget.onDanmakuSettings != null;
 
   Widget _options() {
     // Compact players still need the menu for settings without a direct control.
@@ -828,7 +827,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
             widget.onDanmakuSettings != null))
       PopupMenuItem(
         value: 'danmaku-settings',
-        child: _actionLabel(Icons.tune, '弹幕设置'),
+        child: _actionLabel(Icons.tune, ht('hVideoDanmakuGroup')),
       ),
     if (widget.flow != null || widget.compact && !widget.detailControls)
       for (final speed in const [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0])
@@ -1046,12 +1045,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final button = IconButton(
       tooltip: ht(widget.danmakuEnabled ? 'hDanmakuHide' : 'hDanmakuShow'),
       isSelected: widget.danmakuEnabled,
-      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-      selectedIcon: Icon(
-        Icons.chat_bubble_rounded,
-        size: 19,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      icon: _DanmakuIcon(enabled: widget.danmakuEnabled),
       onPressed: widget.active && player.firstFrameReady
           ? () {
               unawaited(WowHaptics.selectionClick());
@@ -1061,6 +1055,24 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     );
     if (!canOpenSettings) return button;
     return GestureDetector(onLongPress: _openDanmakuSettings, child: button);
+  }
+
+  Widget _danmakuSettingsButton() {
+    final ready = widget.active && player.firstFrameReady;
+    return WowPressScale(
+      enabled: ready,
+      child: IconButton(
+        key: const ValueKey('danmaku-settings-button'),
+        tooltip: ht('hVideoDanmakuGroup'),
+        icon: const _DanmakuIcon(settings: true),
+        onPressed: ready
+            ? () {
+                unawaited(WowHaptics.selectionClick());
+                _openDanmakuSettings();
+              }
+            : null,
+      ),
+    );
   }
 
   Widget _fullscreenBar(Widget clock, List<Widget> tools) {
@@ -1287,6 +1299,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 ),
               ),
               if (widget.onDanmaku != null) _danmakuButton(),
+              if (_hasDanmakuButton) _danmakuSettingsButton(),
               if (widget.onFormats != null && !widget.detailControls)
                 Flexible(child: _formatButton()),
               WowPressScale(
@@ -1704,6 +1717,10 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                             ),
                             if (widget.flow?.regular == true) _detailsButton(),
+                            if (widget.fullscreen && widget.flow == null) ...[
+                              if (widget.onDanmaku != null) _danmakuButton(),
+                              if (_hasDanmakuButton) _danmakuSettingsButton(),
+                            ],
                             if (widget.fullscreen)
                               WowPressScale(
                                 child: IconButton(
@@ -1899,34 +1916,13 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                           },
                                         ),
                                       ),
-                                    if (widget.onDanmaku != null)
-                                      _danmakuButton(),
-                                    if (_hasDanmakuButton)
-                                      WowPressScale(
-                                        enabled:
-                                            widget.active &&
-                                            player.firstFrameReady,
-                                        child: IconButton(
-                                          key: const ValueKey(
-                                            'danmaku-settings-button',
-                                          ),
-                                          tooltip: '弹幕设置',
-                                          icon: const Icon(
-                                            Icons.tune_rounded,
-                                            size: 19,
-                                          ),
-                                          onPressed:
-                                              widget.active &&
-                                                  player.firstFrameReady
-                                              ? () {
-                                                  unawaited(
-                                                    WowHaptics.selectionClick(),
-                                                  );
-                                                  _setDrawerOpen(!_drawerOpen);
-                                                }
-                                              : null,
-                                        ),
-                                      ),
+                                    if (!widget.fullscreen ||
+                                        widget.flow != null) ...[
+                                      if (widget.onDanmaku != null)
+                                        _danmakuButton(),
+                                      if (_hasDanmakuButton)
+                                        _danmakuSettingsButton(),
+                                    ],
                                   ];
                                   if (widget.fullscreen) {
                                     return _fullscreenBar(clock, tools);
@@ -2561,3 +2557,69 @@ class _TimelineSegmentsPainter extends CustomPainter {
 }
 
 /// Keep the cover clear when transport or a seek returns almost immediately.
+
+/// The crossed mark stays legible on bright video and without colour.
+class _DanmakuIcon extends StatelessWidget {
+  const _DanmakuIcon({this.enabled = true, this.settings = false});
+
+  final bool enabled;
+  final bool settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = IconTheme.of(context).color ?? Colors.white;
+    final chinese = HostStrings.locale.languageCode == 'zh';
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: 26,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 24,
+              height: 21,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.black26,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: color, width: 1.7),
+              ),
+              child: Text(
+                chinese ? '弹' : 'DM',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: color,
+                  fontSize: chinese ? 14 : 10,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+            if (!enabled)
+              Transform.rotate(
+                angle: .72,
+                child: Container(
+                  height: 4,
+                  color: Colors.black87,
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: ColoredBox(color: color),
+                ),
+              ),
+            if (settings)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF191919),
+                  ),
+                  child: Icon(Icons.settings_rounded, size: 13, color: color),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

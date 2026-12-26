@@ -206,6 +206,7 @@ class WowCopyActionButton extends StatefulWidget {
     required this.tooltip,
     required this.onPressed,
     this.icon = Icons.copy_rounded,
+    this.iconSize = 20,
     this.style,
     super.key,
   });
@@ -213,6 +214,7 @@ class WowCopyActionButton extends StatefulWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final IconData icon;
+  final double? iconSize;
   final ButtonStyle? style;
 
   @override
@@ -268,13 +270,13 @@ class _WowCopyActionButtonState extends State<WowCopyActionButton> {
                   Icons.check_rounded,
                   key: const ValueKey('copied'),
                   color: successColor,
-                  size: 20,
+                  size: widget.iconSize,
                 )
               : Icon(
                   widget.icon,
                   key: const ValueKey('copy'),
                   color: scheme.onSurfaceVariant,
-                  size: 20,
+                  size: widget.iconSize,
                 ),
         ),
       ),
