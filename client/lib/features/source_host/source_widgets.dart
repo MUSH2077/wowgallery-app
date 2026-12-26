@@ -2491,22 +2491,23 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
   @override
   void didUpdateWidget(GalleryRestrictedPreview old) {
     super.didUpdateWidget(old);
-    if (old.work.id != widget.work.id) _revealed = false;
+    if (old.work.id != widget.work.id ||
+        old.work.instanceId != widget.work.instanceId ||
+        old.work.rating != widget.work.rating ||
+        old.registry != widget.registry) {
+      _revealed = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    final rating = widget.work.rating?.toLowerCase();
-    final restricted =
-        rating != null &&
-        !{'safe', 'general', 'g', 's', 'all'}.contains(rating);
-    if (!_revealed &&
-        restricted &&
-        widget.registry.gallery.display(
-              widget.work.instanceId,
-            )['restrictedMask'] ==
-            true) {
+    // Catalogs can supply the original snapshot even after the detail
+    // request has tightened its rating in the gallery presentation layer.
+    final work = isRestrictedPreviewWork(widget.registry, widget.work)
+        ? widget.work
+        : widget.registry.gallery.forDisplay(widget.work);
+    if (!_revealed && isRestrictedPreviewWork(widget.registry, work)) {
       final contents = Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -2515,7 +2516,7 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
           children: [
             const Icon(Icons.visibility_off_outlined),
             Text(
-              ht('hTapToReveal6', [widget.work.rating]),
+              ht('hTapToReveal6', [work.rating]),
               textAlign: TextAlign.center,
             ),
           ],

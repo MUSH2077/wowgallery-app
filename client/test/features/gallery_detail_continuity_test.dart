@@ -249,7 +249,22 @@ Future<(ContinuityRegistry, GoRouter)> enterDetails(
     return (registry, router);
   }
   if (fromCard && !viaPreview) {
-    expect(await waitForDecodedImage(tester), isNull);
+    // A decoded navigation icon says nothing about the card's flight frame.
+    final sourceImages = find.descendant(
+      of: catalog
+          ? find.byType(GalleryCatalogPreview)
+          : find.byType(SourceWorkCard),
+      matching: find.byType(RawImage),
+    );
+    expect(
+      await waitForDecodedImage(
+        tester,
+        until: () => tester
+            .widgetList<RawImage>(sourceImages)
+            .any((w) => w.image != null),
+      ),
+      isNull,
+    );
     registry.holdDescription = holdDescription;
     await tester.tap(
       catalog
@@ -680,7 +695,7 @@ void main() {
       'fresh restriction withdraws pixels with description ${networkFailure ? 'failed' : 'pending'}',
       (tester) async {
         final initial = pictureWork(count: 1, rating: 'safe');
-        final (registry, _) = await enterDetails(
+        final (registry, router) = await enterDetails(
           tester,
           fromCard: true,
           holdDescription: true,
@@ -706,8 +721,33 @@ void main() {
         await tester.pump();
         expect(detail.transition!.origin.image, isNull);
         expect(find.byKey(const Key('detail-held-pixels')), findsNothing);
+        // The route is translucent during flight. Releasing the painter must
+        // not reveal the old "safe" thumbnail underneath or after a pop.
+        final source = find.descendant(
+          of: find.byType(SourceWorkCard),
+          matching: find.byType(GalleryRestrictedPreview),
+        );
+        void expectMaskedOrigin() {
+          expect(source, findsOneWidget);
+          expect(
+            find.descendant(of: source, matching: find.byType(RawImage)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: source,
+              matching: find.byIcon(Icons.visibility_off_outlined),
+            ),
+            findsOneWidget,
+          );
+        }
+
+        expectMaskedOrigin();
         if (!networkFailure) registry.descriptionGate.complete();
         await tester.pump();
+        router.pop();
+        await tester.pumpAndSettle();
+        expectMaskedOrigin();
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },

@@ -677,6 +677,16 @@ class _WorkDetailContent {
           generation == _generation;
       final startupTrace = VideoPlaybackTrace('detail_load');
       void acceptWork(SourceWork result) {
+        // The list still paints behind the translucent route. A stricter
+        // detail rating must cover that source even if describe() fails.
+        // Only patch presentation state for this live work, never loosen a
+        // restriction or copy media, URLs or other private detail fields.
+        if (result.instanceId == workRef.instanceId &&
+            result.id == workRef.id &&
+            isRestrictedPreviewWork(registry, result) &&
+            route?.currentFor(registry, workRef) == true) {
+          registry.gallery.patch(workRef, {'rating': result.rating});
+        }
         visual?.acceptDetail(result);
         video?.acceptDetail(result);
       }
