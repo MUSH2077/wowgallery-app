@@ -13,7 +13,7 @@ try {
   $start=[datetime]::UtcNow.AddMinutes(-1)
   @{tier='L2';from=$start.ToString('yyyy-MM-ddTHH:mm:ssZ');until=$start.AddHours(1).ToString('yyyy-MM-ddTHH:mm:ssZ')} |
     ConvertTo-Json | Set-Content -LiteralPath "$dir/review.json"
-  foreach($key in 'scope','validation','recovery'){
+  foreach($key in 'owner-request','scope','validation','recovery'){
     Set-Content -LiteralPath "$dir/$key.md" -Value 'synthetic evidence'
   }
   $signer=Get-Command "$PSScriptRoot/sign_catalog.ps1"
@@ -37,8 +37,8 @@ try {
   }
   'PowerShell entry points verified without signing.'
 } finally {
-  # Remove only the four synthetic files from this invocation.
-  foreach($file in 'scope.md','validation.md','recovery.md','review.json'){
+  # Remove only the synthetic files from this invocation.
+  foreach($file in 'owner-request.md','scope.md','validation.md','recovery.md','review.json'){
     $path=Join-Path $dir $file
     if(Test-Path -LiteralPath $path){[IO.File]::Delete($path)}
   }
