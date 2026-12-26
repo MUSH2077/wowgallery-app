@@ -1662,12 +1662,13 @@ class _GalleryVideoState extends State<GalleryVideo>
     final source = widget.registry;
     final id = widget.work.instanceId;
     final session = source.browseSessionContext(id);
-    final ref = widget.work.ref;
+    final workId = widget.work.id;
     final assetId = widget.asset['id'];
     bool current() =>
         mounted &&
         identical(source, widget.registry) &&
-        ref == widget.work.ref &&
+        id == widget.work.instanceId &&
+        workId == widget.work.id &&
         assetId == widget.asset['id'] &&
         session == source.browseSessionContext(id) &&
         PlaybackCapabilities(

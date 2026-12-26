@@ -2359,8 +2359,11 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                 ),
                                 child: SafeArea(
                                   left: false,
-                                  child: widget.danmakuSettingsBuilder!(
-                                    () => _setDrawerOpen(false),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: widget.danmakuSettingsBuilder!(
+                                      () => _setDrawerOpen(false),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2599,6 +2602,7 @@ class _DanmakuIcon extends StatelessWidget {
               Transform.rotate(
                 angle: .72,
                 child: Container(
+                  width: 26,
                   height: 4,
                   color: Colors.black87,
                   padding: const EdgeInsets.symmetric(vertical: 1),
