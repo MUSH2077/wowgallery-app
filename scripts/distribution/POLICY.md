@@ -5,19 +5,31 @@
 | 级别 | 范围 | 最低要求 |
 | --- | --- | --- |
 | L1 | 文档、开发与修复 | 人工看最终差异、受保护 PR、检查通过、讨论已解决。无签发或投放权限 |
-| L2 | 常规 Beta、正式版和同权限修复 | 一次明确的维护者决定对应一次列明的操作，绑定版本、来源、目标、输入、时限及验收证据 |
-| L3 | 首次官方分发、新插件、目录缩减、上传、账号写入、付费、权限或域名变化 | 在 L2 基础上逐项复核平台依据、数据流、用户确认和撤回。一次维护者决定即可。迁移另行核对旧渠道与历史下限 |
+| L2 | 常规 Beta、正式版和同权限修复 | 一次明确的所有者决定对应一次列明的操作，绑定版本、来源、目标、输入、时限及验收证据 |
+| L3 | 首次官方分发、新插件、目录缩减、上传、账号写入、付费、权限或域名变化 | 在 L2 基础上逐项复核平台依据、数据流、用户确认和撤回。所有者须明确决定。迁移另行核对旧渠道与历史下限 |
 | L4 | 发行流程、保护规则及工具的修改 | 个人项目由所有者决定，AI 技术复审，自动验证与适用的演练通过。无需第二人投票 |
 | L4 专项 | 更换密钥或信任根、扩大发布权限、不可逆数据操作 | 按风险单独决定、复核和演练，未获专项授权即暂停。不得通过流程修改隐含授权 |
 
 L4 流程变更在私有记录中列明所有者决定的范围、仓库、PR、基线与最终提交、AI 复审结论、问题处置、自动验证和演练证据。核对 CI、未决异议及撤回状态，提交变化后重新复审。合入后检查实际主线、文件树与 CI。AI 不代表所有者，不冒充 GitHub 人工批准。普通发行入口不接受 L4 操作。流程合入不授权使用密钥或对外投放。
 
+## 发行前提 / Owner request
+
+默认止于源码合并和主线验证。只有项目所有者明确要求本次发行，才可开始相应的 Beta、正式版、紧急补丁或插件投放流程。日常推送、通过验证、合并、等待期结束、发布工具变更及历史授权均不授予发行权限。宿主与站点、预览与正式版分别决定。任何阶段都不得根据日程自动发行。
+
+将本次要求的来源、时间、目标、渠道、版本或插件范围及允许操作记录在私有 `owner-request.md`。每步提案都绑定该文件的摘要，确认记录必须含 `"intent":"owner-requested-release"`。缺少要求或范围不清时停在源码阶段。不得由工具或代理自授权限。记录只能辅助人工核实，不能证明身份。
+
+Only the owner's explicit request for this delivery starts release work. Keep its source, date, target, channel, scope and allowed operations in a private `owner-request.md`. The tool binds its digest and requires the intent field in each decision. A merge, deadline, hotfix or prior approval cannot start a release.
+
+签名仍离线进行。远端操作使用 GitHub CLI 只读核对公开仓库指定提交的 `verify.yml` 推送记录和 `verify` 作业。宿主交接标签前核对 main，上传草稿和交接公开操作前还要核对同提交的版本标签。插件投放按准入记录中每项公开 `sourceCommit` 核对 main。请求绑定运行和尝试编号。记录缺失、状态不明、检查未通过、网络错误或复核结果变化均停止，核查后重新决定。
+
+Signing stays offline. Remote steps use read-only GitHub CLI queries. Require a successful main push for the exact public source and, for host drafts and publication, a successful tag push at the same commit. Missing, skipped, changed or unavailable checks stop delivery. Verify the release entry, downloads and catalog after publication.
+
 ## 操作与证据
 
 1. 使用已审核的干净检出，Python 3.11+ 和 PowerShell 7。在仓库之外建立仅本机维护者可读写的独立目录。每次操作单独准备 `review.json`。时间为 UTC，最长 24 小时，不能超出任何技术凭证的有效期。以下为过期示例。
-2. 直接放入非空的 `scope.md`、`validation.md`、`recovery.md`。分别写清操作与排除项、精确版本和签名身份与兼容矩阵、验收结果与原件摘要、失败负责人和恢复办法。宿主 `sign-apk` 还须通过 `-DeviceQaDir` 提供绑定当前精确 `revision` 的隔离真机 QA 通过回执（`smoke`、`download-commit` 及与正式包等价 R8 裁剪的 `release-smoke` 含 `d4rt` 桥接/安全存储/WebView/WorkManager，且正式包保护回执 `unchanged=true`），缺项即由工具硬拦截。L3 加入 `platform.md`、`privacy.md`、`consent.md`、`withdrawal.md`。首次目录和迁移还需 `continuity.md`，包含历史接收人、公告判断、版本下限和双地址演练。内容必须逐项人工确认，不适用时记录理由。
+2. 直接放入非空的 `owner-request.md`、`scope.md`、`validation.md`、`recovery.md`。分别写清本次所有者要求、操作与排除项、精确版本和签名身份与兼容矩阵、验收结果与原件摘要、失败负责人和恢复办法。宿主 `sign-apk` 还须通过 `-DeviceQaDir` 提供绑定当前精确 `revision` 的隔离真机 QA 通过回执（`smoke`、`download-commit` 及与正式包等价 R8 裁剪的 `release-smoke` 含 `d4rt` 桥接/安全存储/WebView/WorkManager，且正式包保护回执 `unchanged=true`），缺项即由工具硬拦截。L3 加入 `platform.md`、`privacy.md`、`consent.md`、`withdrawal.md`。首次目录和迁移还需 `continuity.md`，包含历史接收人、公告判断、版本下限和双地址演练。内容必须逐项人工确认，不适用时记录理由。
 3. 只传审核目录，先看请求及摘要。脚本计算最低级别，新增行为即使没有改变权限字段也必须人工提高级别。工具检查文件存在、摘要和结构，不能判断平台条款、事实真伪或人是否独立。
-4. 取得维护者对本操作的明确确认后，在同目录保存原始决定及一份 `decision.json`，传入同一摘要。禁止工具自动批准。决定文件只记录人工作出的决定，由受信工作站的系统账号和目录权限保护。摘要防误选，不能证明批准人身份。不要将决定文件、日志或正式密钥放进 Git、构建产物或 PR。
+4. 取得所有者对本操作的明确确认后，在同目录保存原始决定及一份 `decision.json`，传入同一摘要。禁止工具自动批准。决定文件只记录人工作出的决定，由受信工作站的系统账号和目录权限保护。摘要防误选，不能证明批准人身份。不要将决定文件、日志或正式密钥放进 Git、构建产物或 PR。
 5. 首次写入前，工具在固定工作站的 `~/.wowgallery/delivery-v3/` 以请求摘要独占创建尝试记录。操作完成后保存结果。输入变更、到期、决定失效或目录中出现 `STOP`，后续受控步骤停止。不能保证中断已发出的请求。异常时先核查实际签名件、远端和记录，禁止删除尝试记录或盲目重试。新窗口必须重新决定。检出和审核目录路径参与请求摘要，移动文件后须重新确认。也可在工作站记录目录创建对应的 `<摘要>.STOP` 停止该请求。不同设备不共享本地锁。
 6. 旧的授权、审批评论、执行记录和人工指令不能迁移到新请求。项目密钥和历史下限继续沿用。第三方插件作者自行托管、签名和维护，不得借用团队身份。用户是否订阅、安装、信任和发送信息仍分别决定。
 
@@ -26,7 +38,7 @@ L4 流程变更在私有记录中列明所有者决定的范围、仓库、PR、
 ```
 
 ```json
-{"schema":3,"operation":"sign-apk","requestSha256":"<reviewed SHA-256>","decision":"approve"}
+{"schema":3,"intent":"owner-requested-release","operation":"sign-apk","requestSha256":"<reviewed SHA-256>","decision":"approve"}
 ```
 
 ## Maintainer checklist

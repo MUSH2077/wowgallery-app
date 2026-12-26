@@ -6,6 +6,12 @@ Original contributions are submitted under Apache-2.0. Record provenance, upstre
 
 Maintainers review SDK, permissions, signing and CI changes separately. Use the risk rules below for delivery. Untrusted PRs must run read-only without publishing credentials. Merge reviewed work by squash. Use the [security reporting process](SECURITY.md) for sensitive issues.
 
+## 日常开发 / Routine development
+
+从公开 `main` 开短分支，验证后正常推送、提 PR、处理讨论、通过检查并 squash 合并。复核合入提交和主线 CI 后收尾。普通开发不改宿主发行版本、版本码或已发行记录。收到明确发行要求后，另开版本准备 PR，汇总已合入的变更、支持的升级起点和风险。只有项目所有者明确要求本次发行时，才进入[发行流程](docs/release_channels.md)。合并、构建、验收、紧急程度和历史授权都不能代替这次要求。
+
+Push the short branch, review the PR, squash after checks pass and verify the resulting main commit and CI. Stop there by default. Leave the app version, build number and published notes alone in routine PRs. Once requested, prepare the release in a focused PR with the accumulated changes, supported upgrade paths and risks. Only an explicit request from the project owner for this delivery starts the release process.
+
 ## Review policy
 
 Both source repositories use protected main branches. Use a PR, resolve
@@ -38,7 +44,7 @@ catalog admission, user activation and delivery each have their own scope.
 | 变更 / Change | 所需证据 / Required evidence |
 | --- | --- |
 | 常规源码 / Routine PR | 单人维护期可自审，检查最终差异、兼容性及持续集成结果。Self-review the final diff, resolve discussions, pass the current verify check and squash. |
-| 同权限修复、预览或稳定包 / Routine delivery | 每次单独人工决定，先验证精确输入，再核对输出。One maintainer decision per exact delivery, with automated validation and a receipt. |
+| 同权限修复、预览或稳定包 / Routine delivery | 由所有者逐项明确决定，先验证精确输入，再核对输出。Explicit owner approval per operation, with automated validation and a receipt. |
 | 新站点、上传、账号写入、扩大权限 / New access or data flow | 逐项核对平台依据、数据去向、用户授权、撤回和测试。Review each integration, consent flow, destination and stop condition separately. |
 | 发行流程变更 / Release process changes | 所有者明确决定，AI 复审最终差异，自动验证和演练通过。Owner decision, recorded AI technical review and passing automated checks on the exact revision. |
 | 换钥、变更信任根、扩大发布权限、不可逆操作 / Keys, trust roots, broader privileges or irreversible actions | 单独决定并专项复核。Require a separate decision and dedicated review. |

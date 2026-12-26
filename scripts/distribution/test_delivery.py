@@ -22,7 +22,8 @@ class DeliveryTest(unittest.TestCase):
         self.repo = self.root/"repo"
         self.repo.mkdir()
         self.clock = d.utc("2031-01-01T00:00:00Z")
-        for stub in [patch.object(d, "BASE", self.repo), patch.object(d, "checkout", return_value="1"*40),
+        for stub in [patch.object(d, "verified_push", return_value={"run": 1}),
+                     patch.object(d, "BASE", self.repo), patch.object(d, "checkout", return_value="1"*40),
                      patch.object(Path, "home", return_value=self.root),
                      patch.object(os, "environ", dict(os.environ, CI="")), patch.object(d, "now", lambda: self.clock)]:
             stub.start()
@@ -32,7 +33,9 @@ class DeliveryTest(unittest.TestCase):
         self.save()
         for field in (*d.PROOFS, *d.SPECIAL, "continuity"):
             (self.root/(field+".md")).write_text("synthetic")
-        self.inputs = dict(index="e"*64, version="1.0.0", target=d.TARGET)
+        self.inputs = dict(index="e"*64, version="1.0.0", target=d.TARGET,
+                           identity={"tag": "v1.0.0"}, versions={"test": "1.0.0"},
+                           sourceCommits={"test": "b"*40})
 
     def save(self):
         (self.root/"review.json").write_bytes(d.encode(self.window))
@@ -42,7 +45,8 @@ class DeliveryTest(unittest.TestCase):
 
     def approve(self, gate):
         (self.root/"decision.json").write_bytes(d.encode(
-            dict(operation=gate.action, decision="approve", requestSha256=gate.key, schema=3)))
+            dict(operation=gate.action, decision="approve", intent="owner-requested-release",
+                 requestSha256=gate.key, schema=3)))
 
     def test_selection(self):
         for action in d.ACTIONS:
@@ -113,7 +117,7 @@ class DeliveryTest(unittest.TestCase):
     def test_parent_and_evidence_window(self):
         review = self.repo/"review"
         review.mkdir()
-        row = dict(id="test", distribution="approved", release=dict(expiresOn="2031-01-01"))
+        row = dict(id="test", distribution="approved", release=dict(expiresOn="2031-01-01", sourceCommit="b"*40))
         (review/"admission.json").write_bytes(d.encode(dict(plugins=[row])))
         fields = dict(versions={"test": "1.0.0"})
         with self.assertRaises(ValueError):
@@ -133,7 +137,8 @@ class DeliveryTest(unittest.TestCase):
         gate = self.gate()
         self.approve(gate)
         for field in self.inputs:
-            with patch.dict(self.inputs, {field: "other"}), self.assertRaises(ValueError):
+            replacement = {"test": "c"*40} if field in ("versions", "sourceCommits") else "other"
+            with patch.dict(self.inputs, {field: replacement}), self.assertRaises(ValueError):
                 self.gate().claim(gate.key)
         with patch.object(d, "checkout", return_value="2"*40), self.assertRaises(ValueError):
             self.gate().claim(gate.key)
@@ -315,7 +320,8 @@ class DeliveryTest(unittest.TestCase):
         self.assertIn("release-smoke", plan["request"]["inputs"]["deviceQa"])
         key = plan["requestSha256"]
         (self.root/"decision.json").write_bytes(d.encode(
-            dict(operation="sign-apk", decision="approve", requestSha256=key, schema=3)))
+            dict(operation="sign-apk", decision="approve", intent="owner-requested-release",
+                 requestSha256=key, schema=3)))
         args.phase = "claim"
         args.confirm = key
         with redirect_stdout(io.StringIO()):

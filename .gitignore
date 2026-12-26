@@ -59,3 +59,8 @@ samples.local.json
 cookies.txt
 gallery-dl.conf
 bugreport-*.zip
+
+# Private delivery records belong outside the checkout.
+owner-request.md
+decision.json
+review.json
