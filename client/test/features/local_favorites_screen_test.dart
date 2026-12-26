@@ -11,6 +11,8 @@ import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/plugin_packages.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/features/source_host/gallery_viewer.dart';
+import '../support/wait_for_observable.dart';
+import '../support/widget_library_database.dart';
 import 'source_host_test.dart' show fixture, FixtureRegistry;
 import 'gallery_post_feed_test.dart' show PostRegistry;
 import 'gallery_detail_preview_test.dart' show waitForDecodedImage;
@@ -32,14 +34,19 @@ class CoverRegistry extends FixtureRegistry {
 }
 
 void main() {
-  for (final unavailable in ['missing', 'disabled', 'login', 'changed']) {
-    testWidgets('post feed retains local management with $unavailable source', (
-      tester,
-    ) async {
+  for (final (unavailable, useSqlite) in [
+    for (final state in ['missing', 'disabled', 'login', 'changed'])
+      (state, false),
+    ('login', true),
+  ]) {
+    testWidgets('post feed retains local management with $unavailable source'
+        "${useSqlite ? ' after SQLite reopen' : ''}", (tester) async {
       final root = Directory.systemTemp.createTempSync('local-post-');
       addTearDown(() => root.deleteSync(recursive: true));
-      final store = LocalFavoriteStore(root);
       final registry = PostRegistry((await fixture()).store);
+      final sqlite = useSqlite ? WidgetLibraryDatabase(root) : null;
+      await sqlite?.open(tester, registry.store);
+      final store = LocalFavoriteStore(root, database: sqlite?.database);
       final source = registry.store.find('sample.one');
       final instance = unavailable == 'missing' ? 'missing' : 'sample.one';
       final work = SourceWork.fromJson(instance, {
@@ -74,6 +81,15 @@ void main() {
           child: const MaterialApp(home: LocalFavoritesScreen()),
         ),
       );
+      if (sqlite != null) {
+        await tester.runAsync(
+          () => waitForObservable(
+            tester,
+            () => find.text('Saved local post').evaluate().isNotEmpty,
+            reason: 'The saved post did not load from SQLite',
+          ),
+        );
+      }
       var readsBeforeInvalidation = 0;
       if (unavailable == 'changed') {
         for (var n = 0; n < 10 && registry.reads.isEmpty; n++) {
@@ -99,21 +115,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('我的图库 · 作品管理'), findsOneWidget);
       await tester.tap(find.text('移至回收站'));
-      for (
-        var n = 0;
-        n < 20 &&
-            (store.items.isEmpty || !store.isInRecycleBin(store.items.single));
-        n++
-      ) {
-        await tester.pump();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-      }
+      await tester.runAsync(
+        () => waitForObservable(
+          tester,
+          () {
+            final item = store.find(work.ref);
+            return item != null &&
+                store.isInRecycleBin(item) &&
+                find.text('没有符合条件的图库作品').evaluate().isNotEmpty;
+          },
+          reason:
+              'The saved post did not enter the recycle bin and leave the feed',
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(store.items, hasLength(1));
-      expect(store.isInRecycleBin(store.items.single), isTrue);
+      void checkTrash(LocalFavoriteStore library) {
+        expect(library.items, hasLength(1));
+        final item = library.find(work.ref)!;
+        expect(library.isInRecycleBin(item), isTrue);
+        expect(item.trashedAt, isNotNull);
+      }
+
+      checkTrash(store);
       expect(find.text('Saved local post'), findsNothing);
+      if (sqlite != null) {
+        await tester.pumpWidget(const SizedBox());
+        store.dispose();
+        await tester.runAsync(() async {
+          await sqlite.reopen();
+          final restored = LocalFavoriteStore(root, database: sqlite.database);
+          try {
+            await restored.load();
+            checkTrash(restored);
+          } finally {
+            restored.dispose();
+          }
+        });
+      }
       expect(registry.reads.length, readsBeforeInvalidation);
       expect(registry.details, isEmpty);
       expect(registry.writes, isEmpty);
