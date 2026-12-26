@@ -68,6 +68,7 @@ Future<void> main(List<String> args) async {
     'driver': driver,
     'package': _package,
     'mode': 'profile',
+    'abi': 'arm64-v8a',
     'sdk': version['frameworkRevision'],
   };
   if (build) {
@@ -92,6 +93,8 @@ Future<void> main(List<String> args) async {
             'build',
             'apk',
             '--profile',
+            '--split-per-abi',
+            '--target-platform=android-arm64',
             '--target=$target',
             '--android-project-arg=wowgalleryQa=true',
           ],
@@ -102,8 +105,9 @@ Future<void> main(List<String> args) async {
         if (await child.exitCode != 0)
           throw StateError('Device QA build failed');
         await lease.requireActive();
-        await File('client/build/app/outputs/flutter-apk/app-profile.apk')
-            .copy(apk.path);
+        await File(
+          'client/build/app/outputs/flutter-apk/app-arm64-v8a-profile.apk',
+        ).copy(apk.path);
         final hash = await _digest(apk);
         if (await _revision() != revision)
           throw StateError('Build input changed');
