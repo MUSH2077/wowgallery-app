@@ -967,6 +967,7 @@ class _SourcePlaybackSessions {
     String? variantId,
     SourceMediaSelection? selection,
     bool automatic = false,
+    bool dashRedirectsExhausted = false,
     PluginCancellation? cancellation,
   }) async {
     if (selection != null) {
@@ -1102,7 +1103,17 @@ class _SourcePlaybackSessions {
     final maxHeight = allowMp4
         ? min(selection.video.width!, selection.video.height!)
         : null;
-    final prepared = selection == null || !hasDashAccess
+    final canRecoverRedirects =
+        maxHeight != null &&
+        description.playback.data['dashRedirectRecovery'] == true;
+    if (dashRedirectsExhausted && !canRecoverRedirects) {
+      throw const PluginExecutionException(
+        '此插件尚未声明视频播放能力',
+        code: 'unsupported',
+      );
+    }
+    final prepared =
+        selection == null || !hasDashAccess || dashRedirectsExhausted
         ? null
         : _takePreparedDash(selection, selectedVariant!, checkHttpUri);
     if (selection != null &&
@@ -1126,6 +1137,7 @@ class _SourcePlaybackSessions {
                 'purpose': 'playback',
                 if (selection != null) 'selection': selection.toJson(),
                 if (maxHeight != null) 'automaticMp4MaxHeight': maxHeight,
+                if (dashRedirectsExhausted) 'dashRedirectsExhausted': true,
                 if (selection?.video.profileId case final profile?)
                   'profileId': profile,
                 if (variantId ?? ref.variantId case final selected?)
@@ -1148,6 +1160,9 @@ class _SourcePlaybackSessions {
     }
 
     late final PlaybackSession session;
+    if (dashRedirectsExhausted && raw?['kind'] != 'http') {
+      throw const PluginExecutionException('来源未返回所选分轨媒体', code: 'protocol');
+    }
     if (prepared != null || raw?['kind'] == 'dash') {
       if (!hasDashAccess) {
         throw const PluginExecutionException(
@@ -1180,6 +1195,20 @@ class _SourcePlaybackSessions {
         isCurrent: current,
         checkUri: checkHttpUri,
         onFailure: rejectCached,
+        recoverRedirects: !canRecoverRedirects
+            ? null
+            : () {
+                // The original account, grant and catalog must still be current.
+                // Re-enter normal resolution for a fresh, independently checked MP4.
+                checkCurrent();
+                return openPlayback(
+                  ref,
+                  selection: selection,
+                  automatic: true,
+                  dashRedirectsExhausted: true,
+                  cancellation: cancellation,
+                );
+              },
       );
     } else {
       int? fallbackHeight;

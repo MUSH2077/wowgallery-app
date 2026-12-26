@@ -615,16 +615,10 @@ class VideoPlaybackController extends ChangeNotifier {
       variantId = id;
       _notify();
       var stage = 'open';
-      try {
-        final opening = open(
-          AssetRef(
-            reference.work,
-            reference.id,
-            quality: reference.quality,
-            variantId: id,
-          ),
-          token,
-        );
+      Future<DashRecovery?> initializeTransport(
+        Future<VideoTransportHandle> opening,
+      ) async {
+        stage = 'open';
         opening.then((session) {
           if (token.isCancelled) unawaited(session.close());
         }, onError: (Object _) {});
@@ -674,7 +668,11 @@ class VideoPlaybackController extends ChangeNotifier {
                 ),
               );
 
-        Future<void> initEngine(VideoBackendKind backend) async {
+        final transport = _transport;
+        final blocked = previewLimit == null && transport is PlaybackSession
+            ? transport.blockedDashStartup
+            : null;
+        Future<DashRecovery?> initEngine(VideoBackendKind backend) async {
           _activeBackend = backend;
           final created = engine = _engineFactory != null
               ? _engineFactory(_transport!.uri)
@@ -695,9 +693,22 @@ class VideoPlaybackController extends ChangeNotifier {
             startup.setInitialPosition(resume);
           }
           stage = 'initialize';
-          await token.wait(
-            engine!.initialize().timeout(const Duration(seconds: 45)),
+          final initializing = created.initialize().timeout(
+            const Duration(seconds: 45),
           );
+          if (blocked == null) {
+            await token.wait(initializing);
+          } else {
+            // A local 502 would otherwise make each backend retry the same
+            // rejected URLs. Stop before decoder fallback, keeping resume.
+            final recover = await token.wait(
+              Future.any<DashRecovery?>([
+                initializing.then<DashRecovery?>((_) => null),
+                blocked,
+              ]),
+            );
+            if (recover != null) return recover;
+          }
           trace.mark('initialized');
           stage = 'configure';
           token.check();
@@ -708,10 +719,11 @@ class VideoPlaybackController extends ChangeNotifier {
               code: 'decode',
             );
           }
+          return null;
         }
 
         try {
-          await initEngine(preferredBackend);
+          return await initEngine(preferredBackend);
         } catch (primaryError) {
           final canFallback =
               _engineFactory == null &&
@@ -733,7 +745,27 @@ class VideoPlaybackController extends ChangeNotifier {
           }
           _didFallbackToMpv = true;
           trace.mark('fallback_to_mpv');
-          await initEngine(VideoBackendKind.trimmedMpv);
+          return initEngine(VideoBackendKind.trimmedMpv);
+        }
+      }
+
+      try {
+        final recover = await initializeTransport(
+          open(
+            AssetRef(
+              reference.work,
+              reference.id,
+              quality: reference.quality,
+              variantId: id,
+            ),
+            token,
+          ),
+        );
+        if (recover != null) {
+          trace.mark('dash_redirect_recovery');
+          await _release(reason: 'dash_redirects_exhausted');
+          token.check();
+          await initializeTransport(recover());
         }
         await engine!.volume(
           previewLimit != null || muted || loop ? 0 : volume,
