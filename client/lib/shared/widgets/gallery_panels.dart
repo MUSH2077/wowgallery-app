@@ -1,3 +1,4 @@
+import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
@@ -115,7 +116,11 @@ class GalleryPanel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: onTap == null && onLongPress == null
           ? child
-          : InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
+          : WowSpringPress(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: child,
+            ),
     );
   }
 }

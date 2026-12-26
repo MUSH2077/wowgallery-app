@@ -1,3 +1,4 @@
+import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../features/source_host/gallery_scroll_restore.dart';
@@ -160,7 +161,7 @@ class GalleryCardView extends StatelessWidget {
       return wrapBadgeTheme(
         Card(
           clipBehavior: listFooter == null ? null : Clip.antiAlias,
-          child: InkWell(
+          child: WowSpringPress(
             onTap: onTap,
             onLongPress: onLongPress,
             child: Column(
@@ -223,7 +224,7 @@ class GalleryCardView extends StatelessWidget {
     }
     if (mode == 'image') {
       return wrapBadgeTheme(
-        InkWell(
+        WowSpringPress(
           onTap: onTap,
           onLongPress: onLongPress,
           child: Stack(

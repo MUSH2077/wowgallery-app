@@ -1,3 +1,4 @@
+import 'motion/wow_motion.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 
@@ -37,7 +38,9 @@ class WowSurfaceCard extends StatelessWidget {
           borderRadius: radius,
         ),
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+        child: onTap == null
+            ? content
+            : WowSpringPress(onTap: onTap, child: content),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../../shared/widgets/motion/wow_motion.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -482,8 +483,7 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
         return Semantics(
           button: true,
           label: ht('hPostOpenMedia'),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: WowSpringPress(
             key: ValueKey('post-media:$index'),
             onTap: () {
               _select(index, align: true);
