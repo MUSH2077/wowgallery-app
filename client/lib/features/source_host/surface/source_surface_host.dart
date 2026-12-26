@@ -74,34 +74,30 @@ class _SourceDeclarativeSurfaceHostState
     _controller = SurfaceController(
       surfaceId: widget.surfaceId,
       initialParams: widget.params,
-      loader: ({
-        required surfaceId,
-        required params,
-        required state,
-        required cancellation,
-      }) => widget.registry.call(
-        widget.instanceId,
-        'renderSurface',
-        {'surfaceId': surfaceId, 'params': params, 'state': state},
-        cancellation: cancellation,
-      ),
-      actionInvoker: ({
-        required surfaceId,
-        required event,
-        required payload,
-        required state,
-        required cancellation,
-      }) => widget.registry.call(
-        widget.instanceId,
-        'onAction',
-        {
-          'surfaceId': surfaceId,
-          'event': event,
-          'payload': payload,
-          'state': state,
-        },
-        cancellation: cancellation,
-      ),
+      loader:
+          ({
+            required surfaceId,
+            required params,
+            required state,
+            required cancellation,
+          }) => widget.registry.call(widget.instanceId, 'renderSurface', {
+            'surfaceId': surfaceId,
+            'params': params,
+            'state': state,
+          }, cancellation: cancellation),
+      actionInvoker:
+          ({
+            required surfaceId,
+            required event,
+            required payload,
+            required state,
+            required cancellation,
+          }) => widget.registry.call(widget.instanceId, 'onAction', {
+            'surfaceId': surfaceId,
+            'event': event,
+            'payload': payload,
+            'state': state,
+          }, cancellation: cancellation),
     );
   }
 

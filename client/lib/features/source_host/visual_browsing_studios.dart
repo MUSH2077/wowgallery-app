@@ -231,14 +231,20 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
               children: [
-                Icon(Icons.auto_fix_high_rounded, size: 18, color: tokens.accent),
+                Icon(
+                  Icons.auto_fix_high_rounded,
+                  size: 18,
+                  color: tokens.accent,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isZh ? '可视化卡片声明式画布（实验）' : 'Visual Declarative Card Studio',
+                        isZh
+                            ? '可视化卡片声明式画布（实验）'
+                            : 'Visual Declarative Card Studio',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -288,13 +294,15 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: active
                           ? tokens.accent.withValues(alpha: 0.16)
-                          : theme.colorScheme.surfaceContainerHighest.withValues(
-                              alpha: 0.45,
-                            ),
+                          : theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.45),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: active
@@ -316,7 +324,9 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                           label,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: active ? tokens.accent : null,
-                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: active
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
                       ],
@@ -373,258 +383,273 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                             duration: const Duration(milliseconds: 180),
                             curve: Curves.easeOutCubic,
                             width: clampedVisualWidth,
-                          decoration: BoxDecoration(
-                            color: tokens.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: _resizingCard
-                                  ? tokens.accent
-                                  : tokens.border.withValues(alpha: 0.7),
-                              width: _resizingCard ? 2.0 : 0.8,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                blurRadius: 14,
-                                offset: const Offset(0, 6),
+                            decoration: BoxDecoration(
+                              color: tokens.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: _resizingCard
+                                    ? tokens.accent
+                                    : tokens.border.withValues(alpha: 0.7),
+                                width: _resizingCard ? 2.0 : 0.8,
                               ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Cover area with 4 corner magnetic snap slots
-                              AspectRatio(
-                                aspectRatio: layout == 'grid'
-                                    ? 1.0
-                                    : layout == 'list'
-                                    ? 1.65
-                                    : 0.88,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    ColoredBox(
-                                      color: theme
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                      child: Image.asset(
-                                        galleryAppIconAsset,
-                                        cacheWidth: 256,
-                                        fit: coverContain
-                                            ? BoxFit.contain
-                                            : BoxFit.cover,
-                                        errorBuilder: (_, _, _) => const Center(
-                                          child: Icon(Icons.image_outlined),
-                                        ),
-                                      ),
-                                    ),
-                                    if (_isEnabled(
-                                      _kCardComponents.last,
-                                    )) // sensitive mask preview
-                                      ColoredBox(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.48,
-                                        ),
-                                        child: Center(
-                                          child: Icon(
-                                            Icons.visibility_off_rounded,
-                                            color: Colors.white.withValues(
-                                              alpha: 0.85,
-                                            ),
-                                            size: 24,
-                                          ),
-                                        ),
-                                      ),
-                                    // 4 Corner Snap Slots
-                                    Positioned(
-                                      left: 6,
-                                      top: 6,
-                                      child: _buildSnapSlot(
-                                        context,
-                                        CardSnapSlot.topLeft,
-                                        isZh ? '左上' : 'TL',
-                                        placedIn(CardSnapSlot.topLeft),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 6,
-                                      top: 6,
-                                      child: _buildSnapSlot(
-                                        context,
-                                        CardSnapSlot.topRight,
-                                        isZh ? '右上' : 'TR',
-                                        placedIn(CardSnapSlot.topRight),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      left: 6,
-                                      bottom: 6,
-                                      child: _buildSnapSlot(
-                                        context,
-                                        CardSnapSlot.bottomLeft,
-                                        isZh ? '左下' : 'BL',
-                                        placedIn(CardSnapSlot.bottomLeft),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 6,
-                                      bottom: 6,
-                                      child: _buildSnapSlot(
-                                        context,
-                                        CardSnapSlot.bottomRight,
-                                        isZh ? '右下' : 'BR',
-                                        placedIn(CardSnapSlot.bottomRight),
-                                      ),
-                                    ),
-                                    if (_resizingCard)
-                                      Positioned(
-                                        right: 4,
-                                        bottom: 4,
-                                        child: GestureDetector(
-                                          onHorizontalDragUpdate: (d) {
-                                            final next =
-                                                (_currentCardWidth + d.delta.dx)
-                                                    .clamp(120.0, 320.0);
-                                            setState(() => _draftWidth = next);
-                                            widget.onPreviewWidth?.call(
-                                              next.round(),
-                                            );
-                                          },
-                                          onHorizontalDragEnd: (_) {
-                                            if (_draftWidth != null) {
-                                              final commit = _draftWidth!.round();
-                                              setState(() => _draftWidth = null);
-                                              widget.onChanged(
-                                                'columnWidth',
-                                                commit,
-                                              );
-                                            }
-                                          },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(5),
-                                            decoration: BoxDecoration(
-                                              color: tokens.accent,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.open_in_full_rounded,
-                                              size: 14,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.18),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 6),
                                 ),
-                              ),
-                              // Footer Snap Slot
-                              if (layout != 'image' ||
-                                  _draggingElement ||
-                                  placedIn(CardSnapSlot.footer).isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: _buildSnapSlot(
-                                    context,
-                                    CardSnapSlot.footer,
-                                    isZh ? '底部信息槽位' : 'Footer slot',
-                                    placedIn(CardSnapSlot.footer),
-                                    isFooter: true,
+                              ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Cover area with 4 corner magnetic snap slots
+                                AspectRatio(
+                                  aspectRatio: layout == 'grid'
+                                      ? 1.0
+                                      : layout == 'list'
+                                      ? 1.65
+                                      : 0.88,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ColoredBox(
+                                        color: theme
+                                            .colorScheme
+                                            .surfaceContainerHighest,
+                                        child: Image.asset(
+                                          galleryAppIconAsset,
+                                          cacheWidth: 256,
+                                          fit: coverContain
+                                              ? BoxFit.contain
+                                              : BoxFit.cover,
+                                          errorBuilder: (_, _, _) =>
+                                              const Center(
+                                                child: Icon(
+                                                  Icons.image_outlined,
+                                                ),
+                                              ),
+                                        ),
+                                      ),
+                                      if (_isEnabled(
+                                        _kCardComponents.last,
+                                      )) // sensitive mask preview
+                                        ColoredBox(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.48,
+                                          ),
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.visibility_off_rounded,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.85,
+                                              ),
+                                              size: 24,
+                                            ),
+                                          ),
+                                        ),
+                                      // 4 Corner Snap Slots
+                                      Positioned(
+                                        left: 6,
+                                        top: 6,
+                                        child: _buildSnapSlot(
+                                          context,
+                                          CardSnapSlot.topLeft,
+                                          isZh ? '左上' : 'TL',
+                                          placedIn(CardSnapSlot.topLeft),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 6,
+                                        top: 6,
+                                        child: _buildSnapSlot(
+                                          context,
+                                          CardSnapSlot.topRight,
+                                          isZh ? '右上' : 'TR',
+                                          placedIn(CardSnapSlot.topRight),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        left: 6,
+                                        bottom: 6,
+                                        child: _buildSnapSlot(
+                                          context,
+                                          CardSnapSlot.bottomLeft,
+                                          isZh ? '左下' : 'BL',
+                                          placedIn(CardSnapSlot.bottomLeft),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 6,
+                                        bottom: 6,
+                                        child: _buildSnapSlot(
+                                          context,
+                                          CardSnapSlot.bottomRight,
+                                          isZh ? '右下' : 'BR',
+                                          placedIn(CardSnapSlot.bottomRight),
+                                        ),
+                                      ),
+                                      if (_resizingCard)
+                                        Positioned(
+                                          right: 4,
+                                          bottom: 4,
+                                          child: GestureDetector(
+                                            onHorizontalDragUpdate: (d) {
+                                              final next =
+                                                  (_currentCardWidth +
+                                                          d.delta.dx)
+                                                      .clamp(120.0, 320.0);
+                                              setState(
+                                                () => _draftWidth = next,
+                                              );
+                                              widget.onPreviewWidth?.call(
+                                                next.round(),
+                                              );
+                                            },
+                                            onHorizontalDragEnd: (_) {
+                                              if (_draftWidth != null) {
+                                                final commit = _draftWidth!
+                                                    .round();
+                                                setState(
+                                                  () => _draftWidth = null,
+                                                );
+                                                widget.onChanged(
+                                                  'columnWidth',
+                                                  commit,
+                                                );
+                                              }
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.all(5),
+                                              decoration: BoxDecoration(
+                                                color: tokens.accent,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.open_in_full_rounded,
+                                                size: 14,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                            ],
+                                // Footer Snap Slot
+                                if (layout != 'image' ||
+                                    _draggingElement ||
+                                    placedIn(CardSnapSlot.footer).isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: _buildSnapSlot(
+                                      context,
+                                      CardSnapSlot.footer,
+                                      isZh ? '底部信息槽位' : 'Footer slot',
+                                      placedIn(CardSnapSlot.footer),
+                                      isFooter: true,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  if (_resizingCard) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.aspect_ratio_rounded,
-                          size: 16,
-                          color: tokens.accent,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isZh
-                              ? '卡片目标宽度：${cardWidth.round()} dp'
-                              : 'Card width: ${cardWidth.round()} dp',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: tokens.accent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () {
-                            setState(() => _draftWidth = null);
-                            widget.onChanged('columnWidth', 0);
-                          },
-                          child: Text(isZh ? '恢复自动' : 'Auto'),
-                        ),
-                      ],
-                    ),
-                    Slider(
-                      min: 120,
-                      max: 320,
-                      divisions: 20,
-                      value: cardWidth.clamp(120, 320),
-                      onChanged: (v) {
-                        setState(() => _draftWidth = v);
-                        widget.onPreviewWidth?.call(v.round());
-                      },
-                      onChangeEnd: (v) {
-                        setState(() => _draftWidth = null);
-                        widget.onChanged('columnWidth', v.round());
-                      },
-                    ),
-                  ],
-                  if (_pendingDeleteKey != null) ...[
-                    const SizedBox(height: 10),
-                    Builder(
-                      builder: (context) {
-                        final spec = _kCardComponents.firstWhere(
-                          (c) => c.prefKey == _pendingDeleteKey,
-                        );
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                      if (_resizingCard) ...[
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            FilledButton.icon(
-                              key: ValueKey('studio-confirm-delete:${spec.prefKey}'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: tokens.danger,
-                                foregroundColor: Colors.white,
+                            Icon(
+                              Icons.aspect_ratio_rounded,
+                              size: 16,
+                              color: tokens.accent,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isZh
+                                  ? '卡片目标宽度：${cardWidth.round()} dp'
+                                  : 'Card width: ${cardWidth.round()} dp',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: tokens.accent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
                               ),
-                              icon: const Icon(Icons.delete_outline, size: 16),
-                              label: Text(
-                                isZh
-                                    ? '移除「${spec.label(true)}」'
-                                    : 'Remove ${spec.label(false)}',
-                              ),
-                              onPressed: () => _removeComponent(spec.prefKey),
-                            ),
-                            const SizedBox(width: 8),
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _pendingDeleteKey = null),
-                              child: Text(ht('hCancel393')),
+                              onPressed: () {
+                                setState(() => _draftWidth = null);
+                                widget.onChanged('columnWidth', 0);
+                              },
+                              child: Text(isZh ? '恢复自动' : 'Auto'),
                             ),
                           ],
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
+                        ),
+                        Slider(
+                          min: 120,
+                          max: 320,
+                          divisions: 20,
+                          value: cardWidth.clamp(120, 320),
+                          onChanged: (v) {
+                            setState(() => _draftWidth = v);
+                            widget.onPreviewWidth?.call(v.round());
+                          },
+                          onChangeEnd: (v) {
+                            setState(() => _draftWidth = null);
+                            widget.onChanged('columnWidth', v.round());
+                          },
+                        ),
+                      ],
+                      if (_pendingDeleteKey != null) ...[
+                        const SizedBox(height: 10),
+                        Builder(
+                          builder: (context) {
+                            final spec = _kCardComponents.firstWhere(
+                              (c) => c.prefKey == _pendingDeleteKey,
+                            );
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                FilledButton.icon(
+                                  key: ValueKey(
+                                    'studio-confirm-delete:${spec.prefKey}',
+                                  ),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: tokens.danger,
+                                    foregroundColor: Colors.white,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    isZh
+                                        ? '移除「${spec.label(true)}」'
+                                        : 'Remove ${spec.label(false)}',
+                                  ),
+                                  onPressed: () =>
+                                      _removeComponent(spec.prefKey),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton(
+                                  onPressed: () =>
+                                      setState(() => _pendingDeleteKey = null),
+                                  child: Text(ht('hCancel393')),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
             },
           ),
 
@@ -632,7 +657,9 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
             child: Text(
-              isZh ? '可选 UI 组件库（拖动到上方预览框吸附）' : 'UI Component Library (Drag to snap)',
+              isZh
+                  ? '可选 UI 组件库（拖动到上方预览框吸附）'
+                  : 'UI Component Library (Drag to snap)',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
@@ -1103,8 +1130,7 @@ class VisualMangaBrowsingPreview extends StatelessWidget {
               children: [
                 if (volumeKeys)
                   _PreviewBadge(label: isZh ? '音量键翻页' : 'Vol keys'),
-                if (keepAwake)
-                  _PreviewBadge(label: isZh ? '常亮' : 'Keep awake'),
+                if (keepAwake) _PreviewBadge(label: isZh ? '常亮' : 'Keep awake'),
               ],
             ),
           ),
@@ -1155,7 +1181,9 @@ class VisualVideoBrowsingPreview extends StatelessWidget {
               decoration: BoxDecoration(
                 color: tokens.accent.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: tokens.accent.withValues(alpha: 0.55)),
+                border: Border.all(
+                  color: tokens.accent.withValues(alpha: 0.55),
+                ),
               ),
               child: const Center(
                 child: Icon(
@@ -1182,10 +1210,15 @@ class VisualVideoBrowsingPreview extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _PreviewBadge(label: '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×'),
+                _PreviewBadge(
+                  label:
+                      '${speed.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×',
+                ),
                 const SizedBox(width: 6),
                 _PreviewBadge(
-                  label: muted ? (isZh ? '静音' : 'Muted') : (isZh ? '有声' : 'Audio'),
+                  label: muted
+                      ? (isZh ? '静音' : 'Muted')
+                      : (isZh ? '有声' : 'Audio'),
                 ),
               ],
             ),
@@ -1196,7 +1229,10 @@ class VisualVideoBrowsingPreview extends StatelessWidget {
             bottom: 10,
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: subBg
                       ? Colors.black.withValues(alpha: 0.72)

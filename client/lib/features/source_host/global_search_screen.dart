@@ -815,8 +815,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
     final suggestionProviders = _suggestionProviders;
     final activeSuggestionSource =
         suggestionProviders.any((p) => p.instance.id == _suggestionSource)
-            ? _suggestionSource
-            : suggestionProviders.firstOrNull?.instance.id;
+        ? _suggestionSource
+        : suggestionProviders.firstOrNull?.instance.id;
     final hasFocusedSuggestions =
         (_focus.hasFocus || _suggestionPanelOpen) &&
         !_editingScheme &&
@@ -838,7 +838,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
             hintText: ht('hSearchLinkId466'),
             controller: _text,
             focusNode: _focus,
-            autofocus: !widget.autoSubmit && (widget.initialQuery?.isEmpty ?? true),
+            autofocus:
+                !widget.autoSubmit && (widget.initialQuery?.isEmpty ?? true),
             showSubmitButton: true,
             onSubmitted: _submit,
           ),
@@ -980,7 +981,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                         ],
                         if (hasFocusedSuggestions)
                           WowSurfaceCard(
-                            key: const ValueKey('global_search_suggestion_card'),
+                            key: const ValueKey(
+                              'global_search_suggestion_card',
+                            ),
                             margin: const EdgeInsets.only(bottom: 12),
                             child: Focus(
                               canRequestFocus: false,
@@ -1016,7 +1019,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                       scrollDirection: Axis.horizontal,
                                       child: Row(
                                         children: [
-                                          for (final p in suggestionProviders) ...[
+                                          for (final p
+                                              in suggestionProviders) ...[
                                             ChoiceChip(
                                               key: ValueKey(
                                                 'suggestion-source-chip-${p.instance.id}',
@@ -1042,11 +1046,15 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                         ],
                                       ),
                                     ),
-                                  ] else if (suggestionProviders.length == 1) ...[
+                                  ] else if (suggestionProviders.length ==
+                                      1) ...[
                                     Row(
                                       children: [
                                         SourceIdentityIcon(
-                                          suggestionProviders.single.instance.id,
+                                          suggestionProviders
+                                              .single
+                                              .instance
+                                              .id,
                                           size: 16,
                                         ),
                                         const SizedBox(width: 6),

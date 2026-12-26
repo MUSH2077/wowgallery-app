@@ -75,7 +75,9 @@ class SourcePackage {
         files.any((file) => !file.isFile || file.size > 2 * 1024 * 1024) ||
         files.map((file) => file.name).toSet().length != 2 ||
         !files.any((file) => file.name == 'manifest.json')) {
-      throw const FormatException('插件包仅允许 manifest.json 和主入口脚本（main.dart / index.js）');
+      throw const FormatException(
+        '插件包仅允许 manifest.json 和主入口脚本（main.dart / index.js）',
+      );
     }
     final manifestText = utf8.decode(files.findFile('manifest.json')!.content);
     final rawManifest = jsonMap(jsonDecode(manifestText));
@@ -495,6 +497,7 @@ class PluginPackages {
         )
         .toString();
   }
+
   void _publishActivation(
     Map<String, dynamic> before,
     Map<String, dynamic> current,

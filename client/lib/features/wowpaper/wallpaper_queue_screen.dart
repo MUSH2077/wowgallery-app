@@ -717,8 +717,7 @@ class _WallpaperQueueScreenState extends State<WallpaperQueueScreen>
                         capsuleOrigin: widget.capsuleOrigin,
                         addedCounts: _addedCounts,
                         compact: false,
-                        onAdd: (index) =>
-                            _addSelection([index], dropped: true),
+                        onAdd: (index) => _addSelection([index], dropped: true),
                       ),
               ),
               const SizedBox(height: WowDesignTokens.space8),

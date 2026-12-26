@@ -222,7 +222,8 @@ class SurfaceRenderer extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             sliver: SliverGrid(
               delegate: SliverChildBuilderDelegate(
-                (context, index) => _buildCard(context, node.items[index], tokens),
+                (context, index) =>
+                    _buildCard(context, node.items[index], tokens),
                 childCount: node.items.length,
               ),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -266,12 +267,24 @@ class SurfaceRenderer extends StatelessWidget {
                   tier: tier,
                   child: ListTile(
                     minVerticalPadding: 10,
-                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: item.subtitle == null || item.subtitle!.isEmpty
                         ? null
-                        : Text(item.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: item.badge == null ? null : Chip(label: Text(item.badge!)),
-                    onTap: item.onTap == null ? null : () => onAction(item.onTap!),
+                        : Text(
+                            item.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    trailing: item.badge == null
+                        ? null
+                        : Chip(label: Text(item.badge!)),
+                    onTap: item.onTap == null
+                        ? null
+                        : () => onAction(item.onTap!),
                   ),
                 );
               },
@@ -294,8 +307,7 @@ class SurfaceRenderer extends StatelessWidget {
                       radius: 26,
                       backgroundColor: tokens.subtle,
                       child: Text(
-                        (node.raw['title']?.toString() ?? '?')
-                            .characters
+                        (node.raw['title']?.toString() ?? '?').characters
                             .take(1)
                             .toString(),
                       ),
@@ -346,7 +358,10 @@ class SurfaceRenderer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: WowGlassSurface(
                 tier: tier,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 16,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
@@ -664,7 +679,9 @@ class SurfaceRenderer extends StatelessWidget {
         ],
         selected: {
           selected ??
-              (tabs.isNotEmpty ? (tabs.first as Map)['id']?.toString() ?? '' : ''),
+              (tabs.isNotEmpty
+                  ? (tabs.first as Map)['id']?.toString() ?? ''
+                  : ''),
         },
         onSelectionChanged: (values) {
           if (values.isEmpty) return;
@@ -772,7 +789,11 @@ class SurfaceRenderer extends StatelessWidget {
     }
   }
 
-  int _resolveColumns(BuildContext context, Object? raw, {required int fallback}) {
+  int _resolveColumns(
+    BuildContext context,
+    Object? raw, {
+    required int fallback,
+  }) {
     if (raw is int && raw >= 1 && raw <= 6) return raw;
     final width = MediaQuery.sizeOf(context).width;
     if (width >= WowDesignTokens.expandedBreakpoint) return 4;

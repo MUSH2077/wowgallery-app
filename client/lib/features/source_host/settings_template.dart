@@ -48,121 +48,125 @@ class SourceSettingsTemplate {
   static Map<String, SourceSettingsEntry> get entries {
     final isZh = HostStrings.locale.languageCode == 'zh';
     return {
-    'account': SourceSettingsEntry(
-      'account',
-      ht('hAccountAndAuthorization644'),
-      ht('hSignInAuthorizationRecoveryAndAccountStatus171'),
-      Icons.person_outline,
-      sourceSpecific: true,
-    ),
-    'connection': SourceSettingsEntry(
-      'connection',
-      ht('hConnectionAndDirectory318'),
-      ht('hAddressDirectoryAndConnectionOptions169'),
-      Icons.link_outlined,
-      sourceSpecific: true,
-    ),
-    'search': SourceSettingsEntry(
-      'search',
-      ht('hDefaultSearchConditions472'),
-      ht('hDefaultQueryForThisSiteExplicitlyEntered62'),
-      Icons.search,
-      sourceSpecific: true,
-    ),
-    'content': SourceSettingsEntry(
-      'content',
-      ht('hContentAndActions355'),
-      ht('hContentConditionsAndActionPreferencesDeclaredBy134'),
-      Icons.tune_outlined,
-      sourceSpecific: true,
-    ),
-    'download': SourceSettingsEntry(
-      'download',
-      ht('hDownloadsAndRelatedActions532'),
-      ht('hDownloadActionsDeclaredByThisSource135'),
-      Icons.download_outlined,
-      sourceSpecific: true,
-    ),
-    'plugin': SourceSettingsEntry(
-      'plugin',
-      ht('hOtherSiteSettings373'),
-      ht('hOtherConfigurationDeclaredByThisPlugin127'),
-      Icons.settings_outlined,
-      sourceSpecific: true,
-    ),
-    'display': SourceSettingsEntry(
-      'display',
-      isZh ? '列表与卡片' : 'Feed & Cards',
-      ht('hLayoutColumnsDensityAndCardInformation86'),
-      Icons.grid_view_outlined,
-    ),
-    'image': SourceSettingsEntry(
-      'image',
-      isZh ? '图片浏览' : 'Image Browsing',
-      isZh ? '画质选择、查看器背景、双击缩放与长按保存' : 'Image quality, viewer background, zoom, and save',
-      Icons.photo_outlined,
-    ),
-    'manga': SourceSettingsEntry(
-      'manga',
-      isZh ? '漫画浏览' : 'Manga Browsing',
-      isZh ? '漫画画质、阅读方向、翻页模式与阅读进度' : 'Manga quality, direction, paging, and progress',
-      Icons.menu_book_outlined,
-    ),
-    'reader': SourceSettingsEntry(
-      'reader',
-      ht('hImagesAndReading504'),
-      ht('hPreviewQualityReadingDirectionAndHoldTo604'),
-      Icons.photo_outlined,
-    ),
-    'sharing': SourceSettingsEntry(
-      'sharing',
-      ht('hShareText203'),
-      ht('hWorkShareTextTemplate690'),
-      Icons.share_outlined,
-    ),
-    'application-download': SourceSettingsEntry(
-      'application-download',
-      ht('hAppDownloadSettings597'),
-      ht('hConcurrencyNetworkLimitsFoldersAndNaming73'),
-      Icons.download_outlined,
-    ),
-    'history': SourceSettingsEntry(
-      'history',
-      ht('hBrowsingHistory329'),
-      isZh ? '仅管理此来源的浏览记录' : 'Manage browsing history for this source',
-      Icons.history_outlined,
-    ),
-    'local-tags': SourceSettingsEntry(
-      'local-tags',
-      ht('hLocalTags58'),
-      isZh ? '管理此来源本地收藏的标签' : 'Manage locally saved tags for this source',
-      Icons.label_outline,
-    ),
-    'blocking': SourceSettingsEntry(
-      'blocking',
-      ht('hManageBlocking367'),
-      isZh ? '管理此来源的屏蔽规则与 AI 过滤' : 'Manage blocking rules for this source',
-      Icons.block_outlined,
-    ),
-    'user-backup': SourceSettingsEntry(
-      'user-backup',
-      ht('hSourceUserBackup'),
-      ht('hSourceUserBackupPageHint'),
-      Icons.backup_outlined,
-    ),
-    'appearance': SourceSettingsEntry(
-      'appearance',
-      ht('hSourceAppearance'),
-      ht('hSourceAppearanceHint'),
-      Icons.palette_outlined,
-      sourceSpecific: true,
-    ),
-    'advanced': SourceSettingsEntry(
-      'advanced',
-      ht('hInstancesAndPlugins442'),
-      ht('hNameEnabledStateVersionAndPermissions349'),
-      Icons.extension_outlined,
-    ),
+      'account': SourceSettingsEntry(
+        'account',
+        ht('hAccountAndAuthorization644'),
+        ht('hSignInAuthorizationRecoveryAndAccountStatus171'),
+        Icons.person_outline,
+        sourceSpecific: true,
+      ),
+      'connection': SourceSettingsEntry(
+        'connection',
+        ht('hConnectionAndDirectory318'),
+        ht('hAddressDirectoryAndConnectionOptions169'),
+        Icons.link_outlined,
+        sourceSpecific: true,
+      ),
+      'search': SourceSettingsEntry(
+        'search',
+        ht('hDefaultSearchConditions472'),
+        ht('hDefaultQueryForThisSiteExplicitlyEntered62'),
+        Icons.search,
+        sourceSpecific: true,
+      ),
+      'content': SourceSettingsEntry(
+        'content',
+        ht('hContentAndActions355'),
+        ht('hContentConditionsAndActionPreferencesDeclaredBy134'),
+        Icons.tune_outlined,
+        sourceSpecific: true,
+      ),
+      'download': SourceSettingsEntry(
+        'download',
+        ht('hDownloadsAndRelatedActions532'),
+        ht('hDownloadActionsDeclaredByThisSource135'),
+        Icons.download_outlined,
+        sourceSpecific: true,
+      ),
+      'plugin': SourceSettingsEntry(
+        'plugin',
+        ht('hOtherSiteSettings373'),
+        ht('hOtherConfigurationDeclaredByThisPlugin127'),
+        Icons.settings_outlined,
+        sourceSpecific: true,
+      ),
+      'display': SourceSettingsEntry(
+        'display',
+        isZh ? '列表与卡片' : 'Feed & Cards',
+        ht('hLayoutColumnsDensityAndCardInformation86'),
+        Icons.grid_view_outlined,
+      ),
+      'image': SourceSettingsEntry(
+        'image',
+        isZh ? '图片浏览' : 'Image Browsing',
+        isZh
+            ? '画质选择、查看器背景、双击缩放与长按保存'
+            : 'Image quality, viewer background, zoom, and save',
+        Icons.photo_outlined,
+      ),
+      'manga': SourceSettingsEntry(
+        'manga',
+        isZh ? '漫画浏览' : 'Manga Browsing',
+        isZh
+            ? '漫画画质、阅读方向、翻页模式与阅读进度'
+            : 'Manga quality, direction, paging, and progress',
+        Icons.menu_book_outlined,
+      ),
+      'reader': SourceSettingsEntry(
+        'reader',
+        ht('hImagesAndReading504'),
+        ht('hPreviewQualityReadingDirectionAndHoldTo604'),
+        Icons.photo_outlined,
+      ),
+      'sharing': SourceSettingsEntry(
+        'sharing',
+        ht('hShareText203'),
+        ht('hWorkShareTextTemplate690'),
+        Icons.share_outlined,
+      ),
+      'application-download': SourceSettingsEntry(
+        'application-download',
+        ht('hAppDownloadSettings597'),
+        ht('hConcurrencyNetworkLimitsFoldersAndNaming73'),
+        Icons.download_outlined,
+      ),
+      'history': SourceSettingsEntry(
+        'history',
+        ht('hBrowsingHistory329'),
+        isZh ? '仅管理此来源的浏览记录' : 'Manage browsing history for this source',
+        Icons.history_outlined,
+      ),
+      'local-tags': SourceSettingsEntry(
+        'local-tags',
+        ht('hLocalTags58'),
+        isZh ? '管理此来源本地收藏的标签' : 'Manage locally saved tags for this source',
+        Icons.label_outline,
+      ),
+      'blocking': SourceSettingsEntry(
+        'blocking',
+        ht('hManageBlocking367'),
+        isZh ? '管理此来源的屏蔽规则与 AI 过滤' : 'Manage blocking rules for this source',
+        Icons.block_outlined,
+      ),
+      'user-backup': SourceSettingsEntry(
+        'user-backup',
+        ht('hSourceUserBackup'),
+        ht('hSourceUserBackupPageHint'),
+        Icons.backup_outlined,
+      ),
+      'appearance': SourceSettingsEntry(
+        'appearance',
+        ht('hSourceAppearance'),
+        ht('hSourceAppearanceHint'),
+        Icons.palette_outlined,
+        sourceSpecific: true,
+      ),
+      'advanced': SourceSettingsEntry(
+        'advanced',
+        ht('hInstancesAndPlugins442'),
+        ht('hNameEnabledStateVersionAndPermissions349'),
+        Icons.extension_outlined,
+      ),
     };
   }
 
@@ -215,7 +219,10 @@ class SourceSettingsTemplate {
       if (search.isNotEmpty)
         SourceSettingsGroup(ht('hCapabilitySearch'), search),
       if (connection.isNotEmpty)
-        SourceSettingsGroup(isZh ? '网络与连接' : 'Network & Connection', connection),
+        SourceSettingsGroup(
+          isZh ? '网络与连接' : 'Network & Connection',
+          connection,
+        ),
       if (site.isNotEmpty)
         SourceSettingsGroup(ht('hSiteCapabilities625'), site),
       SourceSettingsGroup(ht('hBrowsingAndReading333'), [
