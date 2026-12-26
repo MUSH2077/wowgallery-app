@@ -1,8 +1,8 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/design_tokens.dart';
@@ -198,7 +198,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     _chargingComboActionId = comboId;
     _chargingTargetIds = targets;
     _midHapticFired = false;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     if (MediaQuery.disableAnimationsOf(context)) {
       _chargeController.value = 1;
       unawaited(_executeCombo(comboAction, targets));
@@ -219,7 +219,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     if (!mounted) return;
     if (!_midHapticFired && _chargeController.value >= 0.5) {
       _midHapticFired = true;
-      unawaited(HapticFeedback.lightImpact());
+      unawaited(WowHaptics.lightImpact());
     }
     if (_chargeController.value == 0 && _chargingComboActionId == null) {
       setState(() => _chargingTargetIds = const {});
@@ -236,7 +236,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     if (comboId == null) return;
     final comboAction = _findAction(comboId);
     if (comboAction == null) return;
-    unawaited(HapticFeedback.heavyImpact());
+    unawaited(WowHaptics.mediumImpact());
     unawaited(_executeCombo(comboAction, targets));
   }
 
@@ -384,7 +384,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     final desired = !currentActive;
     final previousDelta = _optimisticCountDelta[id];
 
-    unawaited(HapticFeedback.lightImpact());
+    unawaited(WowHaptics.lightImpact());
     setState(() {
       _optimisticActive[id] = desired;
       _optimisticCountDelta[id] = (previousDelta ?? 0) + (desired ? 1 : -1);
@@ -562,7 +562,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
           if (raw is String) raw,
         id,
       };
-      unawaited(HapticFeedback.mediumImpact());
+      unawaited(WowHaptics.mediumImpact());
       unawaited(_executeCombo(action, targets));
       return;
     }

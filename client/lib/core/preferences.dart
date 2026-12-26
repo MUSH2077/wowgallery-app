@@ -1,3 +1,4 @@
+import 'haptics.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,8 @@ class LocalAppPreferences {
     this.appLockTimeoutSeconds = 60,
     this.secureScreen = false,
     this.incognitoMode = false,
+    this.hapticsEnabled = true,
+    this.hapticsIntensity = HapticIntensity.medium,
     this.doubleBackToExit = false,
   });
 
@@ -69,6 +72,14 @@ class LocalAppPreferences {
           : fallback.appLockTimeoutSeconds,
       secureScreen: json['secureScreen'] as bool? ?? fallback.secureScreen,
       incognitoMode: json['incognitoMode'] as bool? ?? fallback.incognitoMode,
+      hapticsEnabled: json['hapticsEnabled'] is bool
+          ? json['hapticsEnabled'] as bool
+          : fallback.hapticsEnabled,
+      hapticsIntensity: _enumValue(
+        HapticIntensity.values,
+        json['hapticsIntensity'],
+        fallback.hapticsIntensity,
+      ),
       doubleBackToExit:
           json['doubleBackToExit'] as bool? ?? fallback.doubleBackToExit,
       showAiBadge: json['showAiBadge'] as bool? ?? fallback.showAiBadge,
@@ -129,6 +140,8 @@ class LocalAppPreferences {
   final int appLockTimeoutSeconds;
   final bool secureScreen;
   final bool incognitoMode;
+  final bool hapticsEnabled;
+  final HapticIntensity hapticsIntensity;
   final bool doubleBackToExit;
 
   LocalAppPreferences copyWith({
@@ -151,6 +164,8 @@ class LocalAppPreferences {
     int? appLockTimeoutSeconds,
     bool? secureScreen,
     bool? incognitoMode,
+    bool? hapticsEnabled,
+    HapticIntensity? hapticsIntensity,
     bool? doubleBackToExit,
   }) {
     return LocalAppPreferences(
@@ -163,6 +178,8 @@ class LocalAppPreferences {
           appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
       secureScreen: secureScreen ?? this.secureScreen,
       incognitoMode: incognitoMode ?? this.incognitoMode,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      hapticsIntensity: hapticsIntensity ?? this.hapticsIntensity,
       doubleBackToExit: doubleBackToExit ?? this.doubleBackToExit,
       showAiBadge: showAiBadge ?? this.showAiBadge,
       pageSize: pageSize ?? this.pageSize,
@@ -188,6 +205,8 @@ class LocalAppPreferences {
     'appLockTimeoutSeconds': appLockTimeoutSeconds,
     'secureScreen': secureScreen,
     'incognitoMode': incognitoMode,
+    'hapticsEnabled': hapticsEnabled,
+    'hapticsIntensity': hapticsIntensity.name,
     'doubleBackToExit': doubleBackToExit,
     'showAiBadge': showAiBadge,
     'pageSize': pageSize,
@@ -274,6 +293,10 @@ class LocalAppPreferencesController extends Notifier<LocalAppPreferences> {
   LocalAppPreferences build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final value = loadLocalAppPreferences(prefs);
+    WowHaptics.configure(
+      enabled: value.hapticsEnabled,
+      intensity: value.hapticsIntensity,
+    );
     return value;
   }
 
@@ -306,6 +329,10 @@ class LocalAppPreferencesController extends Notifier<LocalAppPreferences> {
       );
     }
     state = value;
+    WowHaptics.configure(
+      enabled: value.hapticsEnabled,
+      intensity: value.hapticsIntensity,
+    );
   }
 
   Future<void> _persist(

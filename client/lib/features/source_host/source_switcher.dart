@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -760,7 +760,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
   }
 
   void _togglePanel() {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     if (_expanded) {
       unawaited(_closePanel());
     } else {
@@ -1034,7 +1034,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
                         key: const Key('floating_source_orb'),
                         onTap: _togglePanel,
                         onPanStart: (_) {
-                          HapticFeedback.selectionClick();
+                          WowHaptics.selectionClick();
                           _idleTimer?.cancel();
                           setState(() {
                             _dragging = true;
@@ -1057,7 +1057,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
                             0.15,
                             0.85,
                           );
-                          HapticFeedback.lightImpact();
+                          WowHaptics.lightImpact();
                           setState(() {
                             _dragging = false;
                             _dragPos = null;
@@ -1212,12 +1212,12 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   ) {
     _settleTimer?.cancel();
     if (!_editMode) {
-      HapticFeedback.mediumImpact();
+      WowHaptics.mediumImpact();
       if (!widget.reducedMotion) {
         unawaited(_jiggleCtrl.repeat());
       }
     } else {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
     }
     final box = context.findRenderObject() as RenderBox?;
     final localFinger = box?.globalToLocal(globalPosition) ?? slotCenter;
@@ -1276,7 +1276,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
         final toOrder = _liveOrderIds!.indexOf(targetId);
         if (fromOrder >= 0 && toOrder >= 0 && fromOrder != toOrder) {
           _lastSwapAt = now;
-          HapticFeedback.selectionClick();
+          WowHaptics.selectionClick();
           final moved = _liveOrderIds!.removeAt(fromOrder);
           _liveOrderIds!.insert(toOrder, moved);
         }
@@ -1287,7 +1287,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   void _endOrbDrag(String sourceId) {
     if (_draggingSourceId != sourceId) return;
     final commitIds = _liveOrderIds;
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     _settleTimer?.cancel();
     setState(() {
       _draggingSourceId = null;
@@ -1358,7 +1358,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   ) async {
     final confirmed = await widget.onConfirmDeleteSource(source);
     if (!confirmed || !mounted) return;
-    HapticFeedback.heavyImpact();
+    WowHaptics.heavyImpact();
     final burstId = '${source.id}:${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _shatteringIds.add(source.id);
@@ -1459,7 +1459,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
               label: '${safePage + 1}/$totalPages',
               icon: Icons.sync_rounded,
               onTap: () {
-                HapticFeedback.selectionClick();
+                WowHaptics.selectionClick();
                 setState(() => _page = (safePage + 1) % totalPages);
               },
             ),

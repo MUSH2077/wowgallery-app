@@ -1,5 +1,5 @@
+import '../../core/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -140,7 +140,7 @@ Future<void> editCreatorAlerts(
   if (result == null || !context.mounted || updates.disposed) return;
   await updates.configure(choices, result);
   if (!context.mounted) return;
-  HapticFeedback.lightImpact();
+  WowHaptics.lightImpact();
   showWowToast(
     context,
     ht(

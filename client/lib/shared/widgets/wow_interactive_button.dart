@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'motion/wow_motion.dart';
 
@@ -108,11 +108,11 @@ class _WowActivationBurstState extends State<WowActivationBurst>
     if (oldWidget.active == widget.active) return;
     if (MediaQuery.disableAnimationsOf(context)) return;
     if (widget.active) {
-      unawaited(HapticFeedback.lightImpact());
+      unawaited(WowHaptics.lightImpact());
       _deactivateController.value = 0;
       unawaited(_activateController.forward(from: 0));
     } else {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(WowHaptics.selectionClick());
       _activateController.value = 0;
       unawaited(_deactivateController.forward(from: 0));
     }
@@ -232,7 +232,7 @@ class _WowCopyActionButtonState extends State<WowCopyActionButton> {
   void _handleTap() {
     widget.onPressed?.call();
     if (widget.onPressed == null) return;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     if (MediaQuery.disableAnimationsOf(context)) return;
     _resetTimer?.cancel();
     setState(() => _copied = true);

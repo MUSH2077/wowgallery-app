@@ -1,7 +1,7 @@
+import '../../core/haptics.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design_tokens.dart';
@@ -168,7 +168,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
   }
 
   Future<void> _snapComponentToSlot(String prefKey, CardSnapSlot slot) async {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     setState(() {
       _slots[prefKey] = slot;
       _pendingDeleteKey = null;
@@ -182,7 +182,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
   }
 
   Future<void> _removeComponent(String prefKey) async {
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     setState(() => _pendingDeleteKey = null);
     await widget.onChanged(prefKey, false);
   }
@@ -289,7 +289,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                   key: ValueKey('studio-layout:$id'),
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    WowHaptics.selectionClick();
                     widget.onChanged('layout', id);
                   },
                   child: AnimatedContainer(
@@ -373,7 +373,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                         child: GestureDetector(
                           key: const ValueKey('studio-card-canvas'),
                           onLongPress: () {
-                            HapticFeedback.mediumImpact();
+                            WowHaptics.mediumImpact();
                             setState(() {
                               _resizingCard = !_resizingCard;
                               _pendingDeleteKey = null;
@@ -719,7 +719,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                   key: ValueKey('palette-item:${spec.prefKey}'),
                   data: spec.prefKey,
                   onDragStarted: () {
-                    HapticFeedback.selectionClick();
+                    WowHaptics.selectionClick();
                     setState(() {
                       _draggingElement = true;
                       _pendingDeleteKey = null;
@@ -893,7 +893,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
       childWhenDragging: Opacity(opacity: 0.35, child: chip),
       child: GestureDetector(
         onLongPress: () {
-          HapticFeedback.mediumImpact();
+          WowHaptics.mediumImpact();
           setState(() => _pendingDeleteKey = spec.prefKey);
         },
         child: chip,

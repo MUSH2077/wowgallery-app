@@ -1,8 +1,8 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -175,7 +175,7 @@ class _ShelfButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: enabled
               ? () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   item.onTap();
                 }
               : null,
@@ -456,7 +456,7 @@ class _EditorPrecisionRulerState extends State<EditorPrecisionRuler>
                           onChangeEnd: enabled
                               ? (v) {
                                   setState(() => _dragging = false);
-                                  unawaited(HapticFeedback.selectionClick());
+                                  unawaited(WowHaptics.selectionClick());
                                   widget.onChangeEnd?.call(v);
                                 }
                               : null,
@@ -477,7 +477,7 @@ class _EditorPrecisionRulerState extends State<EditorPrecisionRuler>
                   onPressed: widget.onReset == null
                       ? null
                       : () {
-                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(WowHaptics.selectionClick());
                           widget.onReset!();
                         },
                   icon: AnimatedRotation(
@@ -580,7 +580,7 @@ Widget editorHeaderCircleButton({
       onPressed: onPressed == null
           ? null
           : () {
-              unawaited(HapticFeedback.selectionClick());
+              unawaited(WowHaptics.selectionClick());
               onPressed();
             },
       icon: Container(
@@ -636,7 +636,7 @@ Widget editorHeaderPrimaryCapsule({
             onTap: onPressed == null
                 ? null
                 : () {
-                    unawaited(HapticFeedback.lightImpact());
+                    unawaited(WowHaptics.lightImpact());
                     onPressed();
                   },
             child: ConstrainedBox(
@@ -736,7 +736,7 @@ PreferredSizeWidget editorFlowSubAppBar(
           onPressed: onUndo == null
               ? null
               : () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   onUndo();
                 },
           icon: Icon(
@@ -750,7 +750,7 @@ PreferredSizeWidget editorFlowSubAppBar(
           onPressed: onRedo == null
               ? null
               : () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   onRedo();
                 },
           icon: Icon(

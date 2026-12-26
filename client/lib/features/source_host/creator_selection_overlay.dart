@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/design_tokens.dart';
@@ -290,7 +290,7 @@ class CreatorSelectionController extends ChangeNotifier {
       _selected[creator.key] = creator;
       selected = true;
     }
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     _emitFlight(creator, selected: selected);
     return true;
@@ -309,7 +309,7 @@ class CreatorSelectionController extends ChangeNotifier {
       ..clear()
       ..add(creator.key);
     final changed = _applySelection(creator, _dragTargetValue);
-    HapticFeedback.mediumImpact();
+    WowHaptics.mediumImpact();
     notifyListeners();
     if (changed) {
       _emitFlight(creator, selected: _dragTargetValue);
@@ -327,7 +327,7 @@ class CreatorSelectionController extends ChangeNotifier {
     if (_dragTargetValue && !canSelect(card.creator)) return;
     final changed = _applySelection(card.creator, _dragTargetValue);
     if (!changed) return;
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     _emitFlight(card.creator, selected: _dragTargetValue);
   }
@@ -364,7 +364,7 @@ class CreatorSelectionController extends ChangeNotifier {
       }
     }
     if (added.isNotEmpty) {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
       notifyListeners();
       for (final c in added.take(6)) {
         _emitFlight(c, selected: true);

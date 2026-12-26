@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import '../../core/design_tokens.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -5,7 +6,6 @@ import 'dart:ui' show ImageFilter, SemanticsRole;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/host_strings.dart';
@@ -324,7 +324,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
 
   Future<void> _toggle({bool pulse = false}) {
     final playing = player.value?.isPlaying == true;
-    unawaited(HapticFeedback.lightImpact());
+    unawaited(WowHaptics.lightImpact());
     if (pulse && mounted) {
       _togglePulseTimer?.cancel();
       setState(() {
@@ -349,7 +349,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
       _heldSpeed = player.rate;
       _activeHoldSpeed = speed;
     });
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     unawaited(_perform(() => player.setSpeed(speed)));
   }
 
@@ -364,7 +364,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         : base;
     if (target == _activeHoldSpeed) return;
     setState(() => _activeHoldSpeed = target);
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     unawaited(_perform(() => player.setSpeed(target)));
   }
 
@@ -522,7 +522,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
 
   Future<void> _skip(int seconds) async {
     if (!_canSeek || _locked || _dragging) return;
-    unawaited(HapticFeedback.lightImpact());
+    unawaited(WowHaptics.lightImpact());
     final target = player.value!.position + Duration(seconds: seconds);
     final epoch = ++_seekEpoch;
     setState(() => _skipping = true);
@@ -954,7 +954,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     onOpened: () => _popupChanged(true),
     onCanceled: () => _popupChanged(false),
     onSelected: (speed) {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(WowHaptics.selectionClick());
       _selectSpeed(speed);
     },
     itemBuilder: _speedItems,
@@ -1016,7 +1016,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     ),
     onPressed: widget.active && !player.loading
         ? () {
-            unawaited(HapticFeedback.selectionClick());
+            unawaited(WowHaptics.selectionClick());
             _perform(widget.onFormats!);
           }
         : null,
@@ -1053,7 +1053,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
       ),
       onPressed: widget.active && player.firstFrameReady
           ? () {
-              unawaited(HapticFeedback.selectionClick());
+              unawaited(WowHaptics.selectionClick());
               widget.onDanmaku?.call();
             }
           : null,
@@ -1295,7 +1295,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   icon: const Icon(Icons.fullscreen),
                   onPressed: canFullscreen
                       ? () {
-                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(WowHaptics.selectionClick());
                           widget.onFullscreen();
                         }
                       : null,
@@ -1340,7 +1340,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         max: max > 0 ? max : 1,
         onChangeStart: enabled
             ? (_) {
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(WowHaptics.selectionClick());
                 _seekEpoch++;
                 setState(() => _dragging = true);
                 _hide?.cancel();
@@ -1349,7 +1349,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         onChanged: enabled ? (v) => setState(() => _position = v) : null,
         onChangeEnd: enabled
             ? (v) async {
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(WowHaptics.selectionClick());
                 final epoch = _seekEpoch;
                 await _perform(
                   () => player.seek(Duration(milliseconds: v.toInt())),
@@ -1661,7 +1661,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                       : ht('hCloseViewer223'),
                                   icon: const Icon(Icons.arrow_back),
                                   onPressed: () {
-                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(WowHaptics.selectionClick());
                                     if (widget.fullscreen) {
                                       widget.onFullscreen();
                                     } else {
@@ -1700,7 +1700,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                   tooltip: ht('hPlayerLock'),
                                   icon: const Icon(Icons.lock_open_rounded),
                                   onPressed: () {
-                                    unawaited(HapticFeedback.lightImpact());
+                                    unawaited(WowHaptics.lightImpact());
                                     setState(() => _locked = true);
                                     _setVisible(true);
                                   },
@@ -1877,7 +1877,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                           ),
                                           onPressed: () {
                                             unawaited(
-                                              HapticFeedback.selectionClick(),
+                                              WowHaptics.selectionClick(),
                                             );
                                             _perform(() async {
                                               final nextMuted = !player.muted;
@@ -1910,7 +1910,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                                   player.firstFrameReady
                                               ? () {
                                                   unawaited(
-                                                    HapticFeedback.selectionClick(),
+                                                    WowHaptics.selectionClick(),
                                                   );
                                                   _setDrawerOpen(!_drawerOpen);
                                                 }
@@ -1947,7 +1947,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                                 value.size.height > 0
                                             ? () {
                                                 unawaited(
-                                                  HapticFeedback.selectionClick(),
+                                                  WowHaptics.selectionClick(),
                                                 );
                                                 widget.onFullscreen();
                                               }
@@ -2022,7 +2022,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                               icon: const Icon(Icons.lock_rounded),
                               onPressed: () {
-                                unawaited(HapticFeedback.lightImpact());
+                                unawaited(WowHaptics.lightImpact());
                                 setState(() => _locked = false);
                                 _setVisible(true);
                               },
@@ -2421,9 +2421,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                               onPressed: widget.active
                                   ? () {
-                                      unawaited(
-                                        HapticFeedback.selectionClick(),
-                                      );
+                                      unawaited(WowHaptics.selectionClick());
                                       widget.onPlaybackIntent?.call(true);
                                       unawaited(_perform(player.start));
                                     }

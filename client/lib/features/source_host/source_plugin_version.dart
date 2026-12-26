@@ -1,5 +1,5 @@
+import '../../core/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/host_strings.dart';
 import '../../core/error_message.dart';
@@ -105,7 +105,7 @@ class SourcePluginVersion extends StatelessWidget {
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
-            HapticFeedback.selectionClick();
+            WowHaptics.selectionClick();
             onOpenManagement();
           },
         ),

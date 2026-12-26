@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'source_identity_icon.dart';
 import '../../core/host_strings.dart';
 import 'download_file_name_setting.dart';
@@ -452,6 +453,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         ],
       ]);
     } else if (section == HostSettingsSection.appearance) {
+      final zh = HostStrings.locale.languageCode == 'zh';
       controls.addAll([
         SettingsGroup(
           '',
@@ -501,6 +503,53 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
               onChanged: (value) => ref
                   .read(visualQualityOverrideProvider.notifier)
                   .setOverride(value),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          zh ? '触感反馈' : 'Haptic feedback',
+          children: [
+            SwitchListTile(
+              key: const ValueKey('haptics-enabled'),
+              title: Text(zh ? '启用触感反馈' : 'Enable haptics'),
+              value: preferences.hapticsEnabled,
+              onChanged: (enabled) =>
+                  update((p) => p.copyWith(hapticsEnabled: enabled)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: SegmentedButton<HapticIntensity>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: HapticIntensity.light,
+                    label: Text(zh ? '轻' : 'Light'),
+                  ),
+                  ButtonSegment(
+                    value: HapticIntensity.medium,
+                    label: Text(zh ? '中' : 'Medium'),
+                  ),
+                  ButtonSegment(
+                    value: HapticIntensity.strong,
+                    label: Text(zh ? '强' : 'Strong'),
+                  ),
+                ],
+                selected: {preferences.hapticsIntensity},
+                onSelectionChanged: preferences.hapticsEnabled
+                    ? (values) => update(
+                        (p) => p.copyWith(hapticsIntensity: values.single),
+                      )
+                    : null,
+              ),
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: preferences.hapticsEnabled
+                    ? WowHaptics.lightImpact
+                    : null,
+                icon: const Icon(Icons.vibration_rounded),
+                label: Text(zh ? '测试震动' : 'Test vibration'),
+              ),
             ),
           ],
         ),

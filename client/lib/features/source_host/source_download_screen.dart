@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -453,7 +454,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
   void _beginSelection(SourceDownload task) {
     if (_batchBusy || !_pageCurrent(_instanceId)) return;
     _sweep.begin(task.id, selecting: !_selectedIds.contains(task.id));
-    HapticFeedback.mediumImpact();
+    WowHaptics.mediumImpact();
     _setSelected(task, _sweep.selecting);
   }
 
@@ -468,7 +469,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
           .map((entry) => (entry.key, wowSelectionCardBounds(entry.value))),
     );
     if (hit == null) return;
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     _setSelected(visible[hit]!, _sweep.selecting);
   }
 

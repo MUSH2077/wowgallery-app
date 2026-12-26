@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'settings_location.dart';
 import 'settings_metadata.dart';
@@ -126,7 +127,7 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
     await creatorUiAction(context, () async {
       await next.save(registry.store.preferences);
       if (!mounted) return;
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
       setState(() {});
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });

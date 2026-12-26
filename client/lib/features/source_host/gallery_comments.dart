@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import '../../core/design_tokens.dart';
@@ -670,7 +671,7 @@ class _GalleryCommentsState extends State<GalleryComments>
     final currentLiked = item['isLiked'] == true;
     final desired = !deleting && !currentLiked;
     if (!deleting) {
-      unawaited(HapticFeedback.lightImpact());
+      unawaited(WowHaptics.lightImpact());
       final currentLikes = item['likes'] is int ? item['likes'] as int : 0;
       final optimisticLikes = math.max(0, currentLikes + (desired ? 1 : -1));
       setState(() {

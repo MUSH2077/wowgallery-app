@@ -1,8 +1,8 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design_tokens.dart';
@@ -166,7 +166,7 @@ class _BrowsingExperienceEditorScreenState
   }
 
   Future<void> _openCardCanvas(int sampleIndex) async {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     final reduced = MediaQuery.disableAnimationsOf(context);
     await Navigator.of(context).push<void>(
       wowBidirectionalRoute<void>(
@@ -464,7 +464,7 @@ class _BrowsingExperienceEditorScreenState
                                 key: ValueKey('feed-layout:$id'),
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: () {
-                                  HapticFeedback.selectionClick();
+                                  WowHaptics.selectionClick();
                                   unawaited(_change('layout', id));
                                 },
                                 child: AnimatedContainer(
@@ -538,7 +538,7 @@ class _BrowsingExperienceEditorScreenState
                                   selected: density == item.$1 && columns == 0,
                                   visualDensity: VisualDensity.compact,
                                   onSelected: (_) {
-                                    HapticFeedback.selectionClick();
+                                    WowHaptics.selectionClick();
                                     unawaited(_change(columnsKey, 0));
                                     unawaited(_change('columnWidth', 0));
                                     unawaited(_change(densityKey, item.$1));
@@ -558,7 +558,7 @@ class _BrowsingExperienceEditorScreenState
                                   selected: columns == col,
                                   visualDensity: VisualDensity.compact,
                                   onSelected: (_) {
-                                    HapticFeedback.selectionClick();
+                                    WowHaptics.selectionClick();
                                     unawaited(
                                       _change(
                                         columnsKey,
@@ -582,7 +582,7 @@ class _BrowsingExperienceEditorScreenState
                               selected: coverContain,
                               visualDensity: VisualDensity.compact,
                               onSelected: (_) {
-                                HapticFeedback.selectionClick();
+                                WowHaptics.selectionClick();
                                 unawaited(
                                   _change(
                                     'coverFit',
@@ -733,7 +733,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
 
   void _enterEditMode() {
     if (_editElements) return;
-    HapticFeedback.mediumImpact();
+    WowHaptics.mediumImpact();
     setState(() => _editElements = true);
     if (!MediaQuery.disableAnimationsOf(context)) {
       unawaited(_jiggleCtrl.repeat());
@@ -747,7 +747,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
   }
 
   Future<void> _snapToSlot(String prefKey, CardSnapSlot slot) async {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     setState(() {
       _slots[prefKey] = slot;
       _draggingElement = false;
@@ -776,7 +776,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    HapticFeedback.heavyImpact();
+    WowHaptics.heavyImpact();
     final burstId = '${spec.prefKey}:${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _shatters.add(_ElementShatterEntry(id: burstId, slot: slot));
@@ -827,7 +827,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                 tooltip: isZh ? '恢复自动宽度' : 'Reset auto width',
                 icon: const Icon(Icons.fit_screen_outlined),
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  WowHaptics.lightImpact();
                   setState(() => _draftWidth = null);
                   unawaited(_change('columnWidth', 0));
                 },
@@ -1193,7 +1193,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                               key: ValueKey('canvas-palette:${spec.prefKey}'),
                               data: spec.prefKey,
                               onDragStarted: () {
-                                HapticFeedback.selectionClick();
+                                WowHaptics.selectionClick();
                                 setState(() => _draggingElement = true);
                               },
                               onDragEnd: (_) {
@@ -1214,7 +1214,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                               ),
                               child: GestureDetector(
                                 onTap: () {
-                                  HapticFeedback.selectionClick();
+                                  WowHaptics.selectionClick();
                                   if (!placed) {
                                     unawaited(
                                       _snapToSlot(
@@ -1416,6 +1416,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
 
     if (!_editElements) {
       return LongPressDraggable<String>(
+        hapticFeedbackOnStart: false,
         key: ValueKey('canvas-el:${spec.prefKey}'),
         delay: const Duration(milliseconds: 350),
         data: spec.prefKey,
@@ -1436,7 +1437,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
       key: ValueKey('canvas-el:${spec.prefKey}'),
       data: spec.prefKey,
       onDragStarted: () {
-        HapticFeedback.selectionClick();
+        WowHaptics.selectionClick();
         setState(() => _draggingElement = true);
       },
       onDragEnd: (_) {

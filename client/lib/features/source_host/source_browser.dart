@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import '../../shared/widgets/wow_motion_kit.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
@@ -14,7 +15,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -1911,7 +1911,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               borderRadius: BorderRadius.circular(10),
               onTap: () {
                 if (!selected) {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   unawaited(_selectDestination(group));
                 }
               },
@@ -2024,7 +2024,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                     shape: const StadiumBorder(),
                     onSelected: (_) {
                       if (!selected) {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         _changeFilter(key, value);
                       }
                     },
@@ -2200,7 +2200,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             borderRadius: BorderRadius.circular(12),
             onTap: () {
               if (filterKey != null) {
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(WowHaptics.selectionClick());
                 _changeFilter(filterKey, selected ? '' : id);
               } else if (id.isNotEmpty) {
                 context.push(

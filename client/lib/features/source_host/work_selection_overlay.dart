@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 import 'dart:io';
@@ -8,7 +9,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
@@ -542,7 +542,7 @@ class WorkSelectionController extends ChangeNotifier {
       onPrefetch?.call(work, priority: false);
     }
     _syncPreviewWindowToLatest();
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     _emitFlight(work, selected: selected);
   }
@@ -636,7 +636,7 @@ class WorkSelectionController extends ChangeNotifier {
     _applySelection(key, work, _sweep.selecting);
     if (_sweep.selecting) onPrefetch?.call(work, priority: true);
     _syncPreviewWindowToLatest();
-    HapticFeedback.mediumImpact();
+    WowHaptics.mediumImpact();
     notifyListeners();
     if (_wasActiveBeforeDrag) {
       _emitFlight(work, selected: _sweep.selecting);
@@ -656,7 +656,7 @@ class WorkSelectionController extends ChangeNotifier {
     _capsuleVisible = true;
     final changed = _applySelection(hitKey, card.work, _sweep.selecting);
     _syncPreviewWindowToLatest();
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     if (wasFirstMultiTransition &&
         !_wasActiveBeforeDrag &&

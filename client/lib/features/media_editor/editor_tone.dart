@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -148,7 +148,7 @@ class _EditorToneSheetState extends State<EditorToneSheet> {
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: c.ink),
                       onPressed: () {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         setState(() => _tone = neutralEditorTone);
                         _recordIfChanged();
                       },
@@ -208,7 +208,7 @@ class _EditorToneSheetState extends State<EditorToneSheet> {
                   ),
                 ),
                 onPressed: () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   Navigator.of(context).pop(_history);
                 },
                 child: Text(

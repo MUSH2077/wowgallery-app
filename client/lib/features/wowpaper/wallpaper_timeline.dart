@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -386,7 +387,7 @@ class _WallpaperTimelineState extends State<WallpaperTimeline>
   void _enterSelection(WallpaperClip clip) {
     if (!widget.enabled) return;
     if (_playing) _pause();
-    unawaited(HapticFeedback.mediumImpact());
+    unawaited(WowHaptics.mediumImpact());
     final wasSelecting = _selectionMode;
     setState(() {
       _multiSelected.add(clip.id);
