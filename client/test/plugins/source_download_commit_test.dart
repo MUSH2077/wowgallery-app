@@ -13,7 +13,7 @@ import '../features/source_host_test.dart'
     show fixture, FixtureRegistry, QueuePreferences;
 import 'source_downloads_test.dart' show PausedQueue;
 
-class _DelayedDeclaration extends FixtureRegistry {
+class _DelayedDeclaration extends ControlledMediaRegistry {
   _DelayedDeclaration(super.store);
   final entered = Completer<void>(), release = Completer<void>();
   int inspections = 0;
@@ -176,11 +176,17 @@ class ControlledMediaRegistry extends FixtureRegistry {
 
 Future<void> flushQueue() => Future<void>.delayed(Duration.zero);
 
-Future<void> untilQueue(bool Function() ready) async {
+Future<void> untilQueue(
+  bool Function() ready, {
+  String Function()? diagnostics,
+}) async {
   final watch = Stopwatch()..start();
   while (!ready()) {
     if (watch.elapsed > const Duration(seconds: 5)) {
-      fail('Download queue did not reach the expected state');
+      fail(
+        diagnostics?.call() ??
+            'Download queue did not reach the expected state',
+      );
     }
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
@@ -512,10 +518,13 @@ void main() {
     expect(registry.calls.where((op) => op == 'follow'), hasLength(1));
   });
 
-  test(
-    'real progress and completion pumping cannot start a pending batch',
-    () async {
-      final registry = ControlledMediaRegistry((await fixture()).store);
+  for (final reversed in [false, true]) {
+    test('real progress and completion pumping cannot start a pending batch'
+        "${reversed ? ' with reversed media callbacks' : ''}", () async {
+      final sources = (await fixture()).store;
+      final registry = reversed
+          ? _DelayedDeclaration(sources)
+          : ControlledMediaRegistry(sources);
       final store = ControlledDownloadStore(registry.store.preferences);
       store.records = [
         for (var i = 0; i < 3; i++)
@@ -528,49 +537,85 @@ void main() {
       ];
       final queue = SourceDownloadQueue(registry, store);
       addTearDown(queue.dispose);
-      await queue.pump();
-      await untilQueue(() => registry.attempts.length == 2);
-      expect(registry.attempts, hasLength(2));
-      registry.attempts[1].progress!(3, 4);
+      Iterable<String> attempts() => registry.attempts.map((a) => a.ref.id);
+      MediaAttempt attempt(String id) =>
+          registry.attempts.singleWhere((a) => a.ref.id == id);
+      SourceDownload task(String id) =>
+          queue.value.singleWhere((row) => row.id == id);
+      Future<void> waitFor(String phase, bool Function() ready) => untilQueue(
+        ready,
+        diagnostics: () =>
+            'Timed out waiting for $phase. Media ${attempts().toList()}, '
+            'tasks ${queue.value.map((row) => "${row.id}=${row.status}").toList()}',
+      );
+
+      // Concurrent workers can finish their declarations in either order.
+      // Hold the first declaration in one case to exercise that interleaving.
+      try {
+        await queue.pump();
+        if (registry is _DelayedDeclaration) {
+          await waitFor(
+            'old-1 to start first',
+            () => registry.attempts.isNotEmpty,
+          );
+          expect(attempts(), ['old-1']);
+        }
+      } finally {
+        if (registry is _DelayedDeclaration) registry.release.complete();
+      }
+      await waitFor('both workers', () => registry.attempts.length >= 2);
+      expect(attempts(), unorderedEquals(['old-0', 'old-1']));
+      attempt('old-1').progress!(3, 4);
       final gate = SaveGate(fail: true);
       store.gates.add(gate);
-      final adding = queue.enqueue(imageWork('pending'));
-      final failed = expectLater(adding, throwsStateError);
-      await gate.started.future;
-      registry.attempts[0].fail();
-      await untilQueue(() => queue.value[0].status == 'failed');
-      expect(queue.value[0].status, 'failed');
-      expect(queue.value[1].progress, 0.75);
-      gate.release.complete();
-      await failed;
-      await untilQueue(() => registry.attempts.length == 3);
-      expect(registry.attempts.map((a) => a.ref.id), [
-        'old-0',
-        'old-1',
-        'old-2',
-      ]);
+      final failed = expectLater(
+        queue.enqueue(imageWork('pending')),
+        throwsStateError,
+      );
+      try {
+        await waitFor('pending batch save', () => gate.started.isCompleted);
+        attempt('old-0').fail();
+        await waitFor('old-0 failure', () => task('old-0').status == 'failed');
+        expect(task('old-1').progress, 0.75);
+        expect(attempts(), unorderedEquals(['old-0', 'old-1']));
+      } finally {
+        gate.release.complete();
+        await failed;
+      }
+      await waitFor(
+        'old-2 after rollback',
+        () => registry.attempts.length >= 3,
+      );
+      expect(attempts().skip(2), ['old-2']);
       expect(queue.value.map((t) => t.ref.work.id), everyElement('old'));
       expect(store.load().map((t) => t.ref.work.id), everyElement('old'));
+
       await queue.action('old-1', 'cancel');
-      registry.attempts[1].fail();
-      registry.attempts[2].fail();
-      await untilQueue(() => queue.value[2].status == 'failed');
-      expect(queue.value.map((t) => t.status), [
-        'failed',
-        'cancelled',
-        'failed',
+      attempt('old-1').fail();
+      attempt('old-2').fail();
+      await waitFor('old-2 failure', () => task('old-2').status == 'failed');
+      expect(queue.value.map((t) => (t.id, t.status)), [
+        ('old-0', 'failed'),
+        ('old-1', 'cancelled'),
+        ('old-2', 'failed'),
       ]);
+
+      final previous = registry.attempts.length;
       await queue.retryFailed();
-      await untilQueue(() => registry.attempts.length == 5);
-      expect(registry.attempts, hasLength(5));
-      registry.attempts[3].fail();
-      registry.attempts[4].fail();
-      await untilQueue(
+      final retries = registry.attempts.skip(previous);
+      await waitFor('both retries', () => retries.length >= 2);
+      expect(retries.map((a) => a.ref.id), unorderedEquals(['old-0', 'old-2']));
+      for (final retry in retries) {
+        retry.fail();
+      }
+      await waitFor(
+        'both retry failures',
         () =>
-            queue.value[0].status == 'failed' &&
-            queue.value[2].status == 'failed',
+            task('old-0').status == 'failed' &&
+            task('old-2').status == 'failed',
       );
+      expect(task('old-1').status, 'cancelled');
       await flushQueue();
-    },
-  );
+    });
+  }
 }
