@@ -1182,6 +1182,7 @@ class _SourcePlaybackSessions {
         onFailure: rejectCached,
       );
     } else {
+      int? fallbackHeight;
       if (selection != null) {
         final height = raw?['fallbackHeight'];
         if (maxHeight == null ||
@@ -1196,6 +1197,7 @@ class _SourcePlaybackSessions {
             height > maxHeight) {
           throw const PluginExecutionException('来源未返回所选分轨媒体', code: 'protocol');
         }
+        fallbackHeight = height;
         trace.mark('automatic_mp4', count: height);
       }
       final resource = _validatedMediaResource(raw!, quality: ref.quality);
@@ -1232,6 +1234,7 @@ class _SourcePlaybackSessions {
                 ? Uri.parse(resource.locator)
                 : PlatformPlaybackTransport.resourceUri,
             mimeType: resource.mimeType,
+            automaticMp4Height: fallbackHeight,
             headers: transport == null ? resource.headers : const {},
             isCurrent: current,
             authorize: authorize,

@@ -1123,7 +1123,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       final selected = await _showFormats(
         presenter,
         catalog,
-        initial: player.playingMp4 ? null : previous,
+        initial: player.automaticMp4Height != null ? null : previous,
         reusePreparedProfiles: reuse,
       );
       check();
@@ -1257,7 +1257,7 @@ class _GalleryVideoState extends State<GalleryVideo>
             player.muted,
             player.volume,
             player.rate,
-            selection: player.playingMp4 ? null : _selection,
+            selection: player.automaticMp4Height != null ? null : _selection,
           ),
         );
       }
@@ -1488,7 +1488,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       return;
     }
     final targets = widget.detailSaveTargets;
-    final selected = _player?.playingMp4 == true ? null : _selection;
+    final selected = _player?.automaticMp4Height != null ? null : _selection;
     _controlsPopup = true;
     widget.onPopupChanged?.call(true);
     try {
@@ -1837,8 +1837,8 @@ class _GalleryVideoState extends State<GalleryVideo>
       onToggleAutoPictureInPicture: canPip
           ? () => windows.toggleAuto(this)
           : null,
-      qualityLabel: _formats != null && player.playingMp4
-          ? 'MP4'
+      qualityLabel: player.automaticMp4Height != null
+          ? '${player.automaticMp4Height}p'
           : switch (_selection?.video) {
               final format? when galleryVideoResolution(format) != null =>
                 '${galleryVideoResolution(format)}p',
@@ -1895,13 +1895,20 @@ class _GalleryVideoState extends State<GalleryVideo>
               _controlsPopup = true;
               widget.onPopupChanged?.call(true);
               try {
-                await showSourceVideoSave(context, widget.registry, [
-                  SourceVideoSaveTarget(
-                    widget.work.ref,
-                    assetId: selected.catalog.ref.id,
-                    label: '${widget.asset['title'] ?? widget.work.title}',
-                  ),
-                ], initialSelection: player.playingMp4 ? null : selected);
+                await showSourceVideoSave(
+                  context,
+                  widget.registry,
+                  [
+                    SourceVideoSaveTarget(
+                      widget.work.ref,
+                      assetId: selected.catalog.ref.id,
+                      label: '${widget.asset['title'] ?? widget.work.title}',
+                    ),
+                  ],
+                  initialSelection: player.automaticMp4Height != null
+                      ? null
+                      : selected,
+                );
               } finally {
                 if (mounted) {
                   _controlsPopup = false;

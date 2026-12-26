@@ -45,8 +45,12 @@ class PlaybackSession
     this._headers,
     this._authorize,
     this._isCurrent,
-    this._checkUri,
-  );
+    this._checkUri, {
+    this.automaticMp4Height,
+  });
+
+  /// Set only for a negotiated fallback. Normal MP4 sessions keep their own label.
+  final int? automaticMp4Height;
 
   static Future<PlaybackSession> open({
     required Dio http,
@@ -58,6 +62,7 @@ class PlaybackSession
     required void Function(Uri) checkUri,
     Future<void> Function()? onClose,
     void Function()? onFailure,
+    int? automaticMp4Height,
   }) async {
     if (!sourceHostPlayableMimeTypes.contains(mimeType)) {
       throw const PluginExecutionException('此视频格式暂不支持播放', code: 'unsupported');
@@ -79,6 +84,7 @@ class PlaybackSession
       authorize,
       isCurrent,
       checkUri,
+      automaticMp4Height: automaticMp4Height,
     );
     session._onClose = onClose;
     session._onFailure = onFailure;

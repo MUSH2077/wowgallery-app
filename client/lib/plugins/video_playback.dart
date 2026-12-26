@@ -455,9 +455,9 @@ class VideoPlaybackController extends ChangeNotifier {
           playbackRequested && !completed && value?.isBuffering == true);
 
   bool get seekable => _transport?.seekable != false;
-  bool get playingMp4 =>
-      _transport is PlaybackSession &&
-      (_transport as PlaybackSession).mimeType == 'video/mp4';
+  int? get automaticMp4Height => _transport is PlaybackSession
+      ? (_transport as PlaybackSession).automaticMp4Height
+      : null;
   bool get completed {
     final current = value;
     return current != null &&
@@ -666,7 +666,9 @@ class VideoPlaybackController extends ChangeNotifier {
             : router.selectBackend(
                 VideoRoutingContext(
                   uri: _transport!.uri,
-                  mimeType: playingMp4 ? 'video/mp4' : mimeTypeHint,
+                  mimeType: automaticMp4Height != null
+                      ? 'video/mp4'
+                      : mimeTypeHint,
                   subtitleFormats: subtitleFormatsHint,
                   preference: enginePreference,
                 ),
