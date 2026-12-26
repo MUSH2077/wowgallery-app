@@ -133,6 +133,7 @@ class GalleryVideoPoster extends StatelessWidget {
               registry: registry,
               ref: AssetRef(work.ref, media.id, quality: 'thumbnail'),
               asset: {'thumbnailResource': hint},
+              fadeSlowThumbnail: loadingPlaceholder == null && showPlayControl,
               loadingPlaceholder:
                   loadingPlaceholder ??
                   (cinema ? const SizedBox.shrink() : null),

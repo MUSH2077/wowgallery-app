@@ -1,3 +1,5 @@
+import 'package:wowgallery/features/source_host/gallery_video.dart';
+import 'package:wowgallery/features/source_host/cancellable_source_image.dart';
 import 'package:wowgallery/core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
@@ -330,6 +332,58 @@ class _HydratingRegistry extends ContinuityRegistry {
 }
 
 void main() {
+  testWidgets(
+    'a late video poster replaces held pixels without fading through the surface',
+    (tester) async {
+      final registry = CardRegistry((await fixture()).store);
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'movie',
+        'type': 'video',
+        'assets': [
+          {
+            'id': 'part1',
+            'mediaKind': 'video',
+            'formatCatalog': true,
+            'thumbnailUrl': 'https://example.com/part1.jpg',
+          },
+        ],
+      });
+      const retained = Key('held-poster');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GalleryVideoPoster(
+              registry,
+              work,
+              work.assets.single,
+              onPlay: () {},
+              showPlayControl: false,
+              loadingPlaceholder: const ColoredBox(
+                key: retained,
+                color: Colors.blue,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(retained), findsOneWidget);
+      // SourceImage measures the actual read latency with a Stopwatch.
+      await tester.runAsync(
+        () => Future<void>.delayed(
+          WowDesignTokens.badgeMotion + const Duration(milliseconds: 35),
+        ),
+      );
+      registry.pendingImages.single.complete(
+        File('test/fixtures/card_preview_two_frames.gif'),
+      );
+      await tester.pump();
+      expect(await waitForDecodedImage(tester), isNull);
+      expect(find.byKey(retained), findsNothing);
+      expect(find.byType(ThumbnailReveal), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   // Each route owns a fresh fake transport. Pending GIF decodes from the
   // previous fake clock cannot complete under the next test's clock.
   setUp(() {

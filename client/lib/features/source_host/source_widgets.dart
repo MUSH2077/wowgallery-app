@@ -620,6 +620,7 @@ class SourceImage extends StatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.retainFrameOnResize = false,
+    this.fadeSlowThumbnail = true,
     this.firstFrameOnly = false,
     this.loadingPlaceholder,
     super.key,
@@ -634,6 +635,10 @@ class SourceImage extends StatefulWidget {
   final Widget Function(Object error)? failureBuilder;
   final ValueChanged<Object?>? onImageResult;
   final Widget? loadingPlaceholder;
+
+  /// A handoff already has visible pixels. Starting a reveal at zero opacity
+  /// after removing them would expose the background for another frame.
+  final bool fadeSlowThumbnail;
   final bool naturalSize;
 
   /// Reports header dimensions from the displayed file, independent of layout.
@@ -904,6 +909,7 @@ class _SourceImageState extends State<SourceImage> {
               generation == _generation &&
               token?.isCancelled != true) {
             _slowThumbnail =
+                widget.fadeSlowThumbnail &&
                 widget.ref.quality == 'thumbnail' &&
                 latency.elapsed > WowDesignTokens.badgeMotion;
             _lease = widget.registry.retainMedia(file);
