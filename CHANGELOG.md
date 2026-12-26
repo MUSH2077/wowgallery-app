@@ -1,3 +1,9 @@
+# 0.5.1+7
+
+[正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.1)修复了 v0.5.0 正式包在真机上执行 Bilibili 与 Pixiv 登录报错的问题：移除了会破坏 `d4rt 0.2.4` 内部类桥接（`_SimpleUri` / `_AllMatchesIterable` / `_Uint8ArrayView` 等）的 `--obfuscate` 标志，补齐了 R8 ProGuard 对 `webview_flutter_android`、`flutter_secure_storage` / Google Tink、`app_links` 与 `androidx.webkit` 等插件的保留规则，并新增了真机隔离 QA（`d4rt` 桥接 + 安全存储 + WebView 初始化）与离线签名门禁强制校验。支持从 v0.4.0 / v0.5.0 原地覆盖升级（仍保持分 ABI 轻量包体）。
+
+The [stable release](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.1) fixes Bilibili and Pixiv login failures on real devices in v0.5.0 by removing `--obfuscate` (which broke `d4rt 0.2.4` internal Dart VM type bridging such as `_SimpleUri` and `_Uint8ArrayView`), completing R8 ProGuard keep rules for `webview_flutter_android`, `flutter_secure_storage`/Tink, `app_links`, and `androidx.webkit`, and adding machine-enforced real-device QA receipts (`d4rt` bridge, secure storage, and WebView checks) to `sign-apk`. Supports in-place upgrade from v0.4.0 and v0.5.0.
+
 # 0.5.0+6
 
 [正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.0)启用 Android 分 ABI（`arm64-v8a` / `armeabi-v7a`）与 `.so` 压缩/R8 裁剪打包（主包体从 ~182 MiB 大幅瘦身），新增双轨 QuickJS `js-0.1` 插件运行时与声明式 2D Surface 引擎、Media3/libmpv 双引擎视频播放与隐私增强、GPU 分级与纸感动效系统、悬浮放射源球与可视化卡片编辑台，以及全宽零闪烁 Hero 搜索与分组设置内搜索。支持从 0.4.0 正式版原地覆盖升级（安装对应设备架构的 ABI 包，64 位设备选择 `arm64-v8a`，32 位设备选择 `armeabi-v7a`）。

@@ -83,6 +83,7 @@ class ChannelTest(unittest.TestCase):
     def test_cert(self):
         line = "Signer #1 certificate SHA-256 digest: "+r.CERT
         r.certificate(line)
+        r.certificate("V3.0 Signer: certificate SHA-256 digest: "+r.CERT)
         for bad in [line+"\n"+line, line[:-2]+"00", "Android Debug\n"+line, ""]:
             with self.assertRaises(ValueError):
                 r.certificate(bad)

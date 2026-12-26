@@ -80,8 +80,8 @@ $kit = Join-Path $outputDirectory $v.source
 # Example compatibility check for a separately verified preview path
 python -I scripts/distribution/release.py --previews --installed 0.2.0+2 --compatible-from 0.2.0+2
 if ($LASTEXITCODE) { throw 'Unsupported upgrade' }
-# Only after exact signing approval
-./scripts/distribution/sign_apk.ps1 -ApkArm64 $unsignedArm64 -ApkArm32 $unsignedArm32 -OutputDir $outputDirectory -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256Arm64 $approvedDigestArm64 -ExpectedSha256Arm32 $approvedDigestArm32 -Revision $approvedCommit -Tag $approvedTag -Review $signingReview
+# Only after passing isolated real-device QA (.qa/device/$approvedCommit) and exact signing approval
+./scripts/distribution/sign_apk.ps1 -ApkArm64 $unsignedArm64 -ApkArm32 $unsignedArm32 -OutputDir $outputDirectory -Dart $dart -BuildTools $tools -PreviousCode $highest -ExpectedSha256Arm64 $approvedDigestArm64 -ExpectedSha256Arm32 $approvedDigestArm32 -Revision $approvedCommit -DeviceQaDir ".qa/device/$approvedCommit" -Tag $approvedTag -Review $signingReview
 # Repeat only after owner confirmation with -ConfirmRequest $approvedSignRequest
 # Obtain the native inputs and classpath as described in REBUILD
 ./scripts/distribution/source_kit.ps1 -NativeInputs $inputs -Classpath $classpath -Apk @($apkArm64, $apkArm32) -Stage $newDirectory -Output $kit
