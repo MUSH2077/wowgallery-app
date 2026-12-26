@@ -792,6 +792,7 @@ class _GalleryVideoState extends State<GalleryVideo>
         if (!mounted) return;
         final selectionTrace = VideoPlaybackTrace('selection');
         SourceMediaSelection? selection, lower;
+        var automatic = preparedSelection != null;
         if (preparedSelection != null) {
           // The current stream has already decoded on this device. The
           // default applies to fresh playback and the picker can change it.
@@ -856,6 +857,7 @@ class _GalleryVideoState extends State<GalleryVideo>
           );
           check();
           selection = choices.preferred;
+          automatic = selection != null;
           lower = choices.lower;
           if (selection == null && mounted) {
             selection = await _showFormats(context, catalog);
@@ -873,8 +875,21 @@ class _GalleryVideoState extends State<GalleryVideo>
           registry,
           AssetRef(widget.work.ref, media.id),
         );
-        selectedId = formats.remember(selection, read!);
-        if (lower != null) lowerId = formats.rememberAlternative(lower, read);
+        final allowFallback =
+            automatic &&
+            description.playback.data['automaticMp4Fallback'] == true;
+        selectedId = formats.remember(
+          selection,
+          read!,
+          automatic: allowFallback,
+        );
+        if (lower != null) {
+          lowerId = formats.rememberAlternative(
+            lower,
+            read,
+            automatic: allowFallback,
+          );
+        }
         _formatRead = null;
       }
       final formats = _formats;
@@ -1108,7 +1123,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       final selected = await _showFormats(
         presenter,
         catalog,
-        initial: previous,
+        initial: player.playingMp4 ? null : previous,
         reusePreparedProfiles: reuse,
       );
       check();
@@ -1242,7 +1257,7 @@ class _GalleryVideoState extends State<GalleryVideo>
             player.muted,
             player.volume,
             player.rate,
-            selection: _selection,
+            selection: player.playingMp4 ? null : _selection,
           ),
         );
       }
@@ -1473,7 +1488,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       return;
     }
     final targets = widget.detailSaveTargets;
-    final selected = _selection;
+    final selected = _player?.playingMp4 == true ? null : _selection;
     _controlsPopup = true;
     widget.onPopupChanged?.call(true);
     try {
@@ -1822,11 +1837,13 @@ class _GalleryVideoState extends State<GalleryVideo>
       onToggleAutoPictureInPicture: canPip
           ? () => windows.toggleAuto(this)
           : null,
-      qualityLabel: switch (_selection?.video) {
-        final format? when galleryVideoResolution(format) != null =>
-          '${galleryVideoResolution(format)}p',
-        _ => null,
-      },
+      qualityLabel: _formats != null && player.playingMp4
+          ? 'MP4'
+          : switch (_selection?.video) {
+              final format? when galleryVideoResolution(format) != null =>
+                '${galleryVideoResolution(format)}p',
+              _ => null,
+            },
       onFullscreen: full
           ? () => Navigator.pop(context)
           : widget.onFullscreen == null
@@ -1884,7 +1901,7 @@ class _GalleryVideoState extends State<GalleryVideo>
                     assetId: selected.catalog.ref.id,
                     label: '${widget.asset['title'] ?? widget.work.title}',
                   ),
-                ], initialSelection: selected);
+                ], initialSelection: player.playingMp4 ? null : selected);
               } finally {
                 if (mounted) {
                   _controlsPopup = false;

@@ -201,6 +201,7 @@ class _CatalogClipRegistry extends ClipRegistry {
   @override
   Future<PlaybackSession> openSelectedPlayback(
     SourceMediaSelection selection, {
+    bool automatic = false,
     PluginCancellation? cancellation,
   }) => openPlayback(selection.catalog.ref, cancellation: cancellation);
 }

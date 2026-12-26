@@ -966,6 +966,7 @@ class _SourcePlaybackSessions {
     AssetRef ref, {
     String? variantId,
     SourceMediaSelection? selection,
+    bool automatic = false,
     PluginCancellation? cancellation,
   }) async {
     if (selection != null) {
@@ -1082,6 +1083,25 @@ class _SourcePlaybackSessions {
         source.manifest.requiredHostCapabilities.contains('media.dash') &&
         source.manifest.permissions.contains('http') &&
         description.playback.containers.contains('application/dash+xml');
+    // Only a default choice may negotiate a different container. A picker,
+    // continuation or save request still authorizes exactly the selected tracks.
+    final allowMp4 =
+        automatic &&
+        hasDashAccess &&
+        selection != null &&
+        selection.audio != null &&
+        selection.catalog.requestedProfileId == null &&
+        selection.catalog.duration != null &&
+        selection.catalog.sourcePreview != true &&
+        selection.catalog.sourceEncrypted != true &&
+        selection.catalog.saving?.previewExcluded == true &&
+        selection.video.width != null &&
+        selection.video.height != null &&
+        description.playback.containers.contains('video/mp4') &&
+        description.playback.data['automaticMp4Fallback'] == true;
+    final maxHeight = allowMp4
+        ? min(selection.video.width!, selection.video.height!)
+        : null;
     final prepared = selection == null || !hasDashAccess
         ? null
         : _takePreparedDash(selection, selectedVariant!, checkHttpUri);
@@ -1105,6 +1125,7 @@ class _SourcePlaybackSessions {
                 if (selection == null) 'quality': ref.quality,
                 'purpose': 'playback',
                 if (selection != null) 'selection': selection.toJson(),
+                if (maxHeight != null) 'automaticMp4MaxHeight': maxHeight,
                 if (selection?.video.profileId case final profile?)
                   'profileId': profile,
                 if (variantId ?? ref.variantId case final selected?)
@@ -1162,7 +1183,20 @@ class _SourcePlaybackSessions {
       );
     } else {
       if (selection != null) {
-        throw const PluginExecutionException('来源未返回所选分轨媒体', code: 'protocol');
+        final height = raw?['fallbackHeight'];
+        if (maxHeight == null ||
+            raw?['kind'] != 'http' ||
+            raw?['mimeType'] != 'video/mp4' ||
+            raw?['fallbackFor'] != selectedVariant ||
+            raw?['workId'] != ref.work.id ||
+            raw?['assetId'] != ref.id ||
+            raw?['durationMs'] != selection.catalog.duration!.inMilliseconds ||
+            height is! int ||
+            height <= 0 ||
+            height > maxHeight) {
+          throw const PluginExecutionException('来源未返回所选分轨媒体', code: 'protocol');
+        }
+        trace.mark('automatic_mp4', count: height);
       }
       final resource = _validatedMediaResource(raw!, quality: ref.quality);
       if (!description.playback.containers.contains(resource.mimeType)) {

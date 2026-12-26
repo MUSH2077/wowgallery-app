@@ -445,6 +445,7 @@ class _CardPreviewMediaState extends State<_CardPreviewMedia> {
             _selectedFormat = selected;
             return registry.openSelectedPlayback(
               selected,
+              automatic: true,
               cancellation: cancel,
             );
           }
