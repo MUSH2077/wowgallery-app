@@ -145,6 +145,9 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
   Object? _error;
   int _generation = 0;
   final _parameters = <String, Map<String, String>>{};
+  // Keep the same loading animation while ownership moves from declaration
+  // discovery to the browser and finally to its first page.
+  final _entryProgress = <String, GlobalKey>{};
   String? _settingsContext;
   Widget? _settingsPage;
   late final bool _defaultEntry =
@@ -255,7 +258,9 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
     }
     if (_selected != 'local' && _selected != 'settings') {
       final explicit = {...widget.parameters}..remove('section');
-      if (!_parameters.containsKey(_selected) || explicit.isNotEmpty) {
+      if (_selected == 'personal' ||
+          !_parameters.containsKey(_selected) ||
+          explicit.isNotEmpty) {
         _parameters[_selected] = {...explicit, 'section': _selected};
       }
     }
@@ -320,13 +325,14 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
   }
 
   Widget _browser(String section) {
+    final progressKey = _entryProgress.putIfAbsent(section, GlobalKey.new);
     if (_description == null) {
       return SourceScaffold(
         instanceId: widget.instanceId,
         resolveDescription: false,
         title: null,
         body: _error == null
-            ? const Center(child: CircularProgressIndicator())
+            ? SourceEntryProgress(key: progressKey)
             : SourceFailure(_error!, retry: _prepare),
       );
     }
@@ -361,6 +367,7 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
       showSourceName: false,
       initialDescription: _description,
       initialContext: _preparedContext,
+      entryProgressKey: progressKey,
       defaultEntry:
           _defaultEntry &&
           section == _initialSection &&

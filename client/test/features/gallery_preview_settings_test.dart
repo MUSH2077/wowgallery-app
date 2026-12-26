@@ -1,3 +1,5 @@
+import 'package:wowgallery/plugins/gallery_preferences.dart';
+import 'package:wowgallery/features/source_host/browsing_experience_editor.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,6 +30,10 @@ import 'source_host_test.dart' show FixtureRegistry, fixture;
 
 class PreviewRegistry extends FixtureRegistry {
   PreviewRegistry(super.store, this.file);
+  SourceDescription? cardDescription;
+  @override
+  SourceDescription? cachedDescription(String id) =>
+      cardDescription ?? super.cachedDescription(id);
   final File file;
   final requests = <AssetRef>[];
   Completer<File>? original;
@@ -201,6 +207,142 @@ void main() {
     PaintingBinding.instance.imageCache.clearLiveImages();
     await directory?.delete(recursive: true);
   });
+
+  testWidgets(
+    'declared video fields and duration persist from the canvas to the real card',
+    (tester) async {
+      final desc = registry.cardDescription = SourceDescription.fromJson({
+        'playback': {'detailPresentation': 'video'},
+        'presentation': {
+          'work.card': {
+            'blocks': [
+              for (final (id, key, label) in [
+                ('plays', 'stats.views', '播放量'),
+                ('published', 'postedAt', '发布时间'),
+                ('danmaku', 'stats.danmaku', '弹幕数'),
+                ('likes', 'stats.likes', '点赞数'),
+              ])
+                {
+                  'id': id,
+                  'type': key == 'postedAt' ? 'date' : 'statistics',
+                  'dataKey': key,
+                  'label': label,
+                  'defaultVisible': id != 'likes',
+                },
+            ],
+          },
+        },
+      });
+      const id = 'sample.one';
+      final work = SourceWork.fromJson(id, {
+        'id': 'clip',
+        'type': 'video',
+        'postedAt': '2025-01-03T12:00:00Z',
+        'stats': {'views': 321, 'danmaku': 42, 'likes': 120},
+        'assets': [
+          {'id': 'part', 'mediaKind': 'video', 'durationMs': 103000},
+        ],
+      });
+      await tester.pumpWidget(
+        app(
+          registry,
+          CardCanvasEditorScreen(
+            registry: registry,
+            instanceId: id,
+            description: desc,
+            sampleIndex: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder key(String value) => find.byKey(ValueKey(value));
+      for (final name in [
+        'field.plays',
+        'field.published',
+        'field.danmaku',
+        'showVideoDuration',
+      ]) {
+        expect(key('canvas-el:$name'), findsOneWidget);
+      }
+      expect(key('canvas-el:showTime'), findsNothing);
+      final palette = find.descendant(
+        of: key('card-canvas-palette'),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(palette, const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(key('canvas-palette:field.likes').hitTestable(), findsOneWidget);
+      await tester.tap(key('canvas-palette:field.likes'));
+      await tester.pumpAndSettle();
+      expect(key('canvas-el:field.likes'), findsOneWidget);
+      await tester.ensureVisible(key('canvas-palette:field.plays'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('canvas-palette:field.plays'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Remove').evaluate().isNotEmpty
+            ? find.text('Remove')
+            : find.text('确认移除'),
+      );
+      await tester.pumpAndSettle();
+      expect(key('canvas-el:field.plays'), findsNothing);
+      await registry.gallery.editCardComponent(
+        id,
+        'showVideoDuration',
+        true,
+        slot: CardSnapSlot.topLeft,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: key('canvas-slot:topLeft'),
+          matching: key('canvas-el:showVideoDuration'),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(
+        app(
+          registry,
+          Scaffold(
+            body: SizedBox(width: 190, child: SourceWorkCard(registry, work)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(key('card-component:field.plays'), findsNothing);
+      expect(find.text('321'), findsNothing);
+      expect(key('card-component:field.likes'), findsOneWidget);
+      expect(key('card-component:field.danmaku'), findsOneWidget);
+      expect(key('card-component:field.published'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('card-slot:topLeft'),
+          matching: find.text('1:43'),
+        ),
+        findsOneWidget,
+      );
+      await registry.gallery.editCardComponent(id, 'showVideoDuration', false);
+      await tester.pumpAndSettle();
+      expect(find.text('1:43'), findsNothing);
+      expect(registry.gallery.defaultDisplay['cardSlots'], isEmpty);
+      await registry.gallery.resetDisplayKeys(id, {
+        'cardSlots',
+        'cardFields',
+        'showVideoDuration',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('321'), findsOneWidget);
+      expect(key('card-component:field.likes'), findsNothing);
+      expect(
+        find.descendant(
+          of: key('card-slot:bottomRight'),
+          matching: find.text('1:43'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('default video card shows only one duration badge', (
     tester,

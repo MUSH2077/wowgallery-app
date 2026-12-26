@@ -1895,6 +1895,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       return BrowsingExperienceEditorScreen(
         _registry!,
         instanceId: widget.instanceId,
+        description: _description,
       );
     }
     final searchingInline =
@@ -1977,6 +1978,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                 ],
               },
               qualities: _description!.mediaQualities,
+              description: _description,
               cardFields: widget.section == 'display'
                   ? galleryCardFields(_description)
                   : const [],

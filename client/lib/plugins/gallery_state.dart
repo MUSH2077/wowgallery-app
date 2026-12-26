@@ -249,6 +249,7 @@ class GalleryState extends ChangeNotifier {
       ...values,
       if (values['cardFields'] case final Map fields)
         'cardFields': jsonMap(fields),
+      if (values['cardSlots'] case final Map slots) 'cardSlots': jsonMap(slots),
     };
   }
 
@@ -303,9 +304,18 @@ class GalleryState extends ChangeNotifier {
 
   Map<String, dynamic> display(String instanceId) {
     final overrides = _sourceDisplayOverrides(instanceId);
-    return overrides == null
-        ? hostDisplay('library')
-        : {...defaultDisplay, ...overrides, ..._preview(instanceId)};
+    if (overrides == null) return hostDisplay('library');
+    final defaults = defaultDisplay;
+    return {
+      ...defaults,
+      ...overrides,
+      if (overrides.containsKey('cardSlots'))
+        'cardSlots': {
+          ...jsonMap(defaults['cardSlots']),
+          ...jsonMap(overrides['cardSlots']),
+        },
+      ..._preview(instanceId),
+    };
   }
 
   Future<void> setDisplay(String id, String key, dynamic value) =>
@@ -345,25 +355,49 @@ class GalleryState extends ChangeNotifier {
     notifyListeners();
   });
 
+  /// Save placement and visibility together so a drag cannot briefly show
+  /// a second copy. Merge inside the queue to preserve concurrent field edits.
+  Future<void> editCardComponent(
+    String? id,
+    String key,
+    bool enabled, {
+    CardSnapSlot? slot,
+  }) => _serialize(() async {
+    final values = id == null
+        ? _readDisplay(_defaultsKey)
+        : displayOverrides(id);
+    final updated = GalleryPreferences.validate({
+      ...values,
+      if (key.startsWith('field.'))
+        'cardFields': {
+          ...jsonMap(values['cardFields']),
+          key.substring(6): enabled,
+        }
+      else
+        key: enabled,
+      if (slot != null)
+        'cardSlots': {...jsonMap(values['cardSlots']), key: slot.name},
+    });
+    if (id == null) {
+      await _writeDisplay(_defaultsKey, updated);
+    } else {
+      final instance = store.find(id);
+      await _saveDisplay(
+        instance.copyWith(
+          navigation: {
+            ...instance.navigation,
+            'galleryVersion': 2,
+            'gallery': updated,
+          },
+        ),
+      );
+    }
+    notifyListeners();
+  });
+
   /// Updates a single card field without discarding other field selections.
   Future<void> setCardField(String id, String key, bool value) =>
-      _serialize(() async {
-        final instance = store.find(id);
-        final overrides = displayOverrides(id);
-        await _saveDisplay(
-          instance.copyWith(
-            navigation: {
-              ...instance.navigation,
-              'galleryVersion': 2,
-              'gallery': GalleryPreferences.validate({
-                ...overrides,
-                'cardFields': {...jsonMap(overrides['cardFields']), key: value},
-              }),
-            },
-          ),
-        );
-        notifyListeners();
-      });
+      editCardComponent(id, 'field.$key', value);
 
   /// Restore exactly the fields on one settings page with one durable write.
   Future<void> resetDisplayKeys(String id, Iterable<String> keys) =>

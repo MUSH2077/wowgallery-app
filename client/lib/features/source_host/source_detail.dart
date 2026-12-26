@@ -143,7 +143,7 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
     widget.videoHandoff?.mount(reload: _content.load);
     widget.videoHandoff?.addListener(_changed);
     _content.load(
-      previewRegistry: widget.flow == null
+      previewRegistry: widget.preview == null
           ? null
           : ref.read(sourceRegistryProvider).asData?.value,
     );

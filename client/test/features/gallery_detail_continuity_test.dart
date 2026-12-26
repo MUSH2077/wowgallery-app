@@ -553,7 +553,11 @@ void main() {
       find.byKey(const Key('floating_source_orb')).hitTestable(),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.more_horiz).hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    final links = find.byKey(const ValueKey('detail-link-dock'));
+    final initialLinks = tester.getRect(links);
+    expect(initialLinks.left, lessThan(24));
+    expect(initialLinks.bottom, inInclusiveRange(1068, 1100));
     final badge = find.ancestor(
       of: find.text('1/2'),
       matching: find.byType(AnimatedOpacity),
@@ -596,16 +600,21 @@ void main() {
       WowDesignTokens.badgeMotion,
     );
     await tester.pump(const Duration(milliseconds: 250));
-    expect(
-      tester.getTopLeft(find.byTooltip(ht('hShareWork205'))).dy,
-      lessThan(tester.getTopLeft(find.text('#landscape')).dy),
-    );
-    await tester.tap(find.byIcon(Icons.more_horiz));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(ht('hShareWork205')), findsOneWidget);
-    expect(find.text(ht('hCopyLink209')), findsOneWidget);
-    expect(find.text(ht('hOpenOriginalWebpage144')), findsOneWidget);
+    expect(tester.getRect(links), initialLinks);
+    double left = 0;
+    for (final label in [
+      'hShareWork205',
+      'hCopyLink209',
+      'hOpenOriginalWebpage144',
+    ]) {
+      final button = find.byTooltip(ht(label));
+      expect(button, findsOneWidget);
+      expect(button.hitTestable(), findsOneWidget);
+      final center = tester.getCenter(button);
+      expect(initialLinks.contains(center), isTrue);
+      expect(center.dx, greaterThan(left));
+      left = center.dx;
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

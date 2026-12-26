@@ -1,5 +1,18 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+enum CardSnapSlot { topLeft, topRight, bottomLeft, bottomRight, footer }
+
+CardSnapSlot cardSlot(
+  Map<String, dynamic> settings,
+  String key,
+  CardSnapSlot fallback,
+) {
+  final slots = settings['cardSlots'];
+  final saved = slots is Map ? slots[key] : null;
+  return CardSnapSlot.values.where((item) => item.name == saved).firstOrNull ??
+      fallback;
+}
+
 /// Shared presentation defaults; source queries and credentials never belong here.
 class GalleryPreferences {
   static const cardKeys = {
@@ -29,6 +42,10 @@ class GalleryPreferences {
     'showBadges': true,
     'showTime': false,
     'cardFields': <String, bool>{},
+    'cardSlots': <String, String>{},
+    'showVideoDuration': true,
+    'showVideoViews': true,
+    'showVideoDanmaku': true,
     'restrictedMask': false,
     'shareTemplate': '{title}\n{url}',
     'previewQuality': 'medium',
@@ -79,6 +96,19 @@ class GalleryPreferences {
     final result = jsonMap(raw);
     for (final entry in result.entries) {
       final expected = defaults[entry.key], value = entry.value;
+      if (entry.key == 'cardSlots') {
+        if (value is! Map ||
+            value.length > 80 ||
+            value.entries.any(
+              (field) =>
+                  field.key is! String ||
+                  !RegExp(r'^[a-zA-Z0-9_.-]{1,70}$').hasMatch(field.key) ||
+                  !CardSnapSlot.values.any((slot) => slot.name == field.value),
+            )) {
+          throw const FormatException('卡片位置无效');
+        }
+        continue;
+      }
       if (expected == null ||
           expected is bool && value is! bool ||
           expected is String && (value is! String || value.length > 4096) ||

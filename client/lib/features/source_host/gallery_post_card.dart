@@ -1,3 +1,4 @@
+import '../../plugins/gallery_preferences.dart';
 import '../../shared/widgets/motion/wow_motion.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -397,6 +398,20 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
     }
     final asset = _work.assets[index];
     final media = SourceMediaItem.fromJson(asset);
+    final durationSlot = cardSlot(
+      widget.settings,
+      'showVideoDuration',
+      CardSnapSlot.bottomRight,
+    );
+    final left =
+        durationSlot == CardSnapSlot.topLeft ||
+        durationSlot == CardSnapSlot.bottomLeft;
+    final top =
+        durationSlot == CardSnapSlot.topLeft ||
+        durationSlot == CardSnapSlot.topRight;
+    final showDuration =
+        widget.settings['showVideoDuration'] != false &&
+        widget.settings['showMediaBadges'] != false;
     if (galleryVideoAvailable(widget.registry, asset)) {
       return GalleryInlineVideo(
         widget.registry,
@@ -406,6 +421,9 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
         autoPlay: _fullscreenPausedAsset != media.id,
         active: index == _page,
         showPosterPlayControl: false,
+        posterDurationAlignment: showDuration
+            ? Alignment(left ? -1 : 1, top ? -1 : 1)
+            : null,
         onSelected: () => _select(index),
         continuation: _continuation?.assetId == media.id
             ? _continuation?.playback
@@ -464,10 +482,13 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
                   jsonMap(_work.data['animation']).isNotEmpty))
             const Center(child: Icon(Icons.play_circle_outline, size: 48)),
           if (media.kind == SourceMediaKind.video &&
+              showDuration &&
               (media.durationMs ?? 0) > 0)
             Positioned(
-              right: 8,
-              bottom: 8,
+              top: top ? 8 : null,
+              right: left ? null : 8,
+              left: left ? 8 : null,
+              bottom: top ? null : 8,
               child: SourceMediaBadge(
                 _work.instanceId,
                 videoTime(Duration(milliseconds: media.durationMs!.toInt())),

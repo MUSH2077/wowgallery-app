@@ -626,8 +626,9 @@ class _WorkDetailContent {
       preview = routePreview()?.resolve(registry!, workRef);
       _transitionPreview = preview;
     }
-    // A settled neighbor already has a decoded poster. Keep its subtree
-    // mounted on this first frame, before either asynchronous session read.
+    // A card without a captured image can still supply a poster. Validate the
+    // snapshot in the warm registry before the first frame. The session and
+    // live detail checks below still gate actions and playback.
     if (!_previewDiscarded &&
         visual == null &&
         video == null &&

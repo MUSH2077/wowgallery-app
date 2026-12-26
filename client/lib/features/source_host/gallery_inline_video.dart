@@ -93,6 +93,7 @@ class GalleryInlineVideo extends StatefulWidget {
     this.active = true,
     this.compact = false,
     this.showPosterPlayControl = true,
+    this.posterDurationAlignment = Alignment.bottomRight,
     this.commentSeekEnabled = false,
     this.pinnedDetail = false,
     this.videoDetail = false,
@@ -121,6 +122,7 @@ class GalleryInlineVideo extends StatefulWidget {
   final Map<String, dynamic> asset;
   final bool autoPlay, active, compact;
   final bool showPosterPlayControl;
+  final Alignment? posterDurationAlignment;
   final bool commentSeekEnabled;
   final bool pinnedDetail;
   final bool videoDetail;
@@ -552,6 +554,7 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
                     widget.asset,
                     onPlay: _play,
                     showPlayControl: widget.showPosterPlayControl,
+                    durationAlignment: widget.posterDurationAlignment,
                     loadingPlaceholder: widget.posterPlaceholder,
                     onImageResult: widget.onPosterImageResult,
                     showThumbnail:
@@ -577,6 +580,7 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
                   widget.asset,
                   loadedDetail: widget.loadedDetail,
                   posterPlaceholder: widget.posterPlaceholder,
+                  posterDurationAlignment: widget.posterDurationAlignment,
                   onPosterImageResult: widget.onPosterImageResult,
                   active: _selected && _pageAvailable,
                   autoPlay: widget.autoPlay || _requested,

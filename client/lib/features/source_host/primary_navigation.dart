@@ -566,7 +566,7 @@ class _PrimaryPaneState extends State<_PrimaryPane>
             excluding: !activity.interactive,
             child: IgnorePointer(
               ignoring: !activity.interactive,
-              child: _content!,
+              child: HeroMode(enabled: activity.selected, child: _content!),
             ),
           ),
         ),

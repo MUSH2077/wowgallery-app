@@ -343,19 +343,15 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    final heroTag = 'wow_source_search_${widget.instanceId}';
+    final heroTag = sourceSearchHeroTag(widget.instanceId);
     return _error != null || _search == null
         ? SourceScaffold(
             instanceId: widget.instanceId,
             resolveDescription: false,
             showNavigation: false,
             title: ht('hSearch465'),
-            titleWidget: Hero(
+            titleWidget: WowSearchHero(
               tag: heroTag,
-              flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-                type: MaterialType.transparency,
-                child: (toHeroContext.widget as Hero).child,
-              ),
               child: Material(
                 type: MaterialType.transparency,
                 child: IgnorePointer(

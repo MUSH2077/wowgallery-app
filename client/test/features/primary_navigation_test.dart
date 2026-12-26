@@ -29,6 +29,76 @@ import 'source_host_test.dart' show fixture;
 import 'source_session_test.dart' as session;
 
 void main() {
+  testWidgets(
+    'one mounted progress indicator spans specification and the first page',
+    (tester) async {
+      final registry = DeferredSpecificationFixture((await fixture()).store)
+        ..deferred = Completer<Map<String, dynamic>>();
+      await mountRoot(tester, registry, '/sources/sample.one', settle: false);
+      final progress = find.byKey(const ValueKey('source-entry-progress'));
+      final state = tester.state(progress);
+      final center = tester.getCenter(progress);
+      registry.description.complete(
+        await registry.describe(registry.store.find('sample.one')),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(tester.state(progress), same(state));
+        expect(tester.getCenter(progress), center);
+      }
+      expect(registry.reads, hasLength(1));
+      registry.deferred!.complete({'items': <dynamic>[]});
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(registry.reads, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'personal overview ignores saved child query and returns from declared subpages',
+    (tester) async {
+      final registry = MultiPersonalFixture((await fixture()).store);
+      final instance = registry.store.find('sample.one');
+      await registry.store.save(
+        instance.copyWith(
+          navigation: {
+            'sectionDestinations': {'personal': 'private'},
+            'sections': {
+              'private': {'entry': 'private', 'query': 'old'},
+            },
+          },
+        ),
+      );
+      await mountRoot(tester, registry, '/sources/sample.one?section=personal');
+      final hub = find.byKey(const ValueKey('source-personal-hub'));
+      expect(hub, findsOneWidget);
+      expect(registry.reads, isEmpty);
+      for (final id in [
+        'private',
+        'watchLater',
+        'favorites',
+        'videos',
+        'series',
+        'recent',
+      ]) {
+        expect(find.byKey(ValueKey('personal-hub-tile:$id')), findsOneWidget);
+      }
+      await tester.tap(
+        find.byKey(const ValueKey('personal-hub-tile:watchLater')),
+      );
+      await tester.pumpAndSettle();
+      expect(registry.reads.single.$3['entry'], 'watchLater');
+      expect(
+        find.byKey(const ValueKey('personal-subpage-switcher')),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(hub, findsOneWidget);
+      expect(registry.reads, hasLength(1));
+    },
+  );
+
   testWidgets('plugin navigation has five sections without a fallback feed', (
     tester,
   ) async {
@@ -540,6 +610,42 @@ class PersonalFixture extends session.SessionFixture {
         'section': 'personal',
         'entries': ['private'],
       });
+    }
+    return result;
+  }
+}
+
+class MultiPersonalFixture extends PersonalFixture {
+  MultiPersonalFixture(super.store);
+  @override
+  Future<Map<String, dynamic>> call(
+    String id,
+    String operation,
+    Map<String, dynamic> parameters, {
+    PluginCancellation? cancellation,
+  }) async {
+    final result = await super.call(
+      id,
+      operation,
+      parameters,
+      cancellation: cancellation,
+    );
+    if (operation == 'describe') {
+      for (final name in [
+        'watchLater',
+        'favorites',
+        'videos',
+        'series',
+        'recent',
+      ]) {
+        (result['entries'] as List).add({'id': name, 'label': name});
+        (jsonMap(result['navigation'])['destinations'] as List).add({
+          'id': name,
+          'label': name,
+          'section': 'personal',
+          'entries': [name],
+        });
+      }
     }
     return result;
   }

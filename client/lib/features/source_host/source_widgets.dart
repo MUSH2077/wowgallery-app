@@ -61,17 +61,31 @@ import '../../shared/widgets/wow_toast.dart';
 String sourcePath(String id) => '/sources/${Uri.encodeComponent(id)}';
 String workPath(WorkRef ref) =>
     '${sourcePath(ref.instanceId)}/works/${Uri.encodeComponent(ref.id)}';
+String sourceSearchPath(String instance, Map<String, dynamic> parameters) =>
+    Uri(
+      path: '${sourcePath(instance)}/search',
+      queryParameters: parameters.isEmpty
+          ? null
+          : {
+              for (final entry in parameters.entries)
+                if (entry.value != null) entry.key: '${entry.value}',
+            },
+    ).toString();
+
 String browsePath(
   String instance,
   String operation,
   Map<String, dynamic> parameters,
-) => Uri(
-  path: '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
-  queryParameters: {
-    for (final entry in parameters.entries)
-      if (entry.value != null) entry.key: '${entry.value}',
-  },
-).toString();
+) => operation == 'search'
+    ? sourceSearchPath(instance, parameters)
+    : Uri(
+        path:
+            '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
+        queryParameters: {
+          for (final entry in parameters.entries)
+            if (entry.value != null) entry.key: '${entry.value}',
+        },
+      ).toString();
 String creatorPath(String instance, String id) =>
     '${sourcePath(instance)}/creators/${Uri.encodeComponent(id)}';
 String sourceError(Object error) => renderError(error);
@@ -178,6 +192,7 @@ class SourceScaffold extends ConsumerWidget {
     this.showBack = false,
     this.immersive = false,
     this.immersiveTrailing,
+    this.immersiveBottomLeft,
     this.immersiveHeaderInFlow = false,
     super.key,
   });
@@ -186,7 +201,7 @@ class SourceScaffold extends ConsumerWidget {
   /// An interactive title can also occupy the otherwise empty primary bar.
   final Widget? titleWidget;
   final Widget body;
-  final Widget? immersiveTrailing;
+  final Widget? immersiveTrailing, immersiveBottomLeft;
   final PreferredSizeWidget? appBarBottom;
   final bool showNavigation, showBack, immersive;
   final bool immersiveHeaderInFlow;
@@ -330,6 +345,8 @@ class SourceScaffold extends ConsumerWidget {
                   )
                 else
                   body,
+                if (immersiveBottomLeft != null)
+                  Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
                 if (immersiveTrailing != null)
                   Positioned(
                     top: immersiveHeaderInFlow ? 4 : 8,
@@ -1734,8 +1751,16 @@ class SourceWorkCard extends ConsumerWidget {
         final fields = galleryCardFields(
           registry.cachedDescription(current.instanceId),
         );
+        final cardData = galleryCardMetadata(
+          context,
+          current,
+          fields,
+          settings,
+          video:
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
+        );
         final timestamps = <Widget>[
-          ...galleryCardMetadata(context, current, fields, settings),
           if (settings['showTime'] == true &&
               !fields.any(
                 (field) =>
@@ -1968,7 +1993,7 @@ class SourceWorkCard extends ConsumerWidget {
                 current.instanceId,
                 source?.name ?? '${current.data['sourceName'] ?? ''}',
               ),
-              timestamps: timestamps,
+              timestamps: [...?cardData[CardSnapSlot.footer], ...timestamps],
               badges: [
                 ...localStates,
                 if (settings['showMediaBadges'] != false) ...[
@@ -2054,100 +2079,6 @@ class SourceWorkCard extends ConsumerWidget {
           );
         }
         final badgeColor = galleryBadgeColor(context, ref, current.instanceId);
-        final firstMedia = current.mediaItems.firstOrNull;
-        final isVideoWork =
-            current.type == 'video' ||
-            firstMedia?.kind == SourceMediaKind.video;
-        Widget? videoOverlayLeading;
-        Widget? videoOverlayTrailing;
-        if (isVideoWork) {
-          final durationMs = firstMedia?.durationMs?.toInt() ?? 0;
-          final videoStats = jsonMap(current.data['stats']);
-          final viewsValue = videoStats['views'];
-          final danmakuValue = videoStats['danmaku'];
-          if (durationMs > 0 || viewsValue is num || danmakuValue is num) {
-            String compactCount(num value) {
-              if (value >= 100000000) {
-                return '${(value / 100000000).toStringAsFixed(1)}亿';
-              }
-              if (value >= 10000) {
-                return '${(value / 10000).toStringAsFixed(1)}万';
-              }
-              return '${value.round()}';
-            }
-
-            if (viewsValue is num || danmakuValue is num) {
-              videoOverlayLeading = Container(
-                key: const ValueKey('video-card-metrics-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.58),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (viewsValue is num) ...[
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 12,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(viewsValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                    if (viewsValue is num && danmakuValue is num)
-                      const SizedBox(width: 6),
-                    if (danmakuValue is num) ...[
-                      const Icon(
-                        Icons.subtitles_outlined,
-                        size: 11,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(danmakuValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }
-            if (durationMs > 0) {
-              videoOverlayTrailing = Container(
-                key: const ValueKey('video-card-duration-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.68),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  videoTime(Duration(milliseconds: durationMs)),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              );
-            }
-          }
-        }
         return GalleryPreviewAnchor.withBounds(
           key: ValueKey((
             current.instanceId,
@@ -2201,8 +2132,7 @@ class SourceWorkCard extends ConsumerWidget {
             child: GalleryCardView(
               settings: settings,
               badgeColor: badgeColor,
-              mediaBottomLeading: videoOverlayLeading,
-              mediaBottomTrailing: videoOverlayTrailing,
+              cardData: cardData,
               media: media,
               title: current.title,
               pageCount: current.pageCount,

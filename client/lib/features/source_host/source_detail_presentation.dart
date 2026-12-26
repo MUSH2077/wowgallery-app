@@ -162,7 +162,15 @@ class _WorkDetailPresentation {
       immersiveHeaderInFlow: tabs != null && !imageDetail,
       immersiveTrailing: registry == null || work == null
           ? null
-          : _headerActions(registry, work, imageDetail),
+          : _headerActions(registry, work),
+      immersiveBottomLeft:
+          imageDetail &&
+              tabs?.index != 1 &&
+              registry != null &&
+              work != null &&
+              galleryLink(work.pageUrl ?? '') != null
+          ? _linkDock(registry, work)
+          : null,
       floatingActionButton: imageDetail || tabs?.index == 1
           ? null
           : _workControls(registry, work),
@@ -180,11 +188,7 @@ class _WorkDetailPresentation {
     );
   }
 
-  Widget? _headerActions(
-    SourceRegistry registry,
-    SourceWork work,
-    bool imageDetail,
-  ) {
+  Widget? _headerActions(SourceRegistry registry, SourceWork work) {
     final selection = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? WallpaperLocalMedia.deviceSelection(registry, work).toList()
         : const <WallpaperLocalMedia>[];
@@ -205,7 +209,6 @@ class _WorkDetailPresentation {
             icon: const Icon(Icons.video_library_outlined),
           ),
         ),
-      if (imageDetail && work.pageUrl != null) _more(registry, work),
     ];
     return actions.isEmpty
         ? null
@@ -289,27 +292,51 @@ class _WorkDetailPresentation {
     );
   }
 
-  Widget _more(SourceRegistry registry, SourceWork work) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    shape: const CircleBorder(),
-    child: PopupMenuButton<_DetailLinkAction>(
-      icon: const Icon(Icons.more_horiz),
-      onSelected: (action) => _runLinkAction(registry, work, action),
-      itemBuilder: (_) => [
-        for (final action in _DetailLinkAction.values)
-          PopupMenuItem(
-            value: action,
-            child: Row(
-              spacing: 12,
-              children: [
-                Icon(action.icon),
-                Expanded(child: Text(ht(action.label))),
-              ],
+  Widget _linkDock(SourceRegistry registry, SourceWork work) => RepaintBoundary(
+    key: const ValueKey('detail-link-dock'),
+    child: WowGlassSurface(
+      borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: _linkButtons(
+            registry,
+            work,
+            IconButton.styleFrom(
+              minimumSize: const Size.square(48),
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-      ],
+        ),
+      ),
     ),
   );
+
+  List<Widget> _linkButtons(
+    SourceRegistry registry,
+    SourceWork work,
+    ButtonStyle style,
+  ) => [
+    for (final action in _DetailLinkAction.values)
+      if (action == _DetailLinkAction.copy)
+        WowCopyActionButton(
+          tooltip: ht(action.label),
+          icon: Icons.copy_rounded,
+          style: style,
+          onPressed: () => _runLinkAction(registry, work, action),
+        )
+      else
+        WowPressScale(
+          child: IconButton(
+            tooltip: ht(action.label),
+            style: style,
+            icon: Icon(action.icon, size: 20),
+            onPressed: () => _runLinkAction(registry, work, action),
+          ),
+        ),
+  ];
 
   void _runLinkAction(
     SourceRegistry registry,
@@ -944,7 +971,7 @@ class _WorkDetailPresentation {
     final held = visual?.placeholder(work, asset);
     if (_content.videoHandoff() case final video? when readonly) {
       final held = video.placeholder(work, asset);
-      if (held != null) return _fitVideoInMediaViewport(held);
+      if (held != null) return _videoFrame(work, asset, held);
     }
     if (readonly && media.kind == SourceMediaKind.video) {
       // A list card can carry only a poster. Wait for fresh playback metadata
@@ -1726,33 +1753,14 @@ class _WorkDetailPresentation {
                 ],
               ),
             ),
-          if (work.pageUrl != null)
+          if (!_usesImageDetailLayout(work) && work.pageUrl != null)
             'hostActions': Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final action in _DetailLinkAction.values)
-                    if (action == _DetailLinkAction.copy)
-                      WowCopyActionButton(
-                        tooltip: ht(action.label),
-                        icon: Icons.copy_rounded,
-                        style: linkIconStyle,
-                        onPressed: () => _runLinkAction(registry, work, action),
-                      )
-                    else
-                      WowPressScale(
-                        child: IconButton(
-                          tooltip: ht(action.label),
-                          style: linkIconStyle,
-                          icon: Icon(action.icon, size: 20),
-                          onPressed: () =>
-                              _runLinkAction(registry, work, action),
-                        ),
-                      ),
-                ],
+                children: _linkButtons(registry, work, linkIconStyle),
               ),
             ),
           if (unavailableComments?['disabledReason'] case final String reason

@@ -2,10 +2,8 @@ import '../../shared/widgets/gallery_density.dart';
 import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -18,32 +16,12 @@ import '../../shared/widgets/wow_motion_kit.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'gallery_card_preview.dart';
 import 'settings_location.dart';
-import 'visual_browsing_studios.dart';
+import 'gallery_card_fields.dart';
+import '../../plugins/gallery_preferences.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
-const String _kCardSlotsPrefKey = 'wowgallery_declarative_card_slots_v1';
-
-class _CanvasComponentSpec {
-  const _CanvasComponentSpec({
-    required this.prefKey,
-    required this.zhLabel,
-    required this.enLabel,
-    required this.icon,
-    required this.defaultSlot,
-    this.defaultEnabled = true,
-  });
-
-  final String prefKey;
-  final String zhLabel;
-  final String enLabel;
-  final IconData icon;
-  final CardSnapSlot defaultSlot;
-  final bool defaultEnabled;
-
-  String label(bool isZh) => isZh ? zhLabel : enLabel;
-}
-
-const List<_CanvasComponentSpec> _kCanvasComponents = [
-  _CanvasComponentSpec(
+const List<GalleryCardComponent> _kCanvasComponents = [
+  GalleryCardComponent(
     prefKey: 'showTitle',
     zhLabel: '作品标题',
     enLabel: 'Title',
@@ -51,7 +29,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.footer,
     defaultEnabled: true,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'showCreator',
     zhLabel: '作者名',
     enLabel: 'Creator',
@@ -59,7 +37,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.footer,
     defaultEnabled: true,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'showSourceBadge',
     zhLabel: '来源角标',
     enLabel: 'Source',
@@ -67,7 +45,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.topLeft,
     defaultEnabled: true,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'showMediaBadges',
     zhLabel: '媒体/AI 标',
     enLabel: 'Media/AI',
@@ -75,7 +53,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.topRight,
     defaultEnabled: true,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'showLocalStatus',
     zhLabel: '本地状态',
     enLabel: 'Status',
@@ -83,7 +61,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.bottomLeft,
     defaultEnabled: true,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'showTime',
     zhLabel: '发布时间',
     enLabel: 'Date',
@@ -91,7 +69,7 @@ const List<_CanvasComponentSpec> _kCanvasComponents = [
     defaultSlot: CardSnapSlot.bottomRight,
     defaultEnabled: false,
   ),
-  _CanvasComponentSpec(
+  GalleryCardComponent(
     prefKey: 'restrictedMask',
     zhLabel: '敏感遮罩',
     enLabel: 'R-18 Mask',
@@ -111,11 +89,13 @@ class BrowsingExperienceEditorScreen extends StatefulWidget {
   const BrowsingExperienceEditorScreen(
     this.registry, {
     this.instanceId,
+    this.description,
     super.key,
   });
 
   final SourceRegistry registry;
   final String? instanceId;
+  final SourceDescription? description;
 
   @override
   State<BrowsingExperienceEditorScreen> createState() =>
@@ -171,6 +151,7 @@ class _BrowsingExperienceEditorScreenState
         builder: (_) => CardCanvasEditorScreen(
           registry: widget.registry,
           instanceId: widget.instanceId,
+          description: widget.description,
           sampleIndex: sampleIndex,
         ),
       ),
@@ -198,6 +179,13 @@ class _BrowsingExperienceEditorScreenState
                 0,
           },
         };
+        final description =
+            widget.description ??
+            (_defaults
+                ? null
+                : widget.registry.cachedDescription(widget.instanceId!));
+        final fields = galleryCardFields(description);
+        final video = _defaults || galleryVideoCardSource(description);
         final layout = '${values['layout'] ?? 'masonry'}';
         final densityKey =
             MediaQuery.orientationOf(context) == Orientation.landscape
@@ -356,6 +344,15 @@ class _BrowsingExperienceEditorScreenState
                                       onDoubleTap: () => _openCardCanvas(index),
                                       child: GalleryCardView(
                                         settings: values,
+                                        cardData: galleryCardMetadata(
+                                          context,
+                                          null,
+                                          fields,
+                                          values,
+                                          video:
+                                              video &&
+                                              (_defaults ? index.isOdd : true),
+                                        ),
                                         badgeColor: colors.primary,
                                         media: AspectRatio(
                                           aspectRatio: fixed ? 1 : sample.ratio,
@@ -382,7 +379,10 @@ class _BrowsingExperienceEditorScreenState
                                         ),
                                         pageCount: sample.pages,
                                         timestamps: [
-                                          if (values['showTime'] == true)
+                                          if (values['showTime'] == true &&
+                                              !fields.any(
+                                                (f) => f.dataKey == 'postedAt',
+                                              ))
                                             Text(
                                               HostStrings.dateValue(
                                                 '2026-01-${(index + 1).toString().padLeft(2, '0')}T12:00:00Z',
@@ -652,11 +652,13 @@ class CardCanvasEditorScreen extends StatefulWidget {
     required this.registry,
     required this.sampleIndex,
     this.instanceId,
+    this.description,
     super.key,
   });
 
   final SourceRegistry registry;
   final String? instanceId;
+  final SourceDescription? description;
   final int sampleIndex;
 
   @override
@@ -665,8 +667,6 @@ class CardCanvasEditorScreen extends StatefulWidget {
 
 class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     with SingleTickerProviderStateMixin {
-  late final SharedPreferences _prefs = widget.registry.store.preferences;
-  late final Map<String, CardSnapSlot> _slots = _loadSlots();
   late final AnimationController _jiggleCtrl = AnimationController(
     vsync: this,
     duration: WowDesignTokens.standardMotion,
@@ -690,34 +690,42 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     super.dispose();
   }
 
-  Map<String, CardSnapSlot> _loadSlots() {
-    final map = <String, CardSnapSlot>{
-      for (final c in _kCanvasComponents) c.prefKey: c.defaultSlot,
-    };
-    final raw = _prefs.getString(_kCardSlotsPrefKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          for (final entry in decoded.entries) {
-            final slot = CardSnapSlot.values
-                .where((s) => s.name == entry.value)
-                .firstOrNull;
-            if (slot != null) map['${entry.key}'] = slot;
-          }
-        }
-      } catch (_) {}
-    }
-    return map;
+  List<GalleryCardComponent> get _components {
+    final description =
+        widget.description ??
+        (_defaults
+            ? null
+            : widget.registry.cachedDescription(widget.instanceId!));
+    final fields = galleryCardFields(description);
+    return [
+      for (final component in _kCanvasComponents)
+        if (component.prefKey != 'showTime' ||
+            !fields.any((f) => f.dataKey == 'postedAt'))
+          component,
+      ...galleryCardDataComponents(
+        fields,
+        video: _defaults || galleryVideoCardSource(description),
+      ),
+    ];
   }
 
-  Future<void> _saveSlots() async {
-    await _prefs.setString(
-      _kCardSlotsPrefKey,
-      jsonEncode({
-        for (final entry in _slots.entries) entry.key: entry.value.name,
-      }),
-    );
+  Future<void> _edit(String key, bool enabled, {CardSnapSlot? slot}) async {
+    try {
+      await widget.registry.gallery.editCardComponent(
+        widget.instanceId,
+        key,
+        enabled,
+        slot: slot,
+      );
+    } catch (_) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hCouldNotSaveDisplaySettingsTryAgain539'),
+          tone: WowToastTone.error,
+        );
+      }
+    }
   }
 
   Future<void> _change(String key, dynamic value) async {
@@ -742,12 +750,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     }
   }
 
-  bool _isEnabled(_CanvasComponentSpec spec) {
-    final raw = _values[spec.prefKey];
-    if (raw is bool) return raw;
-    return spec.defaultEnabled;
-  }
-
   double _currentCardWidth() => _draftWidth ?? galleryCardWidth(_values);
 
   void _enterEditMode() {
@@ -767,19 +769,12 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
 
   Future<void> _snapToSlot(String prefKey, CardSnapSlot slot) async {
     WowHaptics.selectionClick();
-    setState(() {
-      _slots[prefKey] = slot;
-      _draggingElement = false;
-    });
-    await _saveSlots();
-    final spec = _kCanvasComponents.firstWhere((c) => c.prefKey == prefKey);
-    if (!_isEnabled(spec)) {
-      await _change(prefKey, true);
-    }
+    setState(() => _draggingElement = false);
+    await _edit(prefKey, true, slot: slot);
   }
 
   Future<void> _deleteElementWithShatter(
-    _CanvasComponentSpec spec,
+    GalleryCardComponent spec,
     CardSnapSlot slot,
   ) async {
     final isZh = HostStrings.locale.languageCode == 'zh';
@@ -800,7 +795,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     setState(() {
       _shatters.add(_ElementShatterEntry(id: burstId, slot: slot));
     });
-    await _change(spec.prefKey, false);
+    await _edit(spec.prefKey, false);
   }
 
   @override
@@ -820,9 +815,10 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
         final sample =
             galleryCardSamples[widget.sampleIndex % galleryCardSamples.length];
 
-        List<_CanvasComponentSpec> placedIn(CardSnapSlot slot) => [
-          for (final spec in _kCanvasComponents)
-            if (_isEnabled(spec) && _slots[spec.prefKey] == slot) spec,
+        final components = _components;
+        List<GalleryCardComponent> placedIn(CardSnapSlot slot) => [
+          for (final spec in components)
+            if (spec.enabled(values) && spec.slot(values) == slot) spec,
         ];
 
         return Scaffold(
@@ -1030,9 +1026,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                 index: widget.sampleIndex,
                                                 contain: coverContain,
                                               ),
-                                              if (_isEnabled(
-                                                _kCanvasComponents.last,
-                                              ))
+                                              if (values['restrictedMask'] ==
+                                                  true)
                                                 ColoredBox(
                                                   color: Colors.black
                                                       .withValues(alpha: 0.45),
@@ -1162,11 +1157,11 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-                          itemCount: _kCanvasComponents.length,
+                          itemCount: components.length,
                           separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (context, idx) {
-                            final spec = _kCanvasComponents[idx];
-                            final placed = _isEnabled(spec);
+                            final spec = components[idx];
+                            final placed = spec.enabled(values);
                             final pill = Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -1209,6 +1204,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                               ),
                             );
                             return Draggable<String>(
+                              // Horizontal drags scroll long plugin palettes. Upward
+                              // drags can still move freely to any drop target.
+                              affinity: Axis.vertical,
                               key: ValueKey('canvas-palette:${spec.prefKey}'),
                               data: spec.prefKey,
                               onDragStarted: () {
@@ -1234,11 +1232,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                               child: GestureDetector(
                                 onTap: () {
                                   WowHaptics.selectionClick();
-                                  if (!placed) {
+                                  if (placed) {
+                                    unawaited(
+                                      _deleteElementWithShatter(
+                                        spec,
+                                        spec.slot(values),
+                                      ),
+                                    );
+                                  } else {
                                     unawaited(
                                       _snapToSlot(
                                         spec.prefKey,
-                                        spec.defaultSlot,
+                                        spec.slot(values),
                                       ),
                                     );
                                   }
@@ -1264,7 +1269,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     BuildContext context,
     CardSnapSlot slot,
     String hint,
-    List<_CanvasComponentSpec> items, {
+    List<GalleryCardComponent> items, {
     bool isFooter = false,
   }) {
     final isZh = HostStrings.locale.languageCode == 'zh';
@@ -1288,6 +1293,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             AnimatedContainer(
               duration: WowDesignTokens.fastMotion,
               constraints: BoxConstraints(
+                maxWidth: isFooter
+                    ? double.infinity
+                    : (_currentCardWidth() * 0.46).clamp(68, 142).toDouble(),
                 minWidth: isFooter ? double.infinity : 54,
                 minHeight: isFooter ? 38 : 28,
               ),
@@ -1359,7 +1367,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
 
   Widget _buildPlacedChip(
     BuildContext context,
-    _CanvasComponentSpec spec,
+    GalleryCardComponent spec,
     CardSnapSlot slot,
     bool isZh, {
     required double phase,
@@ -1389,14 +1397,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             color: isFooter ? tokens.accent : Colors.white,
           ),
           const SizedBox(width: 4),
-          Text(
-            spec.label(isZh),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: isFooter
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Colors.white,
+          Flexible(
+            child: Text(
+              spec.label(isZh),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isFooter
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Colors.white,
+              ),
             ),
           ),
         ],
