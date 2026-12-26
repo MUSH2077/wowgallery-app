@@ -96,7 +96,7 @@ class GalleryVideoPoster extends StatelessWidget {
     this.showPlayControl = true,
     this.cinema = false,
     this.showThumbnail = true,
-    this.durationAlignment = Alignment.bottomRight,
+    this.showDuration = true,
     this.loadingPlaceholder,
     this.onImageResult,
     super.key,
@@ -107,7 +107,7 @@ class GalleryVideoPoster extends StatelessWidget {
   final VoidCallback onPlay;
   final bool showPlayControl, cinema;
   final bool showThumbnail;
-  final Alignment? durationAlignment;
+  final bool showDuration;
   final Widget? loadingPlaceholder;
   final ValueChanged<Object?>? onImageResult;
   @override
@@ -153,14 +153,12 @@ class GalleryVideoPoster extends StatelessWidget {
               ),
             ),
           if (!cinema &&
-              durationAlignment != null &&
+              showDuration &&
               media.durationMs != null &&
               media.durationMs! > 0)
             Positioned(
-              top: durationAlignment!.y < 0 ? 8 : null,
-              bottom: durationAlignment!.y >= 0 ? 8 : null,
-              left: durationAlignment!.x < 0 ? 8 : null,
-              right: durationAlignment!.x >= 0 ? 8 : null,
+              bottom: 8,
+              right: 8,
               child: ColoredBox(
                 color: Colors.black87,
                 child: Padding(
@@ -424,7 +422,7 @@ class GalleryVideo extends StatefulWidget {
     this.detailSaveTargets = const [],
     this.loadedDetail,
     this.posterPlaceholder,
-    this.posterDurationAlignment = Alignment.bottomRight,
+    this.showPosterDuration = true,
     this.onPosterImageResult,
     super.key,
   });
@@ -432,7 +430,7 @@ class GalleryVideo extends StatefulWidget {
   final SourceWork work;
   final SourceWork? loadedDetail;
   final Widget? posterPlaceholder;
-  final Alignment? posterDurationAlignment;
+  final bool showPosterDuration;
   final ValueChanged<Object?>? onPosterImageResult;
   final Map<String, dynamic> asset;
   final bool active;
@@ -1511,7 +1509,7 @@ class _GalleryVideoState extends State<GalleryVideo>
           widget.work,
           widget.asset,
           cinema: widget.flow != null,
-          durationAlignment: widget.posterDurationAlignment,
+          showDuration: widget.showPosterDuration,
           onPlay: () {
             setState(() => _formatDismissed = false);
             widget.onPlayRequested?.call();
@@ -1586,9 +1584,7 @@ class _GalleryVideoState extends State<GalleryVideo>
     onPlay: () {},
     showPlayControl: false,
     cinema: widget.flow != null,
-    durationAlignment: full
-        ? Alignment.bottomRight
-        : widget.posterDurationAlignment,
+    showDuration: full || widget.showPosterDuration,
     loadingPlaceholder: full ? null : widget.posterPlaceholder,
     onImageResult: full ? null : widget.onPosterImageResult,
   );

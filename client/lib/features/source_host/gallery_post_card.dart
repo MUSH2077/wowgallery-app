@@ -20,9 +20,10 @@ import 'gallery_repost_context.dart';
 import 'gallery_viewer.dart';
 import 'gallery_inline_video.dart';
 import 'gallery_video.dart'
-    show GalleryVideoContinuation, galleryVideoAvailable, videoTime;
+    show GalleryVideoContinuation, galleryVideoAvailable;
 import 'source_widgets.dart';
-import 'source_branding.dart' show SourceMediaBadge;
+import '../../shared/widgets/gallery_card_view.dart';
+import 'gallery_card_fields.dart';
 import 'primary_navigation.dart';
 
 /// A list record is enough to draw this card. Detail and interaction reads are
@@ -43,6 +44,7 @@ class GalleryPostCard extends StatefulWidget {
     this.sequence,
     this.onMediaOpening,
     this.timestamps = const [],
+    this.cardFields = const [],
     this.badges = const [],
     this.unavailable,
     super.key,
@@ -66,6 +68,7 @@ class GalleryPostCard extends StatefulWidget {
   final GalleryWorkSequence? sequence;
   final VoidCallback? onMediaOpening;
   final List<Widget> timestamps, badges;
+  final List<SourceBlock> cardFields;
   final Widget? unavailable;
   @override
   State<GalleryPostCard> createState() => _GalleryPostCardState();
@@ -398,20 +401,6 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
     }
     final asset = _work.assets[index];
     final media = SourceMediaItem.fromJson(asset);
-    final durationSlot = cardSlot(
-      widget.settings,
-      'showVideoDuration',
-      CardSnapSlot.bottomRight,
-    );
-    final left =
-        durationSlot == CardSnapSlot.topLeft ||
-        durationSlot == CardSnapSlot.bottomLeft;
-    final top =
-        durationSlot == CardSnapSlot.topLeft ||
-        durationSlot == CardSnapSlot.topRight;
-    final showDuration =
-        widget.settings['showVideoDuration'] != false &&
-        widget.settings['showMediaBadges'] != false;
     if (galleryVideoAvailable(widget.registry, asset)) {
       return GalleryInlineVideo(
         widget.registry,
@@ -421,9 +410,7 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
         autoPlay: _fullscreenPausedAsset != media.id,
         active: index == _page,
         showPosterPlayControl: false,
-        posterDurationAlignment: showDuration
-            ? Alignment(left ? -1 : 1, top ? -1 : 1)
-            : null,
+        showPosterDuration: false,
         onSelected: () => _select(index),
         continuation: _continuation?.assetId == media.id
             ? _continuation?.playback
@@ -481,19 +468,6 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
               (media.kind != SourceMediaKind.image ||
                   jsonMap(_work.data['animation']).isNotEmpty))
             const Center(child: Icon(Icons.play_circle_outline, size: 48)),
-          if (media.kind == SourceMediaKind.video &&
-              showDuration &&
-              (media.durationMs ?? 0) > 0)
-            Positioned(
-              top: top ? 8 : null,
-              right: left ? null : 8,
-              left: left ? 8 : null,
-              bottom: top ? null : 8,
-              child: SourceMediaBadge(
-                _work.instanceId,
-                videoTime(Duration(milliseconds: media.durationMs!.toInt())),
-              ),
-            ),
         ],
       ),
       builder: (image, capture) {
@@ -544,6 +518,15 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
     ).trim();
     final asset =
         _work.assets.elementAtOrNull(_page) ?? widget.work.assets.firstOrNull;
+    final activeMedia = asset == null ? null : SourceMediaItem.fromJson(asset);
+    final cardData = galleryCardMetadata(
+      context,
+      widget.work,
+      widget.cardFields,
+      widget.settings,
+      video: activeMedia?.kind == SourceMediaKind.video,
+      activeMedia: activeMedia,
+    );
     final width = (asset?['width'] as num?)?.toDouble() ?? 0;
     final height = (asset?['height'] as num?)?.toDouble() ?? 0;
     final ratio = width > 0 && height > 0 ? width / height : 1.0;
@@ -631,6 +614,7 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
                     ),
                   if (widget.settings['showSourceBadge'] != false)
                     widget.sourceBadge,
+                  ...?cardData[CardSnapSlot.footer],
                   ...widget.timestamps,
                   if (widget.badges.isNotEmpty)
                     Wrap(spacing: 6, children: widget.badges),
@@ -649,35 +633,38 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
                   _work,
                   key: ValueKey(_work.rating),
                   compact: true,
-                  child: _count > 1
-                      ? GalleryPostMediaStrip(
-                          key: ValueKey((
-                            _work.instanceId,
-                            _work.id,
-                            _context,
-                            _stripEpoch,
-                          )),
-                          count: _count,
-                          ratios: _work.assets.map(_ratioFor).toList(),
-                          initialPage: _page,
-                          onPageChanged: _stripChanged,
-                          itemBuilder: _media,
-                        )
-                      : SizedBox(
-                          height: constraints.maxWidth / ratio,
-                          child: PageView.builder(
-                            controller: _pages,
-                            itemCount: 1,
-                            itemBuilder: (context, _) => _media(
-                              context,
-                              0,
-                              Size(
-                                constraints.maxWidth,
-                                constraints.maxWidth / ratio,
+                  child: GalleryCardView.withOverlays(
+                    _count > 1
+                        ? GalleryPostMediaStrip(
+                            key: ValueKey((
+                              _work.instanceId,
+                              _work.id,
+                              _context,
+                              _stripEpoch,
+                            )),
+                            count: _count,
+                            ratios: _work.assets.map(_ratioFor).toList(),
+                            initialPage: _page,
+                            onPageChanged: _stripChanged,
+                            itemBuilder: _media,
+                          )
+                        : SizedBox(
+                            height: constraints.maxWidth / ratio,
+                            child: PageView.builder(
+                              controller: _pages,
+                              itemCount: 1,
+                              itemBuilder: (context, _) => _media(
+                                context,
+                                0,
+                                Size(
+                                  constraints.maxWidth,
+                                  constraints.maxWidth / ratio,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                    cardData,
+                  ),
                 ),
               ),
             if (_count > 1)

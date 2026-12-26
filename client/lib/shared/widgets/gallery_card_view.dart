@@ -112,7 +112,10 @@ class GalleryCardView extends StatelessWidget {
     );
   }
 
-  Widget _withOverlays(Widget media, Map<CardSnapSlot, List<Widget>> slots) {
+  static Widget withOverlays(
+    Widget media,
+    Map<CardSnapSlot, List<Widget>> slots,
+  ) {
     if (!slots.keys.any((key) => key != CardSnapSlot.footer)) return media;
     Widget corner(CardSnapSlot slot, bool trailing) => Flexible(
       child: Wrap(
@@ -256,7 +259,20 @@ class GalleryCardView extends StatelessWidget {
         }
       }
     }
-    final media = _withOverlays(this.media, slots);
+    if (mode == 'image') {
+      (slots[CardSnapSlot.topLeft] ??= []).addAll([
+        if (!movedSource &&
+            settings['showSourceBadge'] != false &&
+            sourceBadge != null)
+          sourceBadge!,
+        ...timestamps,
+        ...localStates,
+      ]);
+      if (slots[CardSnapSlot.topLeft]!.isEmpty) {
+        slots.remove(CardSnapSlot.topLeft);
+      }
+    }
+    final media = withOverlays(this.media, slots);
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
     if (mode == 'post') {
@@ -372,36 +388,7 @@ class GalleryCardView extends StatelessWidget {
     }
     if (mode == 'image') {
       return wrapBadgeTheme(
-        WowSpringPress(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Stack(
-            children: [
-              media,
-              if (localStates.isNotEmpty ||
-                  timestamps.isNotEmpty ||
-                  !movedSource &&
-                      settings['showSourceBadge'] != false &&
-                      sourceBadge != null)
-                Positioned(
-                  left: 6,
-                  right: 6,
-                  top: 6,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!movedSource &&
-                          settings['showSourceBadge'] != false &&
-                          sourceBadge != null)
-                        sourceBadge!,
-                      ...timestamps,
-                      Wrap(children: localStates),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+        WowSpringPress(onTap: onTap, onLongPress: onLongPress, child: media),
       );
     }
     return wrapBadgeTheme(

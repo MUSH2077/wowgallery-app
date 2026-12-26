@@ -42,7 +42,7 @@ const List<GalleryCardComponent> _kCanvasComponents = [
     zhLabel: '来源角标',
     enLabel: 'Source',
     icon: Icons.layers_outlined,
-    defaultSlot: CardSnapSlot.topLeft,
+    defaultSlot: CardSnapSlot.footer,
     defaultEnabled: true,
   ),
   GalleryCardComponent(
@@ -58,7 +58,7 @@ const List<GalleryCardComponent> _kCanvasComponents = [
     zhLabel: '本地状态',
     enLabel: 'Status',
     icon: Icons.star_outline_rounded,
-    defaultSlot: CardSnapSlot.bottomLeft,
+    defaultSlot: CardSnapSlot.topLeft,
     defaultEnabled: true,
   ),
   GalleryCardComponent(
@@ -66,7 +66,7 @@ const List<GalleryCardComponent> _kCanvasComponents = [
     zhLabel: '发布时间',
     enLabel: 'Date',
     icon: Icons.schedule_rounded,
-    defaultSlot: CardSnapSlot.bottomRight,
+    defaultSlot: CardSnapSlot.footer,
     defaultEnabled: false,
   ),
   GalleryCardComponent(
@@ -1050,6 +1050,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   placedIn(
                                                     CardSnapSlot.topLeft,
                                                   ),
+                                                  cornerWidth:
+                                                      (renderedWidth - 24) / 2,
                                                 ),
                                               ),
                                               Positioned(
@@ -1062,6 +1064,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   placedIn(
                                                     CardSnapSlot.topRight,
                                                   ),
+                                                  cornerWidth:
+                                                      (renderedWidth - 24) / 2,
                                                 ),
                                               ),
                                               Positioned(
@@ -1074,6 +1078,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   placedIn(
                                                     CardSnapSlot.bottomLeft,
                                                   ),
+                                                  cornerWidth:
+                                                      (renderedWidth - 24) / 2,
                                                 ),
                                               ),
                                               Positioned(
@@ -1088,6 +1094,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   placedIn(
                                                     CardSnapSlot.bottomRight,
                                                   ),
+                                                  cornerWidth:
+                                                      (renderedWidth - 24) / 2,
                                                 ),
                                               ),
                                             ],
@@ -1271,6 +1279,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     String hint,
     List<GalleryCardComponent> items, {
     bool isFooter = false,
+    double? cornerWidth,
   }) {
     final isZh = HostStrings.locale.languageCode == 'zh';
     final tokens = WowDesignTokens.of(context);
@@ -1293,9 +1302,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             AnimatedContainer(
               duration: WowDesignTokens.fastMotion,
               constraints: BoxConstraints(
-                maxWidth: isFooter
-                    ? double.infinity
-                    : (_currentCardWidth() * 0.46).clamp(68, 142).toDouble(),
+                maxWidth: cornerWidth ?? double.infinity,
                 minWidth: isFooter ? double.infinity : 54,
                 minHeight: isFooter ? 38 : 28,
               ),

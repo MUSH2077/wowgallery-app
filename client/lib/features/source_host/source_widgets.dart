@@ -1751,15 +1751,6 @@ class SourceWorkCard extends ConsumerWidget {
         final fields = galleryCardFields(
           registry.cachedDescription(current.instanceId),
         );
-        final cardData = galleryCardMetadata(
-          context,
-          current,
-          fields,
-          settings,
-          video:
-              current.type == 'video' ||
-              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
-        );
         final timestamps = <Widget>[
           if (settings['showTime'] == true &&
               !fields.any(
@@ -1993,7 +1984,8 @@ class SourceWorkCard extends ConsumerWidget {
                 current.instanceId,
                 source?.name ?? '${current.data['sourceName'] ?? ''}',
               ),
-              timestamps: [...?cardData[CardSnapSlot.footer], ...timestamps],
+              timestamps: timestamps,
+              cardFields: fields,
               badges: [
                 ...localStates,
                 if (settings['showMediaBadges'] != false) ...[
@@ -2078,6 +2070,15 @@ class SourceWorkCard extends ConsumerWidget {
             ),
           );
         }
+        final cardData = galleryCardMetadata(
+          context,
+          current,
+          fields,
+          settings,
+          video:
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
+        );
         final badgeColor = galleryBadgeColor(context, ref, current.instanceId);
         return GalleryPreviewAnchor.withBounds(
           key: ValueKey((

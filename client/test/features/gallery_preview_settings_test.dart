@@ -321,6 +321,35 @@ void main() {
         ),
         findsOneWidget,
       );
+      await registry.gallery.editCardComponent(
+        id,
+        'field.danmaku',
+        true,
+        slot: CardSnapSlot.topRight,
+      );
+      for (final layout in ['grid', 'image', 'list', 'post', 'masonry']) {
+        await registry.gallery.setDisplay(id, 'layout', layout);
+        await tester.pumpAndSettle();
+        expect(find.text('1:43'), findsOneWidget, reason: layout);
+        expect(
+          find.descendant(
+            of: key('card-slot:topLeft'),
+            matching: find.text('1:43'),
+          ),
+          findsOneWidget,
+          reason: layout,
+        );
+        expect(
+          find.descendant(
+            of: key('card-slot:topRight'),
+            matching: key('card-component:field.danmaku'),
+          ),
+          findsOneWidget,
+          reason: layout,
+        );
+        expect(key('card-component:field.plays'), findsNothing, reason: layout);
+        expect(tester.takeException(), isNull, reason: layout);
+      }
       await registry.gallery.editCardComponent(id, 'showVideoDuration', false);
       await tester.pumpAndSettle();
       expect(find.text('1:43'), findsNothing);

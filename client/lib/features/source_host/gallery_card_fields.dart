@@ -94,8 +94,19 @@ class GalleryCardComponent {
     return raw is bool ? raw : defaultEnabled;
   }
 
-  CardSnapSlot slot(Map<String, dynamic> settings) =>
-      cardSlot(settings, prefKey, defaultSlot);
+  CardSnapSlot slot(Map<String, dynamic> settings) {
+    // A list thumbnail is only 72dp wide. Keep counts beside it until the
+    // user chooses a corner. The canvas previews the same fallback.
+    final besideThumbnail =
+        settings['layout'] == 'list' &&
+        dataKey != null &&
+        dataKey != 'durationMs';
+    return cardSlot(
+      settings,
+      prefKey,
+      besideThumbnail ? CardSnapSlot.footer : defaultSlot,
+    );
+  }
 }
 
 bool galleryVideoCardSource(SourceDescription? description) =>
@@ -163,6 +174,7 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
   List<SourceBlock> fields,
   Map<String, dynamic> settings, {
   required bool video,
+  SourceMediaItem? activeMedia,
 }) {
   final items = <CardSnapSlot, List<Widget>>{};
   final sample = work == null;
@@ -171,10 +183,8 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
     if (!component.enabled(settings)) continue;
     final key = component.dataKey;
     final duration = key == 'durationMs';
-    // Posts may contain several videos. Each page owns its own duration.
-    if (duration && !sample && settings['layout'] == 'post') continue;
     final metric = key == 'stats.views' || key == 'stats.danmaku';
-    final slot = settings['layout'] == 'post' || settings['layout'] == 'list'
+    final slot = work != null && work.assets.isEmpty
         ? CardSnapSlot.footer
         : component.slot(settings);
     final onCover =
@@ -189,7 +199,8 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
     if (duration) {
       final ms = sample
           ? 103000
-          : work.mediaItems.firstOrNull?.durationMs?.toInt() ?? 0;
+          : (activeMedia ?? work.mediaItems.firstOrNull)?.durationMs?.toInt() ??
+                0;
       if (ms > 0) value = videoTime(Duration(milliseconds: ms));
     } else if (sample) {
       value = field?.type == 'date'
@@ -262,7 +273,7 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
     (items[slot] ??= []).add(
       KeyedSubtree(
         key: ValueKey('card-component:${component.prefKey}'),
-        child: item,
+        child: IgnorePointer(child: item),
       ),
     );
   }
