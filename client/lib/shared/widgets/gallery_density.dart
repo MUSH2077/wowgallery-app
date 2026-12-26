@@ -218,6 +218,9 @@ class _GalleryPinchState extends State<GalleryPinch> {
   }
 
   void _start() {
+    // Mount the scrollable even when a retained tab has not laid out yet.
+    // A pointer can only reach this surface after it has a measured width.
+    _viewWidth = context.size!.width;
     final values = widget.config.settings;
     _beforeWidth = _width;
     _before = _columns;
@@ -309,72 +312,73 @@ class _GalleryPinchState extends State<GalleryPinch> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      _viewWidth = constraints.maxWidth;
-      final scale = _base == null || _columns == null
-          ? 1.0
-          : ((_width ?? _base!) * _columns! / _viewWidth).clamp(.91, 1.09);
-      return RawGestureDetector(
-        behavior: HitTestBehavior.translucent,
-        gestures: {
-          _GridScaleGesture:
-              GestureRecognizerFactoryWithHandlers<_GridScaleGesture>(
-                _GridScaleGesture.new,
-                (g) {
-                  g
-                    ..allowed = widget.canStart
-                    ..start = _start
-                    ..update = _update
-                    ..finish = _finish;
-                },
-              ),
-        },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            GalleryDensity(
-              columns: _columns,
-              width: _width,
-              child: Transform.scale(scale: scale, child: widget.child),
+  Widget build(BuildContext context) {
+    final scale =
+        _base == null ||
+            _columns == null ||
+            MediaQuery.disableAnimationsOf(context)
+        ? 1.0
+        : ((_width ?? _base!) * _columns! / _viewWidth).clamp(.91, 1.09);
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      gestures: {
+        _GridScaleGesture:
+            GestureRecognizerFactoryWithHandlers<_GridScaleGesture>(
+              _GridScaleGesture.new,
+              (g) {
+                g
+                  ..allowed = widget.canStart
+                  ..start = _start
+                  ..update = _update
+                  ..finish = _finish;
+              },
             ),
-            if (_columns != null)
-              Positioned(
-                top: 12,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Center(
-                    child: AnimatedOpacity(
-                      opacity: _visible ? 1 : 0,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : WowDesignTokens.fastMotion,
-                      child: DecoratedBox(
-                        key: const Key('gallery-density-hud'),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .78),
-                          borderRadius: BorderRadius.circular(99),
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GalleryDensity(
+            columns: _columns,
+            width: _width,
+            child: Transform.scale(scale: scale, child: widget.child),
+          ),
+          if (_columns != null)
+            Positioned(
+              top: 12,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: Center(
+                  child: AnimatedOpacity(
+                    opacity: _visible ? 1 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : WowDesignTokens.fastMotion,
+                    child: DecoratedBox(
+                      key: const Key('gallery-density-hud'),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .78),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Text(
-                            ht('hTimelineColumns', [_columns]),
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: Colors.white),
-                          ),
+                        child: Text(
+                          ht('hTimelineColumns', [_columns]),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelLarge?.copyWith(color: Colors.white),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
-      );
-    },
-  );
+            ),
+        ],
+      ),
+    );
+  }
 }
