@@ -10,7 +10,7 @@ export PATH="$PATCHED/bin:$PATH"
 (cd client && flutter pub get --enforce-lockfile)
 dart --packages=client/.dart_tool/package_config.json scripts/build_source_plugins.dart
 dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
-(cd client && flutter analyze && flutter test && flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm --obfuscate --split-debug-info=build/symbols)
+(cd client && flutter analyze && flutter test && flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm)
 dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --output isolation-arm64.json
 dart --packages=client/.dart_tool/package_config.json scripts/verify_apk_isolation.dart --mode release --apk client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --output isolation-arm32.json
 ```

@@ -397,6 +397,60 @@ class GuardedQaAdb {
     );
   }
 
+  Future<Map<String, dynamic>> _startAndCollectReleaseSmoke(
+    Duration timeout,
+  ) async {
+    if (_component == null) {
+      throw StateError('Install an approved QA APK before starting it');
+    }
+    await _checked(['shell', 'am', 'force-stop', package]);
+    await _checked([
+      'shell',
+      'am',
+      'start',
+      '-n',
+      _component!,
+      '--ez',
+      'enable-dart-profiling',
+      'true',
+      '--ez',
+      'enable-checked-mode',
+      'true',
+      '--ez',
+      'verify-entry-points',
+      'true',
+    ]);
+    const marker = 'WOWGALLERY_RELEASE_SMOKE_RESULT:';
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      final pid = (await run(['shell', 'pidof', package])).stdout
+          .toString()
+          .trim()
+          .split(RegExp(r'\s+'))
+          .first;
+      if (RegExp(r'^[1-9]\d*$').hasMatch(pid)) {
+        final logs = await run([
+          'logcat',
+          '-d',
+          '--pid=$pid',
+          '-s',
+          'flutter:I',
+        ]);
+        for (final line in '${logs.stdout}'.split('\n')) {
+          final index = line.indexOf(marker);
+          if (index >= 0) {
+            final payload = line.substring(index + marker.length).trim();
+            return Map<String, dynamic>.from(jsonDecode(payload) as Map);
+          }
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    throw TimeoutException(
+      'QA release-smoke result unavailable before timeout',
+    );
+  }
+
   Future<void> _cleanup() async {
     try {
       await _checked(['shell', 'am', 'force-stop', package]);
@@ -453,6 +507,66 @@ Future<int> runQaDriver({
     await device._install(snapshot, identity, hash);
     final service = await device._startAndConnect(connectionTimeout);
     return await driver(service);
+  } finally {
+    try {
+      if (installAttempted) {
+        await device._cleanup();
+      }
+    } finally {
+      try {
+        if (before != null) {
+          final after = await device.productionFingerprint();
+          await onProductionCheck?.call(before, after);
+          if (jsonEncode(before) != jsonEncode(after)) {
+            throw StateError(
+              'Production app changed during QA; stop and investigate without automatic restoration',
+            );
+          }
+        }
+      } finally {
+        await temporary.delete(recursive: true);
+      }
+    }
+  }
+}
+
+/// Runs a production-equivalent Release R8 AOT smoke APK on the isolated QA
+/// package and returns its structured JSON result while preserving production
+/// fingerprint checks.
+Future<Map<String, dynamic>> runQaReleaseSmoke({
+  required File apk,
+  String? expectedSha256,
+  required String package,
+  required String aapt,
+  required GuardedQaAdb device,
+  required QaCommand command,
+  Duration timeout = const Duration(seconds: 90),
+  Future<void> Function(Map<String, String> before, Map<String, String> after)?
+  onProductionCheck,
+}) async {
+  if (!qaPackages.contains(package) || device.package != package) {
+    throw ArgumentError('QA package mismatch');
+  }
+  final temporary = await Directory.systemTemp.createTemp('wowgallery-qa-');
+  Map<String, String>? before;
+  var installAttempted = false;
+
+  try {
+    final snapshot = await apk.copy('${temporary.path}/verified.apk');
+    final hash = sha256.convert(await snapshot.readAsBytes()).toString();
+    if (expectedSha256 != null && hash != expectedSha256) {
+      throw StateError('Candidate changed before the install snapshot');
+    }
+    final badging = await command(aapt, ['dump', 'badging', snapshot.path]);
+    if (badging.exitCode != 0)
+      throw StateError('APK manifest inspection failed');
+    final identity = QaApkIdentity.parse('${badging.stdout}', package);
+    if ((await device._checked(['get-state'])).trim() != 'device')
+      throw StateError('QA device unavailable');
+    before = await device.productionFingerprint();
+    installAttempted = true;
+    await device._install(snapshot, identity, hash);
+    return await device._startAndCollectReleaseSmoke(timeout);
   } finally {
     try {
       if (installAttempted) {

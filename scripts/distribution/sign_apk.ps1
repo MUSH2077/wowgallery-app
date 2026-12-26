@@ -10,6 +10,7 @@ param(
   [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256Arm64,
   [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256Arm32,
   [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
+  [Parameter(Mandatory)][string]$DeviceQaDir,
   [Parameter(Mandatory)][string]$Review,
   [string]$ConfirmRequest,
   [Parameter(Mandatory)][string]$Tag
@@ -50,7 +51,7 @@ foreach($t in $targets){
   $verify=& java -jar "$BuildTools/lib/apksigner.jar" verify $t.inApk 2>&1
   if (!$LASTEXITCODE -or !($verify -match 'Missing META-INF/MANIFEST.MF|No signatures')){throw "Expected unsigned release for $($t.abi)"}
 }
-$inputs=@('--apk-arm64',$ApkArm64,'--apk-arm32',$ApkArm32,'--tag',$Tag,'--previous-code',"$PreviousCode",'--expected-arm64',$ExpectedSha256Arm64,'--expected-arm32',$ExpectedSha256Arm32)
+$inputs=@('--apk-arm64',$ApkArm64,'--apk-arm32',$ApkArm32,'--tag',$Tag,'--previous-code',"$PreviousCode",'--expected-arm64',$ExpectedSha256Arm64,'--expected-arm32',$ExpectedSha256Arm32,'--device-qa-dir',$DeviceQaDir)
 if(!$ConfirmRequest){
   Invoke-DeliveryGate sign-apk plan $Review '' $inputs | ConvertTo-Json -Depth 10
   return

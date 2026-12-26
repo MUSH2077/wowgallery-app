@@ -112,7 +112,10 @@ jobs:
           (cd android && bash gradlew :app:testDebugUnitTest --max-workers=2)
           # Flutter regenerates the Android registrant for release mode during
           # the build's pub step. The test registrant includes integration_test.
-          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm --obfuscate --split-debug-info=build/symbols
+          # Do NOT pass --obfuscate while d4rt 0.2.4 plugins are active: d4rt
+          # bridges Dart VM internal types (_SimpleUri, _AllMatchesIterable,
+          # _Uint8ArrayView, etc.) by nativeType.toString().
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
           cd ..
           python3 -I scripts/distribution/release.py --unsigned --abi arm64-v8a --apk client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           python3 -I scripts/distribution/release.py --unsigned --abi armeabi-v7a --apk client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk --tools "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
@@ -135,7 +138,6 @@ jobs:
           path: |
             client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-            client/build/symbols
             isolation-arm64.json
             isolation-arm32.json
             apk-size-arm64.json
