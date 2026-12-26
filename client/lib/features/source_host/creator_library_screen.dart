@@ -35,6 +35,7 @@ import 'gallery_creator_pages.dart';
 import 'gallery_actions.dart';
 import 'gallery_rich_text.dart';
 import 'creator_source_profile.dart';
+import 'source_branding.dart';
 import 'source_identity_icon.dart';
 import 'source_widgets.dart';
 import '../../library/library_providers.dart';
