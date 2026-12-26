@@ -202,8 +202,9 @@ class _GalleryPinchState extends State<GalleryPinch> {
         old.settings['layout'] == next.settings['layout'] &&
         _columns != null &&
         next.settings[_orientation] == _columns &&
-        next.settings['columnWidth'] == _width?.round())
+        next.settings['columnWidth'] == _width?.round()) {
       return;
+    }
     _clear();
   }
 

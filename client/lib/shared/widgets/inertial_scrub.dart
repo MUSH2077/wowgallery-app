@@ -42,6 +42,11 @@ class _InertialScrubState extends State<InertialScrub>
   bool _spring = false;
   bool get _reduced => MediaQuery.disableAnimationsOf(context);
   void _step() {
+    if (_reduced) {
+      _motion.stop();
+      _finish();
+      return;
+    }
     final x = _motion.value;
     _show(x);
     if (!_spring && (x < 0 || x > 1)) {
@@ -145,6 +150,11 @@ class _InertialScrubState extends State<InertialScrub>
   void didUpdateWidget(InertialScrub old) {
     super.didUpdateWidget(old);
     if (widget.target != old.target || !widget.enabled) {
+      if (_tick != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tick == null) widget.onCancel();
+        });
+      }
       _motion.stop();
       _tick = null;
       _tracker = null;
