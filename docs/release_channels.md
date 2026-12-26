@@ -26,6 +26,8 @@ Routine PRs end with verified source on main. Prepare a separate version PR only
 
 ## 维护流程 / Maintainer procedure
 
+上传宿主草稿和公开发行前都要等对应标签 CI 全部通过。核对标签指向的提交与已验证的 main 提交一致，逐项确认该标签所有推送工作流、作业和步骤均成功。失败、跳过、未完成或无法核实就停下，禁止先公开再补验。重跑会使旧确认失效。此规则适用于 Beta、正式版和紧急修复。
+
 遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由项目所有者明确要求并逐项确认，每次只批准列明的动作。修改发行流程和保护工具按 L4 执行所有者决定、AI 复审和自动验证。换钥、扩权等须另行决定。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
 
 Use a separate [private review](../scripts/distribution/POLICY.md) per operation.
@@ -69,9 +71,11 @@ Record the actual remote result separately and run the read-only audit.
    `## English` with content on subsequent lines. Include compatibility,
    backup, exit steps, limitations and reporting instructions.
 6. Require the exact merged main push to pass before the tag handoff.
-   After the tag is created, wait for that tag's verify job at the same commit.
-   The GitHub CLI queries are read-only and run on the connected handoff path.
-   A failed, skipped or pending run blocks draft upload and publication.
+   Wait for every push workflow on that version tag at the same commit.
+   Every job and step must succeed, including the APK checks and tag-only
+   artifact upload. The tool checks GitHub read-only before draft upload
+   and again before publication handoff. Stop on incomplete results or
+   changed attempts. Reconfirm any new attempt before proceeding.
    Verify local assets first. Only when separately approved, confirm the
    protected tag, run `-UploadDraft` on the same station and inspect the
    remote draft. All drafts start with latest disabled. Keep Beta marked

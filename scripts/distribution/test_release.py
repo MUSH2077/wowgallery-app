@@ -178,6 +178,7 @@ class ChannelTest(unittest.TestCase):
 
             def api(*args):
                 if "commits/" in args[-1]:
+                    self.assertTrue(args[-1].endswith("/commits/refs/tags/"+v.tag))
                     return json.dumps({"sha": head})
                 if "--slurp" in args:
                     return json.dumps([[draft]] if upload.called else [[]])
@@ -206,6 +207,16 @@ class ChannelTest(unittest.TestCase):
                 opts.publish_handoff = True
                 with self.assertRaises(ValueError):
                     r.draft(v, opts)
+                opts.confirm = None
+                out.seek(0)
+                out.truncate()
+                r.draft(v, opts)
+                opts.confirm = json.loads(out.getvalue())["requestSha256"]
+                decision.update(operation="publish-host", requestSha256=opts.confirm)
+                (root/"decision.json").write_text(json.dumps(decision))
+                r.draft(v, opts)
+                receipt = delivery.load(root/".wowgallery/delivery-v3"/(opts.confirm+".result.json"))
+                self.assertEqual(receipt["observed"], dict(handoff=True, published=False, tag=v.tag))
                 upload.assert_called_once()
                 self.assertIn("--draft", upload.call_args.args[0])
 
