@@ -624,6 +624,18 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 ],
               ),
             ),
+            SwitchListTile(
+              key: const ValueKey('remember-browse-pinch'),
+              title: Text(zh ? '浏览页捏合调整布局' : 'Pinch to resize gallery'),
+              subtitle: Text(
+                preferences.rememberBrowsePinch
+                    ? (zh ? '记住布局' : 'Remember layout')
+                    : (zh ? '仅本次' : 'This session only'),
+              ),
+              value: preferences.rememberBrowsePinch,
+              onChanged: (v) =>
+                  update((p) => p.copyWith(rememberBrowsePinch: v)),
+            ),
             SettingAnchor(
               'app.floatingNav',
               child: SwitchListTile(

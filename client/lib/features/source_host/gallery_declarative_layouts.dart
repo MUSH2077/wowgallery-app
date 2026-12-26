@@ -1,3 +1,5 @@
+import 'work_selection_overlay.dart';
+import '../../shared/widgets/gallery_density.dart';
 import '../../core/haptics.dart';
 import '../../shared/widgets/motion/wow_motion.dart';
 import 'dart:async';
@@ -519,6 +521,7 @@ class _TimelineTile extends ConsumerWidget {
 /// finger vertical scrolling or horizontal tab swiping.
 class TimelinePinchScaleWrapper extends StatefulWidget {
   const TimelinePinchScaleWrapper({
+    this.grid,
     required this.enabled,
     required this.columns,
     required this.baseColumns,
@@ -532,6 +535,7 @@ class TimelinePinchScaleWrapper extends StatefulWidget {
   final bool enabled;
   final int columns;
   final int baseColumns;
+  final GridPinchConfig? grid;
   final int minColumns;
   final int maxColumns;
   final ValueChanged<int> onColumnsChanged;
@@ -640,7 +644,21 @@ class _TimelinePinchScaleWrapperState extends State<TimelinePinchScaleWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    if (!widget.enabled) {
+      final grid = widget.grid;
+      if (grid == null || !grid.available) return widget.child;
+      return GalleryPinch(
+        config: grid,
+        canStart: () {
+          final selection = WorkSelectionScope.readOf(context);
+          return selection == null ||
+              !(selection.active ||
+                  selection.isDragSelecting ||
+                  selection.previewOpen);
+        },
+        child: widget.child,
+      );
+    }
     HostStrings.bind(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : WowDesignTokens.fastMotion;

@@ -1,3 +1,4 @@
+import 'gallery_density.dart';
 import '../../core/theme.dart';
 import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
@@ -359,6 +360,34 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  int? _pinchedColumns;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final columns = GalleryDensity.maybeOf(context)?.columns;
+    if (columns == _pinchedColumns) return;
+    _pinchedColumns = columns;
+    if (_keys.isEmpty || _sliverOffset < 1) return;
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return;
+    final center = viewport.localToGlobal(viewport.size.center(Offset.zero));
+    var best = double.infinity;
+    for (final id in _keys.keys) {
+      final rect = _rect(id);
+      if (rect == null) continue;
+      final distance = (rect.center - center).distanceSquared;
+      if (distance < best) {
+        _anchor = _lastAnchor = id;
+        _anchorY = rect.top;
+        best = distance;
+      }
+    }
+    if (best.isFinite) {
+      _attempts = 0;
+      _scheduleRestore();
+    }
+  }
+
   @override
   void didUpdateWidget(GalleryCardSliver oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -483,21 +512,11 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     }
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final density =
-        settings[landscape ? 'densityLandscape' : 'densityPortrait'];
-    final densityExtent = density == 'compact'
-        ? 150.0
-        : density == 'comfortable'
-        ? 240.0
-        : 190.0;
     final gap = (settings['spacingDp'] as num? ?? 8).toDouble();
-    final dense =
-        settings['showTitle'] == false &&
-        settings['showCreator'] == false &&
-        settings['showMediaBadges'] == false;
-    final width = (settings['columnWidth'] as num? ?? 0).toDouble();
-    final extent = width > 0 ? width.clamp(120, 320) : densityExtent;
+    final dense = compactCards(settings);
+    final extent = galleryCardWidth(settings, landscape: landscape);
     final requested =
+        _pinchedColumns ??
         (settings[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ??
                 0)
             .toInt();
@@ -506,16 +525,15 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     final sliver = SliverLayoutBuilder(
       builder: (context, constraints) {
         _sliverOffset = constraints.scrollOffset;
-        final columns =
-            (requested > 0
-                    ? requested
-                    : (constraints.crossAxisExtent / extent).ceil())
-                .clamp(
-                  1,
-                  (constraints.crossAxisExtent / (dense ? 72 : 140))
-                      .floor()
-                      .clamp(1, 8),
-                );
+        final columns = galleryColumns(
+          constraints.crossAxisExtent,
+          extent,
+          requested,
+          dense: dense,
+          resized:
+              _pinchedColumns != null ||
+              (settings['columnWidth'] as num? ?? 0) > 0 && requested > 0,
+        );
         // Scroll offsets change the constraints every frame. Reuse the child
         // while columns stay the same; render objects still receive new sizes.
         // A parent rebuild resets this cache for new items/settings/callbacks.

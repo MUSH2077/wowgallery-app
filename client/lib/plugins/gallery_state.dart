@@ -215,12 +215,16 @@ class GalleryState extends ChangeNotifier {
         notifyListeners();
       });
   Future<void> setHostDisplay(String scope, String key, dynamic value) =>
+      changeHostDisplay(scope, {key: value});
+  Future<void> changeHostDisplay(String scope, Map<String, dynamic> patch) =>
       _serialize(() async {
         final values = hostDisplayOverrides(scope);
-        if (value == null) {
-          values.remove(key);
-        } else {
-          values[key] = value;
+        for (final entry in patch.entries) {
+          if (entry.value == null) {
+            values.remove(entry.key);
+          } else {
+            values[entry.key] = entry.value;
+          }
         }
         await _writeDisplay('$_scopePrefix$scope', values);
         notifyListeners();

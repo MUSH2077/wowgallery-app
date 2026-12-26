@@ -1,3 +1,4 @@
+import '../../shared/widgets/gallery_density.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../../core/visual_quality_tier.dart';
 import '../../core/haptics.dart';
@@ -2965,6 +2966,21 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                               )
                               .toList(growable: false),
                           child: TimelinePinchScaleWrapper(
+                            grid:
+                                _visibleItems.isEmpty ||
+                                    _selectingVideos ||
+                                    _useMediaTimeline ||
+                                    _entryPresentation?.allowPinchDensity ==
+                                        false
+                                ? null
+                                : GridPinchConfig(
+                                    registry.gallery,
+                                    widget.instanceId,
+                                    _presetDisplayOverride(registry) ??
+                                        registry.gallery.display(
+                                          widget.instanceId,
+                                        ),
+                                  ),
                             enabled:
                                 _useMediaTimeline &&
                                 _entryPresentation?.allowPinchDensity != false,

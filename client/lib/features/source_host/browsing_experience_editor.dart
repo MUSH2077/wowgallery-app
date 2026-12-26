@@ -1,3 +1,4 @@
+import '../../shared/widgets/gallery_density.dart';
 import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
@@ -153,16 +154,12 @@ class _BrowsingExperienceEditorScreenState
     }
   }
 
-  double _effectiveWidth(Map<String, dynamic> values) {
-    if (_draftWidth != null) return _draftWidth!;
-    final raw = (values['columnWidth'] as num?)?.toDouble() ?? 0;
-    if (raw > 0) return raw.clamp(120.0, 320.0);
-    return switch (values['densityPortrait']) {
-      'compact' => 150.0,
-      'comfortable' => 240.0,
-      _ => 190.0,
-    };
-  }
+  double _effectiveWidth(Map<String, dynamic> values) =>
+      _draftWidth ??
+      galleryCardWidth(
+        values,
+        landscape: MediaQuery.orientationOf(context) == Orientation.landscape,
+      );
 
   Future<void> _openCardCanvas(int sampleIndex) async {
     WowHaptics.selectionClick();
@@ -193,7 +190,13 @@ class _BrowsingExperienceEditorScreenState
       builder: (context, _) {
         final values = <String, dynamic>{
           ..._committed,
-          if (_draftWidth != null) 'columnWidth': _draftWidth!.round(),
+          if (_draftWidth != null) ...{
+            'columnWidth': _draftWidth!.round(),
+            MediaQuery.orientationOf(context) == Orientation.landscape
+                    ? 'columnsLandscape'
+                    : 'columnsPortrait':
+                0,
+          },
         };
         final layout = '${values['layout'] ?? 'masonry'}';
         final densityKey =
@@ -312,9 +315,9 @@ class _BrowsingExperienceEditorScreenState
                   },
                   onScaleUpdate: (details) {
                     if (!_pinching || _pinchBaseWidth == null) return;
-                    final next = (_pinchBaseWidth! * details.scale).clamp(
-                      120.0,
-                      320.0,
+                    final next = scaledGalleryWidth(
+                      _pinchBaseWidth!,
+                      details.scale,
                     );
                     setState(() => _draftWidth = next);
                   },
@@ -327,7 +330,9 @@ class _BrowsingExperienceEditorScreenState
                       _draftWidth = null;
                     });
                     if (commit != null) {
-                      unawaited(_change('columnWidth', commit));
+                      unawaited(
+                        _changeAll({'columnWidth': commit, columnsKey: 0}),
+                      );
                     }
                   },
                   child: Stack(
@@ -743,16 +748,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     return spec.defaultEnabled;
   }
 
-  double _currentCardWidth() {
-    if (_draftWidth != null) return _draftWidth!;
-    final raw = (_values['columnWidth'] as num?)?.toDouble() ?? 0;
-    if (raw > 0) return raw.clamp(120.0, 320.0);
-    return switch (_values['densityPortrait']) {
-      'compact' => 150.0,
-      'comfortable' => 240.0,
-      _ => 190.0,
-    };
-  }
+  double _currentCardWidth() => _draftWidth ?? galleryCardWidth(_values);
 
   void _enterEditMode() {
     if (_editElements) return;
@@ -883,9 +879,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                       },
                       onScaleUpdate: (details) {
                         if (!_pinchingCard || _pinchStartWidth == null) return;
-                        var next = (_pinchStartWidth! * details.scale).clamp(
-                          120.0,
-                          320.0,
+                        var next = scaledGalleryWidth(
+                          _pinchStartWidth!,
+                          details.scale,
                         );
                         // Gentle magnetic snap at key density widths
                         for (final snap in const [150.0, 190.0, 240.0]) {

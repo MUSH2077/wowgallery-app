@@ -55,6 +55,7 @@ class LocalAppPreferences {
     this.hapticsEnabled = true,
     this.hapticsIntensity = HapticIntensity.medium,
     this.fixedAccent = 0,
+    this.rememberBrowsePinch = false,
     this.doubleBackToExit = false,
   });
 
@@ -93,6 +94,9 @@ class LocalAppPreferences {
       fixedAccent: accentPalette.containsKey(json['fixedAccent'])
           ? json['fixedAccent'] as int
           : 0,
+      rememberBrowsePinch: json['rememberBrowsePinch'] is bool
+          ? json['rememberBrowsePinch'] as bool
+          : fallback.rememberBrowsePinch,
       doubleBackToExit:
           json['doubleBackToExit'] as bool? ?? fallback.doubleBackToExit,
       showAiBadge: json['showAiBadge'] as bool? ?? fallback.showAiBadge,
@@ -156,6 +160,7 @@ class LocalAppPreferences {
   final bool hapticsEnabled;
   final HapticIntensity hapticsIntensity;
   final int fixedAccent;
+  final bool rememberBrowsePinch;
   final bool doubleBackToExit;
 
   LocalAppPreferences copyWith({
@@ -181,6 +186,7 @@ class LocalAppPreferences {
     bool? hapticsEnabled,
     HapticIntensity? hapticsIntensity,
     int? fixedAccent,
+    bool? rememberBrowsePinch,
     bool? doubleBackToExit,
   }) {
     return LocalAppPreferences(
@@ -196,6 +202,7 @@ class LocalAppPreferences {
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hapticsIntensity: hapticsIntensity ?? this.hapticsIntensity,
       fixedAccent: fixedAccent ?? this.fixedAccent,
+      rememberBrowsePinch: rememberBrowsePinch ?? this.rememberBrowsePinch,
       doubleBackToExit: doubleBackToExit ?? this.doubleBackToExit,
       showAiBadge: showAiBadge ?? this.showAiBadge,
       pageSize: pageSize ?? this.pageSize,
@@ -224,6 +231,7 @@ class LocalAppPreferences {
     'hapticsEnabled': hapticsEnabled,
     'hapticsIntensity': hapticsIntensity.name,
     'fixedAccent': fixedAccent,
+    'rememberBrowsePinch': rememberBrowsePinch,
     'doubleBackToExit': doubleBackToExit,
     'showAiBadge': showAiBadge,
     'pageSize': pageSize,
