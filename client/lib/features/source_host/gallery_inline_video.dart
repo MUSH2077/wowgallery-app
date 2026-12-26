@@ -34,7 +34,8 @@ class GalleryInlineVideo extends StatefulWidget {
           item._selected &&
           item._current &&
           item._route?.isCurrent == true &&
-          item.widget.work.ref == work) {
+          item.widget.work.instanceId == work.instanceId &&
+          item.widget.work.id == work.id) {
         return item._handle.visitCreator(
           navigate,
           reselect: () {
@@ -56,7 +57,8 @@ class GalleryInlineVideo extends StatefulWidget {
       if (item.widget.pinnedDetail &&
           item._current &&
           item._route?.isCurrent != false &&
-          item.widget.work.ref == work &&
+          item.widget.work.instanceId == work.instanceId &&
+          item.widget.work.id == work.id &&
           SourceMediaItem.fromJson(item.widget.asset).id == assetId) {
         item._play();
         return;

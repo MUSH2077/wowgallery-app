@@ -78,7 +78,8 @@ class GalleryVideoHandle {
           state._userPaused ||
           player.error != null ||
           state.widget.registry != registry ||
-          state.widget.work.ref != work ||
+          state.widget.work.instanceId != work.instanceId ||
+          state.widget.work.id != work.id ||
           state._accountEpoch != registry.accountVersion(work.instanceId) ||
           session != registry.browseSessionContext(work.instanceId) ||
           proxy != SystemProxyManager.instance.contextKey ||
