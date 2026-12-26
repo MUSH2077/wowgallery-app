@@ -32,7 +32,8 @@ class VideoRoutingContext {
   }
 }
 
-typedef VideoEngineFactory = VideoEngine Function(Uri uri, VideoBackendKind backend);
+typedef VideoEngineFactory =
+    VideoEngine Function(Uri uri, VideoBackendKind backend);
 
 /// Intelligent dual-engine video router: defaults to Media3/AVPlayer fast path
 /// for standard MP4/HLS/DASH and falls back to trimmed libmpv for MKV/FLV/ASS
@@ -80,10 +81,7 @@ class DualVideoEngineRouter {
 /// Manages active [VideoEngine] lifecycle with seamless fallback to trimmed
 /// `libmpv` if the primary native engine fails to initialize or decode (T-14).
 class DualEnginePlaybackSession extends ChangeNotifier {
-  DualEnginePlaybackSession({
-    required this.router,
-    required this.factory,
-  });
+  DualEnginePlaybackSession({required this.router, required this.factory});
 
   final DualVideoEngineRouter router;
   final VideoEngineFactory factory;
@@ -123,11 +121,7 @@ class DualEnginePlaybackSession extends ChangeNotifier {
           ctx.preference != VideoEnginePreference.forceNative) {
         _didFallback = true;
         await _releaseEngineOnly();
-        await _startEngine(
-          ctx.uri,
-          VideoBackendKind.trimmedMpv,
-          _lastPosition,
-        );
+        await _startEngine(ctx.uri, VideoBackendKind.trimmedMpv, _lastPosition);
         return VideoBackendKind.trimmedMpv;
       }
       rethrow;

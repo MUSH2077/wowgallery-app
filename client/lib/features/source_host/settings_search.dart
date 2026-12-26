@@ -173,7 +173,14 @@ class _SettingsInlineSearchBodyState
       }
       for (final control in destination.controls) {
         if (registry == null &&
-            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
+            const {
+              'display',
+              'image',
+              'manga',
+              'sharing',
+              'reader',
+              'video',
+            }.contains(control.page)) {
           continue;
         }
         final feature = control.feature;
@@ -270,7 +277,9 @@ class _SettingsInlineSearchBodyState
           final group = sourceSettingGroup(field);
           rows.add(
             SettingsMenuTile(
-              key: ValueKey('settings-result:${source.id}:field:${field['key']}'),
+              key: ValueKey(
+                'settings-result:${source.id}:field:${field['key']}',
+              ),
               title: localized.first,
               subtitle:
                   '${HostStrings.messages.hSettingsSearchSource} · ${source.name} · ${SourceSettingsTemplate.sectionTitle(group, description)}',
@@ -468,7 +477,14 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
       if (!searching) continue;
       for (final control in destination.controls) {
         if (registry == null &&
-            const {'display', 'image', 'manga', 'sharing', 'reader', 'video'}.contains(control.page)) {
+            const {
+              'display',
+              'image',
+              'manga',
+              'sharing',
+              'reader',
+              'video',
+            }.contains(control.page)) {
           continue;
         }
         final feature = control.feature;

@@ -1970,10 +1970,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         promoted.add(field);
       }
     }
-    return [
-      ...explicit,
-      if (explicit.isEmpty) ...promoted.take(2),
-    ];
+    return [...explicit, if (explicit.isEmpty) ...promoted.take(2)];
   }
 
   Widget _buildInlineFilterRail(

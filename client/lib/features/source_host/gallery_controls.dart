@@ -532,10 +532,7 @@ const galleryDisplaySectionKeys = {
     'detailQuality',
     'fullscreenQuality',
   },
-  GalleryDisplaySection.mangaQuality: {
-    'mangaQuality',
-    'fullscreenQuality',
-  },
+  GalleryDisplaySection.mangaQuality: {'mangaQuality', 'fullscreenQuality'},
   GalleryDisplaySection.reading: {
     'detailLayout',
     'longPressSaveDirect',
@@ -794,26 +791,25 @@ class GalleryDisplayControls extends StatelessWidget {
               ),
             if (section != null)
               ListTile(
-                title: Text(
-                  switch (section!) {
-                    GalleryDisplaySection.layout => ht('hBrowseLayoutGroup'),
-                    GalleryDisplaySection.cards => ht('hBrowseCardGroup'),
-                    GalleryDisplaySection.preview => ht('hBrowsePreviewGroup'),
-                    GalleryDisplaySection.quality ||
-                    GalleryDisplaySection.imageQuality ||
-                    GalleryDisplaySection.mangaQuality =>
-                      ht('hBrowseQualityGroup'),
-                    GalleryDisplaySection.reading => ht('hBrowseReadingGroup'),
-                    GalleryDisplaySection.imageViewer =>
-                      ht('hViewerGeneralGroup'),
-                    GalleryDisplaySection.mangaReading =>
-                      ht('hMangaReaderGroup'),
-                    GalleryDisplaySection.progress =>
-                      ht('hBrowseReaderProgressGroup'),
-                    GalleryDisplaySection.sharing => ht('hBrowseSharingGroup'),
-                  },
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                title: Text(switch (section!) {
+                  GalleryDisplaySection.layout => ht('hBrowseLayoutGroup'),
+                  GalleryDisplaySection.cards => ht('hBrowseCardGroup'),
+                  GalleryDisplaySection.preview => ht('hBrowsePreviewGroup'),
+                  GalleryDisplaySection.quality ||
+                  GalleryDisplaySection.imageQuality ||
+                  GalleryDisplaySection.mangaQuality => ht(
+                    'hBrowseQualityGroup',
+                  ),
+                  GalleryDisplaySection.reading => ht('hBrowseReadingGroup'),
+                  GalleryDisplaySection.imageViewer => ht(
+                    'hViewerGeneralGroup',
+                  ),
+                  GalleryDisplaySection.mangaReading => ht('hMangaReaderGroup'),
+                  GalleryDisplaySection.progress => ht(
+                    'hBrowseReaderProgressGroup',
+                  ),
+                  GalleryDisplaySection.sharing => ht('hBrowseSharingGroup'),
+                }, style: Theme.of(context).textTheme.titleMedium),
               ),
             if (grid && includes(GalleryDisplaySection.layout)) ...[
               textChoice('layout', gallerySettingTitle('layout'), {

@@ -54,7 +54,9 @@ class _WowSpringPressState extends State<WowSpringPress>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null ? null : (_) => _animateTo(widget.pressedScale),
+      onTapDown: widget.onTap == null
+          ? null
+          : (_) => _animateTo(widget.pressedScale),
       onTapUp: widget.onTap == null ? null : (_) => _animateTo(1.0),
       onTapCancel: widget.onTap == null ? null : () => _animateTo(1.0),
       onTap: widget.onTap,
@@ -96,10 +98,7 @@ class FlipLayoutSwitcher extends StatelessWidget {
       switchOutCurve: WowDesignTokens.standardEasing,
       layoutBuilder: (currentChild, previousChildren) => Stack(
         alignment: Alignment.topCenter,
-        children: [
-          ...previousChildren,
-          if (currentChild != null) currentChild,
-        ],
+        children: [...previousChildren, if (currentChild != null) currentChild],
       ),
       transitionBuilder: (widget, animation) {
         final scale = Tween<double>(begin: 0.97, end: 1.0).animate(animation);

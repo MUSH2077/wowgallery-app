@@ -605,7 +605,10 @@ class WowPillSearchTrigger extends StatelessWidget {
       color: tokens.subtle,
       shape: RoundedRectangleBorder(
         borderRadius: pillRadius,
-        side: BorderSide(color: tokens.border.withValues(alpha: 0.7), width: 0.6),
+        side: BorderSide(
+          color: tokens.border.withValues(alpha: 0.7),
+          width: 0.6,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
