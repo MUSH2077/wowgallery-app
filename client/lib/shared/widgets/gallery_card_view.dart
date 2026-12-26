@@ -272,7 +272,12 @@ class GalleryCardView extends StatelessWidget {
         slots.remove(CardSnapSlot.topLeft);
       }
     }
-    final media = withOverlays(this.media, slots);
+    // An overlay Stack loosens its non-positioned child. Keep the list
+    // frame tight so fixed artwork cannot fall back to its square ratio.
+    final media = withOverlays(
+      mode == 'list' ? SizedBox.expand(child: this.media) : this.media,
+      slots,
+    );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
     if (mode == 'post') {
