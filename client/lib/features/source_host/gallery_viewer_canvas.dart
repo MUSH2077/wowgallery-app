@@ -220,7 +220,9 @@ class _ViewerCanvas {
                     pageController: _layout.pages,
                     itemCount: _work.assets.length,
                     backgroundDecoration: BoxDecoration(
-                      color: _layout.background(context),
+                      color: _image
+                          ? Colors.transparent
+                          : _layout.background(context),
                     ),
                     onPageChanged: videoPageChanged,
                     builder: (context, index) {

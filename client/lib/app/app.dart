@@ -1,3 +1,4 @@
+import '../core/visual_quality_tier.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -70,7 +71,6 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(WowShaderRegistry.warmupAll());
     ref.listenManual(sourceRegistryProvider, (_, next) {
       _sourceBackup?.setForeground(false);
       _sourceRegistry?.setCreatorMappingForeground(false);
@@ -184,7 +184,13 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
           child: GalleryPlaybackWindows(
             child: SourceAuthLinks(
               router: router,
-              child: child ?? const SizedBox.shrink(),
+              child: Consumer(
+                builder: (context, ref, _) => WowThemeReveal(
+                  revision: preferences.theme,
+                  tier: effectiveVisualQualityTier(context, ref),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ),

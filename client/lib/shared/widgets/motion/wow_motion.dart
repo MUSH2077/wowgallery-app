@@ -149,20 +149,23 @@ class _FlipLayoutSwitcherState extends State<FlipLayoutSwitcher>
     if (oldWidget.mode == widget.mode || widget.itemKeys == null) return;
     _starts.clear();
     if (MediaQuery.disableAnimationsOf(context) ||
-        widget.duration == Duration.zero)
+        widget.duration == Duration.zero) {
       return;
+    }
     final viewport = Offset.zero & MediaQuery.sizeOf(context);
     final visible = <Object, (Rect, double)>{};
     for (final box in _boxes) {
       if (!box.attached || !box.hasSize || box.size.isEmpty) continue;
       final rect = box.painted ?? (box.localToGlobal(Offset.zero) & box.size);
-      if (rect.overlaps(viewport))
+      if (rect.overlaps(viewport)) {
         visible[box.id] = (rect, box.paintedRadius ?? box.radius);
+      }
     }
     for (final id in widget.itemKeys!) {
       final last = visible.remove(id);
-      if (last != null)
+      if (last != null) {
         _starts[id] = (last.$1, last.$2, _starts.length.clamp(0, 9));
+      }
       if (visible.isEmpty) break;
     }
     if (_starts.isNotEmpty) {
@@ -174,8 +177,9 @@ class _FlipLayoutSwitcherState extends State<FlipLayoutSwitcher>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context) && _starts.isNotEmpty)
+    if (MediaQuery.disableAnimationsOf(context) && _starts.isNotEmpty) {
       _ticker.value = 1;
+    }
   }
 
   @override
@@ -229,9 +233,9 @@ class WowFlipItem extends SingleChildRenderObjectWidget {
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _FlipBox renderObject,
+    covariant RenderProxyBox renderObject,
   ) {
-    renderObject.bind(
+    (renderObject as _FlipBox).bind(
       context.dependOnInheritedWidgetOfExactType<_FlipScope>()!.owner,
       radius,
     );

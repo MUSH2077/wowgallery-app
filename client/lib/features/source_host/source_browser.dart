@@ -1,3 +1,5 @@
+import '../../shared/widgets/shaders/wow_2d_shaders.dart';
+import '../../core/visual_quality_tier.dart';
 import '../../core/haptics.dart';
 import '../../shared/widgets/wow_motion_kit.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
@@ -2666,6 +2668,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   }
 
   Widget _body(BuildContext context) {
+    final visualTier = effectiveVisualQualityTier(context, ref);
     final registry = _registry;
     final declaredSurfaceId = resolveDeclaredSurfaceId(
       _description,
@@ -3474,7 +3477,30 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                   );
                                   final scrollChild = WowResultsTransition(
                                     revision: (_pageKey, _shownQuery),
-                                    child: results,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        results,
+                                        if (_visibleItems.isNotEmpty)
+                                          for (final edge
+                                              in VerticalDirection.values)
+                                            Align(
+                                              alignment:
+                                                  edge == VerticalDirection.up
+                                                  ? Alignment.topCenter
+                                                  : Alignment.bottomCenter,
+                                              child: WowScrollEdgeBlur(
+                                                edge: edge,
+                                                height:
+                                                    edge == VerticalDirection.up
+                                                    ? 12
+                                                    : 22,
+                                                strength: .65,
+                                                tier: visualTier,
+                                              ),
+                                            ),
+                                      ],
+                                    ),
                                   );
                                   if (indexMap.isEmpty) return scrollChild;
                                   return Stack(
