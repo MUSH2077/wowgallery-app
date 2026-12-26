@@ -276,8 +276,8 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
       unawaited(
         pages.animateToPage(
           target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
+          duration: WowDesignTokens.standardReverseMotion,
+          curve: WowDesignTokens.outQuintEnter,
         ),
       );
     }

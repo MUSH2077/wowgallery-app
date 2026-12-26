@@ -107,12 +107,12 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
   int _nextFlightId = 0;
   late final _capsulePulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: WowDesignTokens.standardMotion,
   );
   late final _selectionBarMotion = AnimationController(
     vsync: this,
     duration: WowDesignTokens.standardMotion,
-    reverseDuration: const Duration(milliseconds: 200),
+    reverseDuration: WowDesignTokens.standardReverseMotion,
   );
   bool _selectionBarVisible = false;
 
@@ -360,7 +360,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
     final id = _nextFlightId++;
     final controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 340),
+      duration: WowDesignTokens.sharedElementMotion,
     );
     late final _DownloadFlightEntry entry;
     entry = _DownloadFlightEntry(
@@ -2097,7 +2097,7 @@ class _DownloadThumbnailProgress extends StatelessWidget {
           tween: Tween(begin: 0, end: progress),
           duration: reduceMotion
               ? Duration.zero
-              : const Duration(milliseconds: 200),
+              : WowDesignTokens.standardMotion,
           curve: WowDesignTokens.standardEasing,
           builder: (context, value, _) => SizedBox(
             width: 34,
@@ -2193,9 +2193,7 @@ class _DownloadListProgress extends StatelessWidget {
     if (status == 'completed' && justCompleted) {
       return TweenAnimationBuilder<double>(
         tween: Tween(begin: 1.0, end: 0.0),
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 420),
+        duration: reduceMotion ? Duration.zero : WowDesignTokens.layoutMotion,
         curve: Curves.easeOut,
         builder: (context, opacity, _) => Opacity(
           opacity: opacity,
@@ -2233,7 +2231,7 @@ class _ProgressSheenState extends State<_ProgressSheen>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: WowDesignTokens.downloadPulse,
     value: 1.0,
   );
 
@@ -2257,7 +2255,7 @@ class _ProgressSheenState extends State<_ProgressSheen>
       animation: _controller,
       builder: (context, _) {
         if (!_controller.isAnimating) return const SizedBox.shrink();
-        final t = Curves.easeOutCubic.transform(_controller.value);
+        final t = WowDesignTokens.outQuintEnter.transform(_controller.value);
         final x = -1.4 + t * 2.8;
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -2297,17 +2295,17 @@ class _DownloadLiquidState extends State<_DownloadLiquid>
     with TickerProviderStateMixin {
   late final _level = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 360),
+    duration: WowDesignTokens.sharedElementMotion,
     value: widget.progress,
   );
   late final _ripple = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 680),
+    duration: WowDesignTokens.downloadCelebration,
     value: 1.0,
   );
   late final _visibility = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
+    duration: WowDesignTokens.sharedElementMotion,
     value: widget.status == 'completed' ? 0.0 : 1.0,
   );
 
@@ -2330,7 +2328,7 @@ class _DownloadLiquidState extends State<_DownloadLiquid>
           targetOpacity,
           duration: shouldShow
               ? WowDesignTokens.fastMotion
-              : const Duration(milliseconds: 360),
+              : WowDesignTokens.sharedElementMotion,
           curve: WowDesignTokens.standardEasing,
         ),
       );
@@ -2358,7 +2356,7 @@ class _DownloadLiquidState extends State<_DownloadLiquid>
         unawaited(
           _level.animateTo(
             widget.progress,
-            duration: const Duration(milliseconds: 360),
+            duration: WowDesignTokens.sharedElementMotion,
             curve: WowDesignTokens.emphasizedDecelerate,
           ),
         );

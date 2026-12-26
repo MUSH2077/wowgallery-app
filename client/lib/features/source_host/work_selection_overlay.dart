@@ -112,7 +112,7 @@ class _WowUnifiedPreviewScaffoldState extends State<WowUnifiedPreviewScaffold>
     super.initState();
     _pullReset = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: WowDesignTokens.standardMotion,
     );
   }
 
@@ -293,7 +293,7 @@ class _WowUnifiedPreviewScaffoldState extends State<WowUnifiedPreviewScaffold>
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
               duration: WowDesignTokens.fastMotion,
-              curve: Curves.easeOutCubic,
+              curve: WowDesignTokens.outQuintEnter,
               builder: (context, t, child) => Opacity(
                 opacity: (0.4 + 0.6 * t).clamp(0.0, 1.0),
                 child: Transform.scale(
@@ -833,7 +833,7 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
     return AnimatedScale(
       scale: selected ? 0.94 : 1.0,
       duration: WowDesignTokens.standardMotion,
-      curve: Curves.easeOutCubic,
+      curve: WowDesignTokens.outQuintEnter,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
@@ -843,7 +843,7 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
               child: AnimatedOpacity(
                 opacity: selected ? 1.0 : 0.0,
                 duration: WowDesignTokens.fastMotion,
-                curve: Curves.easeOutCubic,
+                curve: WowDesignTokens.outQuintEnter,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(
@@ -863,11 +863,11 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
               child: AnimatedOpacity(
                 opacity: showChrome ? 1.0 : 0.0,
                 duration: WowDesignTokens.fastMotion,
-                curve: Curves.easeOutCubic,
+                curve: WowDesignTokens.outQuintEnter,
                 child: AnimatedScale(
                   scale: showChrome ? 1.0 : 0.65,
                   duration: WowDesignTokens.fastMotion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   child: AnimatedContainer(
                     duration: WowDesignTokens.fastMotion,
                     width: 24,
@@ -992,7 +992,7 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
     _controller.onSelectionCleared = _clearPrefetch;
     _capsulePulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: WowDesignTokens.standardMotion,
     );
   }
 
@@ -1096,7 +1096,9 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
 
     final flightController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: selected ? 340 : 300),
+      duration: selected
+          ? WowDesignTokens.sharedElementMotion
+          : WowDesignTokens.imageMotion,
     );
     final flight = _LiveCardFlight(
       id: ++_nextFlightId,
@@ -1365,7 +1367,7 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
                     child: AnimatedSlide(
                       offset: visible ? Offset.zero : const Offset(0, 1.35),
                       duration: WowDesignTokens.standardMotion,
-                      curve: Curves.easeOutCubic,
+                      curve: WowDesignTokens.outQuintEnter,
                       child: AnimatedOpacity(
                         opacity: visible ? 1 : 0,
                         duration: WowDesignTokens.fastMotion,

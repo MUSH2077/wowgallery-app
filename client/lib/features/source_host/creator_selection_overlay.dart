@@ -497,7 +497,7 @@ class _CreatorSelectionCardWrapperState
     return AnimatedScale(
       scale: selected && !reduced ? 0.985 : 1.0,
       duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
-      curve: Curves.easeOutCubic,
+      curve: WowDesignTokens.outQuintEnter,
       child: Stack(
         children: [
           AnimatedOpacity(
@@ -529,7 +529,7 @@ class _CreatorSelectionCardWrapperState
                   duration: reduced
                       ? Duration.zero
                       : WowDesignTokens.fastMotion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
@@ -633,7 +633,7 @@ class _CreatorSelectionHostState extends State<CreatorSelectionHost>
     _controller.onSelectionFlight = _launchAvatarFlight;
     _capsulePulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: WowDesignTokens.standardReverseMotion,
     );
     _syncSelectionBarDepth();
   }
@@ -947,7 +947,7 @@ class _CreatorSelectionHostState extends State<CreatorSelectionHost>
                       child: AnimatedSlide(
                         offset: visible ? Offset.zero : const Offset(0, 1.35),
                         duration: WowDesignTokens.standardMotion,
-                        curve: Curves.easeOutCubic,
+                        curve: WowDesignTokens.outQuintEnter,
                         child: AnimatedOpacity(
                           opacity: visible ? 1 : 0,
                           duration: WowDesignTokens.fastMotion,
@@ -1219,7 +1219,9 @@ class _LiveAvatarFlightSpriteState extends State<_LiveAvatarFlightSprite>
 
     _anim = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: f.flyingIn ? 320 : 280),
+      duration: f.flyingIn
+          ? WowDesignTokens.sharedElementMotion
+          : WowDesignTokens.standardMotion,
     );
     _anim.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
@@ -1268,7 +1270,7 @@ class _LiveAvatarFlightSpriteState extends State<_LiveAvatarFlightSprite>
       animation: _anim,
       child: avatarWidget,
       builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_anim.value);
+        final t = WowDesignTokens.outQuintEnter.transform(_anim.value);
         final oneMinusT = 1.0 - t;
         final center = Offset(
           oneMinusT * oneMinusT * _startCenter.dx +

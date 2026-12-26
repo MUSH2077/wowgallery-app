@@ -108,8 +108,8 @@ class _WorkDetailContent {
     }
     await videoHeaderScroll.animateTo(
       0,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      duration: WowDesignTokens.standardMotion,
+      curve: WowDesignTokens.outQuintEnter,
     );
   }
 

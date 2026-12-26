@@ -171,8 +171,6 @@ class _BrowsingExperienceEditorScreenState
     await Navigator.of(context).push<void>(
       wowBidirectionalRoute<void>(
         reducedMotion: reduced,
-        enterDuration: const Duration(milliseconds: 300),
-        exitDuration: const Duration(milliseconds: 260),
         useScale: true,
         builder: (_) => CardCanvasEditorScreen(
           registry: widget.registry,
@@ -470,7 +468,7 @@ class _BrowsingExperienceEditorScreenState
                                   unawaited(_change('layout', id));
                                 },
                                 child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
+                                  duration: WowDesignTokens.fastMotion,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 4,
@@ -643,7 +641,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
   late final Map<String, CardSnapSlot> _slots = _loadSlots();
   late final AnimationController _jiggleCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: WowDesignTokens.standardMotion,
   );
 
   bool _editElements = false;
@@ -970,8 +968,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                     ),
                                     duration: _pinchingCard
                                         ? Duration.zero
-                                        : const Duration(milliseconds: 180),
-                                    curve: Curves.easeOutCubic,
+                                        : WowDesignTokens.fastMotion,
+                                    curve: WowDesignTokens.outQuintEnter,
                                     width: renderedWidth,
                                     decoration: BoxDecoration(
                                       color: tokens.surface,
@@ -1269,7 +1267,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
           alignment: Alignment.center,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
+              duration: WowDesignTokens.fastMotion,
               constraints: BoxConstraints(
                 minWidth: isFooter ? double.infinity : 54,
                 minHeight: isFooter ? 38 : 28,

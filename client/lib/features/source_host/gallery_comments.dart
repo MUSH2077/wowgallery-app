@@ -2470,7 +2470,7 @@ class _CommentLikeButtonState extends State<_CommentLikeButton>
     super.initState();
     _bounce = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: WowDesignTokens.standardReverseMotion,
     );
   }
 

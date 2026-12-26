@@ -230,8 +230,8 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       unawaited(
         _layout.pages.animateToPage(
           target,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
+          duration: WowDesignTokens.fastMotion,
+          curve: WowDesignTokens.outQuintEnter,
         ),
       );
     }
@@ -491,7 +491,7 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       unawaited(
         _layout.pages.animateToPage(
           next,
-          duration: const Duration(milliseconds: 200),
+          duration: WowDesignTokens.standardMotion,
           curve: Curves.easeOut,
         ),
       );

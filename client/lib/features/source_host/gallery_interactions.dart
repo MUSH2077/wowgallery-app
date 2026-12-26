@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -516,7 +517,7 @@ class _GalleryInteractionButtonState extends State<GalleryInteractionButton> {
                         child: AnimatedSwitcher(
                           duration: disableAnim
                               ? Duration.zero
-                              : const Duration(milliseconds: 200),
+                              : WowDesignTokens.standardMotion,
                           child: widget.compact
                               ? Semantics(
                                   key: ValueKey((active, pending, state)),

@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_motion_kit.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../plugins/playback_capabilities.dart';
@@ -1881,7 +1882,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final scheme = Theme.of(context).colorScheme;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 180);
+        : WowDesignTokens.fastMotion;
     return Container(
       key: const ValueKey('browse-swipeable-tabs'),
       height: 44,
@@ -1937,7 +1938,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                     const SizedBox(height: 5),
                     AnimatedContainer(
                       duration: motion,
-                      curve: Curves.easeOutCubic,
+                      curve: WowDesignTokens.outQuintEnter,
                       width: selected ? 20 : 0,
                       height: 3,
                       decoration: BoxDecoration(
@@ -3020,7 +3021,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                       : collectionIndexList
                                       ? _collections.length
                                       : 0;
-                                  final scrollChild = RefreshIndicator(
+                                  final results = RefreshIndicator(
                                     onRefresh: _load,
                                     child: CustomScrollView(
                                       key: PageStorageKey(_pageKey),
@@ -3470,6 +3471,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                         ),
                                       ],
                                     ),
+                                  );
+                                  final scrollChild = WowResultsTransition(
+                                    revision: (_pageKey, _shownQuery),
+                                    child: results,
                                   );
                                   if (indexMap.isEmpty) return scrollChild;
                                   return Stack(

@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole;
@@ -1249,7 +1250,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   icon: AnimatedSwitcher(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
-                        : const Duration(milliseconds: 140),
+                        : WowDesignTokens.fastMotion,
                     transitionBuilder: (child, anim) => ScaleTransition(
                       scale: Tween(begin: 0.78, end: 1.0).animate(anim),
                       child: FadeTransition(opacity: anim, child: child),
@@ -1415,7 +1416,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final frameReady = player.firstFrameReady;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 170);
+        : WowDesignTokens.fastMotion;
     final controlsVisible = (_visible || player.error != null) && !_locked;
     final busy = player.showProgress;
     final label = completed
@@ -1574,7 +1575,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(opacity: t, child: child),
                   child: _options(),
                 ),
@@ -1593,11 +1594,11 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                           ? Offset.zero
                           : const Offset(0, 0.14),
                       duration: motion,
-                      curve: Curves.easeOutCubic,
+                      curve: WowDesignTokens.outQuintEnter,
                       child: AnimatedOpacity(
                         opacity: controlsVisible ? 1 : 0,
                         duration: motion,
-                        curve: Curves.easeOutCubic,
+                        curve: WowDesignTokens.outQuintEnter,
                         child: _compactBar(
                           canFullscreen: frameReady && widget.active,
                           duration: value?.duration ?? Duration.zero,
@@ -1617,7 +1618,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(
                     opacity: t,
                     child: Transform.translate(
@@ -1720,7 +1721,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.01, end: 1),
                     duration: motion,
-                    curve: Curves.easeOutCubic,
+                    curve: WowDesignTokens.outQuintEnter,
                     builder: (_, t, child) => Opacity(
                       opacity: t,
                       child: Transform.scale(
@@ -1766,7 +1767,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                 duration:
                                     MediaQuery.disableAnimationsOf(context)
                                     ? Duration.zero
-                                    : const Duration(milliseconds: 160),
+                                    : WowDesignTokens.fastMotion,
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(
                                       scale: Tween(
@@ -1808,7 +1809,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(
                     opacity: t,
                     child: Transform.translate(
@@ -2063,7 +2064,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 160),
+                      : WowDesignTokens.fastMotion,
                   transitionBuilder: (child, anim) => FadeTransition(
                     opacity: anim,
                     child: ScaleTransition(
@@ -2395,7 +2396,10 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                         Text(
                           sourceError(player.errorObject ?? player.error!),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13.5, height: 1.4),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: DefaultTextStyle.of(context).style.color,
+                              ),
                         ),
                         const SizedBox(height: 12),
                         Wrap(

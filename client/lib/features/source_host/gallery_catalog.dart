@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -181,7 +182,7 @@ class _GalleryFollowButtonState extends State<GalleryFollowButton> {
                       child: AnimatedSwitcher(
                         duration: disableAnim
                             ? Duration.zero
-                            : const Duration(milliseconds: 200),
+                            : WowDesignTokens.standardMotion,
                         child: widget.compact
                             ? Semantics(
                                 key: ValueKey(followed),

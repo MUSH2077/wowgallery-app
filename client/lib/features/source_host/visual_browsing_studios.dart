@@ -293,7 +293,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                     widget.onChanged('layout', id);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: WowDesignTokens.fastMotion,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 6,
@@ -380,8 +380,8 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
                             });
                           },
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutCubic,
+                            duration: WowDesignTokens.fastMotion,
+                            curve: WowDesignTokens.outQuintEnter,
                             width: clampedVisualWidth,
                             decoration: BoxDecoration(
                               color: tokens.surface,
@@ -768,7 +768,7 @@ class _VisualCardFeedStudioState extends State<VisualCardFeedStudio> {
           return const SizedBox.shrink();
         }
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: WowDesignTokens.fastMotion,
           constraints: BoxConstraints(
             minWidth: isFooter ? double.infinity : 46,
             minHeight: isFooter ? 34 : 24,
@@ -1175,7 +1175,7 @@ class VisualVideoBrowsingPreview extends StatelessWidget {
         children: [
           Center(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: WowDesignTokens.standardMotion,
               width: vertical ? 72 : 176,
               height: 112,
               decoration: BoxDecoration(

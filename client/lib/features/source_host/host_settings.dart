@@ -663,6 +663,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.photo_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.image,
@@ -677,6 +680,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.play_circle_outline,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => VideoSettings(registry),
                           ),
                         ),
@@ -690,6 +696,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.menu_book_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.manga,
@@ -711,6 +720,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.grid_view_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.feed,
@@ -725,6 +737,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.share_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.sharing,

@@ -160,8 +160,8 @@ class _MappingNotificationBannerState
           : scheme.primary;
       final reduced = MediaQuery.disableAnimationsOf(context);
       return AnimatedSize(
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: reduced ? Duration.zero : WowDesignTokens.standardMotion,
+        curve: WowDesignTokens.outQuintEnter,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
           child: Material(

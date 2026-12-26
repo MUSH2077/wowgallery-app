@@ -583,6 +583,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       final catalogSettingsAvailable = hasCatalogVideoSettings(_description);
       await Navigator.of(context).push(
         wowBidirectionalRoute<void>(
+          reducedMotion: MediaQuery.disableAnimationsOf(context),
           builder: (_) => VideoSettings(
             _registry!,
             instanceId: widget.instanceId,
@@ -594,6 +595,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     }
     await Navigator.of(context).push(
       wowBidirectionalRoute<void>(
+        reducedMotion: MediaQuery.disableAnimationsOf(context),
         builder: (_) => SourceSettings(
           widget.instanceId,
           section: page,

@@ -243,7 +243,7 @@ extension _VideoFlowControls on _VideoPlayerControlsState {
                           opacity: player.firstFrameReady ? 0 : 1,
                           duration: MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : const Duration(milliseconds: 120),
+                              : WowDesignTokens.badgeMotion,
                           onEnd:
                               player.firstFrameReady &&
                                   engine is NativeVideoEngine

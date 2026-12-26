@@ -1452,7 +1452,7 @@ class _WorkDetailPresentation {
     tween: Tween(begin: 0, end: 1),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 160),
+        : WowDesignTokens.fastMotion,
     builder: (context, opacity, child) =>
         Opacity(opacity: opacity, child: child),
     child: child,
@@ -1933,7 +1933,7 @@ class _DetailImagePagerState extends State<_DetailImagePager> {
                               _showIndicator ||
                                   MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : const Duration(milliseconds: 250),
+                              : WowDesignTokens.standardMotion,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .7),

@@ -661,8 +661,7 @@ Widget editorHeaderPrimaryCapsule({
                       Text(
                         label,
                         maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13.5,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           height: 1.1,
                           fontWeight: FontWeight.w700,
                           color: enabled ? c.bed : c.muted,

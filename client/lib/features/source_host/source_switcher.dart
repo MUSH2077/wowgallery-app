@@ -51,7 +51,9 @@ Future<void> showSourceSwitcher(
     barrierDismissible: true,
     barrierLabel: ht('hSwitchSource379'),
     barrierColor: Colors.black.withValues(alpha: 0.28),
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : WowDesignTokens.standardMotion,
     pageBuilder: (dialogContext, _, _) => Align(
       alignment: Alignment.centerRight,
       child: Padding(
@@ -76,7 +78,7 @@ Future<void> showSourceSwitcher(
     transitionBuilder: (_, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutCubic,
+        curve: WowDesignTokens.outQuintEnter,
       );
       return FadeTransition(
         opacity: curved,
@@ -1008,22 +1010,20 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
             AnimatedPositioned(
               duration: _dragging || reduced
                   ? Duration.zero
-                  : const Duration(milliseconds: 280),
+                  : WowDesignTokens.standardMotion,
               curve: Curves.easeOutBack,
               left: orbLeft,
               top: orbTop,
               width: _orbSize,
               height: _orbSize,
               child: AnimatedScale(
-                duration: reduced
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
+                duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
                 curve: Curves.easeOutBack,
                 scale: _dragging ? 1.10 : 1.0,
                 child: AnimatedOpacity(
                   duration: reduced
                       ? Duration.zero
-                      : const Duration(milliseconds: 200),
+                      : WowDesignTokens.standardMotion,
                   opacity: _tucked ? 0.78 : 0.98,
                   child: Semantics(
                     button: true,
@@ -1181,7 +1181,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
 
   late final AnimationController _jiggleCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: WowDesignTokens.standardMotion,
   );
 
   @override
@@ -1294,7 +1294,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
       _settlingSourceId = sourceId;
       _dragPosition = null;
     });
-    _settleTimer = Timer(const Duration(milliseconds: 260), () {
+    _settleTimer = Timer(WowDesignTokens.standardMotion, () {
       if (mounted) setState(() => _settlingSourceId = null);
     });
     if (commitIds != null && widget.registry != null) {
@@ -1552,10 +1552,10 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                   widget.reducedMotion ||
                   widget.expandAnimation.isAnimating
               ? Duration.zero
-              : const Duration(milliseconds: 240);
+              : WowDesignTokens.standardReverseMotion;
           final posCurve = isSettlingThis
               ? Curves.easeOutBack
-              : Curves.easeOutCubic;
+              : WowDesignTokens.outQuintEnter;
 
           return AnimatedPositioned(
             key: ValueKey('radial-pos:${item.keyId}'),
@@ -1570,7 +1570,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
               child: AnimatedScale(
                 duration: widget.reducedMotion
                     ? Duration.zero
-                    : const Duration(milliseconds: 150),
+                    : WowDesignTokens.fastMotion,
                 curve: Curves.easeOutBack,
                 scale:
                     (0.55 + 0.45 * safeOpacity) * (isDraggingThis ? 1.16 : 1.0),
@@ -1648,8 +1648,8 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                     key: const ValueKey('radial-magnetic-halo'),
                     duration: widget.reducedMotion
                         ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                        : WowDesignTokens.standardMotion,
+                    curve: WowDesignTokens.outQuintEnter,
                     left: positions[draggedIdx].dx - (_satSize + 8) / 2,
                     top: positions[draggedIdx].dy - _slotHeight / 2 - 2,
                     width: _satSize + 8,

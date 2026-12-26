@@ -1,3 +1,4 @@
+import '../shared/widgets/wow_motion_kit.dart';
 import 'design_tokens.dart';
 import 'host_strings.dart';
 import '../features/source_host/creator_messages.dart';
@@ -183,23 +184,8 @@ Page<void> _searchTransitionPage(
     reverseTransitionDuration: reduced
         ? Duration.zero
         : WowDesignTokens.standardReverseMotion,
-    transitionsBuilder: (_, animation, _, page) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: WowDesignTokens.symmetricEnterCurve,
-        reverseCurve: WowDesignTokens.symmetricExitCurve,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.03),
-            end: Offset.zero,
-          ).animate(curved),
-          child: page,
-        ),
-      );
-    },
+    transitionsBuilder: (context, animation, _, page) =>
+        wowPageTransition(context, animation, page),
   );
 }
 

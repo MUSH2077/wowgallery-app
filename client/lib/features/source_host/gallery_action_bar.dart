@@ -72,25 +72,20 @@ class GalleryActionBarState extends State<GalleryActionBar>
     super.initState();
     _syncContext();
     _chargeController =
-        AnimationController(
-            vsync: this,
-            duration: const Duration(milliseconds: 1050),
-          )
+        AnimationController(vsync: this, duration: WowDesignTokens.chargeHold)
           ..addListener(_onChargeTick)
           ..addStatusListener(_onChargeStatus);
     _burstController =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 440),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.completed && mounted) {
-            setState(() => _burstTargetIds = const {});
-          }
-        });
+        AnimationController(vsync: this, duration: WowDesignTokens.layoutMotion)
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed && mounted) {
+              setState(() => _burstTargetIds = const {});
+            }
+          });
     _tapBounceController =
         AnimationController(
           vsync: this,
-          duration: const Duration(milliseconds: 240),
+          duration: WowDesignTokens.standardReverseMotion,
         )..addStatusListener((status) {
           if (status == AnimationStatus.completed && mounted) {
             setState(() => _bouncingIds.clear());

@@ -172,7 +172,7 @@ ThemeData _theme(
       backgroundColor: const Color(0xE8171B22),
       contentTextStyle: const TextStyle(
         color: Color(0xFFF3F4F6),
-        fontSize: 13.5,
+        fontSize: 13,
         height: 1.35,
         fontWeight: FontWeight.w500,
       ),
@@ -188,6 +188,12 @@ ThemeData _theme(
     ),
   );
   final textTheme = base.textTheme.copyWith(
+    bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 13, height: 1.4),
+    labelMedium: base.textTheme.labelMedium?.copyWith(
+      fontSize: 12,
+      height: 1.4,
+    ),
+    titleSmall: base.textTheme.titleSmall?.copyWith(fontSize: 14, height: 1.4),
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
       fontSize: 28,
       height: 34 / 28,
