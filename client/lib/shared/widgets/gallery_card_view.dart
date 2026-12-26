@@ -337,7 +337,15 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
   Object _identity(int i) => widget.itemKey?.call(i) ?? i;
   Widget _wrap(Object identity, Widget child) => KeyedSubtree(
     key: _keys.putIfAbsent(identity, GlobalKey.new),
-    child: child,
+    child: widget.itemKey == null || widget.sliverBuilder != null
+        ? child
+        : WowFlipItem(
+            id: identity,
+            radius: settings['layout'] == 'list'
+                ? 16
+                : (settings['tileRadius'] as num? ?? 2).toDouble(),
+            child: child,
+          ),
   );
 
   Widget cardBuilder(BuildContext context, int index, bool fixed) =>
@@ -488,7 +496,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
             .toInt();
     int? cachedColumns;
     Widget? cachedSliver;
-    return SliverLayoutBuilder(
+    final sliver = SliverLayoutBuilder(
       builder: (context, constraints) {
         _sliverOffset = constraints.scrollOffset;
         final columns =
@@ -554,6 +562,16 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           ],
         );
       },
+    );
+    if (widget.itemKey == null || widget.sliverBuilder != null) return sliver;
+    return FlipLayoutSwitcher(
+      mode: switch (settings['layout']) {
+        'list' || 'post' => FlipViewMode.list,
+        'grid' => FlipViewMode.grid,
+        _ => FlipViewMode.masonry,
+      },
+      itemKeys: Iterable<int>.generate(itemCount).map(_identity),
+      child: sliver,
     );
   }
 }

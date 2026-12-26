@@ -683,51 +683,33 @@ export default function () {
                       const SizedBox(height: 10),
                       FlipLayoutSwitcher(
                         mode: _flipMode,
-                        child: _flipMode == FlipViewMode.grid
-                            ? Row(
-                                children: [
-                                  Expanded(
-                                    child: WowSpringPress(
-                                      onTap: () {},
-                                      child: WowGlassSurface(
-                                        tier: tier,
-                                        padding: const EdgeInsets.all(12),
-                                        child: const Text('2D 玻璃卡片 A'),
-                                      ),
+                        itemKeys: const ['A', 'B'],
+                        child: Flex(
+                          direction: _flipMode == FlipViewMode.grid
+                              ? Axis.horizontal
+                              : Axis.vertical,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 10,
+                          children: [
+                            for (final id in const ['A', 'B'])
+                              SizedBox(
+                                width: _flipMode == FlipViewMode.grid
+                                    ? 100
+                                    : double.infinity,
+                                child: WowFlipItem(
+                                  id: id,
+                                  child: WowSpringPress(
+                                    onTap: () {},
+                                    child: WowGlassSurface(
+                                      tier: tier,
+                                      padding: const EdgeInsets.all(12),
+                                      child: Text('2D 玻璃 $id'),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: WowSpringPress(
-                                      onTap: () {},
-                                      child: WowGlassSurface(
-                                        tier: tier,
-                                        padding: const EdgeInsets.all(12),
-                                        child: const Text('2D 玻璃卡片 B'),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  WowGlassSurface(
-                                    tier: tier,
-                                    padding: const EdgeInsets.all(12),
-                                    child: const Row(
-                                      children: [Text('2D 玻璃列表项 A')],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  WowGlassSurface(
-                                    tier: tier,
-                                    padding: const EdgeInsets.all(12),
-                                    child: const Row(
-                                      children: [Text('2D 玻璃列表项 B')],
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
