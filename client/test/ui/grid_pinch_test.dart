@@ -8,6 +8,12 @@ import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
 import 'package:wowgallery/shared/widgets/gallery_density.dart';
 
 void main() {
+  test('resized cards keep the 120dp minimum unless metadata is hidden', () {
+    expect(galleryColumns(320, 320, 6, dense: false, resized: true), 2);
+    expect(galleryColumns(360, 120, 3, dense: false, resized: true), 3);
+    expect(galleryColumns(320, 120, 4, dense: true, resized: true), 4);
+  });
+
   for (final remember in [false, true]) {
     testWidgets('pinch keeps anchor and respects session scope ($remember)', (
       tester,

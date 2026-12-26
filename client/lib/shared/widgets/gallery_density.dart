@@ -33,7 +33,7 @@ int galleryColumns(
           (dense
               ? 72
               : resized
-              ? 104
+              ? 120
               : 140))
       .floor()
       .clamp(1, 8),
