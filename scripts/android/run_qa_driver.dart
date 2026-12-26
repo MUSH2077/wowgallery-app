@@ -76,6 +76,121 @@ Future<int> executeQaDriver({
   );
 }
 
+/// Runs the production-equivalent Release R8 AOT smoke suite under the shared
+/// Pixel lease and production protection checks.
+Future<Map<String, dynamic>> executeQaReleaseSmoke({
+  required String flutterRoot,
+  required String androidSdk,
+  required String serial,
+  required File apk,
+  required String expectedSha256,
+  required String package,
+  required String client,
+  required IOSink log,
+  File? protectionReceipt,
+  File? networkReceipt,
+  Duration timeout = const Duration(seconds: 90),
+  required Future<void> Function() validateContext,
+}) async {
+  if (package != '$productionPackage.qa') {
+    throw ArgumentError('Only registered isolated QA package is supported');
+  }
+  return withPixelLease(
+    checkout: Directory(client).parent,
+    serial: serial,
+    action: (lease) async {
+      await lease.requireActive();
+      await validateContext();
+      final selectedNetworkReceipt =
+          networkReceipt ??
+          (protectionReceipt == null
+              ? null
+              : File('${protectionReceipt.path}.network.json'));
+      if (selectedNetworkReceipt != null &&
+          await selectedNetworkReceipt.exists()) {
+        throw StateError('Use a new network receipt file');
+      }
+      log.writeln(
+        'Pixel resource lease: ${lease.id}; queued ${lease.waited.inMilliseconds} ms',
+      );
+      final root = Directory(client).parent;
+      final pinned = (await File(
+        '${root.path}/.flutter-version',
+      ).readAsString()).trim();
+      final version = jsonDecode(
+        await File('$flutterRoot/bin/cache/flutter.version.json')
+            .readAsString(),
+      ) as Map;
+      if (version['frameworkVersion'] != pinned) {
+        throw StateError('Pinned Flutter SDK required');
+      }
+      if (!RegExp(r'^[A-Za-z0-9._:-]+$').hasMatch(serial)) {
+        throw ArgumentError('Explicit device serial required');
+      }
+      final suffix = Platform.isWindows ? '.exe' : '';
+      final adb = '$androidSdk/platform-tools/adb$suffix';
+      final buildTools = await Directory('$androidSdk/build-tools')
+          .list()
+          .where((entry) => entry is Directory)
+          .toList();
+      buildTools.sort((a, b) => b.path.compareTo(a.path));
+      File? aapt;
+      for (final dir in buildTools) {
+        final candidate = File('${dir.path}/aapt$suffix');
+        if (await candidate.exists()) {
+          aapt = candidate;
+          break;
+        }
+      }
+      if (aapt == null) {
+        throw StateError('Android manifest inspector unavailable');
+      }
+      final device = GuardedQaAdb(
+        package: package,
+        execute: (arguments) async {
+          await lease.requireActive();
+          return Process.run(adb, ['-s', serial, ...arguments]);
+        },
+      );
+      final networkPolicy = {
+        ...operatorManagedQaNetwork,
+        'device': serial,
+        'qaPackage': package,
+        'resourceLease': lease.id,
+      };
+      log.writeln('QA network policy: ${jsonEncode(networkPolicy)}');
+      await selectedNetworkReceipt?.writeAsString(
+        jsonEncode(networkPolicy),
+        flush: true,
+      );
+      final result = await runQaReleaseSmoke(
+        apk: apk,
+        expectedSha256: expectedSha256,
+        package: package,
+        aapt: aapt.path,
+        device: device,
+        command: (executable, arguments) => Process.run(executable, arguments),
+        timeout: timeout,
+        onProductionCheck: (before, after) async {
+          await protectionReceipt?.writeAsString(
+            jsonEncode({
+              'qaPackage': package,
+              'device': serial,
+              'resourceLease': lease.id,
+              'before': before,
+              'after': after,
+              'unchanged': jsonEncode(before) == jsonEncode(after),
+            }),
+            flush: true,
+          );
+        },
+      );
+      await lease.requireActive();
+      return result;
+    },
+  );
+}
+
 Future<int> _executeQaDriver({
   required String flutterRoot,
   required String androidSdk,

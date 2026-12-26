@@ -123,7 +123,11 @@ def native_abis(lines):
 
 
 def certificate(text):
-    pins = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: (\S+)$", text, re.M)
+    pins = re.findall(
+        r"^(?:Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: (\S+)$",
+        text,
+        re.M,
+    )
     require(pins == [CERT] and "Android Debug" not in text, "Wrong release signer")
 
 
