@@ -185,6 +185,7 @@ class ChannelTest(unittest.TestCase):
 
             with patch.object(r, "source"), patch.object(r, "inspect"), \
                     patch.object(r, "run", side_effect=api), patch.object(r, "clean", return_value=head), \
+                    patch.object(delivery, "verified_push", return_value={"run": 1}), \
                     patch.object(delivery, "checkout", return_value=head), \
                     patch.object(r.subprocess, "run") as upload, redirect_stdout(io.StringIO()) as out:
                 r.draft(v, opts)
@@ -193,7 +194,7 @@ class ChannelTest(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     r.draft(v, opts)
                 decision = dict(operation="upload-draft", requestSha256=opts.confirm,
-                                decision="approve", schema=3)
+                                decision="approve", intent="owner-requested-release", schema=3)
                 (root/"decision.json").write_text(json.dumps(decision))
                 with patch.object(r, "assets", return_value={"other": [1, "bad"]}), \
                         self.assertRaises(ValueError):

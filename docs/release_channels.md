@@ -16,9 +16,17 @@ until a newer compatible stable build is available. Never uninstall, clear
 storage or downgrade to repair a signature mismatch. Development-signed
 builds require separate handling. Site distribution and consent remain separate.
 
+## 什么时候发行 / Release decisions
+
+日常开发只推送、合并并验证主线，不随功能 PR 提升宿主发行版本。仅在所有者明确要求本次发行后，才单独准备版本和发布说明。正式版按需集中，通常间隔 2–4 周。公开 Beta 按需安排，通常每周至多一次。没有值得发布的变更就跳过。两种渠道均无定时发行任务。
+
+涉及打包与裁剪、登录、迁移、插件运行时或播放器的大改动先走 Beta。通常观察 3–7 天，记录真实反馈和未覆盖场景，复测受影响流程及升级路径。没有足够覆盖或仍有阻断问题时延期。只有严重回归、安全或数据风险才考虑提前发紧急补丁，记录影响和针对性验证，仍需所有者明确要求和全部适用检查。
+
+Routine PRs end with verified source on main. Prepare a separate version PR only when the owner requests a particular delivery. Aim for stable releases every 2–4 weeks as needed and at most one public beta per week. These are planning guidelines. High-risk changes go through beta first, normally for 3–7 days with user feedback, regression and upgrade checks. Urgent fixes still need explicit authorization and verification. Beta approval never grants stable approval.
+
 ## 维护流程 / Maintainer procedure
 
-遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由一名维护者核对自动验证结果并确认，每次只批准列明的动作。修改发行流程和保护工具按 L4 执行所有者决定、AI 复审和自动验证。换钥、扩权等须另行决定。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
+遵守[分级规则](../scripts/distribution/POLICY.md)。日常发行由项目所有者明确要求并逐项确认，每次只批准列明的动作。修改发行流程和保护工具按 L4 执行所有者决定、AI 复审和自动验证。换钥、扩权等须另行决定。宿主仓只操作应用和基础插件身份，站点签名由站点仓处理。签名和上传入口不传确认摘要时仅返回请求。记录使用中的版本码，不能为重试再次签发。
 
 Use a separate [private review](../scripts/distribution/POLICY.md) per operation.
 For signing, supply `-Review` alone first. After confirming the request and recording
@@ -60,7 +68,11 @@ Record the actual remote result separately and run the read-only audit.
    `# WowGallery vX.Y.Z (+C) [stable]` and the two headings `## 中文` and
    `## English` with content on subsequent lines. Include compatibility,
    backup, exit steps, limitations and reporting instructions.
-6. Verify local assets first. Only when separately approved, confirm the
+6. Require the exact merged main push to pass before the tag handoff.
+   After the tag is created, wait for that tag's verify job at the same commit.
+   The GitHub CLI queries are read-only and run on the connected handoff path.
+   A failed, skipped or pending run blocks draft upload and publication.
+   Verify local assets first. Only when separately approved, confirm the
    protected tag, run `-UploadDraft` on the same station and inspect the
    remote draft. All drafts start with latest disabled. Keep Beta marked
    prerelease and never promote it to latest. A stable release requires
@@ -70,6 +82,10 @@ Record the actual remote result separately and run the read-only audit.
    exact approved local files. If state is ambiguous or an attachment is
    missing, stop, inspect readback and keep the original. Never delete
    the attempt marker, overwrite assets or repeat signing as a retry.
+7. Check both languages of the app and plugin READMEs. Confirm that
+   `releases/latest` points to the intended stable release, the ABI choices
+   and checksums match Assets, and the catalog remains a separate opt-in.
+   Correct stale guidance through a source PR.
 
 ```powershell
 $v = python -I scripts/distribution/release.py --tag $approvedTag | ConvertFrom-Json

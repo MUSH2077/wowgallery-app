@@ -31,7 +31,7 @@ ACTIONS = {
     "sign-sites": (SITES, 2), "migrate-sites": (SITES, 3),
     "publish-sites": (SITES, 2), "first-sites": (SITES, 3),
 }
-PROOFS = ("scope", "validation", "recovery")
+PROOFS = ("owner-request", "scope", "validation", "recovery")
 SPECIAL = ("platform", "privacy", "consent", "withdrawal")
 BASE = Path(__file__).resolve().parents[2]
 
@@ -101,6 +101,35 @@ def write_once(path, value):
         os.fsync(f.fileno())
 
 
+def verified_push(repo, revision, ref):
+    """Bind a public push check to the request. Never query a private staging revision."""
+    require(re.fullmatch(r"[0-9a-f]{40}", revision) and
+            re.fullmatch(r"main|v[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?", ref),
+            "Invalid public revision or ref")
+
+    def api(path):
+        return json.loads(subprocess.check_output(
+            ["gh", "api", "--hostname", "github.com", f"repos/{repo}/actions/{path}"],
+            timeout=30, encoding="utf-8"))
+
+    runs = api(f"workflows/verify.yml/runs?event=push&branch={ref}&head_sha={revision}&per_page=1")
+    require(runs["total_count"] == 1 and len(runs["workflow_runs"]) == 1,
+            f"Missing or ambiguous verify run for {ref}")
+    run = runs["workflow_runs"][0]
+    require(run["repository"]["full_name"] == repo and run["event"] == "push"
+            and run["path"] == ".github/workflows/verify.yml" and run["head_branch"] == ref
+            and run["head_sha"] == revision and run["status"] == "completed"
+            and run["conclusion"] == "success", f"Unverified push for {ref}")
+    run_id, attempt = run["id"], run["run_attempt"]
+    jobs = api(f"runs/{run_id}/attempts/{attempt}/jobs")
+    checks = [job for job in jobs["jobs"] if job["name"] == "verify"]
+    require(len(checks) == 1 and checks[0]["run_id"] == run_id
+            and checks[0]["run_attempt"] == attempt and checks[0]["head_sha"] == revision
+            and checks[0]["status"] == "completed" and checks[0]["conclusion"] == "success",
+            f"Missing or unsuccessful verify job for {ref}")
+    return dict(ref=ref, revision=revision, run=run_id, attempt=attempt, job=checks[0]["id"])
+
+
 class Gate:
     def __init__(self, review, action, inputs, *, minimum=2):
         repo, floor = ACTIONS[action]
@@ -133,6 +162,21 @@ class Gate:
         self.request = dict(schema=3, locationsSha256=sha(encode(locations)),
                             repository=repo, revision=checkout(), operation=action,
                             inputs=self.inputs, review=window, evidence=evidence)
+        # Signing stays offline. Rebuilding the gate also rechecks the live run
+        # and invalidates a previous decision if the run has been retried.
+        if action in ("tag-host", "upload-draft", "publish-host"):
+            refs = ["main"]
+            if action != "tag-host":
+                refs.append(self.inputs["identity"]["tag"])
+            self.request["checks"] = [verified_push(repo, self.request["revision"], ref)
+                                      for ref in refs]
+        elif action in ("publish-sites", "first-sites"):
+            commits = self.inputs.get("sourceCommits")
+            require(isinstance(commits, dict) and commits
+                    and commits.keys() == self.inputs["versions"].keys(),
+                    "Missing public source commits")
+            self.request["checks"] = [verified_push(repo, commit, "main")
+                                      for commit in sorted(set(commits.values()))]
         self.key = sha(encode(self.request))
         self.station = Path.home()/".wowgallery"/"delivery-v3"
         self.attempt = self.station/(self.key+".attempt.json")
@@ -147,7 +191,8 @@ class Gate:
                 and not os.path.lexists(self.station/(self.key+".STOP")),
                 "Missing, withdrawn or mismatched confirmation")
         decision = load(self.root/"decision.json")
-        require(decision == {"decision": "approve", "requestSha256": self.key,
+        require(decision == {"decision": "approve", "intent": "owner-requested-release",
+                             "requestSha256": self.key,
                              "operation": self.action, "schema": 3} and type(decision["schema"]) is int,
                 "Decision does not match the exact request")
         require(not os.path.lexists(self.result), "Completed operation")
@@ -230,6 +275,7 @@ def site_limits(action, inputs, parent):
     if action == "publish-sites":
         require(parent and re.fullmatch("[a-f0-9]{40}", parent), "Missing distribution parent")
         inputs["parent"] = parent
+        inputs["sourceCommits"] = {k: row["release"]["sourceCommit"] for k, row in active.items()}
     expires = min(utc(day+"T00:00:00Z") for day in dates) + timedelta(days=1)
     inputs["evidenceUntil"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")
 

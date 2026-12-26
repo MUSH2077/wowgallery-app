@@ -63,6 +63,12 @@ def validate():
         links = {a or b for a, b in targets}
         if not (PAGES - {page}) <= links:
             raise ValueError(f"Missing language switch in {page}")
+        releases = "https://github.com/MUSH2077/wowgallery-app/releases"
+        if releases + "/latest" not in links or any(
+                link.startswith(releases + "/") and link != releases + "/latest" for link in links):
+            raise ValueError(f"Use the latest stable release page for downloads in {page}")
+        if "https://github.com/MUSH2077/wowgallery-plugin-repo" not in links:
+            raise ValueError(f"Missing signed catalog link in {page}")
         for link in links:
             url = urlsplit(link)
             if url.scheme == "https" and url.hostname and not url.username:
@@ -80,8 +86,8 @@ def validate():
 if __name__ == "__main__":
     paths = changed_paths()
     scope = review_scope(paths)
+    validate()
     if paths & PAGES or scope != "full":
-        validate()
         git("diff", "--check", os.environ["BASE_SHA"], "HEAD", "--", *sorted(PAGES))
     print("Verification scope:", scope)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
