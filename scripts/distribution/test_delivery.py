@@ -233,14 +233,51 @@ class DeliveryTest(unittest.TestCase):
         arm32 = self.root/"app-armeabi-v7a-release.apk"
         arm64.write_bytes(b"arm64-bytes")
         arm32.write_bytes(b"arm32-bytes")
+        qa_dir = self.root/"device-qa"
+        smoke_run = qa_dir/"smoke/run-test1"
+        dl_run = qa_dir/"download-commit/run-test1"
+        smoke_run.mkdir(parents=True)
+        dl_run.mkdir(parents=True)
+        verified_payload = d.encode(dict(revision="1"*40, package="io.wowgallery.wowgallery.qa"))
+        for run_dir in (smoke_run, dl_run):
+            (run_dir/"verified.json").write_bytes(verified_payload)
+            (run_dir/"protection.json").write_bytes(d.encode(dict(unchanged=True)))
+        (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
+            suite="qa-isolation", completed=True, creatorWorker=True,
+            d4rtBridge=True, secureStorage=True, webviewInit=True,
+        )))
+        (dl_run/"download-commit-results.json").write_bytes(d.encode(dict(
+            suite="download-commit", completed=True,
+        )))
         args = argparse.Namespace(
             action="sign-apk", phase="plan", review=self.root, source=None,
             previous=None, index=None, apk=None, output=None,
             apk_arm64=arm64, apk_arm32=arm32, output_arm64=None, output_arm32=None,
-            parent=None, confirm=None, expected=None,
+            device_qa_dir=None, parent=None, confirm=None, expected=None,
             expected_arm64=d.digest(arm64), expected_arm32=d.digest(arm32),
-            tag="v0.5.0", previous_code=5,
+            tag="v0.5.1", previous_code=6,
         )
+        # Missing device QA directory must block signing plan.
+        with self.assertRaisesRegex(ValueError, "device-qa-dir"):
+            d.command(args)
+        # Revision mismatch in device QA receipt must block signing plan.
+        args.device_qa_dir = qa_dir
+        (smoke_run/"verified.json").write_bytes(d.encode(dict(revision="2"*40, package="io.wowgallery.wowgallery.qa")))
+        with self.assertRaisesRegex(ValueError, "smoke"):
+            d.command(args)
+        # Incomplete smoke bridge/storage/webview checks must block signing plan.
+        (smoke_run/"verified.json").write_bytes(verified_payload)
+        (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
+            suite="qa-isolation", completed=True, creatorWorker=True,
+            d4rtBridge=False, secureStorage=True, webviewInit=True,
+        )))
+        with self.assertRaisesRegex(ValueError, "smoke"):
+            d.command(args)
+        # Restore passing receipt and verify full sign-apk lifecycle.
+        (smoke_run/"qa-isolation-results.json").write_bytes(d.encode(dict(
+            suite="qa-isolation", completed=True, creatorWorker=True,
+            d4rtBridge=True, secureStorage=True, webviewInit=True,
+        )))
         with redirect_stdout(io.StringIO()) as out:
             d.command(args)
         plan = json.loads(out.getvalue())
@@ -249,6 +286,8 @@ class DeliveryTest(unittest.TestCase):
             "arm64-v8a": d.digest(arm64),
             "armeabi-v7a": d.digest(arm32),
         })
+        self.assertIn("smoke", plan["request"]["inputs"]["deviceQa"])
+        self.assertIn("download-commit", plan["request"]["inputs"]["deviceQa"])
         key = plan["requestSha256"]
         (self.root/"decision.json").write_bytes(d.encode(
             dict(operation="sign-apk", decision="approve", requestSha256=key, schema=3)))

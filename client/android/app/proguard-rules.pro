@@ -1,12 +1,34 @@
 # WowGallery release R8 / ProGuard keep rules
 
-# Flutter engine & host native entrypoints
+# Flutter engine, official plugins & host native entrypoints
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
+-keep class io.flutter.plugins.** { *; }
 -keep class io.flutter.util.** { *; }
 -keep class io.flutter.view.** { *; }
 -keep class io.flutter.embedding.** { *; }
 -keep class io.wowgallery.wowgallery.** { *; }
+
+# Secure credential storage (flutter_secure_storage + Google Tink / EncryptedSharedPreferences)
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+
+# OAuth deep links & WebView / WebKit bridges (bilibili, pixiv, etc.)
+-keep class com.llfbandit.app_links.** { *; }
+-keep class androidx.webkit.** { *; }
+-dontwarn androidx.webkit.**
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Community & native Flutter plugins without consumer ProGuard rules
+-keep class dev.fluttercommunity.plus.** { *; }
+-keep class com.fluttercandies.photo_manager.** { *; }
+-keep class ch.waio.pro_image_editor.** { *; }
+-keep class com.tekartik.sqflite.** { *; }
+-keep class com.github.dart_lang.jni.** { *; }
+-keep class com.github.dart_lang.jni_flutter.** { *; }
 
 # AndroidX Media3 / ExoPlayer reflection entrypoints
 -keep class androidx.media3.** { *; }
@@ -17,11 +39,6 @@
 -keep class com.arthenica.ffmpegkit.** { *; }
 -dontwarn com.antonkarpenko.ffmpegkit.**
 -dontwarn com.arthenica.ffmpegkit.**
-
-# WebView JS / WebKit interfaces
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
 
 # WorkManager workers instantiated by reflection
 -keep class * extends androidx.work.ListenableWorker {

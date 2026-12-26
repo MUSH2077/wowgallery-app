@@ -158,7 +158,11 @@ Future<void> main(List<String> args) async {
     final protected = jsonDecode(await protection.readAsString());
     if (result['suite'] != report ||
         result['completed'] != true ||
-        (suite == 'smoke' && result['creatorWorker'] != true) ||
+        (suite == 'smoke' &&
+            (result['creatorWorker'] != true ||
+                result['d4rtBridge'] != true ||
+                result['secureStorage'] != true ||
+                result['webviewInit'] != true)) ||
         protected['unchanged'] != true) {
       throw StateError('Suite or protection proof incomplete');
     }

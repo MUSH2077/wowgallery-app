@@ -234,6 +234,51 @@ def site_limits(action, inputs, parent):
     inputs["evidenceUntil"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def device_qa(qa_dir, revision):
+    """Require passing isolated real-device QA receipts bound to the exact revision."""
+    require(qa_dir is not None, "Missing real-device QA receipt directory (--device-qa-dir)")
+    root = Path(qa_dir).resolve()
+    require(root.is_dir(), "Real-device QA directory does not exist")
+    receipts = {}
+    for suite, report in (("smoke", "qa-isolation"), ("download-commit", "download-commit")):
+        suite_dir = root / suite
+        require(suite_dir.is_dir(), f"Missing real-device QA suite: {suite}")
+        matched = None
+        for run_dir in sorted(suite_dir.glob("run-*"), reverse=True):
+            if not run_dir.is_dir():
+                continue
+            verified_path = run_dir / "verified.json"
+            protection_path = run_dir / "protection.json"
+            results_path = run_dir / f"{report}-results.json"
+            if not (verified_path.is_file() and protection_path.is_file() and results_path.is_file()):
+                continue
+            verified = load(verified_path)
+            protection = load(protection_path)
+            results = load(results_path)
+            if (verified.get("revision") != revision
+                    or verified.get("package") != "io.wowgallery.wowgallery.qa"
+                    or protection.get("unchanged") is not True
+                    or results.get("suite") != report
+                    or results.get("completed") is not True):
+                continue
+            if suite == "smoke" and not (
+                results.get("creatorWorker") is True
+                and results.get("d4rtBridge") is True
+                and results.get("secureStorage") is True
+                and results.get("webviewInit") is True
+            ):
+                continue
+            matched = dict(
+                verifiedSha256=digest(verified_path),
+                protectionSha256=digest(protection_path),
+                resultsSha256=digest(results_path),
+            )
+            break
+        require(matched is not None, f"Missing passing real-device QA receipt for {suite} at {revision}")
+        receipts[suite] = matched
+    return receipts
+
+
 def command(args):
     action = args.action
     if args.phase == "finish":
@@ -259,8 +304,10 @@ def command(args):
         }
         require(apks == expected, "Wrong APK")
         require(args.previous_code >= 2 and args.tag, "Missing release identity")
+        qa_receipts = device_qa(args.device_qa_dir, checkout())
         inputs = dict(unsignedSha256=apks, previousCode=args.previous_code,
-                      tag=args.tag, certificate=CERT, package="io.wowgallery.wowgallery")
+                      tag=args.tag, certificate=CERT, package="io.wowgallery.wowgallery",
+                      deviceQa=qa_receipts)
         minimum = 2
     else:
         role = "base" if action == "sign-base" else "sites"
@@ -284,7 +331,8 @@ if __name__ == "__main__":
                                            "migrate-sites", "publish-sites"])
     parser.add_argument("phase", choices=["plan", "claim", "check", "finish"])
     for flag in ("review", "source", "previous", "index", "apk", "output",
-                 "apk-arm64", "apk-arm32", "output-arm64", "output-arm32"):
+                 "apk-arm64", "apk-arm32", "output-arm64", "output-arm32",
+                 "device-qa-dir"):
         parser.add_argument("--"+flag, type=Path)
     parser.add_argument("--parent")
     parser.add_argument("--confirm")

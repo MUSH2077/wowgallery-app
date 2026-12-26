@@ -158,6 +158,8 @@ Future<void> main(List<String> args) async {
                 '${output.path}/debug.json',
               ]);
             } else {
+              // Do NOT pass --obfuscate while d4rt 0.2.4 plugins are active:
+              // d4rt bridges Dart VM internal types via nativeType.toString().
               await step(flutter, [
                 'build',
                 'apk',
@@ -165,8 +167,6 @@ Future<void> main(List<String> args) async {
                 '--split-per-abi',
                 '--target-platform',
                 'android-arm64,android-arm',
-                '--obfuscate',
-                '--split-debug-info=build/symbols',
               ], cwd: client);
               for (final abi in ['arm64-v8a', 'armeabi-v7a']) {
                 await gradle.requireActive();
