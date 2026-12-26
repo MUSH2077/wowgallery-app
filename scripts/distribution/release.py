@@ -321,6 +321,10 @@ def draft(v, args):
         # only a manual handoff and must not be reported as publication.
         gate = authorize(action)
         if gate:
+            if action == "publish-host":
+                current = remote()
+                require(current and current["id"] == gate.inputs["draftId"], "Draft changed")
+                readback(v, current, files, notes, draft=True)
             gate.recheck(args.confirm)
             gate.finish(dict(handoff=True, published=False, tag=v.tag))
             print("Manual handoff recorded. No remote write.")
@@ -336,7 +340,7 @@ def draft(v, args):
         return json.loads(run("gh", "api", "--hostname", "github.com", f"repos/{REPO}/"+path))
 
     def remote():
-        require(api("commits/"+v.tag)["sha"] == head, "Wrong tag target")
+        require(api("commits/refs/tags/"+v.tag)["sha"] == head, "Wrong tag target")
         pages = json.loads(run("gh", "api", "--hostname", "github.com", "--paginate",
                                "--slurp", f"repos/{REPO}/releases?per_page=100"))
         matches = [row for page in pages for row in page if row["tag_name"] == v.tag]

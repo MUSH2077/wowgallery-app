@@ -14,6 +14,80 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import delivery as d
 
 
+class TagCiTest(unittest.TestCase):
+    revision = "a"*40
+    tag = "v1.0.0-beta.2"
+
+    def setUp(self):
+        self.push = dict(id=10, run_attempt=2, repository=dict(full_name=d.HOST),
+                        event="push", path=".github/workflows/verify.yml",
+                        head_branch=self.tag, head_sha=self.revision,
+                        status="completed", conclusion="success")
+        self.steps = [dict(name=name, status="completed", conclusion="success") for name in (
+            "Check release identity and retry policy",
+            "Analyze and test Flutter",
+            "Build APKs and run Android native regressions with JDK 17",
+            "Check actual APK", "Upload unsigned host APKs for tag",
+        )]
+        self.job = dict(id=12, run_id=10, run_attempt=2, head_sha=self.revision,
+                        name="verify", status="completed", conclusion="success", steps=self.steps)
+
+    def check(self, *, runs=None, jobs=None, count=None):
+        runs = [self.push] if runs is None else runs
+        jobs = [self.job] if jobs is None else jobs
+        def api(command, **kwargs):
+            path = command[-1]
+            self.assertEqual(command[:-1], ["gh", "api", "--hostname", "github.com"])
+            self.assertTrue(path.startswith("repos/"+d.HOST+"/actions/"))
+            if "/runs?" in path:
+                self.assertIn("event=push", path)
+                self.assertIn("branch="+self.tag, path)
+                self.assertIn("head_sha="+self.revision, path)
+                return json.dumps(dict(total_count=len(runs), workflow_runs=runs))
+            if "/runs/11/attempts/1/jobs" in path:
+                extra = dict(self.job, id=13, run_id=11, run_attempt=1, name="additional")
+                return json.dumps(dict(total_count=1, jobs=[extra]))
+            self.assertIn("/runs/10/attempts/2/jobs", path)
+            return json.dumps(dict(total_count=len(jobs) if count is None else count, jobs=jobs))
+
+        with patch.object(d.subprocess, "check_output", side_effect=api):
+            return d.verified_push(d.HOST, self.revision, self.tag)
+
+    def test_tag_steps_exist_in_the_workflow(self):
+        workflow = (d.BASE/".github/workflows/verify.yml").read_text(encoding="utf-8").splitlines()
+        for step in self.steps:
+            self.assertIn("      - name: "+step["name"], workflow)
+
+    def test_only_complete_tag_checks_count(self):
+        receipt = self.check()
+        self.assertEqual(receipt["attempt"], 2)
+        for changes in (dict(head_branch="main"), dict(head_sha="b"*40), dict(event="pull_request"),
+                        dict(status="in_progress"), dict(conclusion="cancelled"), dict(conclusion="failure")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.check(runs=[dict(self.push, **changes)])
+        for bad in ([], [self.push, self.push]):
+            with self.assertRaises(ValueError):
+                self.check(runs=bad)
+        with self.assertRaises(ValueError):
+            self.check(count=2)
+        for changes in (dict(run_attempt=1), dict(status="queued"), dict(conclusion="skipped"),
+                        dict(steps=[]), dict(steps=self.steps[:-1])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.check(jobs=[dict(self.job, **changes)])
+        for state in ("skipped", "failure", "cancelled", "neutral", None):
+            with self.subTest(state=state), self.assertRaises(ValueError):
+                self.check(jobs=[self.job, dict(self.job, id=13, name="extra", conclusion=state)])
+            with self.subTest(step=state), self.assertRaises(ValueError):
+                self.check(jobs=[dict(self.job, steps=[*self.steps, dict(self.steps[0], conclusion=state)])])
+
+    def test_other_tag_workflows_are_required_and_bound(self):
+        extra = dict(self.push, id=11, run_attempt=1, path=".github/workflows/extra.yml")
+        with self.assertRaises(ValueError):
+            self.check(runs=[self.push, dict(extra, status="queued", conclusion=None)])
+        self.assertNotEqual(self.check(), self.check(runs=[extra, self.push]))
+        self.assertEqual(self.check(runs=[extra, self.push]), self.check(runs=[self.push, extra]))
+
+
 class DeliveryTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -63,6 +137,27 @@ class DeliveryTest(unittest.TestCase):
                 gate.finish({"ok": True})
         with self.assertRaises(ValueError):
             self.gate("sign-sites")
+
+    def test_host_draft_and_publication_recheck_tag_attempt(self):
+        (self.repo/"client").mkdir()
+        (self.repo/"client/pubspec.yaml").touch()
+        for action in ("upload-draft", "publish-host"):
+            with self.subTest(action=action), patch.object(d, "verified_push") as verify:
+                verify.return_value = {"attempt": 1}
+                gate = self.gate(action)
+                self.assertEqual([c.args for c in verify.call_args_list],
+                                 [(d.HOST, "1"*40, ref) for ref in ("main", "v1.0.0")])
+                self.approve(gate)
+                gate.claim(gate.key)
+                verify.side_effect = [{"attempt": 1}, {"attempt": 2}]
+                with self.assertRaisesRegex(ValueError, "Attempt drift"):
+                    gate.recheck(gate.key)
+                self.assertFalse(gate.result.exists())
+                verify.side_effect = [{"attempt": 1}, ValueError("tag failed")]
+                with self.assertRaisesRegex(ValueError, "tag failed"):
+                    self.gate(action)
+        with patch.dict(self.inputs, identity={"tag": "main"}), self.assertRaises(ValueError):
+            self.gate("publish-host")
 
     def test_l2_l3_l4(self):
         self.window["tier"] = "L2"

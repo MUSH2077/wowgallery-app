@@ -20,9 +20,11 @@ L4 流程变更在私有记录中列明所有者决定的范围、仓库、PR、
 
 Only the owner's explicit request for this delivery starts release work. Keep its source, date, target, channel, scope and allowed operations in a private `owner-request.md`. The tool binds its digest and requires the intent field in each decision. A merge, deadline, hotfix or prior approval cannot start a release.
 
-签名仍离线进行。远端操作使用 GitHub CLI 只读核对公开仓库指定提交的 `verify.yml` 推送记录和 `verify` 作业。宿主交接标签前核对 main，上传草稿和交接公开操作前还要核对同提交的版本标签。插件投放按准入记录中每项公开 `sourceCommit` 核对 main。请求绑定运行和尝试编号。记录缺失、状态不明、检查未通过、网络错误或复核结果变化均停止，核查后重新决定。
+签名保持离线。远端操作使用 GitHub CLI 只读核对公开仓库指定提交的 `verify.yml` 推送记录和 `verify` 作业。宿主交接标签前核对 main。插件投放按准入记录中每项公开 `sourceCommit` 核对 main。
 
-Signing stays offline. Remote steps use read-only GitHub CLI queries. Require a successful main push for the exact public source and, for host drafts and publication, a successful tag push at the same commit. Missing, skipped, changed or unavailable checks stop delivery. Verify the release entry, downloads and catalog after publication.
+宿主 Beta、正式版和紧急修复在上传草稿和交接公开操作前，均须核对同一版本标签、同一提交的全部 push 工作流。每次运行、每个作业及步骤都须完成且成功，包括版本身份、Flutter 测试、Android 构建与回归、APK 检查和标签专属的未签名附件上传。记录不完整、跳过、等待中、失败、取消、网络异常或状态不明均停止。请求绑定运行、尝试和作业编号，重跑后须重新核查并决定。公开前再次核对目标草稿和检查结果，不得绕过工具直接公开。
+
+Signing stays offline. Use read-only GitHub CLI checks for the exact main push. Before a host draft upload or publication handoff, require all push workflows at the same tag and commit, including every job and step, to finish successfully. Stop on missing, partial, skipped, pending, failed or unavailable checks. Recheck the draft and CI before manual publication. A rerun changes the bound evidence and requires a fresh decision. Verify the release entry, downloads and catalog after publication.
 
 ## 操作与证据
 
