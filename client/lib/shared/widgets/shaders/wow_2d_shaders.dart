@@ -525,3 +525,27 @@ class _WowThemeRevealState extends State<WowThemeReveal>
     ],
   );
 }
+
+class WowGalleryEdges extends StatelessWidget {
+  const WowGalleryEdges({super.key, required this.tier});
+  final VisualQualityTier tier;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Stack(
+      children: [
+        for (final edge in VerticalDirection.values)
+          Align(
+            alignment: edge == VerticalDirection.up
+                ? Alignment.topCenter
+                : Alignment.bottomCenter,
+            child: WowScrollEdgeBlur(
+              edge: edge,
+              height: edge == VerticalDirection.up ? 12 : 22,
+              strength: .65,
+              tier: tier,
+            ),
+          ),
+      ],
+    ),
+  );
+}

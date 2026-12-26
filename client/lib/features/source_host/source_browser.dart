@@ -3498,23 +3498,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                       children: [
                                         results,
                                         if (_visibleItems.isNotEmpty)
-                                          for (final edge
-                                              in VerticalDirection.values)
-                                            Align(
-                                              alignment:
-                                                  edge == VerticalDirection.up
-                                                  ? Alignment.topCenter
-                                                  : Alignment.bottomCenter,
-                                              child: WowScrollEdgeBlur(
-                                                edge: edge,
-                                                height:
-                                                    edge == VerticalDirection.up
-                                                    ? 12
-                                                    : 22,
-                                                strength: .65,
-                                                tier: visualTier,
-                                              ),
-                                            ),
+                                          WowGalleryEdges(tier: visualTier),
                                       ],
                                     ),
                                   );
