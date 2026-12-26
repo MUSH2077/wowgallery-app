@@ -9,13 +9,14 @@ Future<void> main(List<String> args) async {
   if (args.isEmpty ||
       !{
         'prepare',
+        'check-format',
         'verify',
         'qa-build',
         'qa-run',
         'plugins',
       }.contains(args.first)) {
     throw ArgumentError(
-      'Expected prepare | verify | qa-build SUITE | qa-run SUITE SERIAL | plugins PATH',
+      'Expected prepare | check-format | verify | qa-build SUITE | qa-run SUITE SERIAL | plugins PATH',
     );
   }
   final command = args.first;
@@ -27,6 +28,12 @@ Future<void> main(List<String> args) async {
   if (args.length != length) throw ArgumentError('Unexpected arguments');
   final host = File.fromUri(Platform.script).parent.parent;
   final checkout = command == 'plugins' ? Directory(args.last).absolute : host;
+  final client = Directory('${checkout.path}/client');
+  // Hosted CI runs this read-only check without a workstation resource queue.
+  if (command == 'check-format') {
+    await _run(client, _dart, _formatCheck);
+    return;
+  }
   final queue = await ResourceQueue.forRepository(checkout);
   if (command == 'plugins' &&
       (await ResourceQueue.forRepository(host)).directory.path !=
@@ -47,7 +54,6 @@ Future<void> main(List<String> args) async {
     {'host:$lane', await ResourceQueue.checkoutResource(checkout)},
     label: 'public-$command',
     action: (lease) async {
-      final client = Directory('${checkout.path}/client');
       final sdk = _flutterRoot();
       final pinned = File('${checkout.path}/.flutter-version')
           .readAsStringSync()
@@ -106,19 +112,7 @@ Future<void> main(List<String> args) async {
         '-I',
         'scripts/check_sdk_snapshot.py',
       ]);
-      await step(_dart, [
-        'format',
-        '--output=none',
-        '--set-exit-if-changed',
-        'lib',
-        'test',
-        'benchmark',
-        'integration_test',
-        'test_driver',
-        '../scripts/android',
-        '../scripts/dev_execution',
-        '../scripts/dev_execution.dart',
-      ], cwd: client);
+      await step(_dart, _formatCheck, cwd: client);
       await step(flutter, ['analyze', '--no-pub'], cwd: client);
       await step(flutter, [
         'test',
@@ -195,6 +189,19 @@ Future<void> main(List<String> args) async {
 
 String get _dart => Platform.resolvedExecutable;
 const _packages = ['--packages=client/.dart_tool/package_config.json'];
+const _formatCheck = [
+  'format',
+  '--output=none',
+  '--set-exit-if-changed',
+  'lib',
+  'test',
+  'benchmark',
+  'integration_test',
+  'test_driver',
+  '../scripts/android',
+  '../scripts/dev_execution',
+  '../scripts/dev_execution.dart',
+];
 String _flutterRoot() => File(_dart).parent.parent.parent.parent.parent.path;
 
 Future<void> _run(Directory cwd, String program, List<String> args) async {

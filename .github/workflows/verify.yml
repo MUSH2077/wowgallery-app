@@ -82,6 +82,9 @@ jobs:
           dart --packages=client/.dart_tool/package_config.json scripts/embed_source_plugins.dart
           dart --packages=client/.dart_tool/package_config.json scripts/generate_host_messages.dart
           git diff --exit-code
+      - name: Check Dart formatting
+        if: steps.scope.outputs.full != 'false'
+        run: dart scripts/dev_execution.dart check-format
       - name: Analyze and test Flutter
         run: cd client && flutter analyze --no-pub && flutter test --no-pub --concurrency=2
         if: steps.scope.outputs.full != 'false'
