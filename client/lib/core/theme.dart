@@ -7,6 +7,7 @@ const wowAccent = Color(0xFF2563EB);
 ThemeData buildLightTheme({Color accent = wowAccent}) {
   final scheme = ColorScheme.fromSeed(seedColor: accent).copyWith(
     primary: accent,
+    onPrimary: _accentInk(accent),
     surface: const Color(0xFFFFFFFF),
     onSurface: const Color(0xFF111827),
     outline: const Color(0x2E0F172A),
@@ -31,6 +32,7 @@ ThemeData buildLightTheme({Color accent = wowAccent}) {
 ThemeData buildPaperTheme({Color accent = const Color(0xFF9A3412)}) {
   final scheme = ColorScheme.fromSeed(seedColor: accent).copyWith(
     primary: accent,
+    onPrimary: _accentInk(accent),
     surface: const Color(0xFFFBF8F1),
     onSurface: const Color(0xFF1F1B16),
     outline: const Color(0x333F3223),
@@ -51,15 +53,76 @@ ThemeData buildPaperTheme({Color accent = const Color(0xFF9A3412)}) {
   );
 }
 
+const darkroomAccent = Color(0xffc8ff00);
+const darkroomInk = Color(0xff111111);
+
+Color _accentInk(Color accent) =>
+    accent.computeLuminance() >= .20 ? darkroomInk : Colors.white;
+
+/// Preserve hue when lifting a custom accent for dark surfaces.
+Color _onDark(Color accent, Color surface) {
+  final target = (surface.computeLuminance() + .05) * 4.5 - .05;
+  for (var i = 0; i <= 20; i++) {
+    final lifted = Color.lerp(accent, Colors.white, i / 20)!;
+    if (lifted.computeLuminance() >= target) return lifted;
+  }
+  return Colors.white;
+}
+
+ThemeData buildDarkroomTheme({
+  bool deep = false,
+  Color accent = darkroomAccent,
+}) {
+  final canvas = deep ? const Color(0xff3c3e43) : const Color(0xff7c7e82);
+  final surface = deep ? const Color(0xff2c2e33) : const Color(0xff6f7175);
+  final ink = deep ? const Color(0xfff4f4f5) : darkroomInk;
+  final primary = deep ? _onDark(accent, canvas) : accent;
+  final raised = deep ? const Color(0xff393b41) : const Color(0xff929498);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: accent,
+        brightness: deep ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        surface: surface,
+        onSurface: ink,
+        onSurfaceVariant: ink,
+        primary: primary,
+        onPrimary: _accentInk(primary),
+        outline: ink.withValues(alpha: .36),
+        outlineVariant: ink.withValues(alpha: .07),
+        surfaceContainerLowest: surface,
+        surfaceContainerLow: raised,
+        surfaceContainer: raised,
+        surfaceContainerHigh: raised,
+        surfaceContainerHighest: raised,
+      );
+  return _theme(
+    scheme,
+    canvas: canvas,
+    surface: surface,
+    raised: raised,
+    subtle: deep ? const Color(0xff34363b) : const Color(0xff898b8e),
+    muted: deep ? const Color(0xffd2d3d6) : darkroomInk,
+    success: deep ? const Color(0xff86efac) : const Color(0xff072912),
+    warning: deep ? const Color(0xffffcf79) : const Color(0xff281b04),
+    glassFill: raised.withValues(alpha: .94),
+    glassBorder: scheme.outlineVariant,
+  );
+}
+
 ThemeData buildDarkTheme({bool amoled = false, Color accent = wowAccent}) {
   final canvas = amoled ? Colors.black : const Color(0xFF0B0D10);
   final surface = amoled ? const Color(0xFF0E0E10) : const Color(0xFF14171C);
+  final primary = accent == wowAccent
+      ? const Color(0xff93c5fd)
+      : _onDark(accent, surface);
   final scheme =
       ColorScheme.fromSeed(
         seedColor: accent,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: accent == wowAccent ? const Color(0xFF93C5FD) : accent,
+        primary: primary,
+        onPrimary: _accentInk(primary),
         surface: surface,
         onSurface: const Color(0xFFF3F4F6),
         outline: const Color(0x33FFFFFF),

@@ -385,6 +385,10 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         WowThemePreference.system => ht('hFollowSystem217'),
         WowThemePreference.light => ht('hLight378'),
         WowThemePreference.paper => '纸色',
+        WowThemePreference.darkroom =>
+          HostStrings.locale.languageCode == 'zh' ? '暗房灰' : 'Darkroom grey',
+        WowThemePreference.deepDarkroom =>
+          HostStrings.locale.languageCode == 'zh' ? '深暗房' : 'Deep darkroom',
         WowThemePreference.dark => ht('hDark436'),
         WowThemePreference.amoled => ht('hPureBlack125'),
       };
@@ -482,7 +486,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 options: {
                   WowThemePreference.system: ht('hFollowSystem217'),
                   WowThemePreference.light: ht('hLight378'),
-                  WowThemePreference.paper: '纸色',
+                  WowThemePreference.paper: zh ? '纸色' : 'Paper',
+                  WowThemePreference.darkroom: zh ? '暗房灰' : 'Darkroom grey',
+                  WowThemePreference.deepDarkroom: zh ? '深暗房' : 'Deep darkroom',
                   WowThemePreference.dark: ht('hDark436'),
                   WowThemePreference.amoled: ht('hPureBlack125'),
                 },
