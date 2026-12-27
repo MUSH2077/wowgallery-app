@@ -4,6 +4,25 @@ import 'package:wowgallery/core/theme.dart';
 import 'package:wowgallery/shared/widgets/wow_toast.dart';
 
 void main() {
+  testWidgets('two notifications in one frame keep only the latest capsule', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: buildDarkTheme(), home: const Scaffold()),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    showWowToast(context, 'old');
+    showWowToast(context, 'current');
+    await tester.pumpAndSettle();
+    expect(find.byType(WowToast), findsOneWidget);
+    expect(find.text('old'), findsNothing);
+    expect(find.text('current'), findsOneWidget);
+    hideWowToast();
+    await tester.pumpAndSettle();
+    expect(find.byType(WowToast), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'WowToast floats near the top, invokes action, and cleans up timers',
     (tester) async {

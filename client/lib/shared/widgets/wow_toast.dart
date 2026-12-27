@@ -165,6 +165,7 @@ class WowToastAction extends StatelessWidget {
 
 class _WowToastHost {
   static OverlayEntry? _entry;
+  static OverlayState? _overlay;
 
   static void show(
     BuildContext context,
@@ -202,14 +203,20 @@ class _WowToastHost {
       ),
     );
     _entry = entry;
+    _overlay = overlay;
     overlay.insert(entry);
   }
 
   static void removeImmediately() {
     final entry = _entry;
+    final overlay = _overlay;
     _entry = null;
-    if (entry != null && entry.mounted) {
+    _overlay = null;
+    // Newly inserted entries may not have built yet. A second notification
+    // in the same frame must also remove the first entry from the overlay.
+    if (entry != null && overlay != null && overlay.mounted) {
       entry.remove();
+      entry.dispose();
     }
   }
 }

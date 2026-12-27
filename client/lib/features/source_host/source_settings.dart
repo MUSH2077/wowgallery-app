@@ -457,11 +457,11 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       await _refreshAccountLabel();
       if (widget.section != 'account') unawaited(_refreshNavigation());
       if (mounted && announce) {
-        setState(() => _notice = ht('hCompleted589'));
+        showWowToast(context, ht('hCompleted589'), tone: WowToastTone.success);
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _notice = sourceError(error));
+        showWowToast(context, sourceError(error), tone: WowToastTone.error);
       }
     } finally {
       if (mounted) {
@@ -477,7 +477,13 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     if (descriptor.auth.kind == 'form' && method == null) {
       final fields = jsonMaps(descriptor.auth.data['fields']);
       if (fields.isEmpty) {
-        _notice = ht('hConfigurationSavedYouCanReturnToSource361');
+        if (mounted) {
+          showWowToast(
+            context,
+            ht('hConfigurationSavedYouCanReturnToSource361'),
+            tone: WowToastTone.success,
+          );
+        }
         return;
       }
       if (!mounted) return;

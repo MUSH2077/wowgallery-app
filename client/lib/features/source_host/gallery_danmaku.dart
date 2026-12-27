@@ -12,6 +12,7 @@ import '../../core/network/system_proxy.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/video_playback.dart';
+import '../../shared/widgets/wow_toast.dart';
 
 @immutable
 class DanmakuPreferences {
@@ -571,12 +572,17 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
   int _next = 0, _position = -1, _seekRevision = -1;
   double? _rate;
   bool _loaded = false, _failed = false;
-  Timer? _notice;
-  void _showStatus() {
-    _notice?.cancel();
-    _notice = Timer(
-      const Duration(seconds: 2),
-      () => setState(() => _notice = null),
+  void _showStatus({bool failed = false}) {
+    if (!_current ||
+        ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    showWowToast(
+      context,
+      ht(failed ? 'hDanmakuUnavailable' : 'hDanmakuEmpty'),
+      tone: failed ? WowToastTone.warning : WowToastTone.neutral,
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -644,7 +650,7 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
       setState(() => _loaded = true);
     } catch (_) {
       if (_current) {
-        _showStatus();
+        _showStatus(failed: true);
         setState(() => _failed = true);
       }
     }
@@ -752,20 +758,7 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
   @override
   Widget build(BuildContext context) {
     if (!_current) return const SizedBox.shrink();
-    if (_failed || (_loaded && _cues.isEmpty)) {
-      if (_notice == null) return const SizedBox.shrink();
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(ht(_failed ? 'hDanmakuUnavailable' : 'hDanmakuEmpty')),
-          ),
-        ),
-      );
-    }
-    if (!_loaded) return const SizedBox.shrink();
+    if (!_loaded || _failed || _cues.isEmpty) return const SizedBox.shrink();
     return DanmakuScreen<void>(
       option: widget.preferences.toOption(playbackRate: widget.player.rate),
       createdController: (controller) {
@@ -779,7 +772,6 @@ class _GalleryDanmakuState extends State<GalleryDanmaku> {
 
   @override
   void dispose() {
-    _notice?.cancel();
     _read.cancel(reason: PluginCancellationReason.disposed);
     widget.player.removeListener(_sync);
     super.dispose();

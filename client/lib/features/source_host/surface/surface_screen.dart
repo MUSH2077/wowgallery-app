@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/visual_quality_tier.dart';
+import '../../../shared/widgets/wow_toast.dart';
 import 'surface_controller.dart';
 import 'surface_renderer.dart';
 import 'surface_spec.dart';
@@ -96,9 +97,7 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
 
       case 'toast':
         if (action.message != null && mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(action.message!)));
+          showWowToast(context, action.message!);
         }
         return;
 
