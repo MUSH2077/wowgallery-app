@@ -2,6 +2,14 @@
 
 Use Python 3.11+, PowerShell 7, Git, JDK 17, a configured Android SDK (including command line tools), Flutter 3.47.7 from `.flutter-version` and its Dart SDK. Use a separate disposable copy of that Flutter checkout as PATCHED. Retain the pristine SDK as ORIGINAL. The recorded [patch](scripts/flutter_patches/192724.json) changes framework semantics geometry. The [CI action](.github/actions/prepare-flutter-semantics/action.yml) shows the full Linux setup. Start from the repository root.
 
+The Android build uses the checked-in Gradle 9.3.1 wrapper, Android Gradle
+Plugin 9.1.0, Build Tools 36.0.0 and built-in Kotlin. Flutter 3.47.7 still
+reads the legacy Android variant API, so keep `android.newDsl=false` with
+this SDK. Its plugin scan detects the fallback in `photo_manager` 3.12.0.
+That plugin applies the external Kotlin plugin only when built-in Kotlin
+is unavailable. Recheck both the plugin and the variant API when upgrading
+Flutter.
+
 ```sh
 (cd client && flutter pub get --enforce-lockfile)
 dart --packages=client/.dart_tool/package_config.json scripts/apply_flutter_semantics_patch.dart --shared-flutter-root "$ORIGINAL" --flutter-root "$PATCHED"
