@@ -154,6 +154,24 @@ class SourceSettingsTemplate {
         ht('hSourceUserBackupPageHint'),
         Icons.backup_outlined,
       ),
+      'capabilities': SourceSettingsEntry(
+        'capabilities',
+        isZh ? '能力与只读模式' : 'Capabilities & Read-Only',
+        isZh
+            ? '按实例开关只读模式、写入交互、搜索、作者映射与下载'
+            : 'Per-instance read-only mode, writes, search, mapping, and download switches',
+        Icons.checklist_outlined,
+        sourceSpecific: true,
+      ),
+      'bottom-bar': SourceSettingsEntry(
+        'bottom-bar',
+        isZh ? '内部底栏编排' : 'Source Bottom Bar',
+        isZh
+            ? '拖拽调整此来源内部底栏标签、提权常用分区或隐藏多余入口'
+            : 'Customize, reorder, or pin entries on this source bottom bar',
+        Icons.view_carousel_outlined,
+        sourceSpecific: true,
+      ),
       'appearance': SourceSettingsEntry(
         'appearance',
         ht('hSourceAppearance'),
@@ -246,6 +264,8 @@ class SourceSettingsTemplate {
         entries['user-backup']!,
       ]),
       SourceSettingsGroup(ht('hInstancesAndPlugins442'), [
+        entries['capabilities']!,
+        entries['bottom-bar']!,
         entries['appearance']!,
         entries['advanced']!,
       ]),

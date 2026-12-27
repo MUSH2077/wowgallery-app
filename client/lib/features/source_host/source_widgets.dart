@@ -7,6 +7,7 @@ import 'gallery_preview_origin.dart';
 import 'gallery_video.dart' show GalleryVideoHandoff, galleryVideoAvailable;
 import 'gallery_viewer.dart';
 import 'primary_navigation.dart';
+import 'source_bottom_bar_resolver.dart';
 import 'source_switcher.dart';
 import 'work_selection_overlay.dart';
 import 'gallery_post_card.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../plugins/source_bottom_bar_policy.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_read_queue.dart';
 import 'source_branding.dart';
@@ -235,6 +237,7 @@ class SourceScaffold extends ConsumerWidget {
     final List<WowNavItem> navItems;
     final int navIndex;
     final ValueChanged<int> onNavSelected;
+    var needsSettingsAppBarFallback = false;
     if (id == null) {
       navItems = [
         WowNavItem(icon: hostPrimaryIcon(0), label: ht('hHostHome')),
@@ -248,8 +251,16 @@ class SourceScaffold extends ConsumerWidget {
         ['/', '/library', '/creator-library', '/downloads', '/settings'][value],
       );
     } else {
-      const sections = sourcePrimarySections;
-      final active = localScope != null
+      final registry = ref.watch(sourceRegistryProvider).asData?.value;
+      final barConfig =
+          registry?.bottomBars.configFor(id) ?? const SourceBottomBarConfig();
+      final resolvedBar = SourceBottomBarResolver.resolve(spec, barConfig);
+      final resolvedTabs = resolvedBar.tabs;
+      needsSettingsAppBarFallback =
+          resolvedBar.needsAppBarSettingsShortcut &&
+          section != 'settings' &&
+          !showBack;
+      final activeSection = localScope != null
           ? 'local'
           : section ??
                 (destination == 'settings' ||
@@ -264,30 +275,53 @@ class SourceScaffold extends ConsumerWidget {
                               .firstOrNull
                               ?.section ??
                           'browse');
-      navItems = [
-        for (final s in sections)
-          WowNavItem(icon: sourcePrimaryIcon(s), label: sourcePrimaryLabel(s)),
-      ];
-      navIndex = sections.indexOf(active).clamp(0, sections.length - 1);
+      final activeId = SourceBottomBarResolver.matchSelectedTabId(
+        tabs: resolvedTabs,
+        description: spec,
+        explicitSection: activeSection,
+        parameters: {if (destination != null) 'destination': destination!},
+      );
+      navItems = resolvedBar.showBottomBar
+          ? [
+              for (final t in resolvedTabs)
+                WowNavItem(icon: t.icon, label: t.label),
+            ]
+          : const [];
+      navIndex = resolvedTabs
+          .indexWhere((t) => t.id == activeId)
+          .clamp(0, resolvedTabs.isEmpty ? 0 : resolvedTabs.length - 1);
       onNavSelected = (value) {
-        final target = sections[value];
-        if (target == active && onSectionSelected == null) return;
-        if (onSectionSelected != null) {
-          onSectionSelected!(target);
-        } else if (target == 'settings') {
+        if (value < 0 || value >= resolvedTabs.length) return;
+        final target = resolvedTabs[value];
+        if (target.id == activeId && onSectionSelected == null) return;
+        if (onSectionSelected != null &&
+            target.slot.kind == SourceBottomBarSlotKind.section &&
+            target.section != null) {
+          onSectionSelected!(target.section!);
+        } else if (target.isSettings) {
           final settings = tabs.where((d) => d.kind == 'settings').firstOrNull;
           if (settings != null) {
             select(settings);
           } else {
             context.go('${sourcePath(id)}/settings');
           }
-        } else if (target == 'local') {
+        } else if (target.isLocal) {
           context.go('${sourcePath(id)}/local');
         } else {
           context.go(
             Uri(
               path: sourcePath(id),
-              queryParameters: {'section': target},
+              queryParameters: {
+                'tab': target.id,
+                if (target.slot.kind == SourceBottomBarSlotKind.destination &&
+                    target.destinationId != null)
+                  'destination': target.destinationId!
+                else if (target.slot.kind == SourceBottomBarSlotKind.entry &&
+                    target.entryId != null)
+                  'entry': target.entryId!
+                else if (target.section != null)
+                  'section': target.section!,
+              },
             ).toString(),
           );
         }
@@ -377,7 +411,17 @@ class SourceScaffold extends ConsumerWidget {
                             ],
                           ),
                         ),
-                  actions: actions,
+                  actions: [
+                    ...?actions,
+                    if (needsSettingsAppBarFallback && id != null)
+                      IconButton(
+                        key: const ValueKey('source-appbar-settings-fallback'),
+                        tooltip: ht('hSettings433'),
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () =>
+                            context.go('${sourcePath(id)}/settings'),
+                      ),
+                  ],
                 ),
               ),
         body: contentBody,

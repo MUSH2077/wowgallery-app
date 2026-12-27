@@ -31,6 +31,8 @@ import '../../plugins/source_downloads.dart';
 import '../../plugins/host_bridge.dart';
 import 'source_widgets.dart';
 import 'browsing_experience_editor.dart';
+import 'source_capability_settings.dart';
+import 'source_bottom_bar_editor.dart';
 import '../../shared/widgets/wow_motion_kit.dart';
 import 'video_settings.dart';
 import 'gallery_controls.dart';
@@ -1939,6 +1941,10 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? _buildInlineSearchResults(context)
           : widget.section == 'user-backup'
           ? SourceUserBackupSettings(_registry!, widget.instanceId)
+          : widget.section == 'capabilities'
+          ? SourceCapabilitySettings(_registry!, widget.instanceId)
+          : widget.section == 'bottom-bar'
+          ? SourceBottomBarEditor(_registry!, widget.instanceId)
           : widget.section == 'appearance'
           ? SourceAppearanceSettings(_registry!, widget.instanceId)
           : [

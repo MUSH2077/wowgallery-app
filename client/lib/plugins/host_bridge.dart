@@ -200,6 +200,10 @@ class SourceHostBridge {
   final SourceWebSocketConnector webSocketConnector;
   final _manifestFingerprints = Expando<String>();
 
+  /// Optional host callback wired by [SourceRegistry] to enforce per-instance
+  /// read-only HTTP write blocking at the bridge layer.
+  bool Function(String instanceId)? isReadOnlyInstance;
+
   Future<SourceWebSocketLease> openWebSocketLease(
     PluginManifest manifest,
     SourceInstance instance,
@@ -293,7 +297,22 @@ class SourceHostBridge {
         return extractHtml(arguments);
       case 'http':
         _permission(manifest, 'http');
-        if (arguments['readErrorAsResult'] == true) {
+        final allowReadOnlyWrite =
+            arguments['_hostAllowReadOnlyHttpWrite'] == true;
+        final httpArgs = arguments.containsKey('_hostAllowReadOnlyHttpWrite')
+            ? ({...arguments}..remove('_hostAllowReadOnlyHttpWrite'))
+            : arguments;
+        if (!allowReadOnlyWrite &&
+            isReadOnlyInstance?.call(instance.id) == true) {
+          final method = '${httpArgs['method'] ?? 'GET'}'.toUpperCase();
+          if (!const {'GET', 'HEAD', 'OPTIONS'}.contains(method)) {
+            throw const PluginExecutionException(
+              '只读模式已拦截远端写入请求',
+              code: 'capability_disabled',
+            );
+          }
+        }
+        if (httpArgs['readErrorAsResult'] == true) {
           if (!manifest.requiredHostCapabilities.contains(
             'http.readErrorResult',
           )) {
@@ -302,16 +321,16 @@ class SourceHostBridge {
               code: 'permission',
             );
           }
-          final method = '${arguments['method'] ?? 'GET'}'.toUpperCase();
+          final method = '${httpArgs['method'] ?? 'GET'}'.toUpperCase();
           if (!const {'GET', 'HEAD'}.contains(method) ||
-              arguments['data'] != null) {
+              httpArgs['data'] != null) {
             throw const PluginExecutionException(
               '仅无请求体的读取支持此错误回执',
               code: 'query',
             );
           }
           try {
-            return await request(manifest, instance, arguments, cancel);
+            return await request(manifest, instance, httpArgs, cancel);
           } on PluginExecutionException catch (error) {
             if (!const {
               'network',
@@ -331,7 +350,7 @@ class SourceHostBridge {
             };
           }
         }
-        return request(manifest, instance, arguments, cancel);
+        return request(manifest, instance, httpArgs, cancel);
       case 'compute':
         _permission(manifest, 'compute');
         _permission(manifest, 'http');

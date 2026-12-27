@@ -817,6 +817,14 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
     bool resaveUnavailable = false,
   }) async {
     final context = registry.browseSessionContext(work.instanceId);
+    if (!registry.capabilityPolicies
+        .policyFor(work.instanceId)
+        .allowsMediaDownload) {
+      throw const PluginExecutionException(
+        '当前实例已禁用媒体下载能力',
+        code: 'capability_disabled',
+      );
+    }
     if (!['original', 'gif'].contains(format)) {
       throw ArgumentError('Unknown export format');
     }
@@ -973,6 +981,14 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
     bool resaveUnavailable = false,
   }) async {
     final context = registry.browseSessionContext(work.instanceId);
+    if (!registry.capabilityPolicies
+        .policyFor(work.instanceId)
+        .allowsMediaDownload) {
+      throw const PluginExecutionException(
+        '当前实例已禁用媒体下载能力',
+        code: 'capability_disabled',
+      );
+    }
     final media = work.mediaItems
         .where((m) => m.id == assetId && m.kind == SourceMediaKind.video)
         .firstOrNull;
