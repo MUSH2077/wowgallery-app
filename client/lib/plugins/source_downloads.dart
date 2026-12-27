@@ -1416,8 +1416,9 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
               (job) => targetIds.contains(job.task.id) && job.running,
             ) ??
             false)) {
-      if (elapsed.elapsed > const Duration(seconds: 10))
+      if (elapsed.elapsed > const Duration(seconds: 10)) {
         throw StateError('请等待下载停止后重试');
+      }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }

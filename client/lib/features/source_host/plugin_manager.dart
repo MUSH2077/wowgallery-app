@@ -390,19 +390,21 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
               : (zh ? '删除插件' : 'Delete plugin'),
           message: details,
         ) ||
-        !mounted)
+        !mounted) {
       return;
+    }
     try {
       await preview.remove();
     } finally {
       await refresh(registry, repositories);
     }
-    if (mounted)
+    if (mounted) {
       showWowToast(
         context,
         zh ? '已删除插件' : 'Plugin deleted',
         tone: WowToastTone.success,
       );
+    }
   }
 
   Future<void> _showPluginActions(

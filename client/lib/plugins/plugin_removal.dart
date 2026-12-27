@@ -104,19 +104,22 @@ extension PluginRemoval on PluginPackages {
         info['previous'],
         jsonMap(info['publisherRecovery'])['path'],
       ]) {
-        if (path is String && path.startsWith('$id/'))
+        if (path is String && path.startsWith('$id/')) {
           throw StateError('其他安装仍在使用此目录');
+        }
       }
     }
     Future<FileSystemEntityType> type(String path) =>
         FileSystemEntity.type(path, followLinks: false);
     final folder = Directory('${root.path}/$id');
     if (await type(root.path) == FileSystemEntityType.notFound) return;
-    if (await type(root.path) != FileSystemEntityType.directory)
+    if (await type(root.path) != FileSystemEntityType.directory) {
       throw StateError('插件根目录无效');
+    }
     if (await type(folder.path) == FileSystemEntityType.notFound) return;
-    if (await type(folder.path) != FileSystemEntityType.directory)
+    if (await type(folder.path) != FileSystemEntityType.directory) {
       throw StateError('插件目录无效');
+    }
     final files = <File>[], versions = <Directory>[];
     await for (final version in folder.list(followLinks: false)) {
       if (version is! Directory ||
@@ -140,8 +143,9 @@ extension PluginRemoval on PluginPackages {
     }
     for (final file in files) {
       if (await type(file.parent.path) != FileSystemEntityType.directory ||
-          await type(folder.path) != FileSystemEntityType.directory)
+          await type(folder.path) != FileSystemEntityType.directory) {
         throw StateError('插件目录已变化');
+      }
       await file.delete();
     }
     for (final version in versions) {

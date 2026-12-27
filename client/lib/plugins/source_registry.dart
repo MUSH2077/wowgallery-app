@@ -1967,6 +1967,7 @@ Future<SourceRegistry> openCreatorRegistry(
     useHostPersistence: !background,
     backgroundReader: background,
   );
+  if (!background) await registry.gallery.migrateCardSlots();
   return registry;
 }
 

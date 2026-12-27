@@ -400,8 +400,11 @@ class PluginPackages {
 
   /// Read already authorized package files without recovery or activation.
   Future<SourcePackage?> inspect(String id) async {
-    if (blocked(id) || retiredImageSearchIds.contains(id) || !_isAuthorized(id))
+    if (blocked(id) ||
+        retiredImageSearchIds.contains(id) ||
+        !_isAuthorized(id)) {
       return null;
+    }
     final context = activationContext(id);
     final info = jsonMap(_installed[id]);
     final value = info['path'] == null
@@ -420,8 +423,11 @@ class PluginPackages {
   }
 
   Future<SourcePackage?> active(String id) async {
-    if (blocked(id) || retiredImageSearchIds.contains(id) || !_isAuthorized(id))
+    if (blocked(id) ||
+        retiredImageSearchIds.contains(id) ||
+        !_isAuthorized(id)) {
       return null;
+    }
     final info = jsonMap(_installed[id]);
     VideoPlaybackTrace.currentPackageRead?.mark('active_found');
     if (info['path'] == null) {
@@ -702,7 +708,7 @@ class PluginPackages {
     final manifest = package.manifest;
     if (isRemoving(manifest.id)) throw StateError('请先完成插件清理');
     if (DistributionPolicy.retiredSite(manifest.id, manifest.publisher) ||
-        isRetired(manifest.id)) {
+        (_activePackages.containsKey(manifest.id) && isRetired(manifest.id))) {
       throw const FormatException('此站点插件已退役');
     }
     if (retiredImageSearchIds.contains(manifest.id)) {

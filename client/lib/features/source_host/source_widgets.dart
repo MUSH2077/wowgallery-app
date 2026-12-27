@@ -125,53 +125,6 @@ final sourceDescriptionProvider = FutureProvider.autoDispose
       return registry.describe(registry.store.find(id));
     });
 
-/// A stable exit/switch control, independent of the current route's back stack.
-class SourceTitle extends ConsumerWidget {
-  const SourceTitle(this.instanceId, {super.key});
-  final String instanceId;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    HostStrings.bind(context);
-    final registry = ref.watch(sourceRegistryProvider).asData?.value;
-    final metadata = registry?.store.metadata(instanceId);
-    final name = metadata?.name;
-    final colors = SourceBrandColors.resolve(
-      Theme.of(context),
-      ref.watch(sourceBrandingProvider(instanceId)).asData?.value,
-    );
-    return Tooltip(
-      message: ht('hSwitchSource379'),
-      child: FilledButton(
-        onPressed: () =>
-            showSourceSwitcher(context, registry, currentInstance: instanceId),
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.background,
-          foregroundColor: sourceContrast(
-            colors.background,
-            preferred: colors.foreground,
-          ),
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 4,
-          children: [
-            if (name != null)
-              Flexible(
-                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            const Icon(Icons.expand_more, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class SourceScaffold extends ConsumerWidget {
   const SourceScaffold({
     required this.title,

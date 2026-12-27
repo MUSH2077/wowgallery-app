@@ -164,6 +164,50 @@ class GalleryState extends ChangeNotifier {
   };
 
   static const _defaultsKey = 'wowgallery_gallery_defaults_v1';
+  static const legacySlotsKey = 'wowgallery_declarative_card_slots_v1';
+  static const _slotsMigrated = 'wowgallery_card_slots_imported_v1';
+
+  /// The old editor had a single global key, even on instance pages.
+  /// Import only recognized placements and never replay after a reset.
+  Future<void> migrateCardSlots() => _serialize(() async {
+    final prefs = store.preferences;
+    if (prefs.getBool(_slotsMigrated) == true) return;
+    final raw = prefs.get(legacySlotsKey);
+    if (raw is String) {
+      Map<String, dynamic> legacy;
+      try {
+        legacy = jsonMap(jsonDecode(raw));
+      } on FormatException {
+        legacy = {};
+      }
+      final values = _readDisplay(_defaultsKey);
+      final saved = jsonMap(values['cardSlots']);
+      final reset = values.containsKey('cardSlots') && saved.isEmpty;
+      if (!reset) {
+        const fields = {
+          'showTitle',
+          'showCreator',
+          'showSourceBadge',
+          'showMediaBadges',
+          'showLocalStatus',
+          'showTime',
+          'restrictedMask',
+        };
+        final slots = {...saved};
+        for (final key in fields) {
+          if (slots.length >= 80) break;
+          if (CardSnapSlot.values.any((s) => s.name == legacy[key])) {
+            slots.putIfAbsent(key, () => legacy[key]);
+          }
+        }
+        if (slots.length != saved.length) {
+          await _writeDisplay(_defaultsKey, {...values, 'cardSlots': slots});
+        }
+      }
+    }
+    await commitLocalPreference(prefs, _slotsMigrated, true);
+  });
+
   static const _scopePrefix = 'wowgallery_host_display_';
   Map<String, dynamic> _readDisplay(String key) {
     try {

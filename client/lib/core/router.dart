@@ -469,14 +469,3 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
-String? safeInternalReturnTo(String? value) {
-  if (value == null || value.isEmpty || !value.startsWith('/')) return null;
-  final uri = Uri.tryParse(value);
-  if (uri == null ||
-      uri.hasScheme ||
-      uri.hasAuthority ||
-      value.startsWith('//')) {
-    return null;
-  }
-  return value;
-}

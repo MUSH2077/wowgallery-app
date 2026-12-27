@@ -76,8 +76,9 @@ class PluginRemovalPreview {
         }
         for (final instance in ids) {
           final current = store.findOrNull(instance);
-          if (current != null && current.pluginId != id)
+          if (current != null && current.pluginId != id) {
             throw StateError('来源归属已改变');
+          }
           await registry.invalidateAccount(instance);
           await store.secrets.clearInstance(
             instance,

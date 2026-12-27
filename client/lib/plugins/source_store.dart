@@ -50,8 +50,9 @@ class SourceSecrets {
           if (key.startsWith(prefix) &&
               RegExp(
                 r'^[a-zA-Z][a-zA-Z0-9_]{0,63}$',
-              ).hasMatch(key.substring(prefix.length)))
+              ).hasMatch(key.substring(prefix.length))) {
             keys.add(key);
+          }
         }
       }
       keys.remove(bundle);
@@ -569,8 +570,9 @@ class SourceStore extends ChangeNotifier {
       throw const FormatException('来源标识无效');
     }
     final old = instances.where((item) => item.id == instance.id).firstOrNull;
-    if (old == null && unavailable?.call(instance.pluginId) == true)
+    if (old == null && unavailable?.call(instance.pluginId) == true) {
       throw StateError('插件不可用');
+    }
     if (old != null &&
         (old.pluginId != instance.pluginId ||
             old.role != instance.role ||
