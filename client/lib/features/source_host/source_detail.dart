@@ -16,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../plugins/source_downloads.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/video_playback_trace.dart';
@@ -133,7 +132,6 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
     _content,
     context,
     changed: _changed,
-    downloads: () => ref.read(sourceDownloadsProvider.future),
   );
 
   @override

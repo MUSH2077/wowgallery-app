@@ -784,7 +784,9 @@ class _SourceOperationExecutor {
     if (!confirmedMutation && mutation != null && parameters['id'] != null) {
       final legacy = SourceMutation.canonical(operation) != null;
       final state = result[mutation.field];
-      if (legacy || (state is bool && result['confirmed'] != false)) {
+      if ((legacy || state is bool) &&
+          result['confirmed'] != false &&
+          result['ok'] != false) {
         final patch = <String, dynamic>{
           mutation.field: state is bool
               ? state

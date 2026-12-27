@@ -1,3 +1,4 @@
+import 'bookmark_linkage.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -942,19 +943,63 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
               }
 
               check();
-              await registry.call(work.instanceId, 'favorite', {
-                'id': work.id,
-                'value': true,
-              });
-              check();
-              if (preferences['followAfterBookmark'] == true &&
-                  work.creator['id'] != null) {
-                await registry.call(work.instanceId, 'follow', {
-                  'id': work.creator['id'],
+              final instance = work.instanceId;
+              final description = registry.cachedDescription(instance);
+              final action = description?.interactions
+                  .where((a) => a.scope == 'work' && a.operation == 'favorite')
+                  .firstOrNull;
+              final before = registry.gallery.present(work);
+              if (description != null &&
+                  !description.capabilities.supports('favorite')) {
+                return;
+              }
+              if (action != null) {
+                if (!action.enabled ||
+                    action.confirmationRequired ||
+                    !action.appliesTo(before.data) ||
+                    action.stateKey != 'isFavorite') {
+                  return;
+                }
+                final state = await registry.call(instance, action.read, {
+                  'id': work.id,
+                });
+                check();
+                if (state[action.stateKey] != false) return;
+              } else if (before.isFavorite) {
+                return;
+              }
+              await withBookmarkIntent(registry, work.ref, () async {
+                check();
+                final result = await registry.call(instance, 'favorite', {
+                  'id': work.id,
                   'value': true,
                 });
                 check();
-              }
+                if (!bookmarkConfirmed(
+                  result,
+                  true,
+                  journaled: action != null,
+                )) {
+                  throw registry.responseError(
+                    instance,
+                    result,
+                    '收藏结果待核对',
+                    code: 'pending_write',
+                  );
+                }
+                await afterBookmark(
+                  registry,
+                  work,
+                  wasFavorite: false,
+                  receipt: result,
+                  journaled: action != null,
+                  current: () =>
+                      !_closed &&
+                      context == registry.browseSessionContext(instance),
+                );
+                check();
+              });
+              check();
             }
           : null,
     );

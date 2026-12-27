@@ -1245,55 +1245,13 @@ class SourceWorkCard extends ConsumerWidget {
         if (!description.capabilities.supports('favorite')) {
           throw FormatException(ht('hThisSourceDoesNotSupportFavorites129'));
         }
-        final interaction = galleryTargetInteractions(
-          registry.cachedDescription(work.instanceId) ?? description,
-          'favorite',
-        ).firstOrNull;
-        if (interaction != null) {
-          if (context.mounted) {
-            await performGalleryInteraction(
-              context,
-              registry,
-              work.instanceId,
-              work.id,
-              interaction,
-              entity: registry.gallery.present(work).data,
-            );
-          }
-          return;
-        }
-        final favorite = !registry.gallery.present(work).isFavorite;
-        await registry.call(work.instanceId, 'favorite', {
-          'id': work.id,
-          'value': favorite,
-        });
-        if (!currentContext()) return;
-        final config = registry.store.find(work.instanceId).config;
-        if (favorite &&
-            config['followAfterBookmark'] == true &&
-            work.creator['id'] != null &&
-            description.capabilities.supports('follow') &&
-            galleryActionAppliesTo(
-              registry.cachedDescription(work.instanceId),
-              'follow',
-              registry.gallery.entity(work.instanceId, 'creator', work.creator),
-              scope: 'creator',
-            )) {
-          await registry.call(work.instanceId, 'follow', {
-            'id': work.creator['id'],
-            'value': true,
-          });
-          if (!currentContext()) return;
-        }
-        if (favorite &&
-            config['downloadAfterBookmark'] == true &&
-            SourceMediaPolicy(description).canSaveImages(work)) {
-          final complete = await registry.getWork(work.ref);
-          if (!currentContext()) return;
-          final downloads = await ref.read(sourceDownloadsProvider.future);
-          if (currentContext()) {
-            await downloads.enqueue(complete, applyBookmark: false);
-          }
+        if (context.mounted) {
+          await toggleGalleryBookmark(
+            context,
+            registry,
+            registry.gallery.present(work),
+            description,
+          );
         }
       } else if (action.startsWith('block-')) {
         final kind = action.substring(6);
