@@ -87,6 +87,31 @@ void main() {
     installation.deleteSync(recursive: true);
   });
 
+  // An old signed index can legitimately list a retired package. Reading that
+  // index must not permit a fresh install, even with an explicit permission grant.
+  bool retired(String id) => const {'pixiv-web', 'danbooru-read'}.contains(id);
+
+  Future<void> expectRetired(
+    PluginRepositoryIndex index,
+    Map<String, dynamic> item,
+  ) async {
+    final id = item['id'] as String;
+    for (final granted in [false, true]) {
+      await expectLater(
+        repositories.install(
+          indexUrl,
+          index,
+          item,
+          allowNewPermissions: granted,
+        ),
+        throwsFormatException,
+      );
+    }
+    expect(packages.pluginIds, isNot(contains(id)));
+    expect(await packages.active(id), isNull);
+    expect(Directory('${installation.path}/$id').existsSync(), isFalse);
+  }
+
   void expectPreservedData() {
     expect(preferences.getString('preserved.instance'), 'synthetic instance');
     expect(preferences.getString('preserved.account'), 'synthetic credential');
@@ -106,7 +131,9 @@ void main() {
       await packages.trust(index.publisher, index.publicKey);
       await repositories.add(indexUrl, index);
       expect(packages.pluginIds, isEmpty);
-      final first = index.plugins.first;
+      final first = index.plugins.firstWhere(
+        (item) => !retired(item['id'] as String),
+      );
       corruptPackage = true;
       await expectLater(
         repositories.install(indexUrl, index, first),
@@ -116,6 +143,10 @@ void main() {
       for (final item in index.plugins) {
         final id = item['id'] as String;
         expect(DistributionPolicy.baseIds.contains(id), isFalse);
+        if (retired(id)) {
+          await expectRetired(index, item);
+          continue;
+        }
         await expectLater(
           repositories.install(indexUrl, index, item),
           throwsA(isA<PluginPermissionRequired>()),
@@ -177,6 +208,10 @@ void main() {
         await packages.trust(old.publisher, old.publicKey);
         await repositories.add(indexUrl, old);
         for (final entry in old.plugins) {
+          if (retired(entry['id'] as String)) {
+            await expectRetired(old, entry);
+            continue;
+          }
           await repositories.install(
             indexUrl,
             old,
@@ -192,6 +227,11 @@ void main() {
         final changed = <String>[];
         for (final entry in old.plugins) {
           final id = entry['id'] as String;
+          if (retired(id)) {
+            final listing = entries[id];
+            if (listing != null) await expectRetired(next, listing);
+            continue;
+          }
           final update = entries[id]!;
           if (entry['sha256'] == update['sha256']) {
             expect(entry, update);
