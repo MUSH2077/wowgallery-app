@@ -1,16 +1,17 @@
+import 'package:wowgallery/core/host_strings.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
-import '../core/design_tokens.dart';
-import '../core/theme.dart';
-import '../features/source_host/gallery_detail_layout.dart';
-import '../shared/widgets/gallery_card_view.dart';
-import '../shared/widgets/gallery_panels.dart';
-import '../shared/widgets/gallery_source_label.dart';
-import '../shared/widgets/wow_components.dart';
+import 'package:wowgallery/core/design_tokens.dart';
+import 'package:wowgallery/core/theme.dart';
+import 'package:wowgallery/features/source_host/gallery_detail_layout.dart';
+import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
+import 'package:wowgallery/shared/widgets/gallery_panels.dart';
+import 'package:wowgallery/shared/widgets/gallery_source_label.dart';
+import 'package:wowgallery/shared/widgets/wow_components.dart';
 import 'earth_preview_image.dart';
 
 @Preview(group: 'WowGallery', name: 'B 站浏览样板', size: Size(1140, 664))
@@ -272,4 +273,43 @@ class _BrowsePreviewState extends State<_BrowsePreview> {
       ),
     ),
   );
+}
+
+class WowSectionHeader extends StatelessWidget {
+  const WowSectionHeader({
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              if (subtitle?.trim().isNotEmpty == true) ...[
+                const SizedBox(height: WowDesignTokens.space4),
+                Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: WowDesignTokens.space8),
+          trailing!,
+        ],
+      ],
+    );
+  }
 }

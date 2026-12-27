@@ -4,8 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/library/host_database.dart';
-import 'package:wowgallery/plugins/work_association_store.dart';
-import 'package:wowgallery/plugins/work_associations.dart';
+import '../support/isolated/plugins/work_association_store.dart';
+import '../support/isolated/plugins/work_associations.dart';
 
 class _FailingDatabase extends HostDatabase {
   _FailingDatabase() : super(NativeDatabase.memory());

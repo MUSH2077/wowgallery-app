@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wowgallery/core/api/api_error.dart';
+import '../support/isolated/core/api/api_error.dart';
 
 void main() {
   test('turns Dio timeout into readable Chinese copy', () {

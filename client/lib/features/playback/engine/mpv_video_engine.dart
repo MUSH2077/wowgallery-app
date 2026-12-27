@@ -8,7 +8,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../plugins/video_playback.dart';
-import 'dual_video_engine_router.dart';
 
 bool _mediaKitInitialized = false;
 
@@ -359,12 +358,4 @@ class MpvVideoEngine extends ChangeNotifier
       await player.dispose();
     }
   }
-}
-
-/// Factory connecting [DualVideoEngineRouter] to concrete platform engines.
-VideoEngine createDualVideoEngine(Uri uri, VideoBackendKind backend) {
-  return switch (backend) {
-    VideoBackendKind.nativeMedia3OrAvPlayer => NativeVideoEngine(uri),
-    VideoBackendKind.trimmedMpv => MpvVideoEngine(uri),
-  };
 }

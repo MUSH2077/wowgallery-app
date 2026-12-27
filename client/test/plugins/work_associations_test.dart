@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
-import 'package:wowgallery/plugins/work_associations.dart';
+import '../support/isolated/plugins/work_associations.dart';
 
 AssociationPublication publication(
   String instance,

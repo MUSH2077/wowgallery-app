@@ -3,7 +3,6 @@ import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
-import '../models/creator_library_presence.dart';
 import 'gallery_panels.dart';
 
 class WowSurfaceCard extends StatelessWidget {
@@ -73,45 +72,6 @@ class WowSettingsCard extends StatelessWidget {
           child: child,
         ),
       ),
-    );
-  }
-}
-
-class WowSectionHeader extends StatelessWidget {
-  const WowSectionHeader({
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    super.key,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              if (subtitle?.trim().isNotEmpty == true) ...[
-                const SizedBox(height: WowDesignTokens.space4),
-                Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ],
-          ),
-        ),
-        if (trailing != null) ...[
-          const SizedBox(width: WowDesignTokens.space8),
-          trailing!,
-        ],
-      ],
     );
   }
 }
@@ -532,51 +492,6 @@ class GalleryWorkCard extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class GalleryCreatorChip extends StatelessWidget {
-  const GalleryCreatorChip({
-    required this.label,
-    required this.presence,
-    this.onPressed,
-    super.key,
-  });
-
-  final String label;
-  final CreatorLibraryPresence presence;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    final tokens = WowDesignTokens.of(context);
-    final present = presence == CreatorLibraryPresence.present;
-    final color = present ? tokens.success : tokens.muted;
-    return Semantics(
-      label: present ? ht('rAlreadyInMyLibrary20', [label]) : label,
-      button: onPressed != null,
-      child: ActionChip(
-        onPressed: onPressed,
-        side: BorderSide(color: color),
-        backgroundColor: present
-            ? color.withValues(alpha: 0.10)
-            : Colors.transparent,
-        avatar: present
-            ? Icon(Icons.check_circle_outline, size: 16, color: color)
-            : null,
-        label: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: color),
-        ),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
     );
   }

@@ -498,8 +498,9 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
             id != widget.instanceId ||
             registry != auth.registry ||
             session != registry.browseSessionContext(id) ||
-            revision != registry.store.secrets.revision(id))
+            revision != registry.store.secrets.revision(id)) {
           return;
+        }
         final flow = await auth.begin(id, cancellation: _loginCancellation);
         if (!mounted || flow['kind'] == 'completed') return;
         await auth.complete(id, flow, params, cancellation: _loginCancellation);

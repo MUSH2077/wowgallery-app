@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'preference_store.dart';
-export 'preference_store.dart';
+import 'package:wowgallery/core/preference_store.dart';
+export 'package:wowgallery/core/preference_store.dart';
 
 const defaultEmulatorBaseUrl = 'http://10.0.2.2:8818';
 

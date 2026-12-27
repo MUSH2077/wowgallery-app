@@ -31,7 +31,9 @@ void main() {
               locale: Locale(language),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: const Scaffold(body: HostSourceSwitchButton()),
+              home: const Scaffold(
+                body: SourceSwitchOverlay(child: SizedBox.expand()),
+              ),
             ),
           ),
         );
@@ -39,14 +41,14 @@ void main() {
       }
 
       await showLocale('zh');
-      final button = tester.element(find.byType(HostSourceSwitchButton));
+      final button = tester.element(find.byType(SourceSwitchOverlay));
       expect(find.byTooltip('切换来源'), findsOneWidget);
       await showLocale('en');
-      expect(tester.element(find.byType(HostSourceSwitchButton)), same(button));
+      expect(tester.element(find.byType(SourceSwitchOverlay)), same(button));
       expect(find.byTooltip('Switch source'), findsOneWidget);
       expect(find.byTooltip('切换来源'), findsNothing);
       await showLocale('zh');
-      expect(tester.element(find.byType(HostSourceSwitchButton)), same(button));
+      expect(tester.element(find.byType(SourceSwitchOverlay)), same(button));
       expect(find.byTooltip('切换来源'), findsOneWidget);
       expect(find.byTooltip('Switch source'), findsNothing);
     },

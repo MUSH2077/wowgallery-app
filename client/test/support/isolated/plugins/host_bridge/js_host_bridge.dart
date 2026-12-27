@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:html/parser.dart' as html_parser;
 
-import '../plugin_runtime.dart';
+import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'memory_lru_cache.dart';
 import 'sm3_and_crypto.dart';
 

@@ -622,32 +622,6 @@ Future<void> _addSourceInstance(
   }
 }
 
-class HostSourceSwitchButton extends ConsumerWidget {
-  const HostSourceSwitchButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    HostStrings.bind(context);
-    final registry = ref.watch(sourceRegistryProvider).asData?.value;
-    final tokens = WowDesignTokens.of(context);
-    return Material(
-      color: tokens.subtle,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-        side: BorderSide(color: tokens.border, width: 0.5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: IconButton(
-        tooltip: ht('hSwitchSource379'),
-        icon: const Icon(Icons.swap_horiz),
-        onPressed: registry == null
-            ? null
-            : () => showSourceSwitcher(context, registry),
-      ),
-    );
-  }
-}
-
 /// Edge-docking, draggable floating source-switcher orb with half-tucked idle
 /// state and an inline anchored 2D glass switcher popover (T-21).
 ///
