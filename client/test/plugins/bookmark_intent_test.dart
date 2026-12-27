@@ -56,8 +56,9 @@ class _BookmarkRegistry extends FixtureRegistry {
     calls.add(op);
     if (op == 'interactionInfo') return {'isFavorite': mode == 'remove'};
     if (op == 'favorite') {
-      if (mode == 'stale')
+      if (mode == 'stale') {
         await store.save(store.find(id).copyWith(config: const {}));
+      }
       if (mode == 'direct') return {'ok': true};
       return {
         'confirmed': mode != 'pending',
