@@ -190,6 +190,21 @@ class HostSettings extends ConsumerStatefulWidget {
 }
 
 class _HostSettingsState extends ConsumerState<HostSettings> {
+  SourceRestoreSummary? _restored;
+  int _addedReferences = 0;
+  bool _importing = false;
+  String _restoreSummary(SourceRestoreSummary summary, {int? added}) => [
+    ht('hRestoreSettingsCount', [summary.sources, summary.preferences]),
+    ht('hRestoreDownloadCount', [
+      added ?? summary.paused,
+      summary.existing + summary.paused - (added ?? summary.paused),
+    ]),
+    if (summary.skipped > 0) ht('hRestoreIgnored', [summary.skipped]),
+    if (summary.missingPlugins > 0)
+      ht('hRestoreMissingPlugins', [summary.missingPlugins]),
+    ht('hRestoreAccess'),
+  ].join('\n');
+
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -1082,10 +1097,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.export',
-              child: ListTile(
-                leading: const Icon(Icons.upload_file_outlined),
-                title: Text(hostSettingTitle('app.export')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.upload_file_outlined,
+                title: hostSettingTitle('app.export'),
                 onTap: () async {
                   try {
                     final registry = await ref.read(
@@ -1127,78 +1141,125 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.import',
-              child: ListTile(
-                leading: const Icon(Icons.download_outlined),
-                title: Text(hostSettingTitle('app.import')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                onTap: () async {
-                  try {
-                    final raw = await const MethodChannel(
-                      'io.wowgallery.wowgallery/local_storage',
-                    ).invokeMethod<String>('importSettings');
-                    if (raw == null || !context.mounted) return;
-                    if (raw.length > 2 * 1024 * 1024) {
-                      throw FormatException(ht('hSettingsFileIsTooLarge435'));
-                    }
-                    final registry = await ref.read(
-                      sourceRegistryProvider.future,
-                    );
-                    final queue = await ref.read(
-                      sourceDownloadsProvider.future,
-                    );
-                    final backup = SourceBackup(
-                      registry.store,
-                      queue.persistence,
-                      gallery: registry.gallery,
-                    );
-                    final value = backup.normalize(jsonMap(jsonDecode(raw)));
-                    if (!context.mounted) return;
-                    final accept = await showWowConfirmDialog(
-                      context: context,
-                      title: ht('hImportSettings167'),
-                      message: ht(
-                        'hRestoreSourcesAndDownloadsCredentialsAndLocal273',
-                        [
-                          jsonMaps(
-                            jsonMap(value['sources'])['instances'],
-                          ).length,
-                          jsonMaps(value['downloads']).length,
-                        ],
-                      ),
-                      confirmLabel: ht('hImport166'),
-                    );
-                    if (accept != true) return;
-                    await backup.import(value);
-                    await ref
-                        .read(localPreferencesProvider.notifier)
-                        .change(
-                          (current) => LocalAppPreferences.fromJson(
-                            SourceBackup.portablePreferences(
-                              jsonMap(value['preferences']),
-                            ),
-                            current,
-                          ),
-                        );
-                    ref.invalidate(sourceDownloadsProvider);
-                    if (context.mounted) {
-                      showWowToast(
-                        context,
-                        ht('hCompleted589'),
-                        tone: WowToastTone.success,
-                      );
-                    }
-                  } catch (error) {
-                    if (context.mounted) {
-                      showWowToast(
-                        context,
-                        sourceError(error),
-                        tone: WowToastTone.error,
-                      );
-                    }
-                  }
-                },
+              child: SettingsMenuTile(
+                icon: Icons.download_outlined,
+                title: hostSettingTitle('app.import'),
+                onTap: _importing
+                    ? null
+                    : () async {
+                        if (_importing) return;
+                        setState(() => _importing = true);
+                        var writing = false;
+                        try {
+                          final raw = await const MethodChannel(
+                            'io.wowgallery.wowgallery/local_storage',
+                          ).invokeMethod<String>('importSettings');
+                          if (raw == null || !context.mounted) return;
+                          if (raw.length > 2 * 1024 * 1024) {
+                            throw FormatException(
+                              ht('hSettingsFileIsTooLarge435'),
+                            );
+                          }
+                          final registry = await ref.read(
+                            sourceRegistryProvider.future,
+                          );
+                          final queue = await ref.read(
+                            sourceDownloadsProvider.future,
+                          );
+                          final backup = SourceBackup(
+                            registry.store,
+                            queue.persistence,
+                            gallery: registry.gallery,
+                          );
+                          final value = backup.normalize(
+                            jsonMap(jsonDecode(raw)),
+                          );
+                          if (!context.mounted) return;
+                          final preview = SourceRestoreSummary.fromNormalized(
+                            value,
+                            supportedPreferences: preferences
+                                .toJson()
+                                .keys
+                                .toSet(),
+                            enabledPlugins: registry.packages.pluginIds
+                                .where(registry.packages.isEnabled)
+                                .toSet(),
+                            existingDownloads: queue.persistence
+                                .load()
+                                .map((d) => d.id)
+                                .toSet(),
+                          );
+                          final accept = await showWowConfirmDialog(
+                            context: context,
+                            title: ht('hImportSettings167'),
+                            message: _restoreSummary(preview),
+                            confirmLabel: ht('hImport166'),
+                          );
+                          if (!accept ||
+                              !context.mounted ||
+                              ModalRoute.isCurrentOf(context) == false)
+                            return;
+                          if (!identical(
+                                ref.read(sourceRegistryProvider).asData?.value,
+                                registry,
+                              ) ||
+                              !identical(
+                                ref.read(sourceDownloadsProvider).asData?.value,
+                                queue,
+                              )) {
+                            showWowToast(
+                              context,
+                              ht('hRestoreFailed'),
+                              tone: WowToastTone.warning,
+                            );
+                            return;
+                          }
+                          writing = true;
+                          setState(() => _restored = null);
+                          // Once confirmed, finish both writes even if the route closes.
+                          final container = ProviderScope.containerOf(
+                            context,
+                            listen: false,
+                          );
+                          final added = await backup.import(value);
+                          container.invalidate(sourceDownloadsProvider);
+                          await container
+                              .read(localPreferencesProvider.notifier)
+                              .change(
+                                (current) => LocalAppPreferences.fromJson(
+                                  SourceBackup.portablePreferences(
+                                    jsonMap(value['preferences']),
+                                  ),
+                                  current,
+                                ),
+                              );
+                          if (context.mounted)
+                            setState(() {
+                              _addedReferences = added;
+                              _restored = preview;
+                            });
+                        } catch (_) {
+                          if (context.mounted) {
+                            showWowToast(
+                              context,
+                              writing
+                                  ? ht('hRestoreFailed')
+                                  : ht('hLibraryBackupFailedCheckTheFileOr494'),
+                              tone: WowToastTone.error,
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _importing = false);
+                        }
+                      },
               ),
             ),
+            if (_importing) const LinearProgressIndicator(),
+            if (_restored case final result?)
+              SettingsStatusBanner(
+                title: ht('hRestoreSummary'),
+                message: _restoreSummary(result, added: _addedReferences),
+              ),
           ],
         ),
         ref

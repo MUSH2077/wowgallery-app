@@ -104,6 +104,14 @@ class _LibraryBackupPreviewBody extends StatelessWidget {
               ),
               const SizedBox(height: WowDesignTokens.space8),
               Text(
+                ht('hRestoreCounts', [
+                  preview.count(BackupPreviewSection.newCreators),
+                  preview.count(BackupPreviewSection.newWorks),
+                  preview.coversToRefresh,
+                ]),
+              ),
+              const SizedBox(height: WowDesignTokens.space8),
+              Text(
                 ht('hBackupMergeRules'),
                 style: theme.textTheme.bodySmall?.copyWith(color: tokens.muted),
               ),

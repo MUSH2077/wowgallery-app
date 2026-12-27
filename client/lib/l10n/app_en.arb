@@ -3625,5 +3625,71 @@
   "hHostUpdateFailedOpen": "Cannot open the release page",
   "hHostUpdateTransfer": "Downloading",
   "hHostUpdateSource": "Update source",
-  "hHostUpdateUnknown": "Installation details unavailable"
+  "hHostUpdateUnknown": "Installation details unavailable",
+  "hRestoreReview": "Review restore",
+  "hRestoreSummary": "Restore summary",
+  "hRestoreSettingsCount": "Source configurations {p0} · Supported preferences {p1}",
+  "@hRestoreSettingsCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreDownloadCount": "New paused references {p0} · Existing downloads kept {p1}",
+  "@hRestoreDownloadCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreIgnored": "Unsupported or nonportable preferences skipped · {p0}",
+  "@hRestoreIgnored": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreMissingPlugins": "Sources needing plugin installation or activation · {p0}",
+  "@hRestoreMissingPlugins": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreAccess": "Media files, credentials and folder access are not included. Check plugin trust, sign-in, folders and server settings on the new device.",
+  "hRestoreCounts": "New creators {p0} · New works {p1} · Covers to refresh {p2}",
+  "@hRestoreCounts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPluginNoTrust": "Check publisher trust",
+  "hPluginDisabled": "Plugin disabled",
+  "hPluginActive": "Enabled",
+  "hPluginRestore": "Restore installation",
+  "hReviewConfirm": "Confirm action",
+  "hSurfaceLinkUnavailable": "External links are disabled on this page",
+  "hLocalConditions": "Filter loaded results only",
+  "hServerConditions": "Source query",
+  "hRestoreFailed": "Restore incomplete. Review imported items before retrying.",
+  "hReauthorizeFolder": "Choose or authorize a folder",
+  "hConfirmSave": "Save changes"
 }

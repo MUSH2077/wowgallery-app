@@ -5,6 +5,41 @@ import 'legacy_source_preferences.dart';
 import 'gallery_state.dart';
 import 'gallery_preferences.dart';
 
+/// A portable settings preview contains counts only. Never put names, source
+/// configuration, preference keys, or paths from an import into feedback.
+class SourceRestoreSummary {
+  SourceRestoreSummary.fromNormalized(
+    Map<String, dynamic> data, {
+    required Set<String> supportedPreferences,
+    required Set<String> enabledPlugins,
+    required Set<String> existingDownloads,
+  }) {
+    final instances = jsonMaps(jsonMap(data['sources'])['instances']);
+    sources = instances.length;
+    missingPlugins = instances
+        .where((i) => !enabledPlugins.contains(i['pluginId']))
+        .length;
+    final raw = jsonMap(data['preferences']);
+    preferences = SourceBackup.portablePreferences(raw).keys
+        .where(
+          (k) => k == 'galleryPresentation' || supportedPreferences.contains(k),
+        )
+        .length;
+    skipped = raw.length - preferences;
+    final unique = jsonMaps(
+      data['downloads'],
+    ).map((r) => r['id'] as String).toSet();
+    existing = unique.intersection(existingDownloads).length;
+    paused = unique.length - existing;
+  }
+  late final int sources,
+      preferences,
+      skipped,
+      missingPlugins,
+      paused,
+      existing;
+}
+
 class SourceBackup {
   const SourceBackup(this.store, this.downloads, {this.gallery});
   final SourceStore store;
@@ -144,7 +179,9 @@ class SourceBackup {
     };
   }
 
-  Future<void> import(Map<String, dynamic> value) async {
+  /// Returns the actual number of new paused references. Existing downloads
+  /// retain their local state, even if the preview was open while they changed.
+  Future<int> import(Map<String, dynamic> value) async {
     value = normalize(value);
     final presentation = jsonMap(value['preferences'])['galleryPresentation'];
     if (presentation != null) {
@@ -200,8 +237,10 @@ class SourceBackup {
       );
     }
     final existing = downloads.load();
+    final initial = existing.length;
+    final ids = existing.map((t) => t.id).toSet();
     for (final task in tasks) {
-      if (existing.any((item) => item.id == task.id)) continue;
+      if (!ids.add(task.id)) continue;
       // Imported records cannot grant access to a former device's files.
       existing.add(
         SourceDownload(
@@ -216,5 +255,6 @@ class SourceBackup {
       );
     }
     await downloads.save(existing);
+    return existing.length - initial;
   }
 }
