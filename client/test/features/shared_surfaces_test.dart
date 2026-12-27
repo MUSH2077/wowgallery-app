@@ -6,6 +6,73 @@ import 'package:wowgallery/shared/widgets/wow_containers.dart';
 
 void main() {
   testWidgets(
+    'landscape keyboard leaves form actions reachable at double scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2),
+              viewInsets: const EdgeInsets.only(bottom: 180),
+            ),
+            child: child!,
+          ),
+          home: const Scaffold(),
+        ),
+      );
+      final result = showWowNameSheet(
+        context: tester.element(find.byType(Scaffold)),
+        title: 'Group name',
+        label: 'Name',
+        initial: 'abc',
+        maxLength: 64,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        MediaQuery.sizeOf(tester.element(find.byType(WowFormSheet))),
+        const Size(720, 360),
+      );
+      await tester.enterText(find.byType(TextField), 'updated');
+      await tester.pumpAndSettle();
+      final save = find.byType(FilledButton);
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byType(WowFormSheet), findsNothing);
+      expect(await result, 'updated');
+    },
+  );
+  testWidgets('cancel, discard and save produce distinct choices', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    for (final entry in {
+      'Cancel': null,
+      'Discard': false,
+      'Save': true,
+    }.entries) {
+      final decision = showDialog<bool>(
+        context: tester.element(find.byType(Scaffold)),
+        builder: (_) => const WowConfirmDialog(
+          title: 'Changes',
+          cancelLabel: 'Cancel',
+          discardLabel: 'Discard',
+          confirmLabel: 'Save',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(await decision, entry.value);
+    }
+  });
+
+  testWidgets(
     'untrusted markdown uses text placeholders, including local and network images',
     (tester) async {
       await tester.pumpWidget(
@@ -29,8 +96,9 @@ void main() {
   testWidgets('naming sheet rejects empty input and returns trimmed text', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(360, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(

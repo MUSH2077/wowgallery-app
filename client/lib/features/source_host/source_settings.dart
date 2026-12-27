@@ -1633,8 +1633,10 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? ht('hDomainSlotInvalidHost')
           : null,
     );
-    if (!mounted || registry.browseSessionContext(widget.instanceId) != session)
+    if (!mounted ||
+        registry.browseSessionContext(widget.instanceId) != session) {
       return;
+    }
     if (submitted == null || !context.mounted) return;
     await _addDomainGrant(context, registry, slot, submitted);
   }
@@ -1690,8 +1692,9 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       );
       if (!ok ||
           !mounted ||
-          registry.browseSessionContext(widget.instanceId) != session)
+          registry.browseSessionContext(widget.instanceId) != session) {
         return;
+      }
       confirmedCredentials = true;
     }
     await _run(() async {

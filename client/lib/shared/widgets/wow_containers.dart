@@ -241,6 +241,7 @@ class WowFormSheet extends StatelessWidget {
     this.footer,
     this.closeTooltip,
     this.maxHeightFraction,
+    this.scrollableFields = false,
     super.key,
   });
 
@@ -252,9 +253,10 @@ class WowFormSheet extends StatelessWidget {
     bool scrollable = true,
   }) => WowFormSheet(
     title: title,
+    scrollableFields: scrollable,
     body: Padding(
       padding: const EdgeInsets.symmetric(horizontal: WowDesignTokens.space20),
-      child: scrollable ? SingleChildScrollView(child: content) : content,
+      child: content,
     ),
     footer: OverflowBar(
       alignment: MainAxisAlignment.end,
@@ -282,48 +284,59 @@ class WowFormSheet extends StatelessWidget {
   final Widget? footer;
   final String? closeTooltip;
   final double? maxHeightFraction;
+  final bool scrollableFields;
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final theme = Theme.of(context);
+    // Keep the same subtree when the IME opens. On a short screen the
+    // header and actions must scroll with the fields to leave room for input.
+    final compact =
+        scrollableFields && MediaQuery.sizeOf(context).height <= 500;
+    final form = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            WowDesignTokens.space20,
+            WowDesignTokens.space4,
+            WowDesignTokens.space8,
+            WowDesignTokens.space8,
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+              if (trailing != null) trailing!,
+              IconButton(
+                tooltip: closeTooltip ?? ht('hClose222'),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        ),
+        if (compact)
+          body
+        else
+          Flexible(
+            child: scrollableFields ? SingleChildScrollView(child: body) : body,
+          ),
+        if (footer != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              WowDesignTokens.space16,
+              WowDesignTokens.space8,
+              WowDesignTokens.space16,
+              WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: footer!,
+          ),
+      ],
+    );
     final content = Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              WowDesignTokens.space20,
-              WowDesignTokens.space4,
-              WowDesignTokens.space8,
-              WowDesignTokens.space8,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-                if (trailing != null) trailing!,
-                IconButton(
-                  tooltip: closeTooltip ?? ht('hClose222'),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          Flexible(child: body),
-          if (footer != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                WowDesignTokens.space16,
-                WowDesignTokens.space8,
-                WowDesignTokens.space16,
-                WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
-              ),
-              child: footer!,
-            ),
-        ],
-      ),
+      child: compact ? SingleChildScrollView(child: form) : form,
     );
     if (maxHeightFraction == null) return content;
     return SizedBox(
@@ -364,50 +377,42 @@ Future<String?> showWowNameSheet({
     context: context,
     builder: (sheet) {
       void save() {
-        if (form.currentState?.validate() == true)
+        if (form.currentState?.validate() == true) {
           Navigator.pop(sheet, value.trim());
+        }
       }
 
-      return WowFormSheet(
+      return WowFormSheet.fields(
         title: title,
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: WowDesignTokens.space20,
-          ),
-          child: Form(
-            key: form,
-            child: TextFormField(
-              autofocus: true,
-              maxLength: maxLength,
-              initialValue: initial,
-              decoration: InputDecoration(
-                labelText: label,
-                helperText: helper,
-                helperMaxLines: 3,
-              ),
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (v) => (v ?? '').trim().isEmpty
-                  ? ht('hEnter388', [label])
-                  : validator?.call(v!.trim()),
-              onChanged: (v) => value = v,
-              onFieldSubmitted: (_) => save(),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            autofocus: true,
+            maxLength: maxLength,
+            initialValue: initial,
+            decoration: InputDecoration(
+              labelText: label,
+              helperText: helper,
+              helperMaxLines: 3,
             ),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (v) => (v ?? '').trim().isEmpty
+                ? ht('hEnter388', [label])
+                : validator?.call(v!.trim()),
+            onChanged: (v) => value = v,
+            onFieldSubmitted: (_) => save(),
           ),
         ),
-        footer: OverflowBar(
-          alignment: MainAxisAlignment.end,
-          spacing: 8,
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(sheet),
-              child: Text(ht('hCancel393')),
-            ),
-            FilledButton(
-              onPressed: save,
-              child: Text(confirmLabel ?? ht('hSave44')),
-            ),
-          ],
-        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(sheet),
+            child: Text(ht('hCancel393')),
+          ),
+          FilledButton(
+            onPressed: save,
+            child: Text(confirmLabel ?? ht('hSave44')),
+          ),
+        ],
       );
     },
   );

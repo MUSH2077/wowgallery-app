@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/inertial_scrub.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
@@ -1210,9 +1211,9 @@ class _WallpaperTimelineState extends State<WallpaperTimeline>
 
   Future<void> _editRange(WallpaperClip clip) async {
     if (_playing) _pause();
-    final amount = await showDialog<int>(
+    final amount = await showWowFormSheet<int>(
       context: context,
-      builder: (context) => _DurationDialog(clip),
+      builder: (context) => _DurationSheet(clip),
     );
     if (amount == null || !mounted || _clip?.id != clip.id) return;
     widget.onTrim(clip.id, clip.start, clip.start + amount);
@@ -1518,26 +1519,23 @@ class _SegmentedTrackPainter extends CustomPainter {
       oldDelegate.activeColor != activeColor;
 }
 
-class _DurationDialog extends StatefulWidget {
-  const _DurationDialog(this.clip);
+class _DurationSheet extends StatefulWidget {
+  const _DurationSheet(this.clip);
   final WallpaperClip clip;
 
   @override
-  State<_DurationDialog> createState() => _DurationDialogState();
+  State<_DurationSheet> createState() => _DurationSheetState();
 }
 
-class _DurationDialogState extends State<_DurationDialog> {
+class _DurationSheetState extends State<_DurationSheet> {
   late double _seconds = widget.clip.duration / 1000;
 
   @override
   Widget build(BuildContext context) {
     final max = (widget.clip.limit - widget.clip.start) / 1000;
     final min = math.min(.5, max);
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
-      ),
-      title: Text(ht('hWallpaperQueueTrim')),
+    return WowFormSheet.fields(
+      title: ht('hWallpaperQueueTrim'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

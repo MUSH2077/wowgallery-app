@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
@@ -606,21 +607,11 @@ class _GalleryCommentsState extends State<GalleryComments>
     try {
       if (action == 'delete') {
         final account = _account;
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showWowConfirmDialog(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(hostLabel('删除这条评论？')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(hostLabel('取消')),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(hostLabel('删除')),
-              ),
-            ],
-          ),
+          title: hostLabel('删除这条评论？'),
+          confirmLabel: hostLabel('删除'),
+          destructive: true,
         );
         if (confirmed == true && mounted && account == _account) {
           await _actOnComment(item, deleting: true);
@@ -1028,9 +1019,11 @@ class _GalleryCommentsState extends State<GalleryComments>
     final operation = _editor['mentionOperation'];
     if (operation is! String || _composerBusy) return;
     final account = _account, replyId = _replyId;
-    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+    final selected = await showWowActionSheet<Map<String, dynamic>>(
       context: context,
-      isScrollControlled: true,
+      showDragHandle: false,
+      bottomOnly: true,
+      maxWidth: 640,
       builder: (context) => _CommentMentionPicker(
         search: (query, cancellation) => widget.registry.call(
           widget.work.instanceId,

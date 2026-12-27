@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'gallery_interactions.dart' show finishGalleryBookmark;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:wowgallery/plugins/source_operation_policy.dart';
@@ -133,11 +134,11 @@ Future<bool> showGalleryAction(
       : null;
   Map<String, dynamic>? receipt;
   final saved =
-      await showModalBottomSheet<bool>(
+      await showWowActionSheet<bool>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         showDragHandle: !_editsSettings(action),
+        bottomOnly: true,
+        maxWidth: 640,
         builder: (_) => _ActionForm(
           registry,
           ref,

@@ -1,3 +1,4 @@
+import 'package:wowgallery/shared/widgets/wow_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -9,6 +10,57 @@ import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
 import '../support/download_list_fixture.dart';
 
 void main() {
+  testWidgets('grid task menu accepts an edge tap outside its visual disc', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final f = await DownloadListFixture.create(history: 10, active: 0);
+    addTearDown(f.dispose);
+    await tester.pumpWidget(f.app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_rounded));
+    await tester.pumpAndSettle();
+    final menu = find.byType(PopupMenuButton<String>).first;
+    final rect = tester.getRect(menu);
+    expect(rect.width, greaterThanOrEqualTo(48));
+    expect(rect.height, greaterThanOrEqualTo(48));
+    await tester.tapAt(rect.centerLeft + const Offset(2, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<String>), findsWidgets);
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pumpAndSettle();
+    expect(f.queue.value, hasLength(10));
+  });
+  testWidgets(
+    'notification clears the focused download query and keeps rows fixed',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final f = await DownloadListFixture.create(history: 10, active: 0);
+      addTearDown(f.dispose);
+      await tester.pumpWidget(f.app());
+      await tester.pumpAndSettle();
+      final query = find.byKey(const ValueKey('download-query'));
+      await tester.tap(query);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+      await tester.pumpAndSettle();
+      final cover = find.byKey(const ValueKey('gallery-list-cover')).first;
+      final before = tester.getRect(cover);
+      showWowToast(tester.element(query), 'Ready');
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byType(WowToast)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(query).dy),
+      );
+      expect(tester.getRect(cover), before);
+      hideWowToast();
+      await tester.pumpAndSettle();
+    },
+  );
+
   for (final scale in [1.0, 2.0]) {
     testWidgets(
       'download selection keeps the cover and title fixed at $scale',

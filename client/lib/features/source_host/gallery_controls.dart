@@ -161,6 +161,88 @@ class GalleryScopedConditionSummary extends StatelessWidget {
   }
 }
 
+/// Split nested source groups without changing keys, defaults or callbacks.
+/// Host filters keep their own namespace even if the source uses the same key.
+class GalleryScopedFields extends StatelessWidget {
+  const GalleryScopedFields({
+    required this.fields,
+    required this.values,
+    required this.onChanged,
+    this.hiddenKeys = const {},
+    this.hostValues = const {},
+    this.onHostChanged,
+    super.key,
+  });
+  final List<Map<String, dynamic>> fields;
+  final Map<String, dynamic> values, hostValues;
+  final void Function(String, dynamic) onChanged;
+  final void Function(String, dynamic)? onHostChanged;
+  final Set<String> hiddenKeys;
+
+  List<Map<String, dynamic>> _scoped(
+    List<Map<String, dynamic>> fields,
+    bool loaded,
+  ) {
+    final items = <Map<String, dynamic>>[];
+    for (final field in fields) {
+      if (field['hidden'] == true || hiddenKeys.contains(field['key'])) {
+        continue;
+      }
+      if (field['type'] == 'group') {
+        final children = _scoped(jsonMaps(field['children']), loaded);
+        if (children.isNotEmpty) items.add({...field, 'children': children});
+      } else if (BrowseControls.loaded(field) == loaded) {
+        items.add(field);
+      }
+    }
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    HostStrings.bind(context);
+    final remote = _scoped(fields, false), local = _scoped(fields, true);
+    final host = onHostChanged;
+    Widget heading(String label) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Text(label, style: Theme.of(context).textTheme.titleSmall),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (remote.isNotEmpty) ...[
+          heading(ht('hServerConditions')),
+          GalleryFields(
+            path: 'remote',
+            fields: remote,
+            values: values,
+            onChanged: onChanged,
+          ),
+        ],
+        if (local.isNotEmpty || host != null) ...[
+          heading(ht('hLocalConditions')),
+          if (local.isNotEmpty)
+            GalleryFields(
+              path: 'loaded',
+              fields: local,
+              values: values,
+              onChanged: onChanged,
+            ),
+          if (host != null)
+            GalleryFields(
+              path: 'host',
+              fields: BrowseControls.leafFields(
+                HostBrowseControls.fields,
+              ).toList(),
+              values: hostValues,
+              onChanged: host,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 class GalleryFields extends StatelessWidget {
   const GalleryFields({
     required this.fields,

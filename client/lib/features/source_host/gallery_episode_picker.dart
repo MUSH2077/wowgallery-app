@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
@@ -346,10 +347,8 @@ class _GalleryEpisodePickerState extends State<GalleryEpisodePicker> {
     final registry = widget.registry;
     final directory = widget.directory;
     final current = widget.current;
-    final picked = await showModalBottomSheet<WorkRef>(
+    final picked = await showWowActionSheet<WorkRef>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => ListenableBuilder(
         listenable: Listenable.merge([registry.store, registry.gallery]),

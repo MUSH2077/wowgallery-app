@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -354,9 +355,8 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
       if (destinations.length == 1) {
         destination = destinations.single;
       } else if (destinations.isNotEmpty) {
-        final choice = await showModalBottomSheet<Object>(
+        final choice = await showWowActionSheet<Object>(
           context: context,
-          useSafeArea: true,
           showDragHandle: true,
           builder: (context) => ListView(
             shrinkWrap: true,

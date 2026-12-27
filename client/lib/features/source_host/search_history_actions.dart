@@ -23,11 +23,13 @@ Future<void> confirmClearSearchHistory(
   if (confirmed != true || !context.mounted) return;
   try {
     await store.deleteConfirmed(terms);
-    if (context.mounted)
+    if (context.mounted) {
       showWowToast(context, ht('hCompleted589'), tone: WowToastTone.success);
+    }
   } catch (error) {
-    if (context.mounted)
+    if (context.mounted) {
       showWowToast(context, sourceError(error), tone: WowToastTone.error);
+    }
   }
 }
 

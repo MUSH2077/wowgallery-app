@@ -1805,13 +1805,34 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                               _error!,
                               retry: () => _sync(force: true),
                             ),
-                          if (empty && !_preparing && !_feed.busy)
+                          if (empty &&
+                              !_preparing &&
+                              !_feed.busy &&
+                              _error == null &&
+                              pending == 0 &&
+                              !_feed.hasMore &&
+                              !_feed.streams.any((s) => s.paused))
                             Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(
-                                ht(
-                                  'hNoImagesToShowCheckParticipatingAccounts621',
-                                ),
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  Text(ht('hMixedEmpty')),
+                                  if (_feed.bindings.isEmpty &&
+                                      widget.onManage != null)
+                                    TextButton(
+                                      onPressed: widget.onManage,
+                                      child: Text(ht('hMixedSchemeLibrary')),
+                                    )
+                                  else
+                                    TextButton(
+                                      onPressed: _showStatuses,
+                                      child: Text(
+                                        ht(
+                                          'hParticipatingCreatorsAndAccounts91',
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                         ],

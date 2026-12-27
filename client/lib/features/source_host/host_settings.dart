@@ -1139,14 +1139,15 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                           );
                           final accept = await showWowConfirmDialog(
                             context: context,
-                            title: ht('hImportSettings167'),
+                            title: ht('hRestoreReview'),
                             message: _restoreSummary(preview),
                             confirmLabel: ht('hImport166'),
                           );
                           if (!accept ||
                               !context.mounted ||
-                              ModalRoute.isCurrentOf(context) == false)
+                              ModalRoute.isCurrentOf(context) == false) {
                             return;
+                          }
                           if (!identical(
                                 ref.read(sourceRegistryProvider).asData?.value,
                                 registry,
@@ -1181,11 +1182,12 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                                   current,
                                 ),
                               );
-                          if (context.mounted)
+                          if (context.mounted) {
                             setState(() {
                               _addedReferences = added;
                               _restored = preview;
                             });
+                          }
                         } catch (_) {
                           if (context.mounted) {
                             showWowToast(
