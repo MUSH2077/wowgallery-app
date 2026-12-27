@@ -1,3 +1,4 @@
+import '../core/host_updates.dart';
 import '../core/visual_quality_tier.dart';
 import 'dart:async';
 
@@ -71,6 +72,12 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(ref.read(hostUpdatesProvider).onForeground());
+      }
+    });
     ref.listenManual(sourceRegistryProvider, (_, next) {
       _sourceBackup?.setForeground(false);
       _sourceRegistry?.setCreatorMappingForeground(false);
@@ -101,6 +108,9 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
     _sourceRegistry?.setCreatorMappingForeground(foreground);
     if (state == AppLifecycleState.resumed) {
       unawaited(SystemProxyManager.instance.refresh());
+      unawaited(ref.read(hostUpdatesProvider).onForeground());
+    } else {
+      ref.read(hostUpdatesProvider).onBackground();
     }
   }
 

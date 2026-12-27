@@ -19,6 +19,7 @@ import java.util.concurrent.Executors
 class SourcePlatformChannel(private val activity: MainActivity) {
     private var pendingTree: MethodChannel.Result? = null
     private val io = Executors.newSingleThreadExecutor()
+    internal val hostUpdates = HostUpdateChannel(activity, io)
     private val imageSearchPicker = ImageSearchPicker(activity, io)
     private val savedDownloads = SavedDownloadFiles(activity, io)
     private val compute = SourceComputeClient(activity)

@@ -29,6 +29,8 @@ import '../../plugins/plugin_updates.dart';
 import 'creator_library_screen.dart';
 import 'library_backup_screen.dart';
 import 'settings_template.dart';
+import '../../core/host_updates.dart';
+import 'host_update_screen.dart';
 import 'video_settings.dart';
 import 'privacy_settings.dart';
 import 'cache_settings.dart';
@@ -57,6 +59,7 @@ enum HostSettingsSection {
   blocking,
   creators,
   backup,
+  updates,
   about,
   storage,
   statistics,
@@ -82,6 +85,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.blocking: 'hManageBlocking367',
     HostSettingsSection.creators: 'hCreatorLibraryAndMappings700',
     HostSettingsSection.backup: 'hBackupAndRestore57',
+    HostSettingsSection.updates: 'hHostUpdates',
     HostSettingsSection.about: 'hAboutWowgallery228',
     HostSettingsSection.storage: 'hSettingsStorageTitle',
     HostSettingsSection.statistics: 'hSettingsStatisticsTitle',
@@ -108,6 +112,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.creators: 'hCrossSiteAccountLinksMappingSourcesAnd298',
     HostSettingsSection.backup:
         'hImportAndExportSettingsAndDownloadReferences434',
+    HostSettingsSection.updates: 'hHostUpdatesHint',
     HostSettingsSection.about: 'hPluginSdkAndThirdPartyLicenses98',
     HostSettingsSection.storage: 'hOpsStorageHint',
     HostSettingsSection.statistics: 'hOpsLocalOnly',
@@ -135,6 +140,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.blocking: Icons.block_outlined,
     HostSettingsSection.creators: Icons.people_outline,
     HostSettingsSection.backup: Icons.settings_backup_restore_outlined,
+    HostSettingsSection.updates: Icons.system_update_rounded,
     HostSettingsSection.about: Icons.info_outline,
     HostSettingsSection.storage: Icons.storage_outlined,
     HostSettingsSection.statistics: Icons.bar_chart_outlined,
@@ -172,6 +178,7 @@ class HostSettings extends ConsumerStatefulWidget {
         HostSettingsSection.capabilities,
       ],
       ht('hAbout227'): [
+        HostSettingsSection.updates,
         HostSettingsSection.about,
         HostSettingsSection.diagnostics,
       ],
@@ -345,6 +352,8 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     final icons = HostSettings.icons;
     final groups = HostSettings.groups;
     switch (section) {
+      case HostSettingsSection.updates:
+        return const HostUpdateScreen();
       case HostSettingsSection.sources:
         return const PluginManager();
       case HostSettingsSection.storage:
@@ -415,6 +424,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                     HostSettingsSection.privacy
                         when preferences.appLockEnabled =>
                       ht('hSettingsEnabled'),
+                    HostSettingsSection.updates => ref.watch(
+                      hostUpdatesProvider.select((u) => u.badge),
+                    ),
                     HostSettingsSection.about => 'SDK $pluginSdkVersion',
                     _ => null,
                   },

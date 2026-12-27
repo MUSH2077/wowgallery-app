@@ -161,6 +161,8 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "io.wowgallery.wowgallery/source_platform").setMethodCallHandler(sourcePlatform::handle)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "io.wowgallery.wowgallery/host_updates").setMethodCallHandler(sourcePlatform.hostUpdates::handle)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.wowgallery.wowgallery/network",
