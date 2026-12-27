@@ -1,85 +1,14 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-/// Non-intrusive physical spring press scale that listens to pointer events
-/// without competing in the gesture arena (safe with InkWell, long-press, etc.).
-class WowPressScale extends StatefulWidget {
-  const WowPressScale({
-    required this.child,
-    this.enabled = true,
-    this.pressedScale = 0.93,
-    super.key,
-  });
+import 'motion/wow_motion.dart';
 
-  final Widget child;
-  final bool enabled;
-  final double pressedScale;
-
-  @override
-  State<WowPressScale> createState() => _WowPressScaleState();
-}
-
-class _WowPressScaleState extends State<WowPressScale>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 95),
-    reverseDuration: const Duration(milliseconds: 240),
-  );
-
-  late final Animation<double> _curved = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInBack,
-  );
-
-  bool _pressed = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    _pressed = value;
-    if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) {
-      _controller.value = 0;
-      return;
-    }
-    if (value) {
-      unawaited(_controller.forward());
-    } else {
-      unawaited(_controller.reverse());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) {
-      return widget.child;
-    }
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _setPressed(true),
-      onPointerUp: (_) => _setPressed(false),
-      onPointerCancel: (_) => _setPressed(false),
-      child: AnimatedBuilder(
-        animation: _curved,
-        child: widget.child,
-        builder: (context, child) {
-          final scale = lerpDouble(1.0, widget.pressedScale, _curved.value)!;
-          return Transform.scale(scale: scale, child: child);
-        },
-      ),
-    );
-  }
-}
+/// The original public name is also used by the editor and player.
+typedef WowPressScale = WowSpringPress;
 
 /// Reusable 8-particle radial burst painter with a subtle expanding ring halo.
 class WowParticleBurstPainter extends CustomPainter {
@@ -179,11 +108,11 @@ class _WowActivationBurstState extends State<WowActivationBurst>
     if (oldWidget.active == widget.active) return;
     if (MediaQuery.disableAnimationsOf(context)) return;
     if (widget.active) {
-      unawaited(HapticFeedback.lightImpact());
+      unawaited(WowHaptics.lightImpact());
       _deactivateController.value = 0;
       unawaited(_activateController.forward(from: 0));
     } else {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(WowHaptics.selectionClick());
       _activateController.value = 0;
       unawaited(_deactivateController.forward(from: 0));
     }
@@ -277,6 +206,7 @@ class WowCopyActionButton extends StatefulWidget {
     required this.tooltip,
     required this.onPressed,
     this.icon = Icons.copy_rounded,
+    this.iconSize = 20,
     this.style,
     super.key,
   });
@@ -284,6 +214,7 @@ class WowCopyActionButton extends StatefulWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final IconData icon;
+  final double? iconSize;
   final ButtonStyle? style;
 
   @override
@@ -303,7 +234,7 @@ class _WowCopyActionButtonState extends State<WowCopyActionButton> {
   void _handleTap() {
     widget.onPressed?.call();
     if (widget.onPressed == null) return;
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     if (MediaQuery.disableAnimationsOf(context)) return;
     _resetTimer?.cancel();
     setState(() => _copied = true);
@@ -339,13 +270,13 @@ class _WowCopyActionButtonState extends State<WowCopyActionButton> {
                   Icons.check_rounded,
                   key: const ValueKey('copied'),
                   color: successColor,
-                  size: 20,
+                  size: widget.iconSize,
                 )
               : Icon(
                   widget.icon,
                   key: const ValueKey('copy'),
                   color: scheme.onSurfaceVariant,
-                  size: 20,
+                  size: widget.iconSize,
                 ),
         ),
       ),

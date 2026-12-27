@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'primary_navigation.dart';
@@ -400,10 +401,10 @@ class GalleryMediaHandoff {
     final route = PageRouteBuilder<void>(
       transitionDuration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 340),
+          : WowDesignTokens.sharedElementMotion,
       reverseTransitionDuration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 280),
+          : WowDesignTokens.sharedElementMotion,
       pageBuilder: (_, _, _) => builder(handoff),
       transitionsBuilder: (_, animation, _, child) => handoff == null
           ? FadeTransition(opacity: animation, child: child)
@@ -481,7 +482,9 @@ class _GalleryMediaRouteSurfaceState extends State<_GalleryMediaRouteSurface> {
       _geometry,
     ),
     child: FadeTransition(
-      opacity: widget.animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+      opacity: widget.animation.drive(
+        CurveTween(curve: WowDesignTokens.flightFade),
+      ),
       child: widget.child,
     ),
   );
@@ -565,7 +568,7 @@ class GalleryPreviewFlight extends CustomPainter {
     if (animation.isCompleted || !origin.canPaint) return;
     final g = _geometry(size), image = origin.image;
     if (g == null || image == null) return;
-    final value = Curves.easeOutCubic.transform(animation.value);
+    final value = WowDesignTokens.standardEasing.transform(animation.value);
     final destination = interpolate?.call(g.start, g.end, value) ?? g.at(value);
     final pixels = Size(image.width.toDouble(), image.height.toDouble());
     final full = Offset.zero & pixels;

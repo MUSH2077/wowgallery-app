@@ -27,7 +27,7 @@ Future<void> showRecordSelectionPreview<T>(
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     transitionDuration: reduceMotion
         ? Duration.zero
-        : const Duration(milliseconds: 360),
+        : WowDesignTokens.sharedElementMotion,
     transitionBuilder: (context, animation, _, child) {
       if (origin == null || reduceMotion) return child;
       final progress = wowDeckDealEasing.transform(animation.value);

@@ -81,11 +81,20 @@ void main() {
         ],
         child: MaterialApp(
           home: Scaffold(
-            body: GalleryEntityMenu(
-              registry,
-              ExternalEntity.work(registry.store.find('sample.one'), work),
-              items: const [PopupMenuItem(value: 'copy', child: Text('复制链接'))],
-              onSelected: (_) {},
+            body: Builder(
+              builder: (context) => IconButton(
+                tooltip: '作品菜单',
+                icon: const Icon(Icons.more_horiz),
+                onPressed: () => showGalleryEntityMenu(
+                  context,
+                  registry,
+                  ExternalEntity.work(registry.store.find('sample.one'), work),
+                  items: const [
+                    PopupMenuItem(value: 'copy', child: Text('复制链接')),
+                  ],
+                  onSelected: (_) {},
+                ),
+              ),
             ),
           ),
         ),

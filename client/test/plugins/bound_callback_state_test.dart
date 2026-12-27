@@ -27,9 +27,19 @@ class _SyntheticOAuthBridge extends SourceHostBridge {
     SourceInstance instance,
     String op,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
-    if (op != 'http') return super.call(manifest, instance, op, args, cancel);
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
+    if (op != 'http') {
+      return super.call(
+        manifest,
+        instance,
+        op,
+        args,
+        cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+      );
+    }
     grants.add('${instance.id}:${args['code']}');
     if (!requested.isCompleted) requested.complete();
     if (delay != null) await delay!.future;
@@ -173,6 +183,7 @@ void main() {
         expect(f.bridge.grants, isEmpty);
       }
 
+      expect(await auth.callback(good, expectedInstance: 'second'), isNull);
       expect(await auth.callback(good), 'first');
       expect(await auth.callback(good), isNull);
       expect(f.bridge.grants, hasLength(1));
@@ -260,4 +271,26 @@ void main() {
       expect(await f.registry.store.secrets.read('first', 'userId'), '91');
     },
   );
+  for (final bound in [true, false]) {
+    test(
+      'dismissal claims only the matching browser transaction bound=$bound',
+      () async {
+        final f = await _fixture(requireState: bound);
+        final auth = SourceAuthentication(f.registry);
+        final old = await auth.begin('first');
+        final flow = await auth.begin('second');
+        await auth.cancelBrowser(old);
+        expect(
+          f.registry.store.preferences.getString(
+            SourceAuthentication.pendingKey,
+          ),
+          isNotNull,
+        );
+        await auth.cancelBrowser(flow);
+        final state = Uri.parse(flow['url'] as String).queryParameters['state'];
+        expect(await auth.callback(_callback('code-1', state: state)), isNull);
+        expect(f.bridge.grants, isEmpty);
+      },
+    );
+  }
 }

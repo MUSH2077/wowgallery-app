@@ -407,11 +407,14 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
         ),
         child: viewport,
       ),
-      items: navItems,
+      items: navItems.length <= 1 ? const [] : navItems,
       selectedIndex: _index(_selected),
       onDestinationSelected: (index) => _select(widget.destinations[index].id),
       floating: widget.floatingNav,
-      hideOnScroll: _selected != '/settings' && _selected != 'settings',
+      hideOnScroll:
+          _selected != '/settings' &&
+          _selected != 'settings' &&
+          _selected != 'sec:settings',
       scrollScope: (_selected, widget.instanceId),
       acceptsScroll: (origin) =>
           origin?.getInheritedWidgetOfExactType<PrimaryPageScope>()?.id ==
@@ -566,7 +569,7 @@ class _PrimaryPaneState extends State<_PrimaryPane>
             excluding: !activity.interactive,
             child: IgnorePointer(
               ignoring: !activity.interactive,
-              child: _content!,
+              child: HeroMode(enabled: activity.selected, child: _content!),
             ),
           ),
         ),

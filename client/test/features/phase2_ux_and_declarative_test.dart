@@ -9,7 +9,8 @@ import 'package:wowgallery/features/source_host/gallery_reader_layout.dart';
 import 'package:wowgallery/features/source_host/host_settings.dart';
 import 'package:wowgallery/features/source_host/source_switcher.dart';
 import 'package:wowgallery/features/source_host/surface/source_surface_host.dart';
-import 'package:wowgallery/features/source_host/visual_browsing_studios.dart';
+import 'package:wowgallery/features/source_host/gallery_settings_body.dart';
+import 'package:wowgallery/features/source_host/gallery_controls.dart';
 import 'package:wowgallery/l10n/app_localizations.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/wow_components.dart';
@@ -195,62 +196,44 @@ void main() {
     );
 
     testWidgets(
-      'VisualCardFeedStudio supports long-press resize and long-press element delete',
+      'located display settings open the same editable feed and persist layout',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
-        final changes = <(String, dynamic)>[];
+        final registry = FixtureRegistry(
+          SourceStore(
+            prefs,
+            SourceSecrets(
+              read: (_) async => null,
+              write: (_, __) async {},
+              delete: (_) async {},
+            ),
+          ),
+        );
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('zh'),
             home: Scaffold(
-              body: SingleChildScrollView(
-                child: VisualCardFeedStudio(
-                  values: const {
-                    'layout': 'masonry',
-                    'showTitle': true,
-                    'showCreator': true,
-                    'showSourceBadge': true,
-                    'showMediaBadges': true,
-                    'showLocalStatus': true,
-                  },
-                  preferences: prefs,
-                  onChanged: (k, v) async => changes.add((k, v)),
-                ),
+              body: GallerySettingsBody(
+                registry,
+                showVisualStudio: true,
+                sections: const [
+                  GalleryDisplaySection.layout,
+                  GalleryDisplaySection.cards,
+                ],
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
-
-        expect(
-          find.byKey(const ValueKey('declarative-card-studio')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('declarative-component-palette')),
-          findsOneWidget,
-        );
-
-        // Long-press a placed element -> delete confirmation pill appears -> tap removes it.
-        await tester.longPress(
-          find.byKey(const ValueKey('placed-el:showSourceBadge')),
-        );
+        await tester.tap(find.byKey(const ValueKey('open-card-editor')));
         await tester.pumpAndSettle();
-        final deleteBtn = find.byKey(
-          const ValueKey('studio-confirm-delete:showSourceBadge'),
-        );
-        expect(deleteBtn, findsOneWidget);
-        await tester.tap(deleteBtn);
+        expect(find.byKey(const ValueKey('experience-card:0')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('feed-layout:grid')));
         await tester.pumpAndSettle();
-        expect(changes, contains(('showSourceBadge', false)));
-
-        // Switch layout visually via thumbnail card.
-        await tester.tap(find.byKey(const ValueKey('studio-layout:grid')));
-        await tester.pumpAndSettle();
-        expect(changes, contains(('layout', 'grid')));
+        expect(registry.gallery.defaultDisplay['layout'], 'grid');
       },
     );
 

@@ -4,6 +4,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'plugin_repositories.dart';
 import 'source_registry.dart';
+import 'plugin_packages.dart';
 
 /// Repository checks never install code or grant a new publisher permissions.
 Future<List<Map<String, dynamic>>> checkPluginUpdates(
@@ -59,7 +60,9 @@ final pluginUpdatesProvider = FutureProvider<List<Map<String, dynamic>>>((
   final previous = DateTime.tryParse(preferences.getString(checked) ?? '');
   if (previous != null &&
       DateTime.now().difference(previous) < const Duration(hours: 24)) {
-    return jsonMaps(jsonDecode(preferences.getString(cache) ?? '[]'));
+    return jsonMaps(
+      jsonDecode(preferences.getString(cache) ?? '[]'),
+    ).where((entry) => !registry.packages.blocked('${entry['id']}')).toList();
   }
   final updates = await checkPluginUpdates(repositories);
   // A subscription may have been removed while its response was in flight.

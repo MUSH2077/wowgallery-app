@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// A search route locates an existing control; it never changes its value.
@@ -38,7 +39,7 @@ class _SettingAnchorState extends State<SettingAnchor> {
           Scrollable.ensureVisible(
             context,
             alignment: .15,
-            duration: const Duration(milliseconds: 200),
+            duration: WowDesignTokens.standardMotion,
           );
         }
       });

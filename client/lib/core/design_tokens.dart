@@ -41,11 +41,23 @@ class WowDesignTokens extends ThemeExtension<WowDesignTokens> {
   static const Duration fastMotion = Duration(milliseconds: 140);
   static const Duration standardMotion = Duration(milliseconds: 260);
   static const Duration standardReverseMotion = Duration(milliseconds: 240);
+  static const Duration badgeMotion = Duration(milliseconds: 120);
+  static const Duration sharedElementMotion = Duration(milliseconds: 380);
+  static const Duration layoutMotion = Duration(milliseconds: 420);
+  static const Duration layoutStagger = Duration(milliseconds: 18);
+  static const Duration imageMotion = Duration(milliseconds: 300);
+  static const Duration revealMotion = Duration(milliseconds: 460);
+  static const Duration chargeHold = Duration(milliseconds: 1050);
+  static const Duration downloadPulse = Duration(milliseconds: 520);
+  static const Duration downloadCelebration = Duration(milliseconds: 680);
+  static const Curve outQuintEnter = Cubic(0.23, 1, 0.32, 1);
+  static const Curve outQuadExit = Cubic(0.25, 0.46, 0.45, 0.94);
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+  static const Curve flightFade = Interval(.55, 1, curve: Curves.easeOut);
   static const Curve standardEasing = Cubic(0.2, 0.0, 0.0, 1.0);
   // Symmetric bidirectional route motion curves (forward & return matched).
-  static const Curve symmetricEnterCurve = Curves.easeOutCubic;
-  static const Curve symmetricExitCurve = Curves.easeInCubic;
+  static const Curve symmetricEnterCurve = outQuintEnter;
+  static const Curve symmetricExitCurve = outQuadExit;
   // Interruptible 2D spring presets (zero 3D transforms).
   static const SpringDescription fastSpring = SpringDescription(
     mass: 1.0,

@@ -8,8 +8,9 @@ abstract interface class _SourceAuthAccess {
     SourceInstance instance,
     SourcePackage source,
     String operation,
-    Map<String, dynamic> parameters,
-  );
+    Map<String, dynamic> parameters, {
+    required bool authRenewal,
+  });
   Future<void> invalidateAccount(String id, {int? expectedAccount});
 }
 
@@ -53,7 +54,13 @@ class _SourceAuthRenewal {
             }
 
             checkAccount();
-            await _source._call(instance, source, operation, {});
+            await _source._call(
+              instance,
+              source,
+              operation,
+              {},
+              authRenewal: true,
+            );
             checkAccount();
             final identityOperation = auth['identityOperation'];
             final after =
@@ -63,6 +70,7 @@ class _SourceAuthRenewal {
                     source,
                     identityOperation,
                     {},
+                    authRenewal: true,
                   ))['id']
                 : await _source.store.secrets.read(instance.id, field);
             checkAccount();

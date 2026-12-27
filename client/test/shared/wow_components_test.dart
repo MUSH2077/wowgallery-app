@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wowgallery/core/theme.dart';
-import 'package:wowgallery/shared/models/creator_library_presence.dart';
+import '../support/isolated/shared/models/creator_library_presence.dart';
 import 'package:wowgallery/shared/widgets/wow_components.dart';
 
 void main() {

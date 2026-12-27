@@ -4,40 +4,118 @@ import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
 
-/// Bidirectional 2D route transition enforcing symmetric enter & return motion.
-/// Respects reduced-motion accessibility settings and avoids jarring reverse pops.
+enum WowRouteLevel { peer, push }
+
+/// Kept on one live subtree so a returning page never duplicates its controller
+/// or keeps stale source media alive to paint the outgoing half.
+Widget wowPageTransition(
+  BuildContext context,
+  Animation<double> animation,
+  Widget child, {
+  WowRouteLevel level = WowRouteLevel.peer,
+  bool useScale = true,
+}) {
+  if (MediaQuery.disableAnimationsOf(context)) return child;
+  final reverse = animation.status == AnimationStatus.reverse;
+  final eased = animation.drive(
+    CurveTween(
+      curve: reverse
+          ? WowDesignTokens.outQuadExit.flipped
+          : WowDesignTokens.outQuintEnter,
+    ),
+  );
+  final push = level == WowRouteLevel.push;
+  return FadeTransition(
+    opacity: push
+        ? eased
+        : animation.drive(
+            CurveTween(
+              curve: reverse
+                  ? const Interval(0, .75, curve: WowDesignTokens.outQuadExit)
+                  : const Interval(
+                      .15,
+                      1,
+                      curve: WowDesignTokens.standardEasing,
+                    ),
+            ),
+          ),
+    child: push
+        ? SlideTransition(
+            textDirection: Directionality.of(context),
+            position: Tween(
+              begin: const Offset(.08, 0),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          )
+        : useScale
+        ? ScaleTransition(
+            scale: Tween(begin: .98, end: 1.0).animate(eased),
+            child: child,
+          )
+        : child,
+  );
+}
+
 PageRouteBuilder<T> wowBidirectionalRoute<T>({
   required WidgetBuilder builder,
   bool reducedMotion = false,
-  Duration enterDuration = WowDesignTokens.standardMotion,
+  Duration enterDuration = WowDesignTokens.sharedElementMotion,
   Duration exitDuration = WowDesignTokens.standardReverseMotion,
   bool useScale = true,
-}) {
-  return PageRouteBuilder<T>(
-    transitionDuration: reducedMotion ? Duration.zero : enterDuration,
-    reverseTransitionDuration: reducedMotion ? Duration.zero : exitDuration,
-    pageBuilder: (context, _, _) => builder(context),
-    transitionsBuilder: (context, animation, _, child) {
-      if (reducedMotion || MediaQuery.disableAnimationsOf(context)) {
-        return child;
-      }
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: WowDesignTokens.symmetricEnterCurve,
-        reverseCurve: WowDesignTokens.symmetricExitCurve,
-      );
-      if (!useScale) {
-        return FadeTransition(opacity: curved, child: child);
-      }
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
-          child: child,
+  WowRouteLevel level = WowRouteLevel.push,
+}) => PageRouteBuilder<T>(
+  transitionDuration: reducedMotion ? Duration.zero : enterDuration,
+  reverseTransitionDuration: reducedMotion ? Duration.zero : exitDuration,
+  pageBuilder: (context, _, _) => builder(context),
+  transitionsBuilder: (context, animation, _, child) => reducedMotion
+      ? child
+      : wowPageTransition(
+          context,
+          animation,
+          child,
+          level: level,
+          useScale: useScale,
         ),
-      );
-    },
+);
+
+class WowResultsTransition extends StatefulWidget {
+  const WowResultsTransition({
+    super.key,
+    required this.revision,
+    required this.child,
+  });
+  final Object? revision;
+  final Widget child;
+  @override
+  State<WowResultsTransition> createState() => _WowResultsTransitionState();
+}
+
+class _WowResultsTransitionState extends State<WowResultsTransition>
+    with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: WowDesignTokens.standardMotion,
   );
+  @override
+  void didUpdateWidget(WowResultsTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _animation.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      wowPageTransition(context, _animation, widget.child);
 }
 
 /// Launcher-style direct-manipulation wrapper:
@@ -145,7 +223,7 @@ class _WowShatterBurstState extends State<WowShatterBurst>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: WowDesignTokens.sharedElementMotion,
   );
   late final List<_ShatterShard> _shards = _buildShards();
 
@@ -192,7 +270,7 @@ class _WowShatterBurstState extends State<WowShatterBurst>
           animation: _ctrl,
           builder: (_, _) => CustomPaint(
             painter: _ShatterPainter(
-              progress: Curves.easeOutCubic.transform(_ctrl.value),
+              progress: WowDesignTokens.outQuintEnter.transform(_ctrl.value),
               color: widget.color,
               shards: _shards,
             ),

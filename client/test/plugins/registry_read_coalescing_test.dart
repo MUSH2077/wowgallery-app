@@ -39,8 +39,9 @@ class ReadBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     reads++;
     cancellations.add(cancel);
     if (!started.isCompleted) started.complete();

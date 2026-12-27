@@ -11,6 +11,7 @@ import 'package:wowgallery/features/source_host/creator_library_actions.dart';
 import 'package:wowgallery/features/source_host/gallery_catalog.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
+import 'package:wowgallery/features/source_host/wow_creator_tile.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'gallery_detail_loading_test.dart'
     show DetailLoadingRegistry, detailWork;
@@ -108,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.ancestor(
       of: find.text('Known author'),
-      matching: find.byType(ListTile),
+      matching: find.byType(WowCreatorTile),
     );
     expect(
       find.descendant(of: row, matching: find.byType(AuthorLibraryButton)),
@@ -192,12 +193,15 @@ void main() {
       expect(find.text(author), findsOneWidget);
       final readonlyRow = find.ancestor(
         of: find.text(author),
-        matching: find.byType(ListTile),
+        matching: find.byType(WowCreatorTile),
       );
-      final readonlyAvatar = tester.widget<ListTile>(readonlyRow).leading!;
+      final readonlyAvatar = find.descendant(
+        of: readonlyRow,
+        matching: find.byType(WowCreatorAvatar),
+      );
       await tester.tap(find.text(author));
       await tester.pumpAndSettle();
-      await tester.tap(find.byWidget(readonlyAvatar));
+      await tester.tap(readonlyAvatar);
       await tester.pumpAndSettle();
       expect(find.text('Creator destination'), findsNothing);
       expect(registry.pending, hasLength(1));
@@ -212,7 +216,7 @@ void main() {
       expect(tester.getTopLeft(body).dy, closeTo(before, 0.5));
       final row = find.ancestor(
         of: find.text(author),
-        matching: find.byType(ListTile),
+        matching: find.byType(WowCreatorTile),
       );
       expect(row, findsOneWidget);
       expect(
@@ -228,8 +232,11 @@ void main() {
       expect(find.text('Creator destination'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      final avatar = tester.widget<ListTile>(row).leading!;
-      await tester.tap(find.byWidget(avatar));
+      final avatar = find.descendant(
+        of: row,
+        matching: find.byType(WowCreatorAvatar),
+      );
+      await tester.tap(avatar);
       await tester.pumpAndSettle();
       expect(find.text('Creator destination'), findsOneWidget);
       expect(tester.takeException(), isNull);

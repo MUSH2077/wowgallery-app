@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/design_tokens.dart';
@@ -117,14 +117,14 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
 
     const snapThreshold = 0.022;
     if (nextX.abs() < snapThreshold) {
-      if (!_snappedX) HapticFeedback.selectionClick();
+      if (!_snappedX) WowHaptics.selectionClick();
       _snappedX = true;
       nextX = 0.0;
     } else {
       _snappedX = false;
     }
     if (nextY.abs() < snapThreshold) {
-      if (!_snappedY) HapticFeedback.selectionClick();
+      if (!_snappedY) WowHaptics.selectionClick();
       _snappedY = true;
       nextY = 0.0;
     } else {
@@ -152,7 +152,7 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
 
   void _handleDoubleTap() {
     if (!widget.enabled) return;
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     const reset = (scale: 1.0, offsetX: 0.0, offsetY: 0.0);
     setState(() {
       _liveScale = 1.0;

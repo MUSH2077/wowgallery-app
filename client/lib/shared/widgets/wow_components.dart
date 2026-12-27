@@ -1,8 +1,8 @@
+import 'motion/wow_motion.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/design_tokens.dart';
-import '../models/creator_library_presence.dart';
 import 'gallery_panels.dart';
 
 class WowSurfaceCard extends StatelessWidget {
@@ -37,7 +37,9 @@ class WowSurfaceCard extends StatelessWidget {
           borderRadius: radius,
         ),
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+        child: onTap == null
+            ? content
+            : WowSpringPress(onTap: onTap, child: content),
       ),
     );
   }
@@ -70,45 +72,6 @@ class WowSettingsCard extends StatelessWidget {
           child: child,
         ),
       ),
-    );
-  }
-}
-
-class WowSectionHeader extends StatelessWidget {
-  const WowSectionHeader({
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    super.key,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              if (subtitle?.trim().isNotEmpty == true) ...[
-                const SizedBox(height: WowDesignTokens.space4),
-                Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ],
-          ),
-        ),
-        if (trailing != null) ...[
-          const SizedBox(width: WowDesignTokens.space8),
-          trailing!,
-        ],
-      ],
     );
   }
 }
@@ -397,6 +360,7 @@ class WowAsyncSection extends StatelessWidget {
 
 class GalleryWorkCard extends StatelessWidget {
   const GalleryWorkCard({
+    this.radius = WowDesignTokens.sheetRadius,
     required this.media,
     required this.title,
     required this.onTap,
@@ -413,6 +377,7 @@ class GalleryWorkCard extends StatelessWidget {
     super.key,
   });
 
+  final double radius;
   final Widget media;
   final String title;
   final String? subtitle;
@@ -441,6 +406,7 @@ class GalleryWorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     return GalleryPanel(
+      radius: radius,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Column(
@@ -531,52 +497,45 @@ class GalleryWorkCard extends StatelessWidget {
   }
 }
 
-class GalleryCreatorChip extends StatelessWidget {
-  const GalleryCreatorChip({
-    required this.label,
-    required this.presence,
-    this.onPressed,
-    super.key,
-  });
+const String kGlobalSearchHeroTag = 'wow_global_search_bar_hero';
 
-  final String label;
-  final CreatorLibraryPresence presence;
-  final VoidCallback? onPressed;
+String sourceSearchHeroTag(String instance) => 'wow_source_search_$instance';
+
+/// A single, non-interactive flight for hot and cold search routes. A live
+/// editable child would attach the same FocusNode to the overlay twice.
+class WowSearchHero extends StatelessWidget {
+  const WowSearchHero({required this.tag, required this.child, super.key});
+  final String tag;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    final tokens = WowDesignTokens.of(context);
-    final present = presence == CreatorLibraryPresence.present;
-    final color = present ? tokens.success : tokens.muted;
-    return Semantics(
-      label: present ? ht('rAlreadyInMyLibrary20', [label]) : label,
-      button: onPressed != null,
-      child: ActionChip(
-        onPressed: onPressed,
-        side: BorderSide(color: color),
-        backgroundColor: present
-            ? color.withValues(alpha: 0.10)
-            : Colors.transparent,
-        avatar: present
-            ? Icon(Icons.check_circle_outline, size: 16, color: color)
-            : null,
-        label: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: color),
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return Hero(
+      tag: tag,
+      flightShuttleBuilder: (context, _, _, _, _) => Material(
+        type: MaterialType.transparency,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Icon(
+                Icons.search_rounded,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         ),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
+      child: child,
     );
   }
 }
-
-const String kGlobalSearchHeroTag = 'wow_global_search_bar_hero';
 
 /// Full-width top capsule search trigger with Hero morph support into the
 /// live search screen.
@@ -651,14 +610,7 @@ class WowPillSearchTrigger extends StatelessWidget {
       ),
     );
 
-    return Hero(
-      tag: heroTag,
-      flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-        type: MaterialType.transparency,
-        child: toHeroContext.widget,
-      ),
-      child: pill,
-    );
+    return WowSearchHero(tag: heroTag, child: pill);
   }
 }
 

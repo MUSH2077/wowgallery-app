@@ -1,3 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/visual_quality_tier.dart';
+import '../../shared/widgets/shaders/wow_2d_shaders.dart';
+import '../../shared/widgets/gallery_density.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:collection/collection.dart'
@@ -1685,6 +1689,12 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
         scrollController: _scroll,
         allLoadedWorks: () => _feed.works,
         child: TimelinePinchScaleWrapper(
+          grid: GridPinchConfig(
+            widget.registry.gallery,
+            _settingsKey,
+            _settings,
+            host: true,
+          ),
           enabled: _settings['layout'] == 'timeline',
           columns: resolveTimelineColumns(context, _timelineColumns),
           baseColumns: _timelineColumns,
@@ -1865,6 +1875,14 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                   ],
                 ),
               ),
+              if (!empty)
+                Positioned.fill(
+                  child: Consumer(
+                    builder: (context, ref, _) => WowGalleryEdges(
+                      tier: effectiveVisualQualityTier(context, ref),
+                    ),
+                  ),
+                ),
               if (pending > 0 && !empty)
                 Align(
                   alignment: Alignment.topCenter,

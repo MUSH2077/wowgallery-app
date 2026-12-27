@@ -267,6 +267,7 @@ class GalleryDetailTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: onTap,
+          enableFeedback: false,
           onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(20),
           child: Padding(

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/plugins/source_capability_policy.dart';
 import 'package:wowgallery/plugins/source_downloads.dart';
 import 'package:wowgallery/plugins/platform_bridge.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
@@ -29,6 +30,48 @@ class _LinkageRegistry extends FixtureRegistry {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  for (final mode in ['readOnly', 'remote_write', 'favorite', 'follow']) {
+    test('download skips blocked $mode effects before describe', () async {
+      final registry = await fixture();
+      const id = 'sample.one';
+      await registry.store.save(
+        registry.store
+            .find(id)
+            .copyWith(
+              config: const {
+                'bookmarkAfterDownload': true,
+                'followAfterBookmark': true,
+              },
+            ),
+      );
+      await registry.capabilityPolicies.setPolicy(
+        id,
+        SourceCapabilityPolicy(
+          readOnly: mode == 'readOnly',
+          disabledDomains: {if (mode == 'remote_write') mode},
+          disabledOperations: {
+            if (mode == 'favorite' || mode == 'follow') mode,
+          },
+        ),
+      );
+      expect(registry.cachedDescription(id), isNull);
+      final queue = PausedQueue(
+        registry,
+        SourceDownloadStore(registry.store.preferences),
+      );
+      addTearDown(queue.dispose);
+      final work = SourceWork.fromJson(id, {
+        'id': 'work',
+        'creator': {'id': 'author'},
+        'assets': [
+          {'id': 'image', 'mimeType': 'image/jpeg'},
+        ],
+      });
+      expect((await queue.enqueue(work)).added, 1);
+      expect(registry.calls, mode == 'follow' ? ['favorite'] : isEmpty);
+    });
+  }
+
   test(
     'unchecked destinations do not perform bookmark or follow linkages',
     () async {

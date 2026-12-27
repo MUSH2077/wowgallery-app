@@ -232,7 +232,7 @@ void main() {
             ),
           ),
           GoRoute(
-            path: '/sources/:instance/browse/search',
+            path: '/sources/:instance/search',
             builder: (_, state) {
               query = state.uri.queryParameters['query'];
               return const Scaffold(body: Text('Search destination'));

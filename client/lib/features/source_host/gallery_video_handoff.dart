@@ -37,6 +37,66 @@ class GalleryVideoHandle {
     if (state != null && state._ownsPlayback) await state._player?.pause();
   }
 
+  /// Only an explicit visit from the playing video carries play intent back.
+  /// The player may release its engine while covered, so resume through the
+  /// normal viewport selection (inline) or the same controller (video feed).
+  Future<void> visitCreator(
+    Future<void> Function() navigate, {
+    VoidCallback? reselect,
+  }) async {
+    final state = _state;
+    final player = state?._player;
+    if (state == null ||
+        player == null ||
+        !state._activePreview ||
+        inSystemWindow ||
+        state._userPaused ||
+        !player.playbackRequested ||
+        player.value?.isPlaying != true ||
+        player.completed) {
+      await navigate();
+      return;
+    }
+
+    final registry = state.widget.registry;
+    final work = state.widget.work.ref;
+    final session = registry.browseSessionContext(work.instanceId);
+    final proxy = SystemProxyManager.instance.contextKey;
+    var interrupted = false;
+    final lifecycle = AppLifecycleListener(
+      onInactive: () => interrupted = true,
+    );
+    try {
+      await navigate();
+      // Router pop completes before the detail's ticker becomes active.
+      await WidgetsBinding.instance.endOfFrame;
+      if (interrupted ||
+          !state.mounted ||
+          state != _state ||
+          state._player != player ||
+          !state._ownsPlayback ||
+          state._userPaused ||
+          player.error != null ||
+          state.widget.registry != registry ||
+          state.widget.work.instanceId != work.instanceId ||
+          state.widget.work.id != work.id ||
+          state._accountEpoch != registry.accountVersion(work.instanceId) ||
+          session != registry.browseSessionContext(work.instanceId) ||
+          proxy != SystemProxyManager.instance.contextKey ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(state.context)?.isCurrent != true) {
+        return;
+      }
+      if (reselect != null) {
+        reselect();
+      } else if (state._activePreview) {
+        await player.start();
+      }
+    } finally {
+      lifecycle.dispose();
+    }
+  }
+
   GalleryVideoHandoff? capture({bool forFullscreen = false}) {
     final state = _state;
     final parent = state?._handoff;

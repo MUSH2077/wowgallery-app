@@ -284,6 +284,7 @@ void main() {
     final requests = registry.requests.where((r) => r.$2 == 'search').toList();
     expect(requests.length, 2);
     expect(requests.every((r) => r.$3['inputMode'] == 'keyword'), true);
+    expect(requests.any((r) => r.$3.containsKey('searchObject')), isFalse);
   });
   testWidgets('late trending response cannot replace a newer suggestion', (
     tester,

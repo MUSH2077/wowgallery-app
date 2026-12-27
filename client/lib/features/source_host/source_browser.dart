@@ -1,3 +1,8 @@
+import '../../shared/widgets/gallery_density.dart';
+import '../../shared/widgets/shaders/wow_2d_shaders.dart';
+import '../../core/visual_quality_tier.dart';
+import '../../core/haptics.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../plugins/playback_capabilities.dart';
@@ -13,7 +18,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -48,6 +52,14 @@ import '../../shared/widgets/wow_alphabet_index_bar.dart';
 import '../../shared/widgets/wow_selection_bar.dart';
 import '../../shared/widgets/wow_toast.dart';
 
+class SourceEntryProgress extends StatelessWidget {
+  const SourceEntryProgress({super.key});
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: CircularProgressIndicator(key: ValueKey('source-entry-progress')),
+  );
+}
+
 class SourceBrowser extends ConsumerStatefulWidget {
   const SourceBrowser({
     required this.instanceId,
@@ -60,6 +72,7 @@ class SourceBrowser extends ConsumerStatefulWidget {
     this.nested = false,
     this.initialDescription,
     this.initialContext,
+    this.entryProgressKey,
     this.defaultEntry = false,
     this.personalSubpage = false,
     super.key,
@@ -75,6 +88,7 @@ class SourceBrowser extends ConsumerStatefulWidget {
   final bool nested;
   final SourceDescription? initialDescription;
   final String? initialContext;
+  final Key? entryProgressKey;
   final bool defaultEntry;
 
   /// Renders a dedicated full-screen personal subpage pushed from
@@ -403,6 +417,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         if (_needsReload) {
           _sessionChanged();
         } else if (!_loading &&
+            !_isPersonalHub &&
+            _declaredSurfaceId == null &&
             _session?.page(_pageKey, _sessionQuery)?.stale == true) {
           unawaited(_load());
         }
@@ -728,7 +744,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       _section == 'personal' &&
       widget.parameters['destination'] == null &&
       widget.parameters['entry'] == null &&
-      _activeQuery.isEmpty &&
+      '${widget.parameters['query'] ?? ''}'.trim().isEmpty &&
       _personalDestinations.length > 1;
 
   bool get _isSinglePersonalInline =>
@@ -761,9 +777,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             showSourceName: false,
             personalSubpage: true,
             initialDescription: _description,
-            initialContext: registry == null
-                ? null
-                : _navigationContext(registry),
+            initialContext: registry?.browseSessionContext(widget.instanceId),
           ),
         ),
       ),
@@ -1063,12 +1077,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       _publicDescription = null;
       _publicRegistry = null;
       _registry = null;
-      _items = [];
-      _creators = [];
-      _rawCollections = [];
-      _comments = [];
-      _rawRecords = [];
-      _rawTags = [];
+      _clearResults();
     });
     try {
       final registry = await ref.read(sourceRegistryProvider.future);
@@ -1227,7 +1236,19 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       _entry = allowedEntries.contains(saved)
           ? saved
           : allowedEntries.firstOrNull;
-      if (_entry == null) {
+      // A personal root is not its first child. Never hydrate a saved child
+      // query or issue the child page's network read for the overview.
+      if (_entry == null || _isPersonalHub) {
+        if (eager) {
+          unawaited(
+            _finishEntryDescription(
+              registry,
+              entryGeneration,
+              account,
+              descriptionCancellation,
+            ),
+          );
+        }
         setState(() {
           _clearResults();
           _loading = false;
@@ -1268,13 +1289,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           (widget.parameters.isEmpty || widget.defaultEntry) &&
           description.performance.freshStartEntries.contains(_entry);
       _waitForUserScroll = fresh;
-      if (_isPersonalHub) {
-        setState(() {
-          _clearResults();
-          _loading = false;
-        });
-        return;
-      }
       setState(() {});
       if (eager) {
         unawaited(
@@ -1353,6 +1367,15 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     _cancellation = null;
     _inFlight = null;
     _filterDebounce?.cancel();
+    // renderSurface owns the data. Do not also start a hidden browse request.
+    if (_declaredSurfaceId != null) {
+      setState(() {
+        _clearResults();
+        _restoring = false;
+        _loading = false;
+      });
+      return;
+    }
     _restoreHostFilters(snapshot);
     _nestedOffset = 0;
     _restoring = true;
@@ -1881,7 +1904,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final scheme = Theme.of(context).colorScheme;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 180);
+        : WowDesignTokens.fastMotion;
     return Container(
       key: const ValueKey('browse-swipeable-tabs'),
       height: 44,
@@ -1910,7 +1933,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               borderRadius: BorderRadius.circular(10),
               onTap: () {
                 if (!selected) {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   unawaited(_selectDestination(group));
                 }
               },
@@ -1937,7 +1960,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                     const SizedBox(height: 5),
                     AnimatedContainer(
                       duration: motion,
-                      curve: Curves.easeOutCubic,
+                      curve: WowDesignTokens.outQuintEnter,
                       width: selected ? 20 : 0,
                       height: 3,
                       decoration: BoxDecoration(
@@ -2023,7 +2046,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                     shape: const StadiumBorder(),
                     onSelected: (_) {
                       if (!selected) {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         _changeFilter(key, value);
                       }
                     },
@@ -2199,7 +2222,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             borderRadius: BorderRadius.circular(12),
             onTap: () {
               if (filterKey != null) {
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(WowHaptics.selectionClick());
                 _changeFilter(filterKey, selected ? '' : id);
               } else if (id.isNotEmpty) {
                 context.push(
@@ -2385,7 +2408,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
 
   Future<void> _saveNavigation() async {
     final registry = _registry;
-    if (registry == null || _needsReload) return;
+    if (registry == null ||
+        _needsReload ||
+        _isPersonalHub ||
+        _declaredSurfaceId != null) {
+      return;
+    }
     final key = _pageKey;
     final destination = _destination;
     final sectionName = _section;
@@ -2525,6 +2553,18 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       if (mounted) context.go('${sourcePath(widget.instanceId)}/$section');
       return;
     }
+    if (section == 'personal') {
+      await _saveNavigation();
+      if (mounted) {
+        context.go(
+          Uri(
+            path: sourcePath(widget.instanceId),
+            queryParameters: {'section': section},
+          ).toString(),
+        );
+      }
+      return;
+    }
     final tabs =
         (_description ?? _navigationDeclaration)?.navigation.destinations
             .where(
@@ -2570,17 +2610,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final canSearch =
         _description?.canOpenPage('search') == true &&
         _description!.search.targets.isNotEmpty;
-    final usePillSearchBar =
-        canSearch &&
-        !widget.personalSubpage &&
-        !_isPersonalHub &&
-        (effectiveSpec?.presentation.chrome.searchBarStyle != 'standard' ||
-            widget.operation == 'browse');
-    final sourceLabel =
-        widget.title ??
-        (widget.showSourceName
-            ? registry?.store.metadata(widget.instanceId)?.name
-            : null);
+    final sourceLabel = widget.personalSubpage
+        ? _currentDestinationLabel ?? widget.title
+        : widget.title ??
+              (widget.showSourceName
+                  ? registry?.store.metadata(widget.instanceId)?.name
+                  : null);
 
     return SourceScaffold(
       immersive: widget.immersive,
@@ -2592,23 +2627,17 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       section: _section,
       onSectionSelected: (section) => unawaited(_selectSection(section)),
       onDestinationSelected: (tab) => _selectDestination(tab),
-      title: widget.personalSubpage
-          ? (_currentDestinationLabel ?? widget.title)
-          : sourceLabel,
-      titleWidget: usePillSearchBar
+      title: sourceLabel,
+      titleWidget: canSearch
           ? WowPillSearchTrigger(
               hintText: sourceLabel != null && sourceLabel.isNotEmpty
                   ? '$sourceLabel · ${ht('hSearch465')}'
                   : ht('hSearchLinkId466'),
-              heroTag: 'wow_source_search_${widget.instanceId}',
+              heroTag: sourceSearchHeroTag(widget.instanceId),
               onTap: () => context.push(
-                Uri(
-                  path:
-                      '/sources/${Uri.encodeComponent(widget.instanceId)}/search',
-                  queryParameters: {
-                    if (_destination != null) 'destination': _destination!,
-                  },
-                ).toString(),
+                sourceSearchPath(widget.instanceId, {
+                  if (_destination != null) 'destination': _destination!,
+                }),
               ),
             )
           : null,
@@ -2643,37 +2672,42 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             icon: const Icon(Icons.grid_view_rounded),
             onPressed: _cycleTimelineColumns,
           ),
-        if (canSearch && !usePillSearchBar)
-          IconButton(
-            tooltip: ht('hSearch465'),
-            icon: const Icon(Icons.search),
-            onPressed: () => context.push(
-              Uri(
-                path:
-                    '/sources/${Uri.encodeComponent(widget.instanceId)}/search',
-                queryParameters: {
-                  if (_destination != null) 'destination': _destination!,
-                },
-              ).toString(),
-            ),
-          ),
         if (!_isPersonalHub && registry != null && _description != null)
           _options(),
       ],
-      body: GalleryInteractionScope(ready: _entryReady, child: body),
+      body: GalleryInteractionScope(
+        ready: _entryReady,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            body,
+            if (_waitingForFirstPage)
+              IgnorePointer(
+                child: SourceEntryProgress(key: widget.entryProgressKey),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
+  String? get _declaredSurfaceId =>
+      widget.operation != 'browse' || _isPersonalHub || _entry == null
+      ? null
+      : resolveDeclaredSurfaceId(_description, entryId: _entry);
+
+  bool get _waitingForFirstPage =>
+      !widget.nested &&
+      _error == null &&
+      _loading &&
+      _loadedPages == 0 &&
+      _declaredSurfaceId == null;
+
   Widget _body(BuildContext context) {
+    final visualTier = effectiveVisualQualityTier(context, ref);
     final registry = _registry;
-    final declaredSurfaceId = resolveDeclaredSurfaceId(
-      _description,
-      entryId: _entry,
-    );
-    if (registry != null &&
-        declaredSurfaceId != null &&
-        !_isPersonalHub &&
-        widget.operation == 'browse') {
+    final declaredSurfaceId = _declaredSurfaceId;
+    if (registry != null && declaredSurfaceId != null) {
       return SourceDeclarativeSurfaceHost(
         key: ValueKey('surface:${widget.instanceId}:$declaredSurfaceId'),
         registry: registry,
@@ -2733,7 +2767,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         ? _emptyBody(
             context,
             _error == null
-                ? const Center(child: CircularProgressIndicator())
+                ? widget.nested
+                      ? const SourceEntryProgress()
+                      : const SizedBox.expand()
                 : SourceFailure(
                     _error!,
                     retry: _start,
@@ -2961,6 +2997,21 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                               )
                               .toList(growable: false),
                           child: TimelinePinchScaleWrapper(
+                            grid:
+                                _visibleItems.isEmpty ||
+                                    _selectingVideos ||
+                                    _useMediaTimeline ||
+                                    _entryPresentation?.allowPinchDensity ==
+                                        false
+                                ? null
+                                : GridPinchConfig(
+                                    registry.gallery,
+                                    widget.instanceId,
+                                    _presetDisplayOverride(registry) ??
+                                        registry.gallery.display(
+                                          widget.instanceId,
+                                        ),
+                                  ),
                             enabled:
                                 _useMediaTimeline &&
                                 _entryPresentation?.allowPinchDensity != false,
@@ -3020,7 +3071,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                       : collectionIndexList
                                       ? _collections.length
                                       : 0;
-                                  final scrollChild = RefreshIndicator(
+                                  final results = RefreshIndicator(
                                     onRefresh: _load,
                                     child: CustomScrollView(
                                       key: PageStorageKey(_pageKey),
@@ -3382,7 +3433,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                           )
                                         else
                                           _workGrid(registry),
-                                        if (_loading)
+                                        if (_waitingForFirstPage)
+                                          const SliverToBoxAdapter()
+                                        else if (_loading)
                                           const SliverToBoxAdapter(
                                             child: Padding(
                                               padding: EdgeInsets.all(24),
@@ -3468,6 +3521,17 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                             ),
                                           ),
                                         ),
+                                      ],
+                                    ),
+                                  );
+                                  final scrollChild = WowResultsTransition(
+                                    revision: (_pageKey, _shownQuery),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        results,
+                                        if (_visibleItems.isNotEmpty)
+                                          WowGalleryEdges(tier: visualTier),
                                       ],
                                     ),
                                   );

@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -51,7 +51,9 @@ Future<void> showSourceSwitcher(
     barrierDismissible: true,
     barrierLabel: ht('hSwitchSource379'),
     barrierColor: Colors.black.withValues(alpha: 0.28),
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : WowDesignTokens.standardMotion,
     pageBuilder: (dialogContext, _, _) => Align(
       alignment: Alignment.centerRight,
       child: Padding(
@@ -76,7 +78,7 @@ Future<void> showSourceSwitcher(
     transitionBuilder: (_, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutCubic,
+        curve: WowDesignTokens.outQuintEnter,
       );
       return FadeTransition(
         opacity: curved,
@@ -620,32 +622,6 @@ Future<void> _addSourceInstance(
   }
 }
 
-class HostSourceSwitchButton extends ConsumerWidget {
-  const HostSourceSwitchButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    HostStrings.bind(context);
-    final registry = ref.watch(sourceRegistryProvider).asData?.value;
-    final tokens = WowDesignTokens.of(context);
-    return Material(
-      color: tokens.subtle,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-        side: BorderSide(color: tokens.border, width: 0.5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: IconButton(
-        tooltip: ht('hSwitchSource379'),
-        icon: const Icon(Icons.swap_horiz),
-        onPressed: registry == null
-            ? null
-            : () => showSourceSwitcher(context, registry),
-      ),
-    );
-  }
-}
-
 /// Edge-docking, draggable floating source-switcher orb with half-tucked idle
 /// state and an inline anchored 2D glass switcher popover.
 ///
@@ -758,7 +734,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
   }
 
   void _togglePanel() {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     if (_expanded) {
       unawaited(_closePanel());
     } else {
@@ -1008,22 +984,20 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
             AnimatedPositioned(
               duration: _dragging || reduced
                   ? Duration.zero
-                  : const Duration(milliseconds: 280),
+                  : WowDesignTokens.standardMotion,
               curve: Curves.easeOutBack,
               left: orbLeft,
               top: orbTop,
               width: _orbSize,
               height: _orbSize,
               child: AnimatedScale(
-                duration: reduced
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
+                duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
                 curve: Curves.easeOutBack,
                 scale: _dragging ? 1.10 : 1.0,
                 child: AnimatedOpacity(
                   duration: reduced
                       ? Duration.zero
-                      : const Duration(milliseconds: 200),
+                      : WowDesignTokens.standardMotion,
                   opacity: _tucked ? 0.78 : 0.98,
                   child: Semantics(
                     button: true,
@@ -1034,7 +1008,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
                         key: const Key('floating_source_orb'),
                         onTap: _togglePanel,
                         onPanStart: (_) {
-                          HapticFeedback.selectionClick();
+                          WowHaptics.selectionClick();
                           _idleTimer?.cancel();
                           setState(() {
                             _dragging = true;
@@ -1057,7 +1031,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
                             0.15,
                             0.85,
                           );
-                          HapticFeedback.lightImpact();
+                          WowHaptics.lightImpact();
                           setState(() {
                             _dragging = false;
                             _dragPos = null;
@@ -1181,7 +1155,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
 
   late final AnimationController _jiggleCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: WowDesignTokens.standardMotion,
   );
 
   @override
@@ -1212,12 +1186,12 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   ) {
     _settleTimer?.cancel();
     if (!_editMode) {
-      HapticFeedback.mediumImpact();
+      WowHaptics.mediumImpact();
       if (!widget.reducedMotion) {
         unawaited(_jiggleCtrl.repeat());
       }
     } else {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
     }
     final box = context.findRenderObject() as RenderBox?;
     final localFinger = box?.globalToLocal(globalPosition) ?? slotCenter;
@@ -1276,7 +1250,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
         final toOrder = _liveOrderIds!.indexOf(targetId);
         if (fromOrder >= 0 && toOrder >= 0 && fromOrder != toOrder) {
           _lastSwapAt = now;
-          HapticFeedback.selectionClick();
+          WowHaptics.selectionClick();
           final moved = _liveOrderIds!.removeAt(fromOrder);
           _liveOrderIds!.insert(toOrder, moved);
         }
@@ -1287,14 +1261,14 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   void _endOrbDrag(String sourceId) {
     if (_draggingSourceId != sourceId) return;
     final commitIds = _liveOrderIds;
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     _settleTimer?.cancel();
     setState(() {
       _draggingSourceId = null;
       _settlingSourceId = sourceId;
       _dragPosition = null;
     });
-    _settleTimer = Timer(const Duration(milliseconds: 260), () {
+    _settleTimer = Timer(WowDesignTokens.standardMotion, () {
       if (mounted) setState(() => _settlingSourceId = null);
     });
     if (commitIds != null && widget.registry != null) {
@@ -1358,7 +1332,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
   ) async {
     final confirmed = await widget.onConfirmDeleteSource(source);
     if (!confirmed || !mounted) return;
-    HapticFeedback.heavyImpact();
+    WowHaptics.heavyImpact();
     final burstId = '${source.id}:${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       _shatteringIds.add(source.id);
@@ -1459,7 +1433,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
               label: '${safePage + 1}/$totalPages',
               icon: Icons.sync_rounded,
               onTap: () {
-                HapticFeedback.selectionClick();
+                WowHaptics.selectionClick();
                 setState(() => _page = (safePage + 1) % totalPages);
               },
             ),
@@ -1552,10 +1526,10 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                   widget.reducedMotion ||
                   widget.expandAnimation.isAnimating
               ? Duration.zero
-              : const Duration(milliseconds: 240);
+              : WowDesignTokens.standardReverseMotion;
           final posCurve = isSettlingThis
               ? Curves.easeOutBack
-              : Curves.easeOutCubic;
+              : WowDesignTokens.outQuintEnter;
 
           return AnimatedPositioned(
             key: ValueKey('radial-pos:${item.keyId}'),
@@ -1570,7 +1544,7 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
               child: AnimatedScale(
                 duration: widget.reducedMotion
                     ? Duration.zero
-                    : const Duration(milliseconds: 150),
+                    : WowDesignTokens.fastMotion,
                 curve: Curves.easeOutBack,
                 scale:
                     (0.55 + 0.45 * safeOpacity) * (isDraggingThis ? 1.16 : 1.0),
@@ -1648,8 +1622,8 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                     key: const ValueKey('radial-magnetic-halo'),
                     duration: widget.reducedMotion
                         ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                        : WowDesignTokens.standardMotion,
+                    curve: WowDesignTokens.outQuintEnter,
                     left: positions[draggedIdx].dx - (_satSize + 8) / 2,
                     top: positions[draggedIdx].dy - _slotHeight / 2 - 2,
                     width: _satSize + 8,

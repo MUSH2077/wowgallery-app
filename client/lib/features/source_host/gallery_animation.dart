@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -286,7 +287,7 @@ class _SourceAnimationState extends State<SourceAnimation> {
                     ignoring: !widget.showControls,
                     child: AnimatedOpacity(
                       opacity: widget.showControls ? 1 : 0,
-                      duration: const Duration(milliseconds: 180),
+                      duration: WowDesignTokens.fastMotion,
                       child: Material(
                         color: const Color(0xAA141418),
                         shape: CircleBorder(

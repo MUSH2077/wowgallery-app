@@ -1,3 +1,4 @@
+import 'bookmark_linkage.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -15,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'plugin_runtime.dart';
 import 'source_registry.dart';
+import 'plugin_packages.dart';
 import 'saved_media_availability.dart';
 import 'animation_export.dart';
 import 'download_file_name.dart';
@@ -817,6 +819,14 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
     bool resaveUnavailable = false,
   }) async {
     final context = registry.browseSessionContext(work.instanceId);
+    if (!registry.capabilityPolicies
+        .policyFor(work.instanceId)
+        .allowsMediaDownload) {
+      throw const PluginExecutionException(
+        '当前实例已禁用媒体下载能力',
+        code: 'capability_disabled',
+      );
+    }
     if (!['original', 'gif'].contains(format)) {
       throw ArgumentError('Unknown export format');
     }
@@ -941,19 +951,73 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
               }
 
               check();
-              await registry.call(work.instanceId, 'favorite', {
-                'id': work.id,
-                'value': true,
-              });
-              check();
-              if (preferences['followAfterBookmark'] == true &&
-                  work.creator['id'] != null) {
-                await registry.call(work.instanceId, 'follow', {
-                  'id': work.creator['id'],
+              final instance = work.instanceId;
+              // A policy change evicts the description. Skip disabled remote
+              // effects even while the local save still has permission.
+              if (!registry.capabilityPolicies
+                  .policyFor(instance)
+                  .allowsOperation(
+                    registry.cachedRawDescription(instance),
+                    'favorite',
+                  )) {
+                return;
+              }
+              final description = registry.cachedDescription(instance);
+              final action = description?.interactions
+                  .where((a) => a.scope == 'work' && a.operation == 'favorite')
+                  .firstOrNull;
+              final before = registry.gallery.present(work);
+              if (description != null &&
+                  !description.capabilities.supports('favorite')) {
+                return;
+              }
+              if (action != null) {
+                if (!action.enabled ||
+                    action.confirmationRequired ||
+                    !action.appliesTo(before.data) ||
+                    action.stateKey != 'isFavorite') {
+                  return;
+                }
+                final state = await registry.call(instance, action.read, {
+                  'id': work.id,
+                });
+                check();
+                if (state[action.stateKey] != false) return;
+              } else if (before.isFavorite) {
+                return;
+              }
+              await withBookmarkIntent(registry, work.ref, () async {
+                check();
+                final result = await registry.call(instance, 'favorite', {
+                  'id': work.id,
                   'value': true,
                 });
                 check();
-              }
+                if (!bookmarkConfirmed(
+                  result,
+                  true,
+                  journaled: action != null,
+                )) {
+                  throw registry.responseError(
+                    instance,
+                    result,
+                    '收藏结果待核对',
+                    code: 'pending_write',
+                  );
+                }
+                await afterBookmark(
+                  registry,
+                  work,
+                  wasFavorite: false,
+                  receipt: result,
+                  journaled: action != null,
+                  current: () =>
+                      !_closed &&
+                      context == registry.browseSessionContext(instance),
+                );
+                check();
+              });
+              check();
             }
           : null,
     );
@@ -973,6 +1037,14 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
     bool resaveUnavailable = false,
   }) async {
     final context = registry.browseSessionContext(work.instanceId);
+    if (!registry.capabilityPolicies
+        .policyFor(work.instanceId)
+        .allowsMediaDownload) {
+      throw const PluginExecutionException(
+        '当前实例已禁用媒体下载能力',
+        code: 'capability_disabled',
+      );
+    }
     final media = work.mediaItems
         .where((m) => m.id == assetId && m.kind == SourceMediaKind.video)
         .firstOrNull;
@@ -1378,14 +1450,15 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
   Future<void> pausePlugin(String pluginId) async {
     for (final job
         in _attachedVideoScope?.jobs.values.toList() ?? <_VideoDownloadJob>[]) {
-      if (registry.store.find(job.task.ref.work.instanceId).pluginId ==
+      if (registry.store.findOrNull(job.task.ref.work.instanceId)?.pluginId ==
           pluginId) {
         await job.pause();
       }
     }
     for (final task in value.where(
       (task) =>
-          registry.store.find(task.ref.work.instanceId).pluginId == pluginId &&
+          registry.store.findOrNull(task.ref.work.instanceId)?.pluginId ==
+              pluginId &&
           ['queued', 'running'].contains(task.status),
     )) {
       if (task._completeVideoRecord) {
@@ -1398,6 +1471,27 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
       );
     }
     await _persist();
+  }
+
+  /// Wait until cancellation has released the writer's leases before deleting
+  /// its package. Leave the durable removal pending on timeout.
+  Future<void> stopForRemoval(String pluginId, List<String> instances) async {
+    await pausePlugin(pluginId);
+    final targetIds = value
+        .where((t) => instances.contains(t.ref.work.instanceId))
+        .map((t) => t.id)
+        .toSet();
+    final elapsed = Stopwatch()..start();
+    while (_running.keys.any(targetIds.contains) ||
+        (_attachedVideoScope?.jobs.values.any(
+              (job) => targetIds.contains(job.task.id) && job.running,
+            ) ??
+            false)) {
+      if (elapsed.elapsed > const Duration(seconds: 10)) {
+        throw StateError('请等待下载停止后重试');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
   }
 
   Future<void> pauseInstance(String instanceId) async {
@@ -1520,8 +1614,9 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
             }
             continue;
           }
-          final instance = registry.store.find(task.ref.work.instanceId);
-          if (!registry.packages.isEnabled(instance.pluginId) ||
+          final instance = registry.store.findOrNull(task.ref.work.instanceId);
+          if (instance == null ||
+              !registry.packages.isEnabled(instance.pluginId) ||
               !instance.enabled) {
             _update(
               task.id,
@@ -1535,8 +1630,9 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
           await _dispatchVideo(videoScope, task.id);
           continue;
         }
-        final instance = registry.store.find(task.ref.work.instanceId);
-        if (!registry.packages.isEnabled(instance.pluginId) ||
+        final instance = registry.store.findOrNull(task.ref.work.instanceId);
+        if (instance == null ||
+            !registry.packages.isEnabled(instance.pluginId) ||
             !instance.enabled) {
           _update(
             task.id,
@@ -1815,6 +1911,11 @@ final sourceDownloadsProvider = FutureProvider<SourceDownloadQueue>((
   final queue = SourceDownloadQueue(registry, store);
   queue.savedMedia.observeLifecycle();
   ref.onDispose(queue.dispose);
+  for (final id in registry.packages.pluginIds.where(
+    registry.packages.blocked,
+  )) {
+    await queue.pausePlugin(id);
+  }
   unawaited(queue.pump());
   return queue;
 });

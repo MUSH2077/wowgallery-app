@@ -131,6 +131,7 @@ class FixtureRegistry extends SourceRegistry with IsolatedLibraryFixture {
     PluginCancellation? cancellation,
   }) async {
     calls.add(operation);
+    if (operation == 'favorite' || operation == 'follow') return {'ok': true};
     if (operation == 'describe') {
       return {
         'operations': ['browse', 'search'],

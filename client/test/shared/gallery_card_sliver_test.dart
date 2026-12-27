@@ -1,3 +1,4 @@
+import 'package:wowgallery/shared/widgets/motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
@@ -15,6 +16,39 @@ Map<int, double> itemsPositions(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('FLIP preserves item keys between list, grid and masonry', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    for (final layout in ['list', 'grid', 'masonry', 'list']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CustomScrollView(
+            controller: scroll,
+            slivers: [
+              GalleryCardSliver(
+                settings: {'layout': layout, 'columnsLandscape': 2},
+                itemCount: 4,
+                itemKey: (i) => 'work-$i',
+                cardBuilder: (ctx, i, fixed) =>
+                    SizedBox(height: 80, child: Text('Work $i')),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(find.byType(WowFlipItem), findsNWidgets(4));
+      for (var i = 0; i < 4; i++) {
+        expect(find.byKey(ValueKey<Object>('work-$i')), findsOneWidget);
+      }
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   for (final layout in ['grid', 'masonry', 'timeline']) {
     testWidgets(
       '$layout keeps the visible card anchored when newer cards are inserted',

@@ -23,9 +23,19 @@ class CandidateBridge extends SourceHostBridge {
     SourceInstance instance,
     String op,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
-    if (op != 'http') return super.call(manifest, instance, op, args, cancel);
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
+    if (op != 'http') {
+      return super.call(
+        manifest,
+        instance,
+        op,
+        args,
+        cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+      );
+    }
     if (!started.isCompleted) started.complete();
     if (delay) await release.future;
     return {'valid': !reject};

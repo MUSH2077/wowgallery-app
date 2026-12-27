@@ -410,6 +410,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                                       }
                                       open();
                                     },
+                                    enableFeedback: false,
                                     onLongPress: selection == null
                                         ? null
                                         : () => selection.startDragSelect(work),

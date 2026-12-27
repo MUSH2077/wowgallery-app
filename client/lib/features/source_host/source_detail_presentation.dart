@@ -162,7 +162,15 @@ class _WorkDetailPresentation {
       immersiveHeaderInFlow: tabs != null && !imageDetail,
       immersiveTrailing: registry == null || work == null
           ? null
-          : _headerActions(registry, work, imageDetail),
+          : _headerActions(registry, work),
+      immersiveBottomLeft:
+          (imageDetail || work?.type == 'video') &&
+              tabs?.index != 1 &&
+              registry != null &&
+              work != null &&
+              galleryLink(work.pageUrl ?? '') != null
+          ? _linkDock(registry, work)
+          : null,
       floatingActionButton: imageDetail || tabs?.index == 1
           ? null
           : _workControls(registry, work),
@@ -180,11 +188,7 @@ class _WorkDetailPresentation {
     );
   }
 
-  Widget? _headerActions(
-    SourceRegistry registry,
-    SourceWork work,
-    bool imageDetail,
-  ) {
+  Widget? _headerActions(SourceRegistry registry, SourceWork work) {
     final selection = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? WallpaperLocalMedia.deviceSelection(registry, work).toList()
         : const <WallpaperLocalMedia>[];
@@ -205,7 +209,6 @@ class _WorkDetailPresentation {
             icon: const Icon(Icons.video_library_outlined),
           ),
         ),
-      if (imageDetail && work.pageUrl != null) _more(registry, work),
     ];
     return actions.isEmpty
         ? null
@@ -289,27 +292,53 @@ class _WorkDetailPresentation {
     );
   }
 
-  Widget _more(SourceRegistry registry, SourceWork work) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    shape: const CircleBorder(),
-    child: PopupMenuButton<_DetailLinkAction>(
-      icon: const Icon(Icons.more_horiz),
-      onSelected: (action) => _runLinkAction(registry, work, action),
-      itemBuilder: (_) => [
-        for (final action in _DetailLinkAction.values)
-          PopupMenuItem(
-            value: action,
-            child: Row(
-              spacing: 12,
-              children: [
-                Icon(action.icon),
-                Expanded(child: Text(ht(action.label))),
-              ],
+  Widget _linkDock(SourceRegistry registry, SourceWork work) => RepaintBoundary(
+    key: const ValueKey('detail-link-dock'),
+    child: WowGlassSurface(
+      borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: _linkButtons(
+            registry,
+            work,
+            IconButton.styleFrom(
+              minimumSize: const Size.square(56),
+              iconSize: 26,
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-      ],
+        ),
+      ),
     ),
   );
+
+  List<Widget> _linkButtons(
+    SourceRegistry registry,
+    SourceWork work,
+    ButtonStyle style,
+  ) => [
+    for (final action in _DetailLinkAction.values)
+      if (action == _DetailLinkAction.copy)
+        WowCopyActionButton(
+          tooltip: ht(action.label),
+          icon: Icons.copy_rounded,
+          iconSize: null,
+          style: style,
+          onPressed: () => _runLinkAction(registry, work, action),
+        )
+      else
+        WowPressScale(
+          child: IconButton(
+            tooltip: ht(action.label),
+            style: style,
+            icon: Icon(action.icon),
+            onPressed: () => _runLinkAction(registry, work, action),
+          ),
+        ),
+  ];
 
   void _runLinkAction(
     SourceRegistry registry,
@@ -567,10 +596,11 @@ class _WorkDetailPresentation {
     }
     final commentAssetId = commentAsset?.id;
     final commentDuration = commentAsset?.durationMs;
+    final controls = pinned ? _content.danmakuControls : null;
+    final strip = _swipeableDetailTabs(tabs);
+    final header = controls?.beside(strip) ?? strip;
     final pages = GalleryDetailPanel(
-      header: choices.isEmpty
-          ? _swipeableDetailTabs(tabs)
-          : Column(children: [...choices, _swipeableDetailTabs(tabs)]),
+      header: choices.isEmpty ? header : Column(children: [...choices, header]),
       body: TabBarView(
         controller: tabs,
         children: [
@@ -616,18 +646,21 @@ class _WorkDetailPresentation {
         ],
       ),
     );
-    return GalleryCommentTabScope(
-      work: work.ref,
-      showComments: () => tabs.animateTo(1),
-      child: sharedMedia
-          ? _detailLayout(
-              work,
-              media,
-              const [],
-              panel: pages,
-              videoHeader: videoHeader,
-            )
-          : pages,
+    return DetailDanmakuScope(
+      controller: controls,
+      child: GalleryCommentTabScope(
+        work: work.ref,
+        showComments: () => tabs.animateTo(1),
+        child: sharedMedia
+            ? _detailLayout(
+                work,
+                media,
+                const [],
+                panel: pages,
+                videoHeader: videoHeader,
+              )
+            : pages,
+      ),
     );
   }
 
@@ -659,7 +692,7 @@ class _WorkDetailPresentation {
   }) => ListView(
     primary: nested ? true : null,
     key: PageStorageKey(('detail-information', work.instanceId, work.id)),
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
     children: information,
   );
 
@@ -944,7 +977,7 @@ class _WorkDetailPresentation {
     final held = visual?.placeholder(work, asset);
     if (_content.videoHandoff() case final video? when readonly) {
       final held = video.placeholder(work, asset);
-      if (held != null) return _fitVideoInMediaViewport(held);
+      if (held != null) return _videoFrame(work, asset, held);
     }
     if (readonly && media.kind == SourceMediaKind.video) {
       // A list card can carry only a poster. Wait for fresh playback metadata
@@ -1101,6 +1134,7 @@ class _WorkDetailPresentation {
             index: index,
             sequence: sequence,
             builder: (media, open) => InkWell(
+              enableFeedback: false,
               onLongPress: readonly
                   ? null
                   : () => showGallerySaveMenu(
@@ -1349,110 +1383,34 @@ class _WorkDetailPresentation {
   Widget _creator(SourceRegistry? registry, SourceWork work) {
     final creatorId =
         '${work.creator['lookupKey'] ?? work.creator['id'] ?? ''}';
-    final VoidCallback? openCreator = registry == null || creatorId.isEmpty
-        ? null
-        : () => context.push(creatorPath(work.instanceId, creatorId));
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: SizedBox.square(
-        dimension: 48,
-        child: InkWell(
-          onTap: openCreator,
-          child: registry == null || work.creator['avatarUrl'] == null
-              ? const Icon(Icons.person_outline)
-              : ClipOval(
-                  child: SourceImage(
-                    registry: registry,
-                    ref: AssetRef(work.ref, 'avatar', quality: 'thumbnail'),
-                    asset: {
-                      'thumbnailUrl': work.creator['avatarUrl'],
-                      'thumbnailResource': work.creator['avatarResource'],
-                    },
-                    fit: BoxFit.cover,
-                  ),
-                ),
-        ),
-      ),
-      title: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: openCreator,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    galleryCreatorDisplayName(work.creator),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (galleryCreatorHandle(work.creator)
-                      case final handle?) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      handle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ],
-              ),
+    return WowCreatorTile(
+      registry: registry,
+      instanceId: work.instanceId,
+      creator: work.creator,
+      workRef: work.ref,
+      variant: WowCreatorTileVariant.detailRow,
+      canFollow:
+          registry != null &&
+          (_content.description?.canFollowCreator(work.creator) ?? false),
+      followSettings: registry == null
+          ? null
+          : galleryLongPressAction(_content.description, 'follow'),
+      revealActions: _reveal,
+      onTap: registry == null || creatorId.isEmpty
+          ? null
+          : () => GalleryInlineVideo.visitCreator(
+              registry,
+              work.ref,
+              () => context.push<void>(creatorPath(work.instanceId, creatorId)),
             ),
-          ),
-          const SizedBox(width: 8),
-          // Reserve the same two touch targets before either read is accepted.
-          // No actionable widgets or creator identifiers enter the snapshot.
-          SizedBox(
-            width: 140,
-            height: 48,
-            child: registry == null || creatorId.isEmpty
-                ? null
-                : _reveal(_creatorActions(registry, work)),
-          ),
-        ],
-      ),
     );
   }
-
-  Widget _creatorActions(SourceRegistry registry, SourceWork work) => Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      SizedBox(
-        width: 84,
-        height: 48,
-        child: AuthorLibraryButton(
-          registry,
-          CreatorRef(
-            work.instanceId,
-            '${work.creator['lookupKey'] ?? work.creator['id']}',
-          ),
-          work.creator,
-          compact: true,
-        ),
-      ),
-      if (_content.description!.canFollowCreator(work.creator)) ...[
-        const SizedBox(width: 8),
-        SizedBox.square(
-          dimension: 48,
-          child: GalleryFollowButton(
-            registry,
-            work.instanceId,
-            work.creator,
-            compact: true,
-            settings: galleryLongPressAction(_content.description, 'follow'),
-          ),
-        ),
-      ],
-    ],
-  );
 
   Widget _reveal(Widget child) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 160),
+        : WowDesignTokens.fastMotion,
     builder: (context, opacity, child) =>
         Opacity(opacity: opacity, child: child),
     child: child,
@@ -1520,6 +1478,7 @@ class _WorkDetailPresentation {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
     final linkIconStyle = IconButton.styleFrom(
+      iconSize: 20,
       backgroundColor: scheme.surfaceContainerHigh,
       foregroundColor: scheme.onSurfaceVariant,
       side: BorderSide(
@@ -1725,33 +1684,16 @@ class _WorkDetailPresentation {
                 ],
               ),
             ),
-          if (work.pageUrl != null)
+          if (!_usesImageDetailLayout(work) &&
+              work.type != 'video' &&
+              work.pageUrl != null)
             'hostActions': Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final action in _DetailLinkAction.values)
-                    if (action == _DetailLinkAction.copy)
-                      WowCopyActionButton(
-                        tooltip: ht(action.label),
-                        icon: Icons.copy_rounded,
-                        style: linkIconStyle,
-                        onPressed: () => _runLinkAction(registry, work, action),
-                      )
-                    else
-                      WowPressScale(
-                        child: IconButton(
-                          tooltip: ht(action.label),
-                          style: linkIconStyle,
-                          icon: Icon(action.icon, size: 20),
-                          onPressed: () =>
-                              _runLinkAction(registry, work, action),
-                        ),
-                      ),
-                ],
+                children: _linkButtons(registry, work, linkIconStyle),
               ),
             ),
           if (unavailableComments?['disabledReason'] case final String reason
@@ -1933,7 +1875,7 @@ class _DetailImagePagerState extends State<_DetailImagePager> {
                               _showIndicator ||
                                   MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : const Duration(milliseconds: 250),
+                              : WowDesignTokens.badgeMotion,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .7),

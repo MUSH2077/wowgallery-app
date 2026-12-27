@@ -224,6 +224,7 @@ Future<void> main(List<String> args) async {
     final protected = jsonDecode(await protection.readAsString());
     if (result['suite'] != report ||
         result['completed'] != true ||
+        (suite == 'smoke' && result['pluginRemoval'] != true) ||
         ((suite == 'smoke' || suite == 'release-smoke') &&
             (result['creatorWorker'] != true ||
                 result['d4rtBridge'] != true ||
