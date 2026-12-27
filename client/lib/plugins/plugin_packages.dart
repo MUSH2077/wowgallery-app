@@ -13,6 +13,8 @@ import 'package:pub_semver/pub_semver.dart';
 import 'video_playback_trace.dart';
 import 'distribution_policy.dart';
 
+part 'plugin_removal.dart';
+
 class SourcePackage {
   const SourcePackage(this.manifest, this.source, {this.runtime = 'd4rt'});
   final PluginManifest manifest;
@@ -135,6 +137,7 @@ class PluginPermissionRequired implements Exception {
 /// Serialize short state changes only. Downloads, validation and prompts stay
 /// outside this queue so a pending request can still be invalidated.
 class _PluginState {
+  final removals = <String>{};
   int revision = 0;
   final epochs = <String, int>{};
   final changes = StreamController<int>.broadcast();
@@ -247,7 +250,8 @@ class PluginPackages {
   }
 
   String? _owner(Map<String, dynamic> info) =>
-      jsonMap(info['authorization'])['publisher'] as String?;
+      (jsonMap(info['authorization'])['publisher'] ?? info['previousOwner'])
+          as String?;
 
   /// Stop execution without removing credentials or allowing an unverified
   /// replacement key for already installed packages.
@@ -279,6 +283,7 @@ class PluginPackages {
   };
 
   bool isEnabled(String id) =>
+      !blocked(id) &&
       !retiredImageSearchIds.contains(id) &&
       _isAuthorized(id) &&
       jsonMap(_activePackages[id])['enabled'] != false;
@@ -289,9 +294,10 @@ class PluginPackages {
   }
 
   String? installedPublisher(String id) => _owner(jsonMap(_activePackages[id]));
-  bool hasInstalled(String id) => jsonMap(_activePackages[id])['path'] != null;
-  Set<String> get pluginIds =>
-      {...bundled.keys, ..._installed.keys}..removeAll(retiredImageSearchIds);
+  bool hasInstalled(String id) =>
+      !blocked(id) && jsonMap(_activePackages[id])['path'] != null;
+  Set<String> get pluginIds => {...bundled.keys, ..._activePackages.keys}
+    ..removeWhere((id) => wasDeleted(id) || retiredImageSearchIds.contains(id));
   final Map<String, String> updateFailures = {};
   final Map<String, SignedPluginPackage> pendingBundled = {};
   final Set<String> _blockedBundled = {};
@@ -394,7 +400,8 @@ class PluginPackages {
 
   /// Read already authorized package files without recovery or activation.
   Future<SourcePackage?> inspect(String id) async {
-    if (retiredImageSearchIds.contains(id) || !_isAuthorized(id)) return null;
+    if (blocked(id) || retiredImageSearchIds.contains(id) || !_isAuthorized(id))
+      return null;
     final context = activationContext(id);
     final info = jsonMap(_installed[id]);
     final value = info['path'] == null
@@ -413,7 +420,8 @@ class PluginPackages {
   }
 
   Future<SourcePackage?> active(String id) async {
-    if (retiredImageSearchIds.contains(id) || !_isAuthorized(id)) return null;
+    if (blocked(id) || retiredImageSearchIds.contains(id) || !_isAuthorized(id))
+      return null;
     final info = jsonMap(_installed[id]);
     VideoPlaybackTrace.currentPackageRead?.mark('active_found');
     if (info['path'] == null) {
@@ -692,6 +700,11 @@ class PluginPackages {
   }) async {
     final package = await _verified(signed);
     final manifest = package.manifest;
+    if (isRemoving(manifest.id)) throw StateError('请先完成插件清理');
+    if (DistributionPolicy.retiredSite(manifest.id, manifest.publisher) ||
+        isRetired(manifest.id)) {
+      throw const FormatException('此站点插件已退役');
+    }
     if (retiredImageSearchIds.contains(manifest.id)) {
       throw const FormatException('此网页搜图插件已退役');
     }
@@ -699,6 +712,22 @@ class PluginPackages {
     final epoch = activationEpoch(manifest.id);
     final previous = await _available(manifest.id);
     final oldInfo = jsonMap(_installed[manifest.id]);
+    final reinstall = oldInfo['deleted'] == true;
+    if (reinstall) {
+      final floor = oldInfo['version'] as String?;
+      final cmp = floor == null
+          ? -1
+          : Version.parse(manifest.version).compareTo(Version.parse(floor));
+      if (_owner(oldInfo) != manifest.publisher ||
+          oldInfo['publisherKey'] != base64Encode(signed.publicKey) ||
+          cmp < 0 ||
+          cmp == 0 &&
+              (floor != manifest.version ||
+                  oldInfo['packageSha256'] !=
+                      sha256.convert(signed.bytes).toString())) {
+        throw const FormatException('无法验证重新安装的发布者、版本或安装包');
+      }
+    }
     final granted = await _granted(manifest.id);
     DistributionPolicy.verifyPublisher(manifest.publisher, signed.publicKey);
     final transfer = canTransfer(manifest.id, manifest.publisher);
@@ -711,7 +740,8 @@ class PluginPackages {
       }
       final baseline =
           previous?.manifest.version ?? oldInfo['version'] as String?;
-      if (baseline != null &&
+      if (!reinstall &&
+          baseline != null &&
           Version.parse(manifest.version) <= Version.parse(baseline)) {
         throw const FormatException('请安装更新版本或使用回退功能');
       }
@@ -774,7 +804,7 @@ class PluginPackages {
     if (requirePublisherRecovery && recovery == null) {
       throw StateError('插件状态已改变，请重新确认');
     }
-    if (fromRepository &&
+    if ((fromRepository || reinstall) &&
         (previous == null || transfer) &&
         !allowNewPermissions) {
       throw PluginPermissionRequired({
@@ -790,7 +820,9 @@ class PluginPackages {
     // Loading is checked before persisting an activation pointer.
     await validate(package);
     checkCurrent?.call();
-    final history = await _previousPackage(manifest, oldInfo);
+    final history = reinstall
+        ? null
+        : await _previousPackage(manifest, oldInfo);
     if (recovery != null) {
       await _recoveryTarget(manifest.id, recovery, destination);
     }
@@ -885,6 +917,7 @@ class PluginPackages {
   }) async {
     final epoch = activationEpoch(id);
     final info = jsonMap(_installed[id]);
+    if (blocked(id)) throw StateError('插件不可用');
     final original = jsonMap(info['publisherRecovery']);
     void checkCurrent() {
       _checkSnapshot();
@@ -921,7 +954,7 @@ class PluginPackages {
   }
 
   Future<void> rollback(String id) async {
-    if (!_isAuthorized(id)) throw StateError('发布者尚未受信任');
+    if (blocked(id) || !_isAuthorized(id)) throw StateError('发布者尚未受信任');
     final epoch = activationEpoch(id);
     final info = jsonMap(_installed[id]);
     final previous = info['previous'] as String?;
@@ -982,11 +1015,13 @@ class PluginPackages {
   Future<void> setEnabled(String id, bool enabled) =>
       writePluginState(() async {
         final installed = _installed;
+        if (blocked(id)) throw StateError('插件不可用');
         installed[id] = {...jsonMap(installed[id]), 'enabled': enabled};
         await _commit(installed);
       });
 
   Future<void> uninstall(String id) => writePluginState(() async {
+    if (blocked(id)) throw StateError('插件不可用');
     // Preserve account settings and files; removal only deactivates the package.
     final installed = _installed;
     installed[id] = {

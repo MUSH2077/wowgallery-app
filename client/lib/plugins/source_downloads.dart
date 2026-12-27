@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'plugin_runtime.dart';
 import 'source_registry.dart';
+import 'plugin_packages.dart';
 import 'saved_media_availability.dart';
 import 'animation_export.dart';
 import 'download_file_name.dart';
@@ -1378,14 +1379,15 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
   Future<void> pausePlugin(String pluginId) async {
     for (final job
         in _attachedVideoScope?.jobs.values.toList() ?? <_VideoDownloadJob>[]) {
-      if (registry.store.find(job.task.ref.work.instanceId).pluginId ==
+      if (registry.store.findOrNull(job.task.ref.work.instanceId)?.pluginId ==
           pluginId) {
         await job.pause();
       }
     }
     for (final task in value.where(
       (task) =>
-          registry.store.find(task.ref.work.instanceId).pluginId == pluginId &&
+          registry.store.findOrNull(task.ref.work.instanceId)?.pluginId ==
+              pluginId &&
           ['queued', 'running'].contains(task.status),
     )) {
       if (task._completeVideoRecord) {
@@ -1398,6 +1400,26 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
       );
     }
     await _persist();
+  }
+
+  /// Wait until cancellation has released the writer's leases before deleting
+  /// its package. Leave the durable removal pending on timeout.
+  Future<void> stopForRemoval(String pluginId, List<String> instances) async {
+    await pausePlugin(pluginId);
+    final targetIds = value
+        .where((t) => instances.contains(t.ref.work.instanceId))
+        .map((t) => t.id)
+        .toSet();
+    final elapsed = Stopwatch()..start();
+    while (_running.keys.any(targetIds.contains) ||
+        (_attachedVideoScope?.jobs.values.any(
+              (job) => targetIds.contains(job.task.id) && job.running,
+            ) ??
+            false)) {
+      if (elapsed.elapsed > const Duration(seconds: 10))
+        throw StateError('请等待下载停止后重试');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
   }
 
   Future<void> pauseInstance(String instanceId) async {
@@ -1520,8 +1542,9 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
             }
             continue;
           }
-          final instance = registry.store.find(task.ref.work.instanceId);
-          if (!registry.packages.isEnabled(instance.pluginId) ||
+          final instance = registry.store.findOrNull(task.ref.work.instanceId);
+          if (instance == null ||
+              !registry.packages.isEnabled(instance.pluginId) ||
               !instance.enabled) {
             _update(
               task.id,
@@ -1535,8 +1558,9 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
           await _dispatchVideo(videoScope, task.id);
           continue;
         }
-        final instance = registry.store.find(task.ref.work.instanceId);
-        if (!registry.packages.isEnabled(instance.pluginId) ||
+        final instance = registry.store.findOrNull(task.ref.work.instanceId);
+        if (instance == null ||
+            !registry.packages.isEnabled(instance.pluginId) ||
             !instance.enabled) {
           _update(
             task.id,
@@ -1815,6 +1839,11 @@ final sourceDownloadsProvider = FutureProvider<SourceDownloadQueue>((
   final queue = SourceDownloadQueue(registry, store);
   queue.savedMedia.observeLifecycle();
   ref.onDispose(queue.dispose);
+  for (final id in registry.packages.pluginIds.where(
+    registry.packages.blocked,
+  )) {
+    await queue.pausePlugin(id);
+  }
   unawaited(queue.pump());
   return queue;
 });

@@ -16,6 +16,7 @@ class SourceSecrets {
     required this._write,
     required this._delete,
     this.allowScopeCreation = true,
+    this.storedKeys,
   });
   final Future<String?> Function(String) _read;
   final Future<void> Function(String, String) _write;
@@ -27,6 +28,46 @@ class SourceSecrets {
   int revision(String instance) => _revisions[instance] ?? 0;
 
   final bool allowScopeCreation;
+  final Future<Iterable<String>> Function()? storedKeys;
+  bool Function(String)? writesBlocked;
+
+  void _requireWritable(String instance) {
+    if (writesBlocked?.call(instance) == true) throw StateError('来源不可用');
+  }
+
+  /// Keep an empty bundle as a read barrier until even obsolete individual
+  /// fields have gone. A failed cleanup may be re-entered after process death.
+  Future<void> clearInstance(String instance, Iterable<String> known) {
+    final bundle = _key(instance, 'sessionBundleV1');
+    final prefix = 'wowgallery_source:$instance:';
+    _revisions[instance] = revision(instance) + 1;
+    return _enqueue(instance, () async {
+      final fields = <String>{...known, ...?_sessions[instance]?.keys};
+      final keys = {for (final field in fields) _key(instance, field)};
+      final enumerate = storedKeys;
+      if (enumerate != null) {
+        for (final key in await enumerate()) {
+          if (key.startsWith(prefix) &&
+              RegExp(
+                r'^[a-zA-Z][a-zA-Z0-9_]{0,63}$',
+              ).hasMatch(key.substring(prefix.length)))
+            keys.add(key);
+        }
+      }
+      keys.remove(bundle);
+      await _persistSession(instance, {});
+      _publishSession(instance, {});
+      for (final key in keys) {
+        await _delete(key);
+        if (await _read(key) != null) throw StateError('登录信息清理未完成');
+      }
+      await _delete(bundle);
+      if (await _read(bundle) != null) throw StateError('登录信息清理未完成');
+      _sessions.remove(instance);
+      _checkedSessions.remove(instance);
+    });
+  }
+
   Future<List<int>>? _cacheScopeKey;
   Future<List<int>> _loadCacheScopeKey() async {
     const key = 'wowgallery_mixed_feed_scope_key';
@@ -142,6 +183,7 @@ class SourceSecrets {
     final key = _key(instance, field);
     _revisions[instance] = revision(instance) + 1;
     return _enqueue(instance, () async {
+      _requireWritable(instance);
       final session = await _session(instance);
       if (session == null) return _write(key, value);
       await _saveSession(instance, {...session, field: value});
@@ -152,6 +194,7 @@ class SourceSecrets {
     final key = _key(instance, field);
     _revisions[instance] = revision(instance) + 1;
     return _enqueue(instance, () async {
+      _requireWritable(instance);
       final session = await _session(instance);
       if (session == null) return _delete(key);
       await _saveSession(instance, {...session}..remove(field));
@@ -165,6 +208,7 @@ class SourceSecrets {
     Iterable<String> fields,
     void Function() checkCurrent,
   ) => _enqueue(instance, () async {
+    _requireWritable(instance);
     checkCurrent();
     final previous = await _session(instance);
     checkCurrent();
@@ -207,6 +251,7 @@ class SourceStore extends ChangeNotifier {
   SourceStore(this.preferences, this.secrets);
   final SharedPreferences preferences;
   final SourceSecrets secrets;
+  bool Function(String)? unavailable;
   HostDatabase? database;
   Future<HostDatabase> Function()? databaseReady;
   static const instancesKey = 'wowgallery_source_instances_v1';
@@ -524,6 +569,8 @@ class SourceStore extends ChangeNotifier {
       throw const FormatException('来源标识无效');
     }
     final old = instances.where((item) => item.id == instance.id).firstOrNull;
+    if (old == null && unavailable?.call(instance.pluginId) == true)
+      throw StateError('插件不可用');
     if (old != null &&
         (old.pluginId != instance.pluginId ||
             old.role != instance.role ||

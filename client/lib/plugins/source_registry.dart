@@ -145,6 +145,11 @@ class SourceRegistry
        appearance =
            appearance ??
            PluginAppearanceStore(packages.root, store.preferences) {
+    store.unavailable = packages.blocked;
+    store.secrets.writesBlocked = (id) {
+      final instance = store.executionInstanceOrNull(id);
+      return instance != null && packages.blocked(instance.pluginId);
+    };
     if (useHostPersistence) store.databaseReady = () => hostDatabase;
   }
   @override
@@ -1852,6 +1857,7 @@ Future<SourceRegistry> openCreatorRegistry(
     prefs,
     SourceSecrets(
       allowScopeCreation: !background,
+      storedKeys: () async => (await secure.readAll()).keys,
       read: (key) => secure.read(key: key),
       write: (key, value) => secure.write(key: key, value: value),
       delete: (key) => secure.delete(key: key),
