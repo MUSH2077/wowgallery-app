@@ -283,6 +283,10 @@ class HandoffHarness {
           ),
         ),
         GoRoute(
+          path: '/sources/:source/creators/:id',
+          builder: (_, _) => const Scaffold(body: Text('Author destination')),
+        ),
+        GoRoute(
           path: '/other',
           builder: (_, __) => const Scaffold(body: Text('Other route')),
         ),
@@ -400,6 +404,59 @@ Future<void> finishVideo(WidgetTester tester, HandoffHarness h) async {
 }
 
 void main() {
+  for (final mode in ['playing', 'paused', 'unrelated', 'contextChanged']) {
+    testWidgets('creator route return $mode', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(426, 900);
+      addTearDown(tester.view.reset);
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'demo',
+        'title': 'Demo',
+        'type': 'video',
+        'creator': {'name': 'Example author', 'id': 'creator1'},
+        'assets': [videoAsset()],
+      });
+      final h = await HandoffHarness.mount(
+        tester,
+        work: work,
+        supportsVideoDetail: true,
+        response: Future.value(work.data),
+        directDetail: true,
+      );
+      try {
+        final p = controls(tester);
+        await p.seek(const Duration(seconds: 7));
+        if (mode == 'paused') {
+          await p.pause();
+        }
+        expect(h.platform.playing.isEmpty, mode == 'paused');
+        if (mode == 'unrelated') {
+          h.router.push('/other');
+        } else {
+          await tester.tap(find.text('Example author').hitTestable().first);
+        }
+        await tester.pumpAndSettle();
+        await settleVideo(tester);
+        expect(
+          find.text(mode == 'unrelated' ? 'Other route' : 'Author destination'),
+          findsOneWidget,
+        );
+        expect(h.platform.playing, isEmpty);
+        if (mode == 'contextChanged') {
+          h.registry.epoch++;
+        }
+        await h.back(tester);
+        await settleVideo(tester);
+        expect(h.platform.playing.length, mode == 'playing' ? 1 : 0);
+        if (mode == 'playing') {
+          expect(controls(tester).value?.position, const Duration(seconds: 7));
+        }
+      } finally {
+        await finishVideo(tester, h);
+      }
+    });
+  }
+
   test(
     'declared video detail wins over direct player for card entry',
     () async {
