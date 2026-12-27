@@ -2032,3 +2032,18 @@ Future<void> validateSourcePackage(SourcePackage package) async {
     throw const FormatException('插件缺少能力说明');
   }
 }
+
+/// Provider selection is host-only. Each screen validates its own search
+/// target and saved filters before handing the request to the same adapter.
+extension KeywordSearch on SourceRegistry {
+  Future<Map<String, dynamic>> searchKeywords(
+    String id,
+    Map<String, dynamic> parameters,
+    PluginCancellation cancellation,
+  ) {
+    cancellation.check();
+    final request = {...parameters, 'inputMode': 'keyword'}
+      ..remove('searchObject');
+    return call(id, 'search', request, cancellation: cancellation);
+  }
+}

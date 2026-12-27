@@ -155,7 +155,25 @@ void main() {
         expect(restarted.hasInstalled(id), isTrue);
         expect(restarted.isEnabled(id), isFalse);
         expect(restarted.hasPublisherRecovery(id), isFalse);
-        await restarted.setEnabled(id, true);
+        expect(restarted.needsRestore(id), isTrue);
+        await expectLater(restarted.setEnabled(id, true), throwsStateError);
+        final restoreEpoch = restarted.activationEpoch(id);
+        await expectLater(
+          restarted.setEnabled(id, true, restoreEpoch: restoreEpoch - 1),
+          throwsStateError,
+        );
+        await expectLater(
+          restarted.setEnabled(
+            id,
+            true,
+            restoreEpoch: restoreEpoch,
+            checkSources: () => throw StateError('changed'),
+          ),
+          throwsStateError,
+        );
+        expect(restarted.isEnabled(id), isFalse);
+        await restarted.setEnabled(id, true, restoreEpoch: restoreEpoch);
+        expect(restarted.needsRestore(id), isFalse);
         expect((await restarted.active(id))!.manifest.version, '1.1.0');
         await expectLater(
           restarted.removePackage(

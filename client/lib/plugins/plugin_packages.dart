@@ -284,6 +284,7 @@ class PluginPackages {
 
   bool isEnabled(String id) =>
       !blocked(id) &&
+      !needsRestore(id) &&
       !retiredImageSearchIds.contains(id) &&
       _isAuthorized(id) &&
       jsonMap(_activePackages[id])['enabled'] != false;
@@ -719,6 +720,12 @@ class PluginPackages {
     final previous = await _available(manifest.id);
     final oldInfo = jsonMap(_installed[manifest.id]);
     final reinstall = oldInfo['deleted'] == true;
+    final restore = reinstall || oldInfo['needsRestore'] == true;
+    if (restore &&
+        oldInfo['role'] != null &&
+        oldInfo['role'] != manifest.role.name) {
+      throw const FormatException('插件类型与原安装不一致');
+    }
     if (reinstall) {
       final floor = oldInfo['version'] as String?;
       final cmp = floor == null
@@ -774,6 +781,8 @@ class PluginPackages {
     final siteTransfer =
         transfer && manifest.publisher == DistributionPolicy.sites;
     final destination = <String, dynamic>{
+      'role': manifest.role.name,
+      if (restore) 'needsRestore': true,
       'version': manifest.version,
       'publisherKey': base64Encode(signed.publicKey),
       'authorization': _scopes(manifest),
@@ -1018,13 +1027,28 @@ class PluginPackages {
     });
   }
 
-  Future<void> setEnabled(String id, bool enabled) =>
-      writePluginState(() async {
-        final installed = _installed;
-        if (blocked(id)) throw StateError('插件不可用');
-        installed[id] = {...jsonMap(installed[id]), 'enabled': enabled};
-        await _commit(installed);
-      });
+  Future<void> setEnabled(
+    String id,
+    bool enabled, {
+    int? restoreEpoch,
+    void Function()? checkSources,
+  }) => writePluginState(() async {
+    _checkSnapshot();
+    final installed = _installed;
+    if (blocked(id)) throw StateError('插件不可用');
+    if (enabled && (needsRestore(id) || restoreEpoch != null)) {
+      if (!needsRestore(id) ||
+          restoreEpoch != activationEpoch(id) ||
+          !_isAuthorized(id)) {
+        throw StateError('请重新确认是否沿用设置');
+      }
+      checkSources?.call();
+    }
+    final entry = {...jsonMap(installed[id]), 'enabled': enabled};
+    if (enabled) entry.remove('needsRestore');
+    installed[id] = entry;
+    await _commit(installed);
+  });
 
   Future<void> uninstall(String id) => writePluginState(() async {
     if (blocked(id)) throw StateError('插件不可用');

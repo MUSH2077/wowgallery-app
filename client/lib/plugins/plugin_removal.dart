@@ -5,6 +5,8 @@ part of 'plugin_packages.dart';
 extension PluginRemoval on PluginPackages {
   bool isRemoving(String id) =>
       jsonMap(_activePackages[id])['removing'] is List;
+  bool needsRestore(String id) =>
+      jsonMap(_activePackages[id])['needsRestore'] == true;
   bool wasDeleted(String id) => jsonMap(_activePackages[id])['deleted'] == true;
   String? installedVersion(String id) =>
       jsonMap(_activePackages[id])['version'] as String?;
@@ -86,6 +88,7 @@ extension PluginRemoval on PluginPackages {
       'deleted': true,
       'enabled': false,
       'previousOwner': _owner(info),
+      if (info['role'] != null) 'role': info['role'],
       'publisherKey': info['publisherKey'],
       if (version != null) ...{
         'version': version,

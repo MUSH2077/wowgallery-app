@@ -106,12 +106,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       _search!.replaceProvider(
         SourceSearchProvider(registry.store.find(id), current),
       );
-      return registry.call(
-        id,
-        'search',
-        {...parameters, 'inputMode': 'keyword'}..remove('searchObject'),
-        cancellation: token,
-      );
+      return registry.searchKeywords(id, parameters, token);
     }, previewContextFor: registry.browseSessionContext);
     _prepare(
       SourceSearchProvider(instance, description),

@@ -301,7 +301,11 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     if (mounted) {
       showWowToast(
         context,
-        ht('hPluginInstalledNewRequestsUseTheUpdated102'),
+        _registry!.packages.needsRestore(item['id'] as String)
+            ? (HostStrings.locale.languageCode == 'zh'
+                  ? '已重新安装，请确认设置后启用'
+                  : 'Reinstalled. Review settings before enabling.')
+            : ht('hPluginInstalledNewRequestsUseTheUpdated102'),
         tone: WowToastTone.success,
       );
     }
@@ -345,7 +349,49 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
   }
 
   Future<void> _disable(String id, bool enabled) async {
-    await _registry!.packages.setEnabled(id, enabled);
+    final registry = _registry!;
+    final packages = registry.packages;
+    if (enabled && packages.needsRestore(id)) {
+      final epoch = packages.activationEpoch(id);
+      final package = await packages.inspect(id);
+      if (!mounted) return;
+      if (package == null) throw StateError('无法验证插件');
+      final role = package.manifest.role;
+      List<(String, String)> matching() => [
+        for (final item in registry.store.instances)
+          if (item.pluginId == id && item.role == role) (item.id, item.name),
+      ];
+      final retained = matching();
+      final zh = HostStrings.locale.languageCode == 'zh';
+      if (retained.isNotEmpty &&
+          !await _confirm(
+            zh ? '沿用原来的来源设置？' : 'Reuse saved source settings?',
+            [
+              retained.map((v) => v.$2).join(zh ? '、' : ', '),
+              zh
+                  ? '启用后将沿用这些来源的普通设置。需要重新登录，已暂停的下载不会自动恢复。'
+                  : 'Enabling restores these settings. Sign in again to use your account. Downloads stay paused.',
+            ].join('\n\n'),
+            action: zh ? '沿用并启用' : 'Reuse and enable',
+          )) {
+        return;
+      }
+      if (!mounted) return;
+      await packages.setEnabled(
+        id,
+        true,
+        restoreEpoch: epoch,
+        checkSources: () {
+          final current = matching();
+          if (current.length != retained.length ||
+              !retained.every(current.contains)) {
+            throw StateError('来源已变化，请重新确认');
+          }
+        },
+      );
+    } else {
+      await packages.setEnabled(id, enabled);
+    }
     if (!enabled) {
       await (await ref.read(sourceDownloadsProvider.future)).pausePlugin(id);
     }

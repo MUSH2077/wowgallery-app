@@ -264,9 +264,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
         _search!.replaceProvider(
           SourceSearchProvider(registry.store.find(id), description),
         );
-        final request = {...params}..remove('searchObject');
-        request['inputMode'] = 'keyword';
-        return registry.call(id, 'search', request, cancellation: token);
+        return registry.searchKeywords(id, params, token);
       }, previewContextFor: registry.browseSessionContext);
       _search!.addListener(_changed);
       preferences.addListener(_changed);
