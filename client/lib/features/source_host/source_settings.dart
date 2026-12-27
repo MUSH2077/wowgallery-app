@@ -479,6 +479,10 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         return;
       }
       if (!mounted) return;
+      final id = widget.instanceId;
+      final registry = _registry!;
+      final session = registry.browseSessionContext(id);
+      final revision = registry.store.secrets.revision(id);
       final params = await showDialog<Map<String, dynamic>>(
         context: context,
         builder: (_) => SettingsFormDialog(
@@ -488,9 +492,17 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           present: () => descriptor.auth.data,
         ),
       );
-      if (params != null) {
-        await _registry!.call(widget.instanceId, 'beginAuth', {});
-        await _registry!.call(widget.instanceId, 'completeAuth', params);
+      if (params != null && mounted) {
+        final auth = await ref.read(sourceAuthenticationProvider.future);
+        if (!mounted ||
+            id != widget.instanceId ||
+            registry != auth.registry ||
+            session != registry.browseSessionContext(id) ||
+            revision != registry.store.secrets.revision(id))
+          return;
+        final flow = await auth.begin(id, cancellation: _loginCancellation);
+        if (!mounted || flow['kind'] == 'completed') return;
+        await auth.complete(id, flow, params, cancellation: _loginCancellation);
       }
       return;
     }
@@ -527,11 +539,15 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         ),
       );
     } else if (result['url'] != null) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (context) => SourceLogin(widget.instanceId, result),
-        ),
-      );
+      try {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => SourceLogin(widget.instanceId, result),
+          ),
+        );
+      } finally {
+        await authentication.cancelBrowser(result);
+      }
     }
   }
 
@@ -2077,14 +2093,21 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
                     final auth = await ref.read(
                       sourceAuthenticationProvider.future,
                     );
-                    await auth.callback(uri);
-                    if (mounted) {
+                    _checkLoginContext(registry);
+                    final completed = await auth.callback(
+                      uri,
+                      expectedInstance: widget.instanceId,
+                      sequence: widget.flow['_hostBrowserSequence'] as int?,
+                      cancellation: _captureCancellation,
+                    );
+                    if (mounted && completed == widget.instanceId) {
                       Navigator.pop(context);
                     }
                   } catch (error) {
                     if (mounted) {
                       setState(() => _error = error);
                     }
+                  } finally {
                     _finishing = false;
                   }
                 }

@@ -158,7 +158,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     Map<String, dynamic> form() => {
       'label': ht('hAddPluginRepository481'),
       'fields': [
-        {'key': 'url', 'label': ht('hSignedIndexUrl376')},
+        {'key': 'url', 'label': ht('hSignedIndexUrl376'), 'required': true},
       ],
     };
     final values = await showSettingsFormSheet(

@@ -21,6 +21,7 @@ class SourceAuthentication {
   // after process death. Only nonsensitive routing metadata goes to prefs.
   ({String metadata, String state, String context, int revision})? _browser;
 
+  ({String metadata, String context, int revision})? _legacy;
   int _beginSequence = 0;
 
   static const pendingKey = 'wowgallery_pending_source_auth_v1';
@@ -140,15 +141,22 @@ class SourceAuthentication {
         'startedAt': DateTime.now().toUtc().toIso8601String(),
       });
       _browser = null;
+      _legacy = null;
       if (!await registry.store.preferences.setString(pendingKey, metadata)) {
         throw StateError('登录状态保存失败');
       }
       check();
-      if (state != null) {
-        if (sequence != _beginSequence ||
-            registry.store.preferences.getString(pendingKey) != metadata) {
-          throw const PluginExecutionException('登录已被替换', code: 'auth_changed');
-        }
+      if (sequence != _beginSequence ||
+          registry.store.preferences.getString(pendingKey) != metadata) {
+        throw const PluginExecutionException('登录已被替换', code: 'auth_changed');
+      }
+      if (state == null) {
+        _legacy = (
+          metadata: metadata,
+          context: context,
+          revision: completedCredentialRevision,
+        );
+      } else {
         _browser = (
           metadata: metadata,
           state: state,
@@ -174,6 +182,7 @@ class SourceAuthentication {
       ...result,
       if (browserUrl != null) 'url': browserUrl,
       '_hostLoginContext': context,
+      if (result['callbackScheme'] != null) '_hostBrowserSequence': sequence,
       '_hostCredentialRevision': registry.store.secrets.revision(instanceId),
     };
   }
@@ -203,7 +212,26 @@ class SourceAuthentication {
     );
   }
 
-  Future<String?> callback(Uri uri) async {
+  /// A dismissed page must never clear a newer transaction.
+  Future<void> cancelBrowser(Map<String, dynamic> flow) async {
+    if (flow['_hostBrowserSequence'] != _beginSequence) return;
+    final metadata = _browser?.metadata ?? _legacy?.metadata;
+    _browser = null;
+    _legacy = null;
+    if (metadata != null &&
+        registry.store.preferences.getString(pendingKey) == metadata) {
+      await registry.store.preferences.remove(pendingKey);
+    }
+  }
+
+  Future<String?> callback(
+    Uri uri, {
+    String? expectedInstance,
+    int? sequence,
+    PluginCancellation? cancellation,
+  }) async {
+    cancellation?.check();
+    if (sequence != null && sequence != _beginSequence) return null;
     final prefs = registry.store.preferences;
     final raw = prefs.getString(pendingKey) ?? '{}';
     Map<String, dynamic> pending;
@@ -220,13 +248,26 @@ class SourceAuthentication {
     // The installed package also decides the requirement. Stale v1 pending
     // metadata must never route an upgraded client through the legacy branch.
     final expectedId = pending['instanceId'];
-    if (expectedId is! String) return null;
+    if (expectedId is! String ||
+        (expectedInstance != null && expectedId != expectedInstance)) {
+      return null;
+    }
     if (pending['requiresState'] != true) {
       if (_browser != null) {
         return null;
       }
       final instance = registry.store.find(expectedId);
       final manifest = (await registry.package(instance.pluginId)).manifest;
+      cancellation?.check();
+      final legacy = _legacy;
+      if (legacy != null &&
+          legacy.metadata == raw &&
+          (legacy.context != registry.browseSessionContext(expectedId) ||
+              legacy.revision != registry.store.secrets.revision(expectedId))) {
+        _legacy = null;
+        if (prefs.getString(pendingKey) == raw) await prefs.remove(pendingKey);
+        throw const PluginExecutionException('登录已失效', code: 'auth_changed');
+      }
       if (prefs.getString(pendingKey) != raw ||
           manifest.requiredHostCapabilities.contains('auth.callbackState')) {
         return null;
@@ -275,7 +316,9 @@ class SourceAuthentication {
       // credential revisions and the plugin deletes its verifier atomically.
       _browser = null;
       try {
-        await registry.call(instance, 'completeAuth', {'code': codes.single});
+        await registry.call(instance, 'completeAuth', {
+          'code': codes.single,
+        }, cancellation: cancellation);
         return instance;
       } finally {
         if (prefs.getString(pendingKey) == raw) await prefs.remove(pendingKey);
@@ -287,20 +330,26 @@ class SourceAuthentication {
       await registry.store.preferences.remove(pendingKey);
       throw StateError('登录已超时，请重新发起');
     }
-    final code = uri.queryParameters['${pending['codeParameter']}'];
-    if (code == null || code.isEmpty || !_handling.add(code)) {
+    final codes = uri.queryParametersAll['${pending['codeParameter']}'];
+    if (codes == null ||
+        codes.length != 1 ||
+        codes.single.isEmpty ||
+        uri.queryParameters.containsKey('error') ||
+        !_handling.add(raw)) {
       return null;
     }
     try {
       final instanceId = pending['instanceId'] as String;
-      await registry.call(instanceId, 'completeAuth', {'code': code});
+      await registry.call(instanceId, 'completeAuth', {
+        'code': codes.single,
+      }, cancellation: cancellation);
       if (prefs.getString(pendingKey) == raw) {
         await prefs.remove(pendingKey);
         await registry.store.secrets.delete(instanceId, 'codeVerifier');
       }
       return instanceId;
     } finally {
-      _handling.remove(code);
+      _handling.remove(raw);
     }
   }
 }
