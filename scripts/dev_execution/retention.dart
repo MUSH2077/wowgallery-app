@@ -12,8 +12,9 @@ Future<Map<String, Object?>> retentionPreview(Directory repository) async {
       workingDirectory: cwd.path,
       stdoutEncoding: utf8,
     );
-    if (result.exitCode != 0)
+    if (result.exitCode != 0) {
       throw StateError('Cannot inspect local Git history');
+    }
     return result.stdout as String;
   }
 
@@ -61,8 +62,9 @@ Future<Map<String, Object?>> retentionPreview(Directory repository) async {
     };
     rows.add(row);
     if (branch == 'refs/heads/main') reasons.add('main');
-    if (fields.any((v) => v.startsWith('locked') || v.startsWith('prunable')))
+    if (fields.any((v) => v.startsWith('locked') || v.startsWith('prunable'))) {
       reasons.add('registration');
+    }
     if (branch == null) reasons.add('detached');
     if (snapshot.paused) reasons.add('paused');
     try {
@@ -100,8 +102,9 @@ Future<Map<String, Object?>> retentionPreview(Directory repository) async {
           recursive: true,
           followLinks: false,
         )) {
-          if (file is Link && !reasons.contains('linked-build'))
+          if (file is Link && !reasons.contains('linked-build')) {
             reasons.add('linked-build');
+          }
           if (file is File) {
             bytes += await file.length();
             if (file.path.toLowerCase().endsWith('.apk')) apks++;

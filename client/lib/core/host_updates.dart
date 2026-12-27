@@ -45,8 +45,11 @@ class HostUpdates extends ChangeNotifier {
   String? get badge {
     if (release != null) return showBadge ? release!.tag : null;
     final fields = _get<String>('notice.$_channel')?.split('/');
-    if (fields == null || fields.length != 2 || fields.first != build?.version)
+    if (fields == null ||
+        fields.length != 2 ||
+        fields.first != build?.version) {
       return null;
+    }
     final tag = fields.last;
     if (tag == _get<String>('skip') || _snoozed(tag)) return null;
     return tag;
