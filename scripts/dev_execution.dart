@@ -220,13 +220,25 @@ String _flutterRoot() => File(_dart).parent.parent.parent.parent.parent.path;
 
 Future<void> _run(Directory cwd, String program, List<String> args) async {
   stdout.writeln('$program ${args.join(" ")}');
-  final process = await Process.start(
-    program,
-    args,
-    workingDirectory: cwd.path,
-    runInShell: Platform.isWindows && program.endsWith('.bat'),
-    mode: ProcessStartMode.inheritStdio,
-  );
-  final code = await process.exitCode;
-  if (code != 0) throw ProcessException(program, args, 'Check failed', code);
+  final scratch = args.isNotEmpty && args.first == 'test'
+      ? await Directory.systemTemp.createTemp('wowgallery-tests-')
+      : null;
+  try {
+    final process = await Process.start(
+      program,
+      args,
+      workingDirectory: cwd.path,
+      environment: scratch == null
+          ? null
+          : {'WOWGALLERY_TEST_SCRATCH': scratch.path},
+      runInShell: Platform.isWindows && program.endsWith('.bat'),
+      mode: ProcessStartMode.inheritStdio,
+    );
+    final code = await process.exitCode;
+    if (code != 0) throw ProcessException(program, args, 'Check failed', code);
+  } finally {
+    if (scratch != null && await scratch.exists()) {
+      await scratch.delete(recursive: true);
+    }
+  }
 }

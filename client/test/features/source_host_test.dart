@@ -91,14 +91,17 @@ SourcePackage fixtureContentPackage({
   "Future<dynamic> sourcePlugin(Map r) async => {'operations':['browse','search']};",
 );
 
-// Avatar preparation runs asynchronously. Reusing the system temp root lets
-// unrelated registries replace the same instance's PNG while it is in use.
+// Avatar writes may outlive a widget teardown. Keep each synthetic registry
+// separate and let the runner remove its scratch directory after Flutter exits.
 Directory _fixturePluginRoot() {
-  final root = Directory.systemTemp.createTempSync('wowgallery-registry-');
-  addTearDown(() async {
-    if (await root.exists()) await root.delete(recursive: true);
-  });
-  return root;
+  final scratch = Platform.environment['WOWGALLERY_TEST_SCRATCH'];
+  final root = scratch != null
+      ? Directory(scratch)
+      : Platform.isAndroid || Platform.isIOS
+      ? Directory.systemTemp
+      : Directory('build/test/registry').absolute;
+  root.createSync(recursive: true);
+  return root.createTempSync('registry-');
 }
 
 class FixtureRegistry extends SourceRegistry with IsolatedLibraryFixture {
