@@ -568,8 +568,11 @@ void main() {
         final resetFinder = find.byKey(
           const ValueKey('capability-reset-defaults'),
         );
-        await tester.scrollUntilVisible(resetFinder, 240);
+        // A cached row may exist while its button is still below the viewport.
+        await tester.scrollUntilVisible(resetFinder.hitTestable(), 240);
+        await tester.pumpAndSettle();
         expect(resetFinder, findsOneWidget);
+        expect(resetFinder.hitTestable(), findsOneWidget);
         await tester.tap(resetFinder);
         await tester.pumpAndSettle();
         expect(
