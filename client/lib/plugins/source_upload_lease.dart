@@ -1,3 +1,4 @@
+import 'buffered_response.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -608,12 +609,10 @@ class _UploadTransport implements HttpClientAdapter {
   final int maxBytes;
   final void Function() checkCurrent;
   final _fetchDone = Completer<void>();
-  StreamSubscription<Uint8List>? _subscription;
+  final _response = BufferedResponse();
   StreamSubscription<Uint8List>? _requestSubscription;
   StreamController<Uint8List>? _requestController;
-  Stream<Uint8List>? _source;
-  Timer? _flushTimer;
-  Future<void>? _cancelling, _cancellingRequest, _finishing;
+  Future<void>? _cancellingRequest, _finishing;
   bool _started = false, _closing = false;
 
   @override
@@ -630,88 +629,17 @@ class _UploadTransport implements HttpClientAdapter {
         requestStream == null ? null : _trackRequest(requestStream),
         cancelFuture,
       );
-      final source = _source = response.stream;
-      late StreamController<Uint8List> controller;
-      var received = 0, failed = false;
-      var buffer = Uint8List(8192), buffered = 0;
-      void flush() {
-        _flushTimer?.cancel();
-        _flushTimer = null;
-        if (!failed && !_closing && !controller.isClosed && buffered > 0) {
-          controller.add(Uint8List.sublistView(buffer, 0, buffered));
-          buffer = Uint8List(8192);
-          buffered = 0;
-        }
-      }
-
-      controller = StreamController<Uint8List>(
-        onListen: () {
-          if (_closing) {
-            unawaited(_cancelSource().whenComplete(controller.close));
-          } else {
-            _subscription = source.listen(
-              (chunk) {
-                if (failed) return;
-                try {
-                  checkCurrent();
-                  received += chunk.length;
-                  if (received > maxBytes) SourceImageUploadLease._content();
-                  // Bound queued event overhead too when a peer sends many
-                  // tiny chunks, before Dio's response wrapper can buffer them.
-                  var offset = 0;
-                  while (offset < chunk.length) {
-                    final count = min(
-                      buffer.length - buffered,
-                      chunk.length - offset,
-                    );
-                    buffer.setRange(buffered, buffered + count, chunk, offset);
-                    buffered += count;
-                    offset += count;
-                    if (buffered == buffer.length) {
-                      controller.add(buffer);
-                      buffer = Uint8List(8192);
-                      buffered = 0;
-                    }
-                  }
-                  // Do not hide a live slow response from Dio's idle timeout.
-                  if (buffered > 0) {
-                    _flushTimer ??= Timer(
-                      const Duration(milliseconds: 100),
-                      flush,
-                    );
-                  }
-                } catch (error, stack) {
-                  failed = true;
-                  controller.addError(error, stack);
-                  unawaited(_cancelSource().whenComplete(controller.close));
-                }
-              },
-              onError: controller.addError,
-              onDone: () {
-                flush();
-                unawaited(controller.close());
-              },
-            );
-          }
-        },
-        onPause: () => _subscription?.pause(),
-        onResume: () => _subscription?.resume(),
-        onCancel: _cancelSource,
-      );
-      response.stream = controller.stream;
+      var received = 0;
+      response.stream = _response.bind(response.stream, (count) {
+        checkCurrent();
+        received += count;
+        if (received > maxBytes) SourceImageUploadLease._content();
+      });
       return response;
     } finally {
       _fetchDone.complete();
     }
   }
-
-  Future<void> _cancelSource() => _cancelling ??= () async {
-    _flushTimer?.cancel();
-    _flushTimer = null;
-    // Cancellation of the actual response subscription releases its socket;
-    // do not use Dio's package-internal ResponseBody.close helper.
-    await (_subscription ?? _source?.listen((_) {}))?.cancel();
-  }();
 
   Stream<Uint8List> _trackRequest(Stream<Uint8List> stream) {
     late StreamController<Uint8List> controller;
@@ -744,9 +672,13 @@ class _UploadTransport implements HttpClientAdapter {
 
   Future<void> finish() => _finishing ??= () async {
     _closing = true;
-    await _cancelRequest();
-    if (_started) await _fetchDone.future;
-    await _cancelSource();
+    _response.stop();
+    try {
+      await _cancelRequest();
+    } finally {
+      if (_started) await _fetchDone.future;
+      await _response.cancel();
+    }
   }();
 
   @override

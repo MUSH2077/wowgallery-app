@@ -1,3 +1,4 @@
+import 'selection_bar_position.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -935,39 +936,23 @@ class _CreatorSelectionHostState extends State<CreatorSelectionHost>
                 listenable: _controller,
                 builder: (context, _) {
                   final visible = _controller.showSelectionBar;
-                  return Positioned(
-                    left: WowDesignTokens.space12,
-                    right: WowDesignTokens.space12,
-                    bottom:
-                        10 +
-                        MediaQuery.viewPaddingOf(context).bottom +
-                        widget.bottomInset,
-                    child: IgnorePointer(
-                      ignoring: !visible,
-                      child: AnimatedSlide(
-                        offset: visible ? Offset.zero : const Offset(0, 1.35),
-                        duration: WowDesignTokens.standardMotion,
-                        curve: WowDesignTokens.outQuintEnter,
-                        child: AnimatedOpacity(
-                          opacity: visible ? 1 : 0,
-                          duration: WowDesignTokens.fastMotion,
-                          child: visible
-                              ? _FloatingCreatorSelectionBar(
-                                  registry: widget.registry,
-                                  controller: _controller,
-                                  capsuleKey: _capsuleKey,
-                                  capsulePulse: _capsulePulse,
-                                  allLoadedCreators: widget.allLoadedCreators,
-                                  actions: widget.batchActionsBuilder(
-                                    context,
-                                    _controller.selectedCreators,
-                                  ),
-                                  onOpenPreview: _openSelectedSheet,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
+                  return SelectionBarPosition(
+                    visible: visible,
+                    bottomInset: widget.bottomInset,
+                    child: visible
+                        ? _FloatingCreatorSelectionBar(
+                            registry: widget.registry,
+                            controller: _controller,
+                            capsuleKey: _capsuleKey,
+                            capsulePulse: _capsulePulse,
+                            allLoadedCreators: widget.allLoadedCreators,
+                            actions: widget.batchActionsBuilder(
+                              context,
+                              _controller.selectedCreators,
+                            ),
+                            onOpenPreview: _openSelectedSheet,
+                          )
+                        : const SizedBox.shrink(),
                   );
                 },
               ),

@@ -1,3 +1,4 @@
+import 'selection_bar_position.dart';
 import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
@@ -1355,41 +1356,25 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
               ]),
               builder: (context, _) {
                 final visible = _controller.showSelectionBar;
-                return Positioned(
-                  left: WowDesignTokens.space12,
-                  right: WowDesignTokens.space12,
-                  bottom:
-                      10 +
-                      MediaQuery.viewPaddingOf(context).bottom +
-                      widget.bottomInset,
-                  child: IgnorePointer(
-                    ignoring: !visible,
-                    child: AnimatedSlide(
-                      offset: visible ? Offset.zero : const Offset(0, 1.35),
-                      duration: WowDesignTokens.standardMotion,
-                      curve: WowDesignTokens.outQuintEnter,
-                      child: AnimatedOpacity(
-                        opacity: visible ? 1 : 0,
-                        duration: WowDesignTokens.fastMotion,
-                        // Keep the capsule's media mounted while the deck
-                        // owns its visible cards.
-                        child: _controller.shouldHideBottomNav
-                            ? _FloatingSelectionBar(
-                                registry: widget.registry,
-                                controller: _controller,
-                                capsuleKey: _capsuleKey,
-                                capsulePulse: _capsulePulse,
-                                allLoadedWorks: widget.allLoadedWorks,
-                                actions: _resolveBatchActions(context),
-                                onOpenStackPreview: () => _openStackPreview(
-                                  singleQuickMode: false,
-                                  originRect: _captureCapsuleRect(),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
+                return SelectionBarPosition(
+                  visible: visible,
+                  bottomInset: widget.bottomInset,
+                  // Keep the capsule's media mounted while the deck
+                  // owns its visible cards.
+                  child: _controller.shouldHideBottomNav
+                      ? _FloatingSelectionBar(
+                          registry: widget.registry,
+                          controller: _controller,
+                          capsuleKey: _capsuleKey,
+                          capsulePulse: _capsulePulse,
+                          allLoadedWorks: widget.allLoadedWorks,
+                          actions: _resolveBatchActions(context),
+                          onOpenStackPreview: () => _openStackPreview(
+                            singleQuickMode: false,
+                            originRect: _captureCapsuleRect(),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 );
               },
             ),
