@@ -1,0 +1,52 @@
+# WowGallery Host UI Component & Primitive Catalog (Canonical Registry)
+
+> **Audience**: Human contributors and AI coding agents working on `wowgallery-app`.  
+> **Mandatory Rule**: Before writing any UI widget for an entity, navigation bar, search bar, settings row, or direct-manipulation gesture, **check this catalog first**. You **MUST** reuse or extend the canonical component below — **never hand-roll a second page-local implementation**.
+
+---
+
+## 1. Anti-Duplication Rules (Hard Constraints)
+
+1. **One Entity → One Canonical Widget**: Every recurring business entity (Creator, Work Card, Source Identity, Search Bar, Settings Group, Dialog, Toast) has exactly one canonical implementation. If a new screen needs a tighter or fuller presentation, **add a declarative `variant` enum value to the canonical widget** rather than writing a private `_buildXxx()` helper inside a screen.
+2. **All UI Controls Must Honor Effective `SourceDescription`**: Never read raw plugin JSON directly in business views; always bind buttons/tabs/actions to the capability-projected `SourceDescription` so per-instance Read-Only Mode & capability switches automatically hide disabled controls.
+3. **Direct Manipulation Over Modal Menus**: Reordering, removing, and resizing declarative UI items (source switcher orbs, card canvas elements, source bottom bar tabs) MUST use launcher-style long-press jiggle + top-right red `×` delete with confirmation + 2D shatter (`WowJiggleDeleteBadge` + `WowShatterBurst`) and magnetic drag-snap — never modal popup action sheets.
+4. **2D Symmetric Motion Only**: Do NOT introduce 3D transforms/perspective animations. All route and overlay transitions MUST use symmetric enter/return motion (`wowBidirectionalRoute` / `WowDesignTokens.standardMotion` + `standardReverseMotion`).
+
+---
+
+## 2. Canonical Business Entity Widgets
+
+| Entity / Concept | Canonical Component | File Path | Variants / Key Props | Covered Surfaces | Forbidden Pattern |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **作者条目 / 创作者项** | `WowCreatorTile` (`GalleryCreatorCard` alias) & `WowCreatorAvatar` | `client/lib/features/source_host/wow_creator_tile.dart` | `variant`: `card` / `detailRow` / `compactCard`; `canFollow`, `followSettings`, `workRef`, `revealActions` | 插件作者列表、单源搜索、全局聚合搜索、作品详情页、视频详情页 | 禁止在详情页/搜索页手写 `ListTile` 或 `ClipOval(SourceImage(...))` 拼作者行 |
+| **创作者数据格式化** | `galleryCreatorDisplayName`, `galleryCreatorPublicIdentity`, `galleryCreatorCardMetrics` | `client/lib/features/source_host/gallery_creator_display.dart` | `isZh`, `instanceId`, `pluginId` | `WowCreatorTile`、`GalleryCreatorHeader` | 禁止直接读取 `creator['totalWorks']` 或拼接未经清洗的 `displayName` |
+| **作品网格/瀑布流卡片** | `GalleryCardView` & `GalleryCardSliver` | `client/lib/shared/widgets/gallery_card_view.dart` | `layout`: `masonry` / `grid` / `image` / `list` / `post` / `timeline` | 首页混排、来源浏览、本地图库、搜索结果、浏览体验编辑页 | 禁止另建自定义作品网格或重复卡片角标布局 |
+| **来源主题头像** | `SourceIdentityIcon` / `SourceIdentityIcon.branding` | `client/lib/features/source_host/source_identity_icon.dart` | `size`, `circular`, `enabled`（基于 `wowgallery_avatar.png` 256px 动态着色） | 悬浮球轨道、插件与仓库、设置页、来源标签 | 禁止硬编码静态图标替代来源身份头像 |
+| **来源身份/品牌标签** | `SourceIdentityTag`, `GallerySourceLabel` | `client/lib/features/source_host/source_branding.dart`, `client/lib/shared/widgets/gallery_source_label.dart` | `maxWidth`, `foreground`, `background` | `WowCreatorTile`、作品卡片、搜索结果 | 禁止手写无对比度校验的彩色 Chip |
+| **入库与关注按钮** | `AuthorLibraryButton`, `GalleryFollowButton` | `client/lib/features/source_host/creator_library_actions.dart`, `client/lib/features/source_host/gallery_catalog.dart` | `compact`, `enabled`, `settings` | `WowCreatorTile`、`GalleryCreatorHeader` | 禁止手写关注/收藏 RPC 按钮绕过 `InteractionJournal` |
+
+---
+
+## 3. Canonical Navigation, Chrome & Search Primitives
+
+| Role | Canonical Component | File Path | Notes |
+| :--- | :--- | :--- | :--- |
+| **来源根页动态底栏** | `SourcePrimaryPages` + `SourceBottomBarResolver` | `client/lib/features/source_host/primary_navigation_pages.dart`, `source_bottom_bar_resolver.dart` | 解析 `1..5` 声明式槽位（`sec:` / `dst:` / `ent:`），自动隐藏空分区、仅 1 项隐藏底栏、无设置项时顶栏自动补 `⚙` |
+| **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、零锁死设置兜底按钮 |
+| **全局悬浮来源切换球** | `SourceSwitchOverlay` (`FloatingSourceOrb`) | `client/lib/features/source_host/source_switcher.dart` | 62dp 环绕卫星圆球 + 56dp 中心球、一体化按住即拖换位磁吸 + 抖动 `×` 粉碎删除；禁止在顶栏自绘来源切换器 |
+| **顶栏胶囊搜索入口** | `WowPillSearchTrigger` | `client/lib/shared/widgets/wow_components.dart` | 携带 `heroTag`（全局 `kGlobalSearchHeroTag`、单源 `wow_source_search_<id>`），支持内嵌搜图入口 |
+| **实时搜索输入框** | `WowSearchBar` | `client/lib/shared/widgets/wow_components.dart` | 用于全局搜索、单源搜索顶栏（共享 Hero）及设置页内联过滤 |
+
+---
+
+## 4. Canonical Settings, Motion & Direct-Manipulation Primitives
+
+| Role | Canonical Component | File Path | Notes |
+| :--- | :--- | :--- | :--- |
+| **设置分组与条目** | `SettingsPageBody`, `SettingsGroup`, `SettingsMenuTile`, `SettingsValueRow`, `SettingsStatusBanner` | `client/lib/features/source_host/settings_template.dart` | 宿主设置与单源设置统一风格；所有搜索可达项包裹 `SettingAnchor` |
+| **通用视觉组件** | `WowSurfaceCard`, `WowStatusBadge`, `WowEmptyState`, `showWowConfirmDialog`, `showWowToast` | `client/lib/shared/widgets/wow_components.dart`, `wow_toast.dart` | 统一卡片圆角、边框、空态、确认弹窗与 Toast 反馈 |
+| **双向对称 2D 路由** | `wowBidirectionalRoute<T>` | `client/lib/shared/widgets/wow_motion_kit.dart` | 对称进入 `260ms easeOutCubic` / 返回 `240ms easeInCubic`，尊重减动效 |
+| **桌面级抖动删除徽章** | `WowJiggleDeleteBadge` | `client/lib/shared/widgets/wow_motion_kit.dart` | 2D 微摆 + 右上角完整可点击红色 `×` 徽章（用于悬浮球、卡片画布、底栏编排） |
+| **2D 粉碎消散动效** | `WowShatterBurst` | `client/lib/shared/widgets/wow_motion_kit.dart` | 18 碎片 380ms 重力消散（纯 2D） |
+| **两段式浏览体验编辑器** | `BrowsingExperienceEditorScreen` → `CardCanvasEditorScreen` | `client/lib/features/source_host/browsing_experience_editor.dart` | 示例流双指缩放 + 双击卡片 Hero 进入单卡画布（捏合缩放 + 5 槽磁吸拖拽） |
+| **插件内部底栏编排器** | `SourceBottomBarEditor` | `client/lib/features/source_host/source_bottom_bar_editor.dart` | 实时模拟底栏 + 抖动删除 + 磁吸换位 + 底部可用入口库 |

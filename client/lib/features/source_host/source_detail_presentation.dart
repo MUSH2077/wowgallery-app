@@ -1346,106 +1346,19 @@ class _WorkDetailPresentation {
   bool _hasCreatorLabel(SourceWork work) =>
       galleryCreatorDisplayName(work.creator).isNotEmpty;
 
-  Widget _creator(SourceRegistry? registry, SourceWork work) {
-    final creatorId =
-        '${work.creator['lookupKey'] ?? work.creator['id'] ?? ''}';
-    final VoidCallback? openCreator = registry == null || creatorId.isEmpty
+  Widget _creator(SourceRegistry? registry, SourceWork work) => WowCreatorTile(
+    registry: registry,
+    instanceId: work.instanceId,
+    creator: work.creator,
+    workRef: work.ref,
+    variant: WowCreatorTileVariant.detailRow,
+    canFollow:
+        registry != null &&
+        (_content.description?.canFollowCreator(work.creator) ?? false),
+    followSettings: registry == null
         ? null
-        : () => context.push(creatorPath(work.instanceId, creatorId));
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: SizedBox.square(
-        dimension: 48,
-        child: InkWell(
-          onTap: openCreator,
-          child: registry == null || work.creator['avatarUrl'] == null
-              ? const Icon(Icons.person_outline)
-              : ClipOval(
-                  child: SourceImage(
-                    registry: registry,
-                    ref: AssetRef(work.ref, 'avatar', quality: 'thumbnail'),
-                    asset: {
-                      'thumbnailUrl': work.creator['avatarUrl'],
-                      'thumbnailResource': work.creator['avatarResource'],
-                    },
-                    fit: BoxFit.cover,
-                  ),
-                ),
-        ),
-      ),
-      title: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: openCreator,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    galleryCreatorDisplayName(work.creator),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (galleryCreatorHandle(work.creator)
-                      case final handle?) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      handle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Reserve the same two touch targets before either read is accepted.
-          // No actionable widgets or creator identifiers enter the snapshot.
-          SizedBox(
-            width: 140,
-            height: 48,
-            child: registry == null || creatorId.isEmpty
-                ? null
-                : _reveal(_creatorActions(registry, work)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _creatorActions(SourceRegistry registry, SourceWork work) => Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      SizedBox(
-        width: 84,
-        height: 48,
-        child: AuthorLibraryButton(
-          registry,
-          CreatorRef(
-            work.instanceId,
-            '${work.creator['lookupKey'] ?? work.creator['id']}',
-          ),
-          work.creator,
-          compact: true,
-        ),
-      ),
-      if (_content.description!.canFollowCreator(work.creator)) ...[
-        const SizedBox(width: 8),
-        SizedBox.square(
-          dimension: 48,
-          child: GalleryFollowButton(
-            registry,
-            work.instanceId,
-            work.creator,
-            compact: true,
-            settings: galleryLongPressAction(_content.description, 'follow'),
-          ),
-        ),
-      ],
-    ],
+        : galleryLongPressAction(_content.description, 'follow'),
+    revealActions: _reveal,
   );
 
   Widget _reveal(Widget child) => TweenAnimationBuilder<double>(

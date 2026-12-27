@@ -3,7 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/features/source_host/creator_library_actions.dart';
+import 'package:wowgallery/features/source_host/gallery_catalog.dart';
 import 'package:wowgallery/features/source_host/gallery_detail_layout.dart';
+import 'package:wowgallery/features/source_host/wow_creator_tile.dart';
 import 'package:wowgallery/features/source_host/gallery_detail_preview.dart';
 import 'package:wowgallery/features/source_host/gallery_preview_origin.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
@@ -189,14 +192,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Author without ID'), findsOneWidget);
-      final row = tester.widget<ListTile>(
-        find.ancestor(
-          of: find.text('Author without ID'),
-          matching: find.byType(ListTile),
-        ),
+      final tile = find.ancestor(
+        of: find.text('Author without ID'),
+        matching: find.byType(WowCreatorTile),
       );
-      expect(row.onTap, isNull);
-      expect(row.trailing, isNull);
+      expect(tile, findsOneWidget);
+      for (final ink in tester.widgetList<InkWell>(
+        find.descendant(of: tile, matching: find.byType(InkWell)),
+      )) {
+        expect(ink.onTap, isNull);
+      }
+      expect(
+        find.descendant(of: tile, matching: find.byType(AuthorLibraryButton)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: tile, matching: find.byType(GalleryFollowButton)),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     },
   );
