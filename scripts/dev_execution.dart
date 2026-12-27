@@ -2,10 +2,24 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'dev_execution/resource_queue.dart';
+import 'dev_execution/retention.dart';
 
 /// Public checks and isolated smoke. Restricted compatibility and device
 /// suites produce separate receipts before final acceptance.
 Future<void> main(List<String> args) async {
+  if (args.isNotEmpty && args.first == 'disk-preview') {
+    if ((args.length != 2 && args.length != 3) || args[1] != '--retention') {
+      throw ArgumentError('Expected disk-preview --retention [REPOSITORY]');
+    }
+    final repository = args.length == 3
+        ? Directory(args.last).absolute
+        : File.fromUri(Platform.script).parent.parent;
+    stdout.writeln(
+      const JsonEncoder.withIndent('  ')
+          .convert(await retentionPreview(repository)),
+    );
+    return;
+  }
   if (args.isEmpty ||
       !{
         'prepare',
@@ -16,7 +30,7 @@ Future<void> main(List<String> args) async {
         'plugins',
       }.contains(args.first)) {
     throw ArgumentError(
-      'Expected prepare | check-format | verify | qa-build SUITE | qa-run SUITE SERIAL | plugins PATH',
+      'Expected prepare | check-format | verify | qa-build SUITE | qa-run SUITE SERIAL | plugins PATH | disk-preview --retention [REPOSITORY]',
     );
   }
   final command = args.first;
