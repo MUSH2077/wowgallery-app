@@ -4,6 +4,24 @@ import 'package:wowgallery/core/theme.dart';
 import 'package:wowgallery/shared/widgets/wow_toast.dart';
 
 void main() {
+  testWidgets('leaving a screen only dismisses its own notification', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('new screen'))),
+    );
+    final old = tester.element(find.byType(Scaffold));
+    final current = tester.element(find.text('new screen'));
+    showWowToast(old, 'old');
+    showWowToast(current, 'current');
+    hideWowToast(owner: old);
+    await tester.pumpAndSettle();
+    expect(find.text('current'), findsOneWidget);
+    hideWowToast(owner: current);
+    await tester.pumpAndSettle();
+    expect(find.byType(WowToast), findsNothing);
+  });
+
   testWidgets('two notifications in one frame keep only the latest capsule', (
     tester,
   ) async {

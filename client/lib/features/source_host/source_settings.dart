@@ -586,6 +586,8 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
 
   @override
   void dispose() {
+    // The browser reports its own account state after returning from settings.
+    hideWowToast(owner: context);
     _searchController.dispose();
     _loginCancellation.cancel();
     for (final text in _text.values) {
