@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
-import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../core/network/system_proxy.dart';
 import '../../plugins/plugin_runtime.dart';
@@ -245,179 +244,240 @@ class DanmakuSettingsPanel extends StatelessWidget {
   const DanmakuSettingsPanel({
     required this.value,
     required this.onChanged,
+    this.onClose,
     super.key,
   });
 
   final DanmakuPreferences value;
   final ValueChanged<DanmakuPreferences> onChanged;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.labelMedium;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    HostStrings.bind(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    const defaults = DanmakuPreferences();
+
+    Widget block(
+      String label,
+      IconData icon,
+      bool hidden,
+      ValueChanged<bool> set,
+    ) => FilterChip(
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      selected: hidden,
+      showCheckmark: false,
+      selectedColor: colors.errorContainer,
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
+        color: hidden ? colors.onErrorContainer : colors.onSurface,
+      ),
+      avatar: Icon(
+        hidden ? Icons.block_rounded : icon,
+        size: 16,
+        color: hidden ? colors.onErrorContainer : colors.onSurfaceVariant,
+      ),
+      label: Text(label),
+      onSelected: set,
+    );
+
+    Widget slider({
+      required String label,
+      required String reading,
+      required double current,
+      required double reset,
+      required double min,
+      required double max,
+      required int steps,
+      required ValueChanged<double> set,
+    }) => Column(
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                hostLabel('弹幕显示设置'),
-                style: Theme.of(context).textTheme.titleSmall,
+            Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+            Text(
+              reading,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.primary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             IconButton(
-              tooltip: '密度、延迟与避让',
-              icon: const Icon(Icons.tune_rounded),
-              onPressed: () => _advanced(context),
+              tooltip: '${ht('hDanmakuReset')} · $label',
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => set(reset),
             ),
           ],
         ),
-        const SizedBox(height: WowDesignTokens.space12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            FilterChip(
-              label: Text(hostLabel('滚动')),
-              selected: !value.hideScroll,
-              onSelected: (show) =>
-                  onChanged(value.copyWith(hideScroll: !show)),
-            ),
-            FilterChip(
-              label: Text(hostLabel('顶部')),
-              selected: !value.hideTop,
-              onSelected: (show) => onChanged(value.copyWith(hideTop: !show)),
-            ),
-            FilterChip(
-              label: Text(hostLabel('底部')),
-              selected: !value.hideBottom,
-              onSelected: (show) =>
-                  onChanged(value.copyWith(hideBottom: !show)),
-            ),
-          ],
+        Slider(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          value: current.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: steps,
+          semanticFormatterCallback: (_) => '$label $reading',
+          onChanged: set,
         ),
-        const SizedBox(height: WowDesignTokens.space12),
-        _sliderRow(
-          label: '${hostLabel('透明度')} ${(value.opacity * 100).round()}%',
-          value: value.opacity,
-          min: 0.2,
-          max: 1.0,
-          style: textStyle,
-          onChanged: (v) => onChanged(value.copyWith(opacity: v)),
-        ),
-        _sliderRow(
-          label: '${hostLabel('字号')} ${value.fontSize.round()}',
-          value: value.fontSize,
-          min: 12,
-          max: 24,
-          divisions: 12,
-          style: textStyle,
-          onChanged: (v) => onChanged(value.copyWith(fontSize: v)),
-        ),
-        _sliderRow(
-          label: '${hostLabel('显示区域')} ${(value.area * 100).round()}%',
-          value: value.area,
-          min: 0.25,
-          max: 1.0,
-          divisions: 3,
-          style: textStyle,
-          onChanged: (v) => onChanged(value.copyWith(area: v)),
-        ),
-        _sliderRow(
-          label:
-              '${hostLabel('弹幕速度')} ${value.speedMultiplier.toStringAsFixed(1)}×',
-          value: value.speedMultiplier,
-          min: 0.6,
-          max: 1.6,
-          divisions: 10,
-          style: textStyle,
-          onChanged: (v) => onChanged(value.copyWith(speedMultiplier: v)),
-        ),
-        const SizedBox(height: WowDesignTokens.space12),
-        _DanmakuKeywordEditor(value: value, onChanged: onChanged),
       ],
     );
-  }
 
-  Future<void> _advanced(BuildContext context) async {
-    var next = value;
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, refresh) {
-          final style = Theme.of(context).textTheme.labelMedium;
-          void update(DanmakuPreferences prefs) {
-            refresh(() => next = prefs);
-            onChanged(prefs);
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SwitchListTile(
-                  title: const Text('合并重复'),
-                  value: next.mergeDuplicates,
-                  onChanged: (v) => update(next.copyWith(mergeDuplicates: v)),
+    return SliderTheme(
+      data: theme.sliderTheme.copyWith(
+        trackHeight: 3,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (onClose != null) const SizedBox(width: 48),
+              Expanded(
+                child: Text(
+                  ht('hVideoDanmakuGroup'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall,
                 ),
-                SwitchListTile(
-                  title: const Text('避让字幕'),
-                  value: next.avoidSubtitles,
-                  onChanged: (v) => update(next.copyWith(avoidSubtitles: v)),
+              ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: onClose,
                 ),
-                _sliderRow(
-                  label: '每秒最多 ${next.maxPerSecond} 条',
-                  value: next.maxPerSecond.toDouble(),
-                  min: 1,
-                  max: 30,
-                  divisions: 29,
-                  style: style,
-                  onChanged: (v) =>
-                      update(next.copyWith(maxPerSecond: v.round())),
-                ),
-                _sliderRow(
-                  label: '弹幕延迟 ${(next.offsetMs / 1000).toStringAsFixed(1)} 秒',
-                  value: next.offsetMs.toDouble(),
-                  min: -5000,
-                  max: 5000,
-                  divisions: 100,
-                  style: style,
-                  onChanged: (v) => update(next.copyWith(offsetMs: v.round())),
-                ),
-              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(ht('hDanmakuBlockTypes'), style: theme.textTheme.bodyMedium),
+          Wrap(
+            spacing: 6,
+            children: [
+              block(
+                ht('hDanmakuScrolling'),
+                Icons.west_rounded,
+                value.hideScroll,
+                (hide) => onChanged(value.copyWith(hideScroll: hide)),
+              ),
+              block(
+                ht('hDanmakuTop'),
+                Icons.vertical_align_top_rounded,
+                value.hideTop,
+                (hide) => onChanged(value.copyWith(hideTop: hide)),
+              ),
+              block(
+                ht('hDanmakuBottom'),
+                Icons.vertical_align_bottom_rounded,
+                value.hideBottom,
+                (hide) => onChanged(value.copyWith(hideBottom: hide)),
+              ),
+            ],
+          ),
+          slider(
+            label: ht('hDanmakuArea'),
+            reading: '${(value.area * 100).round()}%',
+            current: value.area,
+            reset: defaults.area,
+            min: .25,
+            max: 1,
+            steps: 15,
+            set: (v) => onChanged(value.copyWith(area: v)),
+          ),
+          slider(
+            label: ht('hDanmakuOpacity'),
+            reading: '${(value.opacity * 100).round()}%',
+            current: value.opacity,
+            reset: defaults.opacity,
+            min: .2,
+            max: 1,
+            steps: 16,
+            set: (v) => onChanged(value.copyWith(opacity: v)),
+          ),
+          slider(
+            label: ht('hDanmakuFontSize'),
+            reading: '${value.fontSize.round()}',
+            current: value.fontSize,
+            reset: defaults.fontSize,
+            min: 12,
+            max: 24,
+            steps: 12,
+            set: (v) => onChanged(value.copyWith(fontSize: v)),
+          ),
+          slider(
+            label: ht('hDanmakuSpeed'),
+            reading: '${value.speedMultiplier.toStringAsFixed(1)}×',
+            current: value.speedMultiplier,
+            reset: defaults.speedMultiplier,
+            min: .6,
+            max: 1.6,
+            steps: 10,
+            set: (v) => onChanged(value.copyWith(speedMultiplier: v)),
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              ht('hDanmakuAdvanced'),
+              style: theme.textTheme.titleSmall,
             ),
-          );
-        },
+            children: [
+              slider(
+                label: ht('hDanmakuLimit'),
+                reading: '${value.maxPerSecond}',
+                current: value.maxPerSecond.toDouble(),
+                reset: defaults.maxPerSecond.toDouble(),
+                min: 1,
+                max: 30,
+                steps: 29,
+                set: (v) => onChanged(value.copyWith(maxPerSecond: v.round())),
+              ),
+              slider(
+                label: ht('hDanmakuDelay'),
+                reading: '${(value.offsetMs / 1000).toStringAsFixed(1)} s',
+                current: value.offsetMs.toDouble(),
+                reset: defaults.offsetMs.toDouble(),
+                min: -5000,
+                max: 5000,
+                steps: 100,
+                set: (v) => onChanged(value.copyWith(offsetMs: v.round())),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  ht('hDanmakuMerge'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                value: value.mergeDuplicates,
+                onChanged: (v) => onChanged(value.copyWith(mergeDuplicates: v)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  ht('hDanmakuAvoid'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                value: value.avoidSubtitles,
+                onChanged: (v) => onChanged(value.copyWith(avoidSubtitles: v)),
+              ),
+            ],
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              '${ht('hVideoDanmakuBlockedKeywords')} (${value.blockedKeywords.length})',
+              style: theme.textTheme.titleSmall,
+            ),
+            children: [
+              _DanmakuKeywordEditor(value: value, onChanged: onChanged),
+            ],
+          ),
+        ],
       ),
     );
   }
-
-  Widget _sliderRow({
-    required String label,
-    required double value,
-    required double min,
-    required double max,
-    int? divisions,
-    TextStyle? style,
-    required ValueChanged<double> onChanged,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: style),
-      Slider(
-        value: value.clamp(min, max),
-        min: min,
-        max: max,
-        divisions: divisions,
-        onChanged: onChanged,
-      ),
-    ],
-  );
 }
 
 /// Schedules a source's display-only cues against the current engine clock.
@@ -762,13 +822,6 @@ class _DanmakuKeywordEditorState extends State<_DanmakuKeywordEditor> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          ht('hVideoDanmakuBlockedKeywords'),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
           ht('hVideoDanmakuBlockedKeywordsHint'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -869,7 +922,7 @@ class _DanmakuSettingsScreenState extends State<DanmakuSettingsScreen> {
                   );
                 }
               },
-              child: const Text('恢复继承全局弹幕样式'),
+              child: Text(ht('hDanmakuInherit')),
             ),
         ],
       ),

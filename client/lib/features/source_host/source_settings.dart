@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'source_identity_icon.dart';
 import 'source_appearance_settings.dart';
@@ -583,6 +584,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       final catalogSettingsAvailable = hasCatalogVideoSettings(_description);
       await Navigator.of(context).push(
         wowBidirectionalRoute<void>(
+          reducedMotion: MediaQuery.disableAnimationsOf(context),
           builder: (_) => VideoSettings(
             _registry!,
             instanceId: widget.instanceId,
@@ -594,6 +596,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     }
     await Navigator.of(context).push(
       wowBidirectionalRoute<void>(
+        reducedMotion: MediaQuery.disableAnimationsOf(context),
         builder: (_) => SourceSettings(
           widget.instanceId,
           section: page,
@@ -939,7 +942,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           onPressed: _busy
               ? null
               : () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   // Back or cancel is not a completed login. The account label is
                   // refreshed from the registry after every return.
                   unawaited(
@@ -982,8 +985,8 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           : () {
               unawaited(
                 destructive
-                    ? HapticFeedback.mediumImpact()
-                    : HapticFeedback.selectionClick(),
+                    ? WowHaptics.mediumImpact()
+                    : WowHaptics.selectionClick(),
               );
               unawaited(_run(action));
             },
@@ -1892,6 +1895,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       return BrowsingExperienceEditorScreen(
         _registry!,
         instanceId: widget.instanceId,
+        description: _description,
       );
     }
     final searchingInline =
@@ -1974,6 +1978,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                 ],
               },
               qualities: _description!.mediaQualities,
+              description: _description,
               cardFields: widget.section == 'display'
                   ? galleryCardFields(_description)
                   : const [],

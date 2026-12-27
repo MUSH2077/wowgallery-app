@@ -139,6 +139,7 @@ class GalleryCreatorHeader extends StatelessWidget {
         excludeFromSemantics: true,
         child: InkWell(
           excludeFromSemantics: onLongPress != null,
+          enableFeedback: false,
           onLongPress: onLongPress,
           onTap: onTap,
           child: content,

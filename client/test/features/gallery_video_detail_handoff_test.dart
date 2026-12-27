@@ -66,7 +66,9 @@ class HandoffRegistry extends InlineRegistry {
 
   @override
   SourceDescription? cachedDescription(String id) =>
-      supportsDanmaku ? _videoDescription : super.cachedDescription(id);
+      supportsDanmaku || supportsVideoDetail
+      ? _videoDescription
+      : super.cachedDescription(id);
 
   @override
   Future<SourceDescription> descriptionFor(
@@ -398,6 +400,26 @@ Future<void> finishVideo(WidgetTester tester, HandoffHarness h) async {
 }
 
 void main() {
+  test(
+    'declared video detail wins over direct player for card entry',
+    () async {
+      final r = HandoffRegistry((await fixture()).store)
+        ..supportsVideoDetail = true;
+      for (final dimensions in [(640, 360), (360, 360), (0, 0), (360, 640)]) {
+        final work = SourceWork.fromJson('sample.one', {
+          'id': 'video-card',
+          'type': 'video',
+          'assets': [
+            {...videoAsset(), 'width': dimensions.$1, 'height': dimensions.$2},
+          ],
+        });
+        final data = GalleryDetailRouteData.fromCard(r, work);
+        expect(data.openPlayer, isFalse, reason: dimensions.toString());
+        expect(data.openFeed, dimensions.$1 < dimensions.$2);
+      }
+    },
+  );
+
   testWidgets('the detail tabs fill the portrait height below a wide video', (
     tester,
   ) async {

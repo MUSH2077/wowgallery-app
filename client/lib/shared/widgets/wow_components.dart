@@ -1,3 +1,4 @@
+import 'motion/wow_motion.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 
@@ -37,7 +38,9 @@ class WowSurfaceCard extends StatelessWidget {
           borderRadius: radius,
         ),
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+        child: onTap == null
+            ? content
+            : WowSpringPress(onTap: onTap, child: content),
       ),
     );
   }
@@ -397,6 +400,7 @@ class WowAsyncSection extends StatelessWidget {
 
 class GalleryWorkCard extends StatelessWidget {
   const GalleryWorkCard({
+    this.radius = WowDesignTokens.sheetRadius,
     required this.media,
     required this.title,
     required this.onTap,
@@ -413,6 +417,7 @@ class GalleryWorkCard extends StatelessWidget {
     super.key,
   });
 
+  final double radius;
   final Widget media;
   final String title;
   final String? subtitle;
@@ -441,6 +446,7 @@ class GalleryWorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     return GalleryPanel(
+      radius: radius,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Column(
@@ -578,6 +584,44 @@ class GalleryCreatorChip extends StatelessWidget {
 
 const String kGlobalSearchHeroTag = 'wow_global_search_bar_hero';
 
+String sourceSearchHeroTag(String instance) => 'wow_source_search_$instance';
+
+/// A single, non-interactive flight for hot and cold search routes. A live
+/// editable child would attach the same FocusNode to the overlay twice.
+class WowSearchHero extends StatelessWidget {
+  const WowSearchHero({required this.tag, required this.child, super.key});
+  final String tag;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return Hero(
+      tag: tag,
+      flightShuttleBuilder: (context, _, _, _, _) => Material(
+        type: MaterialType.transparency,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Icon(
+                Icons.search_rounded,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Full-width top capsule search trigger with Hero morph support into the
 /// live search screen (T-22).
 class WowPillSearchTrigger extends StatelessWidget {
@@ -651,14 +695,7 @@ class WowPillSearchTrigger extends StatelessWidget {
       ),
     );
 
-    return Hero(
-      tag: heroTag,
-      flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-        type: MaterialType.transparency,
-        child: toHeroContext.widget,
-      ),
-      child: pill,
-    );
+    return WowSearchHero(tag: heroTag, child: pill);
   }
 }
 

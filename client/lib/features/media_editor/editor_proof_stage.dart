@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/host_strings.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
@@ -145,7 +145,7 @@ class _EditorProofStageState extends State<EditorProofStage>
 
   void _setHeld(bool value) {
     if (_held != value) {
-      if (value) unawaited(HapticFeedback.selectionClick());
+      if (value) unawaited(WowHaptics.selectionClick());
       setState(() => _held = value);
     }
   }
@@ -273,7 +273,7 @@ class _EditorProofStageState extends State<EditorProofStage>
           onTap: widget.busy
               ? null
               : () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   _setMode(split);
                 },
           child: Center(
@@ -638,7 +638,7 @@ class _EditorProofStageState extends State<EditorProofStage>
         onTap: widget.busy || selected
             ? null
             : () {
-                unawaited(HapticFeedback.selectionClick());
+                unawaited(WowHaptics.selectionClick());
                 widget.onSelectFormat(format);
               },
         child: AnimatedContainer(
@@ -740,7 +740,7 @@ class _EditorProofStageState extends State<EditorProofStage>
                             key: const ValueKey('proof-secondary-action'),
                             borderRadius: radius,
                             onTap: () {
-                              unawaited(HapticFeedback.selectionClick());
+                              unawaited(WowHaptics.selectionClick());
                               if (_compare) {
                                 _centerDivider();
                               } else {

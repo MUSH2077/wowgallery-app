@@ -1,7 +1,7 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/design_tokens.dart';
 import 'source_branding.dart';
@@ -540,7 +540,7 @@ class SettingsChoiceTile<T> extends StatelessWidget {
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
     final canTap = enabled && onChanged != null;
     Future<void> open() async {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
       final picked = await showWowActionSheet<T>(
         context: context,
         builder: (sheet) => WowActionSheet(
@@ -626,7 +626,7 @@ class SettingsMenuTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   void _handleTap() {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     onTap?.call();
   }
 

@@ -92,9 +92,8 @@ class WowToast extends StatelessWidget {
                   message,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: foreground,
-                    fontSize: 13.5,
                     height: 1.35,
                     fontWeight: FontWeight.w500,
                     decoration: TextDecoration.none,

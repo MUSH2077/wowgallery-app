@@ -276,8 +276,8 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
       unawaited(
         pages.animateToPage(
           target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
+          duration: WowDesignTokens.standardReverseMotion,
+          curve: WowDesignTokens.outQuintEnter,
         ),
       );
     }
@@ -710,12 +710,12 @@ class _FlowWorkState extends State<_FlowWork> {
               ),
         onCreator: creatorId.isEmpty
             ? null
-            : () async {
+            : () => handle.visitCreator(() async {
                 await handle.pause();
                 if (context.mounted) {
                   await context.push(creatorPath(work.instanceId, creatorId));
                 }
-              },
+              }),
       ),
     );
   }

@@ -826,12 +826,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                 _chosen.single.description.searchHints.isNotEmpty));
     return SourceScaffold(
       title: ht('hGlobalSearch405'),
-      titleWidget: Hero(
+      titleWidget: WowSearchHero(
         tag: kGlobalSearchHeroTag,
-        flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-          type: MaterialType.transparency,
-          child: toHeroContext.widget,
-        ),
         child: Material(
           type: MaterialType.transparency,
           child: WowSearchBar(
@@ -1563,6 +1559,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                               }
                               open();
                             },
+                            enableFeedback: false,
                             onLongPress: selection == null
                                 ? null
                                 : () => selection.startDragSelect(work),

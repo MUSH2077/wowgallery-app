@@ -577,10 +577,12 @@ class SourceRegistry
 
   Future<PlaybackSession> openSelectedPlayback(
     SourceMediaSelection selection, {
+    bool automatic = false,
     PluginCancellation? cancellation,
   }) => _playback.openPlayback(
     selection.catalog.ref,
     selection: selection,
+    automatic: automatic,
     cancellation: cancellation,
   );
 

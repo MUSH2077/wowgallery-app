@@ -439,12 +439,8 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
           ? ht('hSearch465')
           : ht('hSearch467', [group.queryOverride ?? widget.controller.query]),
       titleWidget: widget.onSubmit != null
-          ? Hero(
-              tag: widget.searchHeroTag ?? 'wow_source_search_${group.id}',
-              flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-                type: MaterialType.transparency,
-                child: (toHeroContext.widget as Hero).child,
-              ),
+          ? WowSearchHero(
+              tag: widget.searchHeroTag ?? sourceSearchHeroTag(group.id),
               child: Material(
                 type: MaterialType.transparency,
                 child: WowSearchBar(

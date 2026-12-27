@@ -90,6 +90,7 @@ class AuthorLibraryButton extends ConsumerWidget {
         message: tooltip,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
+          enableFeedback: false,
           onLongPress: !enabled || busy || saved == null
               ? null
               : () => manageLibraryCreator(

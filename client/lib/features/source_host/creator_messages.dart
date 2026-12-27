@@ -230,6 +230,7 @@ class _CreatorInboxListState extends ConsumerState<CreatorInboxList> {
     return InkWell(
       key: ValueKey(item.sequence),
       onTap: () => _open(item),
+      enableFeedback: false,
       onLongPress: () => _actions(item, group),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -249,8 +250,8 @@ class _GallerySubtitlesState extends State<GallerySubtitles> {
         child: AnimatedPadding(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
+              : WowDesignTokens.fastMotion,
+          curve: WowDesignTokens.outQuintEnter,
           padding: EdgeInsets.fromLTRB(
             12,
             4,

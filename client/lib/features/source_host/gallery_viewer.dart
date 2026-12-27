@@ -1,3 +1,5 @@
+import '../../shared/widgets/cover_backdrop.dart';
+import '../../core/visual_quality_tier.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -230,8 +232,8 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       unawaited(
         _layout.pages.animateToPage(
           target,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
+          duration: WowDesignTokens.fastMotion,
+          curve: WowDesignTokens.outQuintEnter,
         ),
       );
     }
@@ -491,7 +493,7 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       unawaited(
         _layout.pages.animateToPage(
           next,
-          duration: const Duration(milliseconds: 200),
+          duration: WowDesignTokens.standardMotion,
           curve: Curves.easeOut,
         ),
       );
@@ -907,6 +909,21 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
         ),
       );
     }
+    final rating = widget.work.rating?.toLowerCase();
+    final masked =
+        widget.registry.gallery.display(
+              widget.work.instanceId,
+            )['restrictedMask'] ==
+            true &&
+        rating != null &&
+        !const {'safe', 'general', 'g', 's', 'all'}.contains(rating);
+    final backdrop =
+        !_video &&
+        !_animation &&
+        !masked &&
+        !widget.commentImages &&
+        !_layout.continuous &&
+        _layout.preferences['readerBackground'] != 'theme';
     final controls = _ViewerControls(
       widget.registry,
       widget.work,
@@ -935,6 +952,19 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
         body: Stack(
           fit: StackFit.expand,
           children: [
+            if (backdrop)
+              Positioned.fill(
+                key: ValueKey((
+                  widget.work.ref,
+                  widget.registry.browseSessionContext(widget.work.instanceId),
+                )),
+                child: IgnorePointer(
+                  child: CoverBackdrop(
+                    file: _media.files[_layout.index],
+                    tier: effectiveVisualQualityTier(context, ref),
+                  ),
+                ),
+              ),
             _ViewerCanvas(
               widget.registry,
               widget.work,

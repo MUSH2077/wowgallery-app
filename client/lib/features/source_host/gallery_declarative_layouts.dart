@@ -1,8 +1,11 @@
+import 'work_selection_overlay.dart';
+import '../../shared/widgets/gallery_density.dart';
+import '../../core/haptics.dart';
+import '../../shared/widgets/motion/wow_motion.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -518,6 +521,7 @@ class _TimelineTile extends ConsumerWidget {
 /// finger vertical scrolling or horizontal tab swiping.
 class TimelinePinchScaleWrapper extends StatefulWidget {
   const TimelinePinchScaleWrapper({
+    this.grid,
     required this.enabled,
     required this.columns,
     required this.baseColumns,
@@ -531,6 +535,7 @@ class TimelinePinchScaleWrapper extends StatefulWidget {
   final bool enabled;
   final int columns;
   final int baseColumns;
+  final GridPinchConfig? grid;
   final int minColumns;
   final int maxColumns;
   final ValueChanged<int> onColumnsChanged;
@@ -592,7 +597,7 @@ class _TimelinePinchScaleWrapperState extends State<TimelinePinchScaleWrapper> {
         widget.maxColumns,
       );
       if (next != widget.baseColumns) {
-        HapticFeedback.selectionClick();
+        WowHaptics.selectionClick();
         widget.onColumnsChanged(next);
       }
       _flashHud();
@@ -603,7 +608,7 @@ class _TimelinePinchScaleWrapperState extends State<TimelinePinchScaleWrapper> {
         widget.maxColumns,
       );
       if (next != widget.baseColumns) {
-        HapticFeedback.selectionClick();
+        WowHaptics.selectionClick();
         widget.onColumnsChanged(next);
       }
       _flashHud();
@@ -639,7 +644,21 @@ class _TimelinePinchScaleWrapperState extends State<TimelinePinchScaleWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    if (!widget.enabled) {
+      final grid = widget.grid;
+      if (grid == null || !grid.available) return widget.child;
+      return GalleryPinch(
+        config: grid,
+        canStart: () {
+          final selection = WorkSelectionScope.readOf(context);
+          return selection == null ||
+              !(selection.active ||
+                  selection.isDragSelecting ||
+                  selection.previewOpen);
+        },
+        child: widget.child,
+      );
+    }
     HostStrings.bind(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : WowDesignTokens.fastMotion;
@@ -786,19 +805,11 @@ class _AlbumCoverCard extends StatefulWidget {
 }
 
 class _AlbumCoverCardState extends State<_AlbumCoverCard> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final tokens = WowDesignTokens.of(context);
     final theme = Theme.of(context);
-    final reduced = MediaQuery.disableAnimationsOf(context);
     final name = '${widget.collection['name'] ?? ''}';
     final count = widget.collection['count'];
     final coverAssetId = widget.collection['coverAssetId'] as String?;
@@ -818,72 +829,65 @@ class _AlbumCoverCardState extends State<_AlbumCoverCard> {
       ),
     );
 
-    return AnimatedScale(
-      scale: _pressed && !reduced ? 0.97 : 1,
-      duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
-      curve: Curves.easeOutCubic,
-      child: InkWell(
-        key: ValueKey('album-card:${widget.collection['id']}'),
-        borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
-        onHighlightChanged: _setPressed,
-        onTap: widget.onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: AspectRatio(
-                aspectRatio: widget.coverAspectRatio,
-                child: Material(
-                  color: tokens.subtle,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      WowDesignTokens.cardRadius,
-                    ),
-                    side: BorderSide(color: tokens.border, width: 0.5),
+    return WowSpringPress(
+      key: ValueKey('album-card:${widget.collection['id']}'),
+      onTap: widget.onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: AspectRatio(
+              aspectRatio: widget.coverAspectRatio,
+              child: Material(
+                color: tokens.subtle,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.cardRadius,
                   ),
-                  child: coverAssetId != null && coverWorkId != null
-                      ? SourceImage(
-                          registry: widget.registry,
-                          ref: AssetRef(
-                            WorkRef(widget.instanceId, coverWorkId),
-                            coverAssetId,
-                            quality: 'thumbnail',
-                          ),
-                          fit: BoxFit.cover,
-                          loadingPlaceholder: fallbackCover(),
-                          failureBuilder: (_) => fallbackCover(),
-                        )
-                      : fallbackCover(),
+                  side: BorderSide(color: tokens.border, width: 0.5),
                 ),
+                child: coverAssetId != null && coverWorkId != null
+                    ? SourceImage(
+                        registry: widget.registry,
+                        ref: AssetRef(
+                          WorkRef(widget.instanceId, coverWorkId),
+                          coverAssetId,
+                          quality: 'thumbnail',
+                        ),
+                        fit: BoxFit.cover,
+                        loadingPlaceholder: fallbackCover(),
+                        failureBuilder: (_) => fallbackCover(),
+                      )
+                    : fallbackCover(),
               ),
             ),
-            const SizedBox(height: WowDesignTokens.space8),
+          ),
+          const SizedBox(height: WowDesignTokens.space8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (count != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Text(
-                name,
+                ht('hAlbumItemCount', [count]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: tokens.muted,
                 ),
               ),
             ),
-            if (count != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Text(
-                  ht('hAlbumItemCount', [count]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.muted,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

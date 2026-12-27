@@ -122,16 +122,7 @@ class SurfaceRenderer extends StatelessWidget {
         return Stack(
           children: [
             scrollView,
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: WowScrollEdgeBlur(
-                edge: VerticalDirection.up,
-                height: 20,
-                tier: tier,
-              ),
-            ),
+            Positioned.fill(child: WowGalleryEdges(tier: tier)),
           ],
         );
       },
@@ -143,6 +134,15 @@ class SurfaceRenderer extends StatelessWidget {
     SurfaceNodeSpec node,
     WowDesignTokens tokens,
   ) {
+    Widget animate(FlipViewMode mode, Widget sliver) => FlipLayoutSwitcher(
+      mode: mode,
+      itemKeys: node.items.map((item) => item.itemId),
+      child: sliver,
+    );
+    Widget tile(int index) => WowFlipItem(
+      id: node.items[index].itemId,
+      child: _buildCard(context, node.items[index], tokens),
+    );
     switch (node.type) {
       case 'section':
         final title = node.raw['title']?.toString() ?? '';
@@ -218,19 +218,21 @@ class SurfaceRenderer extends StatelessWidget {
         final cols = _resolveColumns(context, node.raw['columns'], fallback: 2);
         final ar = (node.raw['itemAspectRatio'] as num?)?.toDouble() ?? 0.78;
         return [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            sliver: SliverGrid(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) =>
-                    _buildCard(context, node.items[index], tokens),
-                childCount: node.items.length,
-              ),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: ar,
+          animate(
+            FlipViewMode.grid,
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              sliver: SliverGrid(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => tile(index),
+                  childCount: node.items.length,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: ar,
+                ),
               ),
             ),
           ),
@@ -240,15 +242,17 @@ class SurfaceRenderer extends StatelessWidget {
       case 'masonry_grid':
         final cols = _resolveColumns(context, node.raw['columns'], fallback: 2);
         return [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            sliver: SliverMasonryGrid.count(
-              crossAxisCount: cols,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childCount: node.items.length,
-              itemBuilder: (context, index) =>
-                  _buildCard(context, node.items[index], tokens),
+          animate(
+            FlipViewMode.masonry,
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              sliver: SliverMasonryGrid.count(
+                crossAxisCount: cols,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childCount: node.items.length,
+                itemBuilder: (context, index) => tile(index),
+              ),
             ),
           ),
           ..._buildPaginationSliver(context, node),
@@ -256,38 +260,48 @@ class SurfaceRenderer extends StatelessWidget {
 
       case 'list':
         return [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            sliver: SliverList.separated(
-              itemCount: node.items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final item = node.items[index];
-                return WowGlassSurface(
-                  tier: tier,
-                  child: ListTile(
-                    minVerticalPadding: 10,
-                    title: Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: item.subtitle == null || item.subtitle!.isEmpty
-                        ? null
-                        : Text(
-                            item.subtitle!,
+          animate(
+            FlipViewMode.list,
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              sliver: SliverList.separated(
+                itemCount: node.items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final item = node.items[index];
+                  return WowFlipItem(
+                    id: item.itemId,
+                    child: WowSpringPress(
+                      enabled: item.onTap != null,
+                      child: WowGlassSurface(
+                        tier: tier,
+                        child: ListTile(
+                          minVerticalPadding: 10,
+                          title: Text(
+                            item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                    trailing: item.badge == null
-                        ? null
-                        : Chip(label: Text(item.badge!)),
-                    onTap: item.onTap == null
-                        ? null
-                        : () => onAction(item.onTap!),
-                  ),
-                );
-              },
+                          subtitle:
+                              item.subtitle == null || item.subtitle!.isEmpty
+                              ? null
+                              : Text(
+                                  item.subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                          trailing: item.badge == null
+                              ? null
+                              : Chip(label: Text(item.badge!)),
+                          onTap: item.onTap == null
+                              ? null
+                              : () => onAction(item.onTap!),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
           ..._buildPaginationSliver(context, node),
@@ -539,6 +553,7 @@ class SurfaceRenderer extends StatelessWidget {
   ) {
     final aspectRatio = card.cover?.aspectRatio ?? 0.78;
     return WowSpringPress(
+      enabled: card.onTap != null,
       onTap: card.onTap == null ? null : () => onAction(card.onTap!),
       child: WowGlassSurface(
         tier: tier,
@@ -546,47 +561,49 @@ class SurfaceRenderer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            AspectRatio(
-              aspectRatio: aspectRatio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(color: tokens.subtle),
-                    child: Center(
-                      child: Icon(
-                        Icons.photo_outlined,
-                        color: tokens.muted,
-                        size: 28,
+            Flexible(
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(color: tokens.subtle),
+                      child: Center(
+                        child: Icon(
+                          Icons.photo_outlined,
+                          color: tokens.muted,
+                          size: 28,
+                        ),
                       ),
                     ),
-                  ),
-                  if (card.badge != null)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: tokens.scrim,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                    if (card.badge != null)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tokens.scrim,
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Text(
-                            card.badge!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              card.badge!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             Padding(

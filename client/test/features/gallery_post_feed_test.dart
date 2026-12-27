@@ -389,7 +389,7 @@ void main() {
                 Scaffold(body: Text('CREATOR:${state.pathParameters['id']}')),
           ),
           GoRoute(
-            path: '/sources/:instance/browse/search',
+            path: '/sources/:instance/search',
             builder: (_, state) => Scaffold(
               body: Text(
                 'SEARCH:${state.pathParameters['instance']}:${state.uri.queryParameters['query']}',

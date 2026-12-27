@@ -1,5 +1,5 @@
+import '../../core/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/design_tokens.dart';
@@ -144,7 +144,7 @@ class _WallpaperPendingDeckState extends State<WallpaperPendingDeck>
               maxSimultaneousDrags: widget.enabled ? 1 : 0,
               rootOverlay: true,
               hapticFeedbackOnStart: false,
-              onDragStarted: HapticFeedback.mediumImpact,
+              onDragStarted: WowHaptics.mediumImpact,
               feedback: Material(
                 type: MaterialType.transparency,
                 child: Transform.scale(

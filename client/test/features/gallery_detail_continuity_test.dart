@@ -1,3 +1,6 @@
+import 'package:wowgallery/features/source_host/gallery_video.dart';
+import 'package:wowgallery/features/source_host/cancellable_source_image.dart';
+import 'package:wowgallery/core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -248,7 +251,22 @@ Future<(ContinuityRegistry, GoRouter)> enterDetails(
     return (registry, router);
   }
   if (fromCard && !viaPreview) {
-    expect(await waitForDecodedImage(tester), isNull);
+    // A decoded navigation icon says nothing about the card's flight frame.
+    final sourceImages = find.descendant(
+      of: catalog
+          ? find.byType(GalleryCatalogPreview)
+          : find.byType(SourceWorkCard),
+      matching: find.byType(RawImage),
+    );
+    expect(
+      await waitForDecodedImage(
+        tester,
+        until: () => tester
+            .widgetList<RawImage>(sourceImages)
+            .any((w) => w.image != null),
+      ),
+      isNull,
+    );
     registry.holdDescription = holdDescription;
     await tester.tap(
       catalog
@@ -314,6 +332,58 @@ class _HydratingRegistry extends ContinuityRegistry {
 }
 
 void main() {
+  testWidgets(
+    'a late video poster replaces held pixels without fading through the surface',
+    (tester) async {
+      final registry = CardRegistry((await fixture()).store);
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'movie',
+        'type': 'video',
+        'assets': [
+          {
+            'id': 'part1',
+            'mediaKind': 'video',
+            'formatCatalog': true,
+            'thumbnailUrl': 'https://example.com/part1.jpg',
+          },
+        ],
+      });
+      const retained = Key('held-poster');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GalleryVideoPoster(
+              registry,
+              work,
+              work.assets.single,
+              onPlay: () {},
+              showPlayControl: false,
+              loadingPlaceholder: const ColoredBox(
+                key: retained,
+                color: Colors.blue,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(retained), findsOneWidget);
+      // SourceImage measures the actual read latency with a Stopwatch.
+      await tester.runAsync(
+        () => Future<void>.delayed(
+          WowDesignTokens.badgeMotion + const Duration(milliseconds: 35),
+        ),
+      );
+      registry.pendingImages.single.complete(
+        File('test/fixtures/card_preview_two_frames.gif'),
+      );
+      await tester.pump();
+      expect(await waitForDecodedImage(tester), isNull);
+      expect(find.byKey(retained), findsNothing);
+      expect(find.byType(ThumbnailReveal), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   // Each route owns a fresh fake transport. Pending GIF decodes from the
   // previous fake clock cannot complete under the next test's clock.
   setUp(() {
@@ -537,7 +607,11 @@ void main() {
       find.byKey(const Key('floating_source_orb')).hitTestable(),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.more_horiz).hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    final links = find.byKey(const ValueKey('detail-link-dock'));
+    final initialLinks = tester.getRect(links);
+    expect(initialLinks.left, lessThan(24));
+    expect(initialLinks.bottom, inInclusiveRange(1068, 1100));
     final badge = find.ancestor(
       of: find.text('1/2'),
       matching: find.byType(AnimatedOpacity),
@@ -577,19 +651,24 @@ void main() {
     expect(tester.widget<AnimatedOpacity>(nextBadge).opacity, 0);
     expect(
       tester.widget<AnimatedOpacity>(nextBadge).duration,
-      const Duration(milliseconds: 250),
+      WowDesignTokens.badgeMotion,
     );
     await tester.pump(const Duration(milliseconds: 250));
-    expect(
-      tester.getTopLeft(find.byTooltip(ht('hShareWork205'))).dy,
-      lessThan(tester.getTopLeft(find.text('#landscape')).dy),
-    );
-    await tester.tap(find.byIcon(Icons.more_horiz));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(ht('hShareWork205')), findsOneWidget);
-    expect(find.text(ht('hCopyLink209')), findsOneWidget);
-    expect(find.text(ht('hOpenOriginalWebpage144')), findsOneWidget);
+    expect(tester.getRect(links), initialLinks);
+    double left = 0;
+    for (final label in [
+      'hShareWork205',
+      'hCopyLink209',
+      'hOpenOriginalWebpage144',
+    ]) {
+      final button = find.byTooltip(ht(label));
+      expect(button, findsOneWidget);
+      expect(button.hitTestable(), findsOneWidget);
+      final center = tester.getCenter(button);
+      expect(initialLinks.contains(center), isTrue);
+      expect(center.dx, greaterThan(left));
+      left = center.dx;
+    }
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -652,7 +731,7 @@ void main() {
       );
       registry.details.single.complete(work);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.fling(
         find.byType(GalleryDetailLayout),
         const Offset(-400, 0),
@@ -679,7 +758,7 @@ void main() {
       'fresh restriction withdraws pixels with description ${networkFailure ? 'failed' : 'pending'}',
       (tester) async {
         final initial = pictureWork(count: 1, rating: 'safe');
-        final (registry, _) = await enterDetails(
+        final (registry, router) = await enterDetails(
           tester,
           fromCard: true,
           holdDescription: true,
@@ -705,8 +784,33 @@ void main() {
         await tester.pump();
         expect(detail.transition!.origin.image, isNull);
         expect(find.byKey(const Key('detail-held-pixels')), findsNothing);
+        // The route is translucent during flight. Releasing the painter must
+        // not reveal the old "safe" thumbnail underneath or after a pop.
+        final source = find.descendant(
+          of: find.byType(SourceWorkCard),
+          matching: find.byType(GalleryRestrictedPreview),
+        );
+        void expectMaskedOrigin() {
+          expect(source, findsOneWidget);
+          expect(
+            find.descendant(of: source, matching: find.byType(RawImage)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: source,
+              matching: find.byIcon(Icons.visibility_off_outlined),
+            ),
+            findsOneWidget,
+          );
+        }
+
+        expectMaskedOrigin();
         if (!networkFailure) registry.descriptionGate.complete();
         await tester.pump();
+        router.pop();
+        await tester.pumpAndSettle();
+        expectMaskedOrigin();
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
@@ -970,7 +1074,7 @@ void main() {
       final visual = tester
           .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
           .transition!;
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.tap(find.byKey(const Key('detail-held-retry')));
       await tester.pump();
       registry.highResolution.last.complete(file);
@@ -987,6 +1091,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('reversing a partial entry retraces the painted rectangle', (
+    tester,
+  ) async {
+    final (_, router) = await enterDetails(tester, fromCard: true);
+    Rect bounds() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<GalleryPreviewFlight>()
+        .single
+        .lastPaintedBounds!;
+    final early = bounds();
+    await tester.pump(const Duration(milliseconds: 64));
+    final before = bounds();
+    expect(before, isNot(early));
+    router.pop();
+    await tester.pump();
+    expect(bounds(), before);
+    await tester.pump(const Duration(milliseconds: 64));
+    expect((bounds().center - early.center).distance, lessThan(1));
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'fresh geometry cannot teleport the image at the same animation time',
     (tester) async {
@@ -1069,7 +1194,7 @@ void main() {
         const PluginExecutionException('offline', code: 'network'),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byType(SourceFailure),
@@ -1122,7 +1247,7 @@ void main() {
         registry.details.single.complete(fresh);
         await tester.pump();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(WowDesignTokens.sharedElementMotion);
         final held = find.byKey(const Key('detail-held-pixels'));
         expect(held, findsOneWidget);
         final bounds = tester.getRect(held);
@@ -1171,7 +1296,7 @@ void main() {
       await tester.pump();
       registry.details.single.complete(pictureWork());
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsNothing);
       expect(registry.highResolution, isEmpty);
       expect(find.byType(SourceFailure), findsOneWidget);
@@ -1236,7 +1361,7 @@ void main() {
       registry.details.single.complete(pictureWork());
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('detail-held-pixels')), findsOneWidget);
       final detailReads = registry.highResolution.length;
       registry.highResolution.last.completeError(

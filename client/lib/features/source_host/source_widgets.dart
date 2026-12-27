@@ -61,17 +61,31 @@ import '../../shared/widgets/wow_toast.dart';
 String sourcePath(String id) => '/sources/${Uri.encodeComponent(id)}';
 String workPath(WorkRef ref) =>
     '${sourcePath(ref.instanceId)}/works/${Uri.encodeComponent(ref.id)}';
+String sourceSearchPath(String instance, Map<String, dynamic> parameters) =>
+    Uri(
+      path: '${sourcePath(instance)}/search',
+      queryParameters: parameters.isEmpty
+          ? null
+          : {
+              for (final entry in parameters.entries)
+                if (entry.value != null) entry.key: '${entry.value}',
+            },
+    ).toString();
+
 String browsePath(
   String instance,
   String operation,
   Map<String, dynamic> parameters,
-) => Uri(
-  path: '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
-  queryParameters: {
-    for (final entry in parameters.entries)
-      if (entry.value != null) entry.key: '${entry.value}',
-  },
-).toString();
+) => operation == 'search'
+    ? sourceSearchPath(instance, parameters)
+    : Uri(
+        path:
+            '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
+        queryParameters: {
+          for (final entry in parameters.entries)
+            if (entry.value != null) entry.key: '${entry.value}',
+        },
+      ).toString();
 String creatorPath(String instance, String id) =>
     '${sourcePath(instance)}/creators/${Uri.encodeComponent(id)}';
 String sourceError(Object error) => renderError(error);
@@ -178,6 +192,7 @@ class SourceScaffold extends ConsumerWidget {
     this.showBack = false,
     this.immersive = false,
     this.immersiveTrailing,
+    this.immersiveBottomLeft,
     this.immersiveHeaderInFlow = false,
     super.key,
   });
@@ -186,7 +201,7 @@ class SourceScaffold extends ConsumerWidget {
   /// An interactive title can also occupy the otherwise empty primary bar.
   final Widget? titleWidget;
   final Widget body;
-  final Widget? immersiveTrailing;
+  final Widget? immersiveTrailing, immersiveBottomLeft;
   final PreferredSizeWidget? appBarBottom;
   final bool showNavigation, showBack, immersive;
   final bool immersiveHeaderInFlow;
@@ -330,6 +345,8 @@ class SourceScaffold extends ConsumerWidget {
                   )
                 else
                   body,
+                if (immersiveBottomLeft != null)
+                  Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
                 if (immersiveTrailing != null)
                   Positioned(
                     top: immersiveHeaderInFlow ? 4 : 8,
@@ -603,6 +620,7 @@ class SourceImage extends StatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.retainFrameOnResize = false,
+    this.fadeSlowThumbnail = true,
     this.firstFrameOnly = false,
     this.loadingPlaceholder,
     super.key,
@@ -617,6 +635,10 @@ class SourceImage extends StatefulWidget {
   final Widget Function(Object error)? failureBuilder;
   final ValueChanged<Object?>? onImageResult;
   final Widget? loadingPlaceholder;
+
+  /// A handoff already has visible pixels. Starting a reveal at zero opacity
+  /// after removing them would expose the background for another frame.
+  final bool fadeSlowThumbnail;
   final bool naturalSize;
 
   /// Reports header dimensions from the displayed file, independent of layout.
@@ -651,6 +673,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  bool _slowThumbnail = false;
   Size? _size;
   int _generation = 0;
   bool _reportedResult = false;
@@ -814,6 +837,8 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   void _load() {
+    final latency = Stopwatch()..start();
+    _slowThumbnail = false;
     _retryableFailure = false;
     final hint = _usedHint = _thumbnailHint();
     final generation = ++_generation;
@@ -883,6 +908,10 @@ class _SourceImageState extends State<SourceImage> {
           if (mounted &&
               generation == _generation &&
               token?.isCancelled != true) {
+            _slowThumbnail =
+                widget.fadeSlowThumbnail &&
+                widget.ref.quality == 'thumbnail' &&
+                latency.elapsed > WowDesignTokens.badgeMotion;
             _lease = widget.registry.retainMedia(file);
           }
           return file;
@@ -977,6 +1006,7 @@ class _SourceImageState extends State<SourceImage> {
           return CancellableSourceFileImage(
             file: state.data!,
             cancellation: token,
+            fadeIn: _slowThumbnail,
             fit: widget.fit,
             cacheWidth:
                 widget.cacheWidth ??
@@ -1023,15 +1053,12 @@ class _SourceImageState extends State<SourceImage> {
                   FileImage(state.data!),
                 ),
           fit: widget.fit,
-          frameBuilder:
-              widget.onImageResult == null && widget.loadingPlaceholder == null
-              ? null
-              : (context, child, frame, synchronous) {
-                  if (frame != null) _reportResult(null);
-                  return frame == null
-                      ? widget.loadingPlaceholder ?? child
-                      : child;
-                },
+          frameBuilder: (context, child, frame, synchronous) {
+            if (frame == null) return widget.loadingPlaceholder ?? child;
+            _reportResult(null);
+            if (!_slowThumbnail || synchronous) return child;
+            return ThumbnailReveal(key: ValueKey(_generation), child: child);
+          },
           errorBuilder: (context, error, stack) {
             final failure = SourceImageFailure(
               SourceImageFailurePhase.decode,
@@ -1731,7 +1758,6 @@ class SourceWorkCard extends ConsumerWidget {
           registry.cachedDescription(current.instanceId),
         );
         final timestamps = <Widget>[
-          ...galleryCardMetadata(context, current, fields, settings),
           if (settings['showTime'] == true &&
               !fields.any(
                 (field) =>
@@ -1965,6 +1991,7 @@ class SourceWorkCard extends ConsumerWidget {
                 source?.name ?? '${current.data['sourceName'] ?? ''}',
               ),
               timestamps: timestamps,
+              cardFields: fields,
               badges: [
                 ...localStates,
                 if (settings['showMediaBadges'] != false) ...[
@@ -2049,101 +2076,16 @@ class SourceWorkCard extends ConsumerWidget {
             ),
           );
         }
+        final cardData = galleryCardMetadata(
+          context,
+          current,
+          fields,
+          settings,
+          video:
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
+        );
         final badgeColor = galleryBadgeColor(context, ref, current.instanceId);
-        final firstMedia = current.mediaItems.firstOrNull;
-        final isVideoWork =
-            current.type == 'video' ||
-            firstMedia?.kind == SourceMediaKind.video;
-        Widget? videoOverlayLeading;
-        Widget? videoOverlayTrailing;
-        if (isVideoWork) {
-          final durationMs = firstMedia?.durationMs?.toInt() ?? 0;
-          final videoStats = jsonMap(current.data['stats']);
-          final viewsValue = videoStats['views'];
-          final danmakuValue = videoStats['danmaku'];
-          if (durationMs > 0 || viewsValue is num || danmakuValue is num) {
-            String compactCount(num value) {
-              if (value >= 100000000) {
-                return '${(value / 100000000).toStringAsFixed(1)}亿';
-              }
-              if (value >= 10000) {
-                return '${(value / 10000).toStringAsFixed(1)}万';
-              }
-              return '${value.round()}';
-            }
-
-            if (viewsValue is num || danmakuValue is num) {
-              videoOverlayLeading = Container(
-                key: const ValueKey('video-card-metrics-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.58),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (viewsValue is num) ...[
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 12,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(viewsValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                    if (viewsValue is num && danmakuValue is num)
-                      const SizedBox(width: 6),
-                    if (danmakuValue is num) ...[
-                      const Icon(
-                        Icons.subtitles_outlined,
-                        size: 11,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(danmakuValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }
-            if (durationMs > 0) {
-              videoOverlayTrailing = Container(
-                key: const ValueKey('video-card-duration-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.68),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  videoTime(Duration(milliseconds: durationMs)),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              );
-            }
-          }
-        }
         return GalleryPreviewAnchor.withBounds(
           key: ValueKey((
             current.instanceId,
@@ -2197,8 +2139,7 @@ class SourceWorkCard extends ConsumerWidget {
             child: GalleryCardView(
               settings: settings,
               badgeColor: badgeColor,
-              mediaBottomLeading: videoOverlayLeading,
-              mediaBottomTrailing: videoOverlayTrailing,
+              cardData: cardData,
               media: media,
               title: current.title,
               pageCount: current.pageCount,
@@ -2487,22 +2428,23 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
   @override
   void didUpdateWidget(GalleryRestrictedPreview old) {
     super.didUpdateWidget(old);
-    if (old.work.id != widget.work.id) _revealed = false;
+    if (old.work.id != widget.work.id ||
+        old.work.instanceId != widget.work.instanceId ||
+        old.work.rating != widget.work.rating ||
+        old.registry != widget.registry) {
+      _revealed = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    final rating = widget.work.rating?.toLowerCase();
-    final restricted =
-        rating != null &&
-        !{'safe', 'general', 'g', 's', 'all'}.contains(rating);
-    if (!_revealed &&
-        restricted &&
-        widget.registry.gallery.display(
-              widget.work.instanceId,
-            )['restrictedMask'] ==
-            true) {
+    // Catalogs can supply the original snapshot even after the detail
+    // request has tightened its rating in the gallery presentation layer.
+    final work = isRestrictedPreviewWork(widget.registry, widget.work)
+        ? widget.work
+        : widget.registry.gallery.forDisplay(widget.work);
+    if (!_revealed && isRestrictedPreviewWork(widget.registry, work)) {
       final contents = Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -2511,7 +2453,7 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
           children: [
             const Icon(Icons.visibility_off_outlined),
             Text(
-              ht('hTapToReveal6', [widget.work.rating]),
+              ht('hTapToReveal6', [work.rating]),
               textAlign: TextAlign.center,
             ),
           ],

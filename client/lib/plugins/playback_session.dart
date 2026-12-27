@@ -29,6 +29,9 @@ abstract interface class VideoSurfaceTransport {
   bool get hasKnownHdr;
 }
 
+/// Re-resolve through the registry, never by following an ungranted Location.
+typedef DashRecovery = Future<PlaybackSession> Function();
+
 class PlaybackSession
     implements
         VideoTransportHandle,
@@ -45,8 +48,12 @@ class PlaybackSession
     this._headers,
     this._authorize,
     this._isCurrent,
-    this._checkUri,
-  );
+    this._checkUri, {
+    this.automaticMp4Height,
+  });
+
+  /// Set only for a negotiated fallback. Normal MP4 sessions keep their own label.
+  final int? automaticMp4Height;
 
   static Future<PlaybackSession> open({
     required Dio http,
@@ -58,6 +65,7 @@ class PlaybackSession
     required void Function(Uri) checkUri,
     Future<void> Function()? onClose,
     void Function()? onFailure,
+    int? automaticMp4Height,
   }) async {
     if (!sourceHostPlayableMimeTypes.contains(mimeType)) {
       throw const PluginExecutionException('此视频格式暂不支持播放', code: 'unsupported');
@@ -79,6 +87,7 @@ class PlaybackSession
       authorize,
       isCurrent,
       checkUri,
+      automaticMp4Height: automaticMp4Height,
     );
     session._onClose = onClose;
     session._onFailure = onFailure;
@@ -95,6 +104,7 @@ class PlaybackSession
     required bool Function() isCurrent,
     required void Function(Uri) checkUri,
     void Function()? onFailure,
+    DashRecovery? recoverRedirects,
   }) => _openDash(
     http: http,
     media: media,
@@ -102,6 +112,7 @@ class PlaybackSession
     isCurrent: isCurrent,
     checkUri: checkUri,
     onFailure: onFailure,
+    recoverRedirects: recoverRedirects,
   );
 
   static Future<PlaybackSession> _openDash({
@@ -111,6 +122,7 @@ class PlaybackSession
     required bool Function() isCurrent,
     required void Function(Uri) checkUri,
     void Function()? onFailure,
+    DashRecovery? recoverRedirects,
     bool inspection = false,
   }) async {
     await authorize();
@@ -142,6 +154,7 @@ class PlaybackSession
       checkUri,
     );
     session._dashMedia = media;
+    session._recoverRedirects = recoverRedirects;
     session._inspection = inspection;
     session._onFailure = onFailure;
     server.listen(session._serve);
@@ -193,6 +206,13 @@ class PlaybackSession
   Future<void> get closed => _closedSignal.future;
   Future<void> Function()? _onClose;
   void Function()? _onFailure;
+  DashRecovery? _recoverRedirects;
+  final _redirectsExhausted = Completer<DashRecovery>();
+
+  /// Only the initializing player races this signal. Once initialized, a
+  /// later range request cannot switch the container of a playing session.
+  Future<DashRecovery>? get blockedDashStartup =>
+      _recoverRedirects == null ? null : _redirectsExhausted.future;
   String? errorCode;
   @override
   String? errorMessage;
@@ -484,6 +504,7 @@ class PlaybackSession
       _trace.mark('authorize_ready', request: requestId, kind: role);
       var target = resource;
       var attempt = 0;
+      var deniedRedirects = 0;
       final headers = <String, dynamic>{};
       void useHeaders(Map<String, String> values) {
         headers
@@ -641,8 +662,25 @@ class PlaybackSession
             _checkCurrent();
             if (_inspection ||
                 cancel.isCancelled ||
-                VideoPlaybackTrace.skipRedirectMirror ||
-                !useMirror()) {
+                VideoPlaybackTrace.skipRedirectMirror) {
+              rethrow;
+            }
+            if (error.code == 'permission') deniedRedirects++;
+            if (!useMirror()) {
+              // Count only this GET's denied redirects. A missing Location,
+              // HTTP error or interrupted request is not an authorization miss.
+              final recover = _recoverRedirects;
+              if (recover != null &&
+                  request.method == 'GET' &&
+                  deniedRedirects == trackResources.length &&
+                  !_redirectsExhausted.isCompleted) {
+                _trace.mark(
+                  'dash_redirects_exhausted',
+                  kind: role,
+                  count: deniedRedirects,
+                );
+                _redirectsExhausted.complete(recover);
+              }
               rethrow;
             }
             _trace.mark('redirect_mirror', request: requestId, kind: role);

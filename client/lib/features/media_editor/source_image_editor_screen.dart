@@ -1,9 +1,9 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
@@ -590,7 +590,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                 tooltip: ht('hImageEditorRootUndo'),
                 onPressed: !_busy && editor.stateManager.canUndo
                     ? () {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         editor.undoAction();
                       }
                     : null,
@@ -606,7 +606,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                 tooltip: ht('hImageEditorRootRedo'),
                 onPressed: !_busy && editor.stateManager.canRedo
                     ? () {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         editor.redoAction();
                       }
                     : null,
@@ -626,7 +626,7 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                   onLongPressStart: _busy
                       ? null
                       : (_) {
-                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(WowHaptics.selectionClick());
                           _setCompare(true);
                         },
                   onLongPressEnd: _busy ? null : (_) => _setCompare(false),

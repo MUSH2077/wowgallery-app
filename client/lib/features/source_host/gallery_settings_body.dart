@@ -1,3 +1,4 @@
+import 'browsing_experience_editor.dart';
 import 'package:flutter/material.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
@@ -16,6 +17,7 @@ class GallerySettingsBody extends StatefulWidget {
     required this.sections,
     this.qualities,
     this.cardFields = const [],
+    this.description,
     this.extraChildren = const [],
     this.showVisualStudio = false,
     super.key,
@@ -25,6 +27,7 @@ class GallerySettingsBody extends StatefulWidget {
   final List<GalleryDisplaySection> sections;
   final List<String>? qualities;
   final List<SourceBlock> cardFields;
+  final SourceDescription? description;
   final List<Widget> extraChildren;
   final bool showVisualStudio;
   @override
@@ -84,12 +87,20 @@ class _GallerySettingsBodyState extends State<GallerySettingsBody> {
                 children: [
                   if (widget.showVisualStudio &&
                       widget.sections.contains(GalleryDisplaySection.layout))
-                    VisualCardFeedStudio(
-                      values: values,
-                      preferences: widget.registry.store.preferences,
-                      onChanged: _change,
-                      onPreviewWidth: (width) =>
-                          setState(() => _draftWidth = width),
+                    ListTile(
+                      key: const ValueKey('open-card-editor'),
+                      leading: const Icon(Icons.dashboard_customize_outlined),
+                      title: Text(ht('hBrowsingAndCards332')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BrowsingExperienceEditorScreen(
+                            widget.registry,
+                            instanceId: widget.instanceId,
+                            description: widget.description,
+                          ),
+                        ),
+                      ),
                     ),
                   if (widget.showVisualStudio &&
                       widget.sections.contains(

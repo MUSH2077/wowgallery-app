@@ -445,6 +445,7 @@ class _CardPreviewMediaState extends State<_CardPreviewMedia> {
             _selectedFormat = selected;
             return registry.openSelectedPlayback(
               selected,
+              automatic: true,
               cancellation: cancel,
             );
           }
@@ -576,7 +577,7 @@ class _CardPreviewMediaState extends State<_CardPreviewMedia> {
     unawaited(
       _pages.animateToPage(
         page,
-        duration: const Duration(milliseconds: 150),
+        duration: WowDesignTokens.fastMotion,
         curve: Curves.easeOut,
       ),
     );
@@ -763,7 +764,7 @@ class _CardPreviewMediaState extends State<_CardPreviewMedia> {
               opacity: player?.firstFrameReady == true ? 0 : 1,
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
-                  : const Duration(milliseconds: 170),
+                  : WowDesignTokens.fastMotion,
               child: cover,
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:wowgallery/core/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
@@ -113,7 +114,7 @@ void main() {
       matching: find.byType(GalleryUnsupportedMedia),
     );
     expect(unsupported, findsNothing);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     expect(find.byKey(const Key('detail-held-pixels')), findsOneWidget);
     expect(registry.details.single.isCompleted, isFalse);
 
@@ -169,7 +170,7 @@ void main() {
         }),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(visual.target.globalBounds, isNotNull);
       router.pop();
       await tester.pump();
@@ -228,7 +229,7 @@ void main() {
     'partially dragged detail pages fade instead of flying a clipped neighbor',
     (tester) async {
       final (_, router) = await enterReturnDetails(tester, horizontal: true);
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
       final drag = pages.position.drag(DragStartDetails(), () {});
       drag.update(
@@ -252,7 +253,7 @@ void main() {
         isEmpty,
       );
       drag.cancel();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -268,7 +269,7 @@ void main() {
         ],
       }),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     router.pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
@@ -279,7 +280,7 @@ void main() {
           .whereType<GalleryPreviewFlight>(),
       isEmpty,
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -291,7 +292,7 @@ void main() {
       fromCard: true,
       work: pictureWork(count: 1),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     final visual = tester
         .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
         .transition!;
@@ -308,7 +309,7 @@ void main() {
       reason:
           'The return must use live geometry instead of the entry rectangle',
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     expect(visual.returning?.image, isNull);
     expect(visual.destination?.image, isNull);
     await tester.pumpWidget(const SizedBox());
@@ -322,7 +323,7 @@ void main() {
         fromCard: true,
         work: pictureWork(count: 1),
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await registry.gallery.setDisplay('sample.one', 'layout', 'post');
       await tester.pump();
       router.pop();
@@ -335,7 +336,7 @@ void main() {
             .whereType<GalleryPreviewFlight>(),
         isEmpty,
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -348,7 +349,7 @@ void main() {
       fromCard: true,
       viaPreview: true,
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     router.pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
@@ -359,7 +360,7 @@ void main() {
           .whereType<GalleryPreviewFlight>(),
       isEmpty,
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -371,7 +372,7 @@ void main() {
       fromCard: true,
       work: pictureWork(count: 1),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     final visual = tester
         .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
         .transition!;
@@ -390,7 +391,7 @@ void main() {
           .whereType<GalleryPreviewFlight>(),
       isEmpty,
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -416,7 +417,7 @@ void main() {
         findsWidgets,
         reason: 'Only the moving flight may paint during an interrupted entry',
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -461,7 +462,7 @@ void main() {
         reason:
             'Retargeting must not freeze the reverse until the page disappears',
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -475,7 +476,7 @@ void main() {
         viaPreview: true,
         work: pictureWork(count: 1),
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byKey(const Key('card-preview')), findsNothing);
       router.pop();
       await tester.pump();
@@ -487,7 +488,7 @@ void main() {
             .whereType<GalleryPreviewFlight>(),
         isNotEmpty,
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(WowDesignTokens.sharedElementMotion);
       expect(find.byType(SourceWorkCard), findsOneWidget);
       expect(find.byKey(const Key('card-preview')), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -503,7 +504,7 @@ void main() {
       post: true,
       work: pictureWork(count: 1),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     router.pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
@@ -514,7 +515,7 @@ void main() {
           .whereType<GalleryPreviewFlight>(),
       isNotEmpty,
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     expect(find.byType(SourceWorkDetail), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -554,7 +555,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         registry.highResolution.single.complete(file);
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(WowDesignTokens.sharedElementMotion);
         expect(
           await waitForDecodedImage(
             tester,
@@ -596,7 +597,7 @@ void main() {
           isNotEmpty,
         );
         expect(registry.highResolution.length, reads);
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(WowDesignTokens.sharedElementMotion);
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -610,7 +611,7 @@ void main() {
       fromCard: true,
       work: pictureWork(count: 1),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     final reads = registry.reads.length;
     router.pop();
     await tester.pump();
@@ -635,7 +636,10 @@ void main() {
           .map((layer) => layer.opacity.value),
       contains(
         closeTo(
-          1 - Curves.easeOutCubic.transform(flights.single.animation.value),
+          1 -
+              WowDesignTokens.flightFade.transform(
+                flights.single.animation.value,
+              ),
           .001,
         ),
       ),
@@ -645,7 +649,7 @@ void main() {
       reads,
       reason: 'Returning reuses displayed pixels without another media read',
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(WowDesignTokens.sharedElementMotion);
     expect(find.byType(SourceWorkCard), findsOneWidget);
     final pixels = find.descendant(
       of: find.byType(SourceWorkCard),

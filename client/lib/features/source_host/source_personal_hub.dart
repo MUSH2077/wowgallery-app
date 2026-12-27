@@ -1,7 +1,7 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -287,7 +287,7 @@ class _SourcePersonalHubState extends ConsumerState<SourcePersonalHub> {
                     sectionCount: widget.destinations.length,
                     onTapProfile: canOpenOwnSpace
                         ? () {
-                            unawaited(HapticFeedback.selectionClick());
+                            unawaited(WowHaptics.selectionClick());
                             context.push(
                               creatorPath(
                                 widget.instanceId,
@@ -297,7 +297,7 @@ class _SourcePersonalHubState extends ConsumerState<SourcePersonalHub> {
                           }
                         : null,
                     onOpenSettings: () {
-                      unawaited(HapticFeedback.selectionClick());
+                      unawaited(WowHaptics.selectionClick());
                       widget.onOpenSettings();
                     },
                   ),
@@ -362,7 +362,7 @@ class _SourcePersonalHubState extends ConsumerState<SourcePersonalHub> {
                       isZh: isZh,
                       compactRow: columns == 1,
                       onTap: () {
-                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(WowHaptics.selectionClick());
                         widget.onOpenDestination(destination);
                       },
                     );
@@ -854,7 +854,7 @@ class _SourcePersonalIdentityBannerState
         child: InkWell(
           onTap: canOpenOwnSpace
               ? () {
-                  unawaited(HapticFeedback.selectionClick());
+                  unawaited(WowHaptics.selectionClick());
                   context.push(
                     creatorPath(widget.instanceId, _account!.accountId!),
                   );
@@ -911,7 +911,7 @@ class _SourcePersonalIdentityBannerState
                     color: tokens.muted,
                   ),
                   onPressed: () {
-                    unawaited(HapticFeedback.selectionClick());
+                    unawaited(WowHaptics.selectionClick());
                     widget.onOpenSettings();
                   },
                 ),
@@ -1004,7 +1004,7 @@ class SourcePersonalSignedOutCard extends ConsumerWidget {
                       ),
                     ),
                     onPressed: () {
-                      unawaited(HapticFeedback.selectionClick());
+                      unawaited(WowHaptics.selectionClick());
                       onOpenSettings();
                     },
                     icon: const Icon(Icons.person_outline_rounded, size: 20),

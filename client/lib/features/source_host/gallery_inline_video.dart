@@ -23,6 +23,30 @@ final _coordinators = Expando<_InlineVideos>();
 /// The existing authorized player, selected by viewport rather than list build.
 /// Fullscreen keeps the same engine and transport; inactive cards own no engine.
 class GalleryInlineVideo extends StatefulWidget {
+  static Future<void> visitCreator(
+    SourceRegistry registry,
+    WorkRef work,
+    Future<void> Function() navigate,
+  ) {
+    for (final item
+        in _coordinators[registry]?._items ?? <_GalleryInlineVideoState>{}) {
+      if (item.widget.videoDetail &&
+          item._selected &&
+          item._current &&
+          item._route?.isCurrent == true &&
+          item.widget.work.instanceId == work.instanceId &&
+          item.widget.work.id == work.id) {
+        return item._handle.visitCreator(
+          navigate,
+          reselect: () {
+            if (item._current && item.measure() != null) item._play();
+          },
+        );
+      }
+    }
+    return navigate();
+  }
+
   static void playDetail(
     SourceRegistry registry,
     WorkRef work,
@@ -33,7 +57,8 @@ class GalleryInlineVideo extends StatefulWidget {
       if (item.widget.pinnedDetail &&
           item._current &&
           item._route?.isCurrent != false &&
-          item.widget.work.ref == work &&
+          item.widget.work.instanceId == work.instanceId &&
+          item.widget.work.id == work.id &&
           SourceMediaItem.fromJson(item.widget.asset).id == assetId) {
         item._play();
         return;
@@ -93,6 +118,7 @@ class GalleryInlineVideo extends StatefulWidget {
     this.active = true,
     this.compact = false,
     this.showPosterPlayControl = true,
+    this.showPosterDuration = true,
     this.commentSeekEnabled = false,
     this.pinnedDetail = false,
     this.videoDetail = false,
@@ -121,6 +147,7 @@ class GalleryInlineVideo extends StatefulWidget {
   final Map<String, dynamic> asset;
   final bool autoPlay, active, compact;
   final bool showPosterPlayControl;
+  final bool showPosterDuration;
   final bool commentSeekEnabled;
   final bool pinnedDetail;
   final bool videoDetail;
@@ -326,8 +353,10 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
       return;
     }
     if (!_current) return;
-    _requested = true;
-    _playRequest++;
+    setState(() {
+      _requested = true;
+      _playRequest++;
+    });
     _videos.manual = this;
     _videos.update();
   }
@@ -552,6 +581,7 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
                     widget.asset,
                     onPlay: _play,
                     showPlayControl: widget.showPosterPlayControl,
+                    showDuration: widget.showPosterDuration,
                     loadingPlaceholder: widget.posterPlaceholder,
                     onImageResult: widget.onPosterImageResult,
                     showThumbnail:
@@ -577,6 +607,7 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
                   widget.asset,
                   loadedDetail: widget.loadedDetail,
                   posterPlaceholder: widget.posterPlaceholder,
+                  showPosterDuration: widget.showPosterDuration,
                   onPosterImageResult: widget.onPosterImageResult,
                   active: _selected && _pageAvailable,
                   autoPlay: widget.autoPlay || _requested,

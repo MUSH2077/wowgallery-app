@@ -26,8 +26,12 @@ class _GalleryVideoFormats {
     }
   }
 
-  String remember(SourceMediaSelection choice, PluginCancellation read) {
-    final key = rememberAlternative(choice, read);
+  String remember(
+    SourceMediaSelection choice,
+    PluginCancellation read, {
+    bool automatic = false,
+  }) {
+    final key = rememberAlternative(choice, read, automatic: automatic);
     if (!_reads.contains(read)) {
       read.cancel(reason: PluginCancellationReason.selectionChanged);
     }
@@ -36,13 +40,15 @@ class _GalleryVideoFormats {
 
   String rememberAlternative(
     SourceMediaSelection choice,
-    PluginCancellation read,
-  ) {
+    PluginCancellation read, {
+    bool automatic = false,
+  }) {
     _check(choice.catalog.ref);
     registry.checkMediaCatalogCurrent(choice.catalog);
     // Local controller identity only. The registry creates and authorizes
     // the actual transport for each new playback.
-    final key = identity(choice);
+    // A manual retry of the same grade must not reuse a fallback session.
+    final key = automatic ? 'auto:${identity(choice)}' : identity(choice);
     if (_choices[key] case final existing?) {
       registry.checkMediaCatalogCurrent(existing.catalog);
     } else {
@@ -73,7 +79,11 @@ class _GalleryVideoFormats {
         code: 'unsupported',
       );
     }
-    return registry.openSelectedPlayback(choice, cancellation: cancellation);
+    return registry.openSelectedPlayback(
+      choice,
+      automatic: target.variantId!.startsWith('auto:'),
+      cancellation: cancellation,
+    );
   }
 
   void dispose() {

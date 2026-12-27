@@ -1,3 +1,5 @@
+import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'dart:convert';
 
@@ -497,6 +499,58 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       session.dispose();
       router.dispose();
+    },
+  );
+
+  testWidgets(
+    'warm card paints its video poster on the first frame without a flight',
+    (tester) async {
+      final registry = DetailLoadingRegistry(
+        (await fixture()).store,
+        File('unused'),
+      );
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'clip',
+        'title': 'Pending clip',
+        'type': 'video',
+        'assets': [
+          {'id': 'poster', 'mediaKind': 'video', 'width': 640, 'height': 360},
+        ],
+      });
+      final preview = GalleryDetailPreview.capture(
+        registry,
+        work,
+        registry.browseSessionContext(work.instanceId),
+      )!;
+      final open = ValueNotifier(false);
+      addTearDown(open.dispose);
+      await tester.pumpWidget(
+        app(
+          registry,
+          Consumer(
+            builder: (context, ref, _) {
+              ref.watch(sourceRegistryProvider);
+              return ValueListenableBuilder<bool>(
+                valueListenable: open,
+                builder: (_, visible, _) => visible
+                    ? SourceWorkDetail(work.ref, preview: preview)
+                    : const SizedBox(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      open.value = true;
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('detail-readonly-preview')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('detail-link-dock')), findsNothing);
+      await tester.pump();
+      expect(registry.pending, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
