@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -54,8 +55,44 @@ class _HostUpdateScreenState extends ConsumerState<HostUpdateScreen> {
       context: context,
       title:
           '${ht(available ? 'hHostUpdateAvailable' : 'hHostUpdateNotes')} · ${release.tag}',
-      message:
-          '${HostStrings.date(release.published.toLocal())}\n\n${release.notes.isEmpty ? ht('hHostUpdateNoNotes') : release.notes}',
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(HostStrings.date(release.published.toLocal())),
+            const SizedBox(height: 16),
+            if (release.notes.isEmpty)
+              Text(ht('hHostUpdateNoNotes'))
+            else
+              MarkdownBody(
+                data: release.notes,
+                // Never render external tracking pixels or resolve local paths.
+                imageBuilder: (_, title, alt) => Text(alt ?? title ?? ''),
+                onTapLink: (_, href, _) {
+                  final target = href == null ? null : Uri.tryParse(href);
+                  if (target != null &&
+                      target.scheme == 'https' &&
+                      target.host == release.page.host &&
+                      target.userInfo.isEmpty &&
+                      target.port == 443 &&
+                      target.path.startsWith(
+                        '/${release.page.pathSegments.take(2).join('/')}/',
+                      )) {
+                    unawaited(_open(target));
+                  } else if (mounted) {
+                    showWowToast(
+                      context,
+                      ht('hHostUpdateFailedOpen'),
+                      tone: WowToastTone.warning,
+                    );
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
       confirmLabel: ht('hHostUpdateReleasePage'),
       cancelLabel: ht('hHostUpdateNotNow'),
     );
@@ -152,15 +189,6 @@ class _HostUpdateScreenState extends ConsumerState<HostUpdateScreen> {
           subtitle: HostStrings.date(latest.published.toLocal()),
           onTap: u.busy ? null : () => _notes(latest),
         ),
-        if (latest.notes.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Text(
-              latest.notes,
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
         if (u.available && !downloadable && current.official)
           Padding(
             padding: const EdgeInsets.all(16),

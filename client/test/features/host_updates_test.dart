@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +57,7 @@ HostRelease? select(Object data, {bool previews = false}) =>
 
 class FixtureClient extends HostUpdateClient {
   FixtureClient({this.official = true});
+  String notes = 'Offline release notes';
   bool official, wifi = true, verified = false;
   int requests = 0, downloads = 0, exports = 0;
   UpdateProblem? error;
@@ -72,7 +74,7 @@ class FixtureClient extends HostUpdateClient {
     await wait?.future;
     if (error != null) throw error!;
     return select(
-      row(previews ? '0.7.0-beta.1' : '0.6.0'),
+      row(previews ? '0.7.0-beta.1' : '0.6.0')..['body'] = notes,
       previews: previews,
     )!;
   }
@@ -294,6 +296,10 @@ void main() {
       '$lang shows notes once, explains local builds, supports large type',
       (tester) async {
         client.official = false;
+        client.notes =
+            '## Offline release notes\n\n- **Faster** load\n- `version`\n\n'
+            '![no remote requests](https://example.invalid/pixel.png)\n\n'
+            '[invalid](file:///private)';
         final locale = Locale(lang);
         HostStrings.locale = locale;
         addTearDown(() {
@@ -325,7 +331,23 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
-        expect(find.textContaining('Offline release notes'), findsWidgets);
+        final markdown = find.byType(MarkdownBody);
+        expect(markdown, findsOneWidget);
+        expect(
+          find.text('Offline release notes', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Faster', findRichText: true), findsWidgets);
+        expect(find.text('no remote requests'), findsOneWidget);
+        expect(
+          find.descendant(of: markdown, matching: find.byType(Image)),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('## Offline', findRichText: true),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
         Navigator.of(tester.element(find.byType(AlertDialog))).pop(false);
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);

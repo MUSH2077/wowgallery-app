@@ -313,16 +313,18 @@ class WowConfirmDialog extends StatelessWidget {
     required this.title,
     required this.confirmLabel,
     this.message,
+    this.content,
     this.cancelLabel,
     this.destructive = false,
     this.selectableMessage = false,
     this.confirmEnabled = true,
     this.scrollable = true,
     super.key,
-  });
+  }) : assert(message == null || content == null);
 
   final String title;
   final String? message;
+  final Widget? content;
   final String confirmLabel;
   final String? cancelLabel;
   final bool destructive;
@@ -345,7 +347,7 @@ class WowConfirmDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
       ),
       title: Text(title),
-      content: body,
+      content: content ?? body,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -374,6 +376,7 @@ Future<bool> showWowConfirmDialog({
   required String title,
   required String confirmLabel,
   String? message,
+  Widget? content,
   String? cancelLabel,
   bool destructive = false,
   bool selectableMessage = false,
@@ -385,6 +388,7 @@ Future<bool> showWowConfirmDialog({
       builder: (_) => WowConfirmDialog(
         title: title,
         message: message,
+        content: content,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         destructive: destructive,
