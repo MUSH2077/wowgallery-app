@@ -449,17 +449,14 @@ class SourceRegistry
         ].any(manifest.permissions.contains)) {
       return null;
     }
-    final scope = await store.secrets.browsingCacheScope(
-      id,
-      SourceHostBridge.credentialFields,
-      [
-        id,
-        instance.pluginId,
-        instance.configurationJson,
-        packages.activationContext(instance.pluginId),
-        favoriteCoverEpoch(id),
-      ],
-    );
+    final scope = await store.secrets
+        .browsingCacheScope(id, SourceHostBridge.credentialFields, [
+          id,
+          instance.pluginId,
+          instance.configurationJson,
+          packages.activationContext(instance.pluginId),
+          favoriteCoverEpoch(id),
+        ]);
     return live == browseSessionContext(id) &&
             credentialRevision == store.secrets.revision(id)
         ? scope
