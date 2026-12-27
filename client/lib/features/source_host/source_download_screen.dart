@@ -65,8 +65,6 @@ class SourceDownloadScreen extends ConsumerStatefulWidget {
       _SourceDownloadScreenState();
 }
 
-enum _QueueAction { retry, resume, clear }
-
 class _DownloadQuery {
   String query = '';
   DownloadFilter filter = DownloadFilter.all;
@@ -615,58 +613,58 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
     );
   }
 
-  Widget _buildSearchToolbar(
-    BuildContext context,
-    _DownloadQuery query,
-    List<SourceDownload> tasks,
-    bool selecting,
-    bool reduceMotion,
-    Widget? queueActions,
-  ) {
-    final tokens = WowDesignTokens.of(context);
-    Widget toolButton({
-      required String tooltip,
-      required VoidCallback? onPressed,
-      required Widget icon,
-    }) => Material(
-      color: tokens.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-        side: BorderSide(color: tokens.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: icon,
-      ),
-    );
-
-    if (selecting) return const SizedBox.shrink();
-    if (queueActions == null && tasks.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (queueActions != null) queueActions,
-          if (queueActions != null) const SizedBox(width: 6),
-          toolButton(
-            tooltip: ht('hDownloadSelectRecords'),
-            onPressed: tasks.isEmpty || _batchBusy
-                ? null
-                : () => setState(
-                    () => _selectedIds.addAll(
-                      tasks.reversed.map((item) => item.id),
-                    ),
-                  ),
-            icon: const Icon(Icons.select_all_rounded, size: 21),
-          ),
-        ],
-      ),
+  Iterable<SourceDownload> _visibleTasks(Iterable<SourceDownload> scoped) {
+    final query = _view;
+    final search = query.query.trim().toLowerCase();
+    return scoped.where(
+      (t) =>
+          query.filter.includes(t) && t.fileName.toLowerCase().contains(search),
     );
   }
+
+  Widget _selectAll(SourceDownloadQueue queue, String? instanceId) =>
+      ValueListenableBuilder<List<SourceDownload>>(
+        valueListenable: queue,
+        builder: (context, rows, _) {
+          final visible = _visibleTasks(
+            rows.where(
+              (t) => instanceId == null || t.ref.work.instanceId == instanceId,
+            ),
+          );
+          final hasResults = visible.isNotEmpty;
+          final all =
+              hasResults &&
+              _selectedIds.isNotEmpty &&
+              visible.every((t) => _selectedIds.contains(t.id));
+          return IconButton(
+            key: const ValueKey('download-select-all'),
+            tooltip: ht(
+              all ? 'hDownloadDeselectRecords' : 'hDownloadSelectRecords',
+            ),
+            icon: Icon(all ? Icons.deselect_rounded : Icons.select_all_rounded),
+            onPressed: _batchBusy || !hasResults
+                ? null
+                : () {
+                    if (instanceId != _instanceId ||
+                        !identical(
+                          ref.read(sourceDownloadsProvider).asData?.value,
+                          queue,
+                        )) {
+                      return;
+                    }
+                    setState(() {
+                      if (all) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds.addAll(
+                          visible.toList().reversed.map((item) => item.id),
+                        );
+                      }
+                    });
+                  },
+          );
+        },
+      );
 
   Widget _buildFilterRow(
     BuildContext context,
@@ -704,55 +702,6 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
           ],
         ],
       ),
-    );
-  }
-
-  Widget? _buildContextualActions(
-    SourceDownloadQueue queue,
-    List<SourceDownload> scoped,
-    String? instanceId,
-    bool hasPaused,
-    bool hasFailed,
-    bool hasCompleted,
-  ) {
-    if (!hasPaused && !hasFailed && !hasCompleted) return null;
-    return PopupMenuButton<_QueueAction>(
-      key: const ValueKey('download-queue-actions'),
-      tooltip: ht('hOptionsQueue'),
-      enabled: !_batchBusy,
-      onSelected: (value) {
-        if (!mounted || instanceId != _instanceId) return;
-        _run(() async {
-          switch (value) {
-            case _QueueAction.retry:
-              await queue.retryFailed(instanceId: instanceId);
-            case _QueueAction.resume:
-              for (final task in scoped.where((t) => t.status == 'paused')) {
-                await queue.action(task.id, 'retry');
-              }
-              await queue.pump();
-            case _QueueAction.clear:
-              await queue.clearCompleted(instanceId: instanceId);
-          }
-        });
-      },
-      itemBuilder: (_) => [
-        if (hasFailed)
-          PopupMenuItem(
-            value: _QueueAction.retry,
-            child: Text(ht('hRetryAllFailures661')),
-          ),
-        if (hasPaused)
-          PopupMenuItem(
-            value: _QueueAction.resume,
-            child: Text(ht('hResumePendingDownloads264')),
-          ),
-        if (hasCompleted)
-          PopupMenuItem(
-            value: _QueueAction.clear,
-            child: Text(ht('hRemoveCompletedRecords385')),
-          ),
-      ],
     );
   }
 
@@ -824,6 +773,7 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
     HostStrings.bind(context);
     final instanceId = _instanceId;
     final currentQuery = _view;
+    final downloads = ref.watch(sourceDownloadsProvider);
     final reduceMotionTop = MediaQuery.disableAnimationsOf(context);
     return SourceScaffold(
       title: ht('hIngestionQueueTitle'),
@@ -837,6 +787,8 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
         }),
       ),
       actions: [
+        if (downloads.asData?.value case final queue?)
+          _selectAll(queue, instanceId),
         IconButton(
           tooltip: ht(
             currentQuery.grid ? 'hDownloadListView' : 'hDownloadGridView',
@@ -862,336 +814,284 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
         ),
       ],
       index: 3,
-      body: ref
-          .watch(sourceDownloadsProvider)
-          .when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => SourceFailure(
-              error,
-              retry: () => ref.invalidate(sourceDownloadsProvider),
-            ),
-            data: (queue) => ValueListenableBuilder<List<SourceDownload>>(
-              valueListenable: queue,
-              builder: (context, allTasks, child) {
-                final scoped = instanceId == null
-                    ? allTasks
-                    : allTasks
-                          .where((t) => t.ref.work.instanceId == instanceId)
-                          .toList();
-                var activeCount = 0;
-                var pausedCount = 0;
-                var failedCount = 0;
-                var completedCount = 0;
-                for (final task in scoped) {
-                  switch (task.status) {
-                    case 'queued' || 'running':
-                      activeCount++;
-                    case 'paused':
-                      pausedCount++;
-                    case 'failed':
-                      failedCount++;
-                    case 'completed':
-                      completedCount++;
-                  }
-                }
-                final filterCounts = <DownloadFilter, int>{
-                  DownloadFilter.all: scoped.length,
-                  DownloadFilter.active: activeCount,
-                  DownloadFilter.paused: pausedCount,
-                  DownloadFilter.failed: failedCount,
-                  DownloadFilter.completed: completedCount,
-                };
-                final query = _view;
-                final search = query.query.trim().toLowerCase();
-                final tasks = scoped
-                    .where(
-                      (t) =>
-                          query.filter.includes(t) &&
-                          t.fileName.toLowerCase().contains(search),
-                    )
-                    .toList();
-                final byId = {for (final task in tasks) task.id: task};
-                final selected = [
-                  for (final id in _selectedIds)
-                    if (byId[id] case final task?) task,
-                ];
-                final selecting = selected.isNotEmpty;
-                if (selecting) _lastSelectedSnapshot = selected;
-                final pageSelected =
-                    PrimaryPageScope.maybeOf(context)?.selected ?? true;
-                final reduceMotion = MediaQuery.disableAnimationsOf(context);
-                final keyboardOpen =
-                    MediaQuery.viewInsetsOf(context).bottom > 0;
-                final showSelectionBar =
-                    selecting && pageSelected && !keyboardOpen;
-                _syncSelectionBar(showSelectionBar, reduceMotion: reduceMotion);
+      body: downloads.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => SourceFailure(
+          error,
+          retry: () => ref.invalidate(sourceDownloadsProvider),
+        ),
+        data: (queue) => ValueListenableBuilder<List<SourceDownload>>(
+          valueListenable: queue,
+          builder: (context, allTasks, child) {
+            final scoped = instanceId == null
+                ? allTasks
+                : allTasks
+                      .where((t) => t.ref.work.instanceId == instanceId)
+                      .toList();
+            var activeCount = 0;
+            var pausedCount = 0;
+            var failedCount = 0;
+            var completedCount = 0;
+            for (final task in scoped) {
+              switch (task.status) {
+                case 'queued' || 'running':
+                  activeCount++;
+                case 'paused':
+                  pausedCount++;
+                case 'failed':
+                  failedCount++;
+                case 'completed':
+                  completedCount++;
+              }
+            }
+            final filterCounts = <DownloadFilter, int>{
+              DownloadFilter.all: scoped.length,
+              DownloadFilter.active: activeCount,
+              DownloadFilter.paused: pausedCount,
+              DownloadFilter.failed: failedCount,
+              DownloadFilter.completed: completedCount,
+            };
+            final query = _view;
+            final tasks = _visibleTasks(scoped).toList();
+            final byId = {for (final task in tasks) task.id: task};
+            final selected = [
+              for (final id in _selectedIds)
+                if (byId[id] case final task?) task,
+            ];
+            final selecting = selected.isNotEmpty;
+            if (selecting) _lastSelectedSnapshot = selected;
+            final pageSelected =
+                PrimaryPageScope.maybeOf(context)?.selected ?? true;
+            final reduceMotion = MediaQuery.disableAnimationsOf(context);
+            final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+            final showSelectionBar = selecting && pageSelected && !keyboardOpen;
+            _syncSelectionBar(showSelectionBar, reduceMotion: reduceMotion);
 
-                final headers = <Widget>[
-                  if (queue.persistenceError != null)
-                    _buildPersistenceBanner(
-                      context,
-                      renderHostStatus(queue.persistenceError!),
-                    ),
-                  _buildSearchToolbar(
-                    context,
-                    query,
-                    tasks,
-                    selecting,
-                    reduceMotion,
-                    _buildContextualActions(
-                      queue,
-                      scoped,
-                      instanceId,
-                      pausedCount > 0,
-                      failedCount > 0,
-                      completedCount > 0,
-                    ),
-                  ),
-                  _buildFilterRow(
-                    context,
-                    query,
-                    filterCounts,
-                    tasks.length,
-                    reduceMotion,
-                  ),
-                  if (tasks.isEmpty)
-                    _buildEmptyState(context, query, scoped.isNotEmpty),
-                ];
-
-                final positions = <String, int>{
-                  for (var i = 0; i < tasks.length; i++)
-                    tasks[i].id: headers.length + tasks.length - 1 - i,
-                };
-                Widget row(int index, {required bool card}) {
-                  final task = tasks[tasks.length - 1 - index];
-                  return WowCardSelectionTarget(
-                    key: ValueKey(task.id),
-                    id: task.id,
-                    cards: _cards,
-                    child: _DownloadRow(
-                      queue,
-                      task.id,
-                      card: card,
-                      selected: _selectedIds.contains(task.id),
-                      selecting: selecting,
-                      onSelect: () =>
-                          _setSelected(task, !_selectedIds.contains(task.id)),
-                      onHold: () => _beginSelection(task),
-                      thumbnailRevision: _thumbnailRevision,
-                      onAuthorize: _requestThumbnailAccess,
-                      busy: _batchBusy || _busy.contains(task.id),
-                      action: (task, value) => _action(queue, task, value),
-                    ),
-                  );
-                }
-
-                final padding = wowScrollPadding(
+            final headers = <Widget>[
+              if (queue.persistenceError != null)
+                _buildPersistenceBanner(
                   context,
-                  EdgeInsets.only(bottom: selecting ? 88 : 20),
-                );
-                final Widget content = AnimatedSwitcher(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : WowDesignTokens.fastMotion,
-                  switchInCurve: WowDesignTokens.emphasizedDecelerate,
-                  switchOutCurve: Curves.easeOut,
-                  child: !query.grid
-                      ? ListView.builder(
-                          controller: _scroll,
-                          key: PageStorageKey(
-                            'downloads:${instanceId ?? 'all'}',
-                          ),
-                          padding: padding,
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          itemCount: headers.length + tasks.length,
-                          findChildIndexCallback: (key) =>
-                              key is ValueKey<String>
-                              ? positions[key.value]
-                              : null,
-                          itemBuilder: (_, index) => index < headers.length
-                              ? headers[index]
-                              : row(index - headers.length, card: false),
-                        )
-                      : CustomScrollView(
-                          controller: _scroll,
-                          key: PageStorageKey(
-                            'download-gallery:${instanceId ?? 'all'}',
-                          ),
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          slivers: [
-                            SliverList.list(children: headers),
-                            GalleryCardSliver(
-                              settings: const {'layout': 'grid'},
-                              itemCount: tasks.length,
-                              itemKey: (index) =>
-                                  tasks[tasks.length - 1 - index].id,
-                              cardBuilder: (_, index, _) =>
-                                  row(index, card: true),
-                            ),
-                            SliverPadding(padding: padding),
-                          ],
-                        ),
-                );
+                  renderHostStatus(queue.persistenceError!),
+                ),
+              _buildFilterRow(
+                context,
+                query,
+                filterCounts,
+                tasks.length,
+                reduceMotion,
+              ),
+              if (tasks.isEmpty)
+                _buildEmptyState(context, query, scoped.isNotEmpty),
+            ];
 
-                final barItems = selecting ? selected : _lastSelectedSnapshot;
+            final positions = <String, int>{
+              for (var i = 0; i < tasks.length; i++)
+                tasks[i].id: headers.length + tasks.length - 1 - i,
+            };
+            Widget row(int index, {required bool card}) {
+              final task = tasks[tasks.length - 1 - index];
+              return WowCardSelectionTarget(
+                key: ValueKey(task.id),
+                id: task.id,
+                cards: _cards,
+                child: _DownloadRow(
+                  queue,
+                  task.id,
+                  card: card,
+                  selected: _selectedIds.contains(task.id),
+                  selecting: selecting,
+                  onSelect: () =>
+                      _setSelected(task, !_selectedIds.contains(task.id)),
+                  onHold: () => _beginSelection(task),
+                  thumbnailRevision: _thumbnailRevision,
+                  onAuthorize: _requestThumbnailAccess,
+                  busy: _batchBusy || _busy.contains(task.id),
+                  action: (task, value) => _action(queue, task, value),
+                ),
+              );
+            }
 
-                return PopScope(
-                  canPop: !selecting || !pageSelected,
-                  onPopInvokedWithResult: (didPop, _) {
-                    if (!didPop && !_batchBusy && selecting && pageSelected) {
-                      setState(_selectedIds.clear);
-                    }
-                  },
-                  child: OverlayPortal(
-                    controller: _overlay,
-                    overlayChildBuilder: (_) => IgnorePointer(
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: _flightRevision,
-                        builder: (context, _, _) => Stack(
-                          children: [
-                            if (pageSelected)
-                              for (final entry in _flights) entry.widget,
-                          ],
-                        ),
+            final padding = wowScrollPadding(
+              context,
+              EdgeInsets.only(bottom: selecting ? 88 : 20),
+            );
+            final Widget content = AnimatedSwitcher(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : WowDesignTokens.fastMotion,
+              switchInCurve: WowDesignTokens.emphasizedDecelerate,
+              switchOutCurve: Curves.easeOut,
+              child: !query.grid
+                  ? ListView.builder(
+                      controller: _scroll,
+                      key: PageStorageKey('downloads:${instanceId ?? 'all'}'),
+                      padding: padding,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      itemCount: headers.length + tasks.length,
+                      findChildIndexCallback: (key) =>
+                          key is ValueKey<String> ? positions[key.value] : null,
+                      itemBuilder: (_, index) => index < headers.length
+                          ? headers[index]
+                          : row(index - headers.length, card: false),
+                    )
+                  : CustomScrollView(
+                      controller: _scroll,
+                      key: PageStorageKey(
+                        'download-gallery:${instanceId ?? 'all'}',
                       ),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverList.list(children: headers),
+                        GalleryCardSliver(
+                          settings: const {'layout': 'grid'},
+                          itemCount: tasks.length,
+                          itemKey: (index) =>
+                              tasks[tasks.length - 1 - index].id,
+                          cardBuilder: (_, index, _) => row(index, card: true),
+                        ),
+                        SliverPadding(padding: padding),
+                      ],
                     ),
-                    child: WowCardSelectionDragRegion(
-                      active: () => _sweep.active && !_batchBusy,
-                      onMove: (position) => _extendSelection(position, byId),
-                      onFinish: _sweep.end,
-                      scrollController: _scroll,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          content,
-                          AnimatedBuilder(
-                            animation: _selectionBarMotion,
-                            builder: (context, _) {
-                              final raw = _selectionBarMotion.value;
-                              if ((!showSelectionBar && raw == 0) ||
-                                  barItems.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              final curved = WowDesignTokens
-                                  .emphasizedDecelerate
-                                  .transform(raw.clamp(0.0, 1.0));
-                              return Positioned(
-                                left: WowDesignTokens.space12,
-                                right: WowDesignTokens.space12,
-                                bottom:
-                                    10 +
-                                    MediaQuery.viewPaddingOf(context).bottom,
-                                child: IgnorePointer(
-                                  ignoring: !showSelectionBar,
-                                  child: Transform.translate(
-                                    offset: Offset(0, 84 * (1 - curved)),
-                                    child: Opacity(
-                                      opacity: curved.clamp(0.0, 1.0),
-                                      child: WowSelectionNavigation(
-                                        child: WowSelectionBar(
-                                          previewKey: const ValueKey(
-                                            'download-selection-capsule',
-                                          ),
-                                          closeKey: const ValueKey(
-                                            'download-selection-close',
-                                          ),
-                                          capsuleKey: _capsuleKey,
-                                          capsulePulse: _capsulePulse,
-                                          previewLabel: ht(
-                                            'hSelectionSelectedCount',
-                                            [barItems.length],
-                                          ),
-                                          capsule: WowSelectionCards(
-                                            count: barItems.length,
-                                            thumbnailBuilder: (_, index) =>
-                                                _DownloadThumbnail(
-                                                  key: ValueKey(
-                                                    barItems[index].id,
-                                                  ),
-                                                  task: barItems[index],
-                                                ),
-                                          ),
-                                          onOpenPreview:
-                                              _batchBusy || !showSelectionBar
-                                              ? null
-                                              : () => _previewSelection(
-                                                  queue,
-                                                  barItems,
-                                                ),
-                                          onClear:
-                                              _batchBusy || !showSelectionBar
-                                              ? null
-                                              : () => setState(
-                                                  _selectedIds.clear,
-                                                ),
-                                          onSelectAll:
-                                              _batchBusy || !showSelectionBar
-                                              ? null
-                                              : () => setState(
-                                                  () => _selectedIds.addAll(
-                                                    tasks.reversed.map(
-                                                      (item) => item.id,
-                                                    ),
-                                                  ),
-                                                ),
-                                          actions: [
-                                            for (final (action, label, icon)
-                                                in [
-                                                  (
-                                                    'remove',
-                                                    'hDownloadRemoveRecord',
-                                                    Icons
-                                                        .delete_outline_rounded,
-                                                  ),
-                                                  (
-                                                    'retry',
-                                                    'hRetryContinue660',
-                                                    Icons.replay_rounded,
-                                                  ),
-                                                  (
-                                                    'pause',
-                                                    'hPause618',
-                                                    Icons.pause_rounded,
-                                                  ),
-                                                ])
-                                              if (barItems.any(
-                                                (task) =>
-                                                    _canBatch(task, action),
-                                              ))
-                                                WowSelectionAction(
-                                                  label: ht(label),
-                                                  icon: icon,
-                                                  destructive:
-                                                      action == 'remove',
-                                                  onPressed:
-                                                      _batchBusy ||
-                                                          !showSelectionBar
-                                                      ? null
-                                                      : () => _batch(
-                                                          queue,
-                                                          barItems,
-                                                          action,
-                                                        ),
-                                                ),
-                                          ],
-                                        ),
+            );
+
+            final barItems = selecting ? selected : _lastSelectedSnapshot;
+
+            return PopScope(
+              canPop: !selecting || !pageSelected,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && !_batchBusy && selecting && pageSelected) {
+                  setState(_selectedIds.clear);
+                }
+              },
+              child: OverlayPortal(
+                controller: _overlay,
+                overlayChildBuilder: (_) => IgnorePointer(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _flightRevision,
+                    builder: (context, _, _) => Stack(
+                      children: [
+                        if (pageSelected)
+                          for (final entry in _flights) entry.widget,
+                      ],
+                    ),
+                  ),
+                ),
+                child: WowCardSelectionDragRegion(
+                  active: () => _sweep.active && !_batchBusy,
+                  onMove: (position) => _extendSelection(position, byId),
+                  onFinish: _sweep.end,
+                  scrollController: _scroll,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      content,
+                      AnimatedBuilder(
+                        animation: _selectionBarMotion,
+                        builder: (context, _) {
+                          final raw = _selectionBarMotion.value;
+                          if ((!showSelectionBar && raw == 0) ||
+                              barItems.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          final curved = WowDesignTokens.emphasizedDecelerate
+                              .transform(raw.clamp(0.0, 1.0));
+                          return Positioned(
+                            left: WowDesignTokens.space12,
+                            right: WowDesignTokens.space12,
+                            bottom:
+                                10 + MediaQuery.viewPaddingOf(context).bottom,
+                            child: IgnorePointer(
+                              ignoring: !showSelectionBar,
+                              child: Transform.translate(
+                                offset: Offset(0, 84 * (1 - curved)),
+                                child: Opacity(
+                                  opacity: curved.clamp(0.0, 1.0),
+                                  child: WowSelectionNavigation(
+                                    child: WowSelectionBar(
+                                      previewKey: const ValueKey(
+                                        'download-selection-capsule',
                                       ),
+                                      closeKey: const ValueKey(
+                                        'download-selection-close',
+                                      ),
+                                      capsuleKey: _capsuleKey,
+                                      capsulePulse: _capsulePulse,
+                                      previewLabel: ht(
+                                        'hSelectionSelectedCount',
+                                        [barItems.length],
+                                      ),
+                                      capsule: WowSelectionCards(
+                                        count: barItems.length,
+                                        thumbnailBuilder: (_, index) =>
+                                            _DownloadThumbnail(
+                                              key: ValueKey(barItems[index].id),
+                                              task: barItems[index],
+                                            ),
+                                      ),
+                                      onOpenPreview:
+                                          _batchBusy || !showSelectionBar
+                                          ? null
+                                          : () => _previewSelection(
+                                              queue,
+                                              barItems,
+                                            ),
+                                      onClear: _batchBusy || !showSelectionBar
+                                          ? null
+                                          : () => setState(_selectedIds.clear),
+                                      actions: [
+                                        for (final (action, label, icon) in [
+                                          (
+                                            'remove',
+                                            'hDownloadRemoveRecord',
+                                            Icons.delete_outline_rounded,
+                                          ),
+                                          (
+                                            'retry',
+                                            'hRetryContinue660',
+                                            Icons.replay_rounded,
+                                          ),
+                                          (
+                                            'pause',
+                                            'hPause618',
+                                            Icons.pause_rounded,
+                                          ),
+                                        ])
+                                          if (barItems.any(
+                                            (task) => _canBatch(task, action),
+                                          ))
+                                            WowSelectionAction(
+                                              label: ht(label),
+                                              icon: icon,
+                                              destructive: action == 'remove',
+                                              onPressed:
+                                                  _batchBusy ||
+                                                      !showSelectionBar
+                                                  ? null
+                                                  : () => _batch(
+                                                      queue,
+                                                      barItems,
+                                                      action,
+                                                    ),
+                                            ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
-          ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -1642,154 +1542,236 @@ class _DownloadTaskItemState extends State<_DownloadTaskItem> {
       final isRunning = task.status == 'running';
       final isActive = isRunning || task.status == 'queued';
       final isAlert = task.status == 'paused' || task.status == 'failed';
-      return AnimatedScale(
-        scale: widget.selected ? 0.965 : 1.0,
-        duration: reduceMotion ? Duration.zero : WowDesignTokens.fastMotion,
-        curve: WowDesignTokens.standardEasing,
+      return Semantics(
+        selected: widget.selecting ? widget.selected : null,
+        value: progress > 0 ? '${(progress * 100).round()}%' : null,
+        child: GalleryWorkCard(
+          title: task.fileName,
+          creator: Row(
+            children: [
+              _DownloadSourceMark(
+                instanceId: task.ref.work.instanceId,
+                label: sourceName,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  sourceName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          mediaAspectRatio: 4 / 3,
+          media: Stack(
+            fit: StackFit.expand,
+            children: [
+              thumbnail,
+              IgnorePointer(
+                child: _DownloadLiquid(
+                  progress: progress,
+                  color: color,
+                  status: task.status,
+                  justCompleted: _justCompleted,
+                ),
+              ),
+              if (isActive && !widget.selecting)
+                Positioned(
+                  left: 8,
+                  top: 8,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.56),
+                        borderRadius: BorderRadius.circular(
+                          WowDesignTokens.pillRadius,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        child: Text(
+                          isRunning && progress > 0
+                              ? '${(progress * 100).round()}%'
+                              : downloadStatus(task.status),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (isAlert && !widget.selecting)
+                Positioned(
+                  left: 8,
+                  bottom: 8,
+                  child: Material(
+                    color: color.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(
+                      WowDesignTokens.pillRadius,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.busy
+                          ? null
+                          : () => widget.action(task, 'retry'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              task.status == 'paused'
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.replay_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              downloadStatus(task.status),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_justCompleted && !widget.selecting)
+                IgnorePointer(
+                  child: Center(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.65, end: 1.0),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : WowDesignTokens.standardMotion,
+                      curve: WowDesignTokens.emphasizedDecelerate,
+                      builder: (context, value, child) =>
+                          Transform.scale(scale: value, child: child),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: tokens.success.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.check_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (mediaBadge != null && !widget.selecting)
+                Positioned(right: 6, bottom: 6, child: mediaBadge),
+              selectionOverlay,
+            ],
+          ),
+          onTap: widget.busy
+              ? null
+              : widget.selecting
+              ? widget.onSelect
+              : () => widget.action(
+                  task,
+                  task.status == 'completed' ? 'viewLocal' : 'work',
+                ),
+          onLongPress: widget.busy ? null : widget.onHold,
+          topTrailing: widget.selecting ? null : _buildMenu(task, glass: true),
+          metadata: [
+            if (errorMessage != null)
+              Text(
+                errorMessage,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: tokens.danger,
+                ),
+              )
+            else if (task.status != 'completed')
+              _DownloadStatusPill(
+                status: task.status,
+                progress: progress,
+                color: color,
+              ),
+          ],
+        ),
+      );
+    }
+
+    final primaryAction = _buildPrimaryListAction(
+      context,
+      task,
+      color,
+      reduceMotion,
+    );
+    final isActiveList = task.status == 'running' || task.status == 'queued';
+    final cardBorderColor = widget.selected ? selectionColor : tokens.border;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Theme(
+        data: theme.copyWith(
+          cardTheme: CardThemeData(
+            color: tokens.surface,
+            elevation: 0,
+            margin: const EdgeInsets.all(4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+              side: BorderSide(
+                color: cardBorderColor,
+                width: widget.selected ? 1.5 : 1,
+              ),
+            ),
+          ),
+        ),
         child: Semantics(
           selected: widget.selecting ? widget.selected : null,
-          value: progress > 0 ? '${(progress * 100).round()}%' : null,
-          child: GalleryWorkCard(
+          child: GalleryCardView(
+            settings: const {'layout': 'list', 'showMediaBadges': false},
+            media: ClipRRect(
+              borderRadius: BorderRadius.circular(
+                WowDesignTokens.controlRadius,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  thumbnail,
+                  if (isActiveList && !widget.selecting)
+                    IgnorePointer(
+                      child: _DownloadThumbnailProgress(
+                        progress: progress,
+                        running: task.status == 'running',
+                        color: color,
+                        reduceMotion: reduceMotion,
+                      ),
+                    ),
+                  if (mediaBadge != null && !isActiveList)
+                    Positioned(right: 4, bottom: 4, child: mediaBadge),
+                  selectionOverlay,
+                ],
+              ),
+            ),
             title: task.fileName,
-            creator: Row(
-              children: [
-                _DownloadSourceMark(
-                  instanceId: task.ref.work.instanceId,
-                  label: sourceName,
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    sourceName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: tokens.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            mediaAspectRatio: 4 / 3,
-            media: Stack(
-              fit: StackFit.expand,
-              children: [
-                thumbnail,
-                IgnorePointer(
-                  child: _DownloadLiquid(
-                    progress: progress,
-                    color: color,
-                    status: task.status,
-                    justCompleted: _justCompleted,
-                  ),
-                ),
-                if (isActive && !widget.selecting)
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.56),
-                          borderRadius: BorderRadius.circular(
-                            WowDesignTokens.pillRadius,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          child: Text(
-                            isRunning && progress > 0
-                                ? '${(progress * 100).round()}%'
-                                : downloadStatus(task.status),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (isAlert && !widget.selecting)
-                  Positioned(
-                    left: 8,
-                    bottom: 8,
-                    child: Material(
-                      color: color.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(
-                        WowDesignTokens.pillRadius,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: widget.busy
-                            ? null
-                            : () => widget.action(task, 'retry'),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                task.status == 'paused'
-                                    ? Icons.play_arrow_rounded
-                                    : Icons.replay_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                downloadStatus(task.status),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_justCompleted && !widget.selecting)
-                  IgnorePointer(
-                    child: Center(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.65, end: 1.0),
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : WowDesignTokens.standardMotion,
-                        curve: WowDesignTokens.emphasizedDecelerate,
-                        builder: (context, value, child) =>
-                            Transform.scale(scale: value, child: child),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: tokens.success.withValues(alpha: 0.9),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (mediaBadge != null && !widget.selecting)
-                  Positioned(right: 6, bottom: 6, child: mediaBadge),
-                selectionOverlay,
-              ],
-            ),
+            pageCount: 1,
             onTap: widget.busy
                 ? null
                 : widget.selecting
@@ -1799,182 +1781,94 @@ class _DownloadTaskItemState extends State<_DownloadTaskItem> {
                     task.status == 'completed' ? 'viewLocal' : 'work',
                   ),
             onLongPress: widget.busy ? null : widget.onHold,
-            topTrailing: widget.selecting
-                ? null
-                : _buildMenu(task, glass: true),
-            metadata: [
-              if (errorMessage != null)
-                Text(
-                  errorMessage,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.danger,
+            timestamps: [
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _DownloadSourceMark(
+                        instanceId: task.ref.work.instanceId,
+                        label: sourceName,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          sourceName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: tokens.muted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                )
-              else if (task.status != 'completed')
-                _DownloadStatusPill(
-                  status: task.status,
-                  progress: progress,
-                  color: color,
+                  _DownloadStatusPill(
+                    status: task.status,
+                    progress: progress,
+                    color: color,
+                  ),
+                ],
+              ),
+              if (errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.danger.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      errorMessage,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: tokens.danger,
+                      ),
+                    ),
+                  ),
                 ),
             ],
-          ),
-        ),
-      );
-    }
-
-    final primaryAction = widget.selecting
-        ? null
-        : _buildPrimaryListAction(context, task, color, reduceMotion);
-    final isActiveList = task.status == 'running' || task.status == 'queued';
-    final cardBorderColor = widget.selected ? selectionColor : tokens.border;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: AnimatedScale(
-        scale: widget.selected ? 0.98 : 1.0,
-        duration: reduceMotion ? Duration.zero : WowDesignTokens.fastMotion,
-        curve: WowDesignTokens.standardEasing,
-        child: Theme(
-          data: theme.copyWith(
-            cardTheme: CardThemeData(
-              color: tokens.surface,
-              elevation: 0,
-              margin: const EdgeInsets.all(4),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
-                side: BorderSide(
-                  color: cardBorderColor,
-                  width: widget.selected ? 1.5 : 1,
-                ),
+            // GalleryCardView uses the trailing slot to measure the cover.
+            // Keep the same slot and row geometry during multi-selection.
+            listTrailing: Visibility(
+              visible: !widget.selecting,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : WowDesignTokens.fastMotion,
+                    transitionBuilder: (child, anim) => ScaleTransition(
+                      scale: Tween<double>(begin: 0.78, end: 1.0).animate(anim),
+                      child: FadeTransition(opacity: anim, child: child),
+                    ),
+                    child: primaryAction ?? const SizedBox.shrink(),
+                  ),
+                  _buildMenu(task),
+                ],
               ),
             ),
-          ),
-          child: Semantics(
-            selected: widget.selecting ? widget.selected : null,
-            child: GalleryCardView(
-              settings: const {'layout': 'list', 'showMediaBadges': false},
-              media: ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  WowDesignTokens.controlRadius,
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    thumbnail,
-                    if (isActiveList && !widget.selecting)
-                      IgnorePointer(
-                        child: _DownloadThumbnailProgress(
-                          progress: progress,
-                          running: task.status == 'running',
-                          color: color,
-                          reduceMotion: reduceMotion,
-                        ),
-                      ),
-                    if (mediaBadge != null && !isActiveList)
-                      Positioned(right: 4, bottom: 4, child: mediaBadge),
-                    selectionOverlay,
-                  ],
-                ),
-              ),
-              title: task.fileName,
-              pageCount: 1,
-              onTap: widget.busy
-                  ? null
-                  : widget.selecting
-                  ? widget.onSelect
-                  : () => widget.action(
-                      task,
-                      task.status == 'completed' ? 'viewLocal' : 'work',
-                    ),
-              onLongPress: widget.busy ? null : widget.onHold,
-              timestamps: [
-                const SizedBox(height: 5),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _DownloadSourceMark(
-                          instanceId: task.ref.work.instanceId,
-                          label: sourceName,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            sourceName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: tokens.muted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    _DownloadStatusPill(
-                      status: task.status,
-                      progress: progress,
-                      color: color,
-                    ),
-                  ],
-                ),
-                if (errorMessage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.danger.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        errorMessage,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: tokens.danger,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-              listTrailing: widget.selecting
-                  ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : WowDesignTokens.fastMotion,
-                          transitionBuilder: (child, anim) => ScaleTransition(
-                            scale: Tween<double>(
-                              begin: 0.78,
-                              end: 1.0,
-                            ).animate(anim),
-                            child: FadeTransition(opacity: anim, child: child),
-                          ),
-                          child: primaryAction ?? const SizedBox.shrink(),
-                        ),
-                        _buildMenu(task),
-                      ],
-                    ),
-              listFooter: _DownloadListProgress(
-                progress: progress,
-                color: color,
-                status: task.status,
-                justCompleted: _justCompleted,
-                reduceMotion: reduceMotion,
-              ),
+            listFooter: _DownloadListProgress(
+              progress: progress,
+              color: color,
+              status: task.status,
+              justCompleted: _justCompleted,
+              reduceMotion: reduceMotion,
             ),
           ),
         ),

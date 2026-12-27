@@ -294,6 +294,7 @@
   "hWallpaperQueueDiscardChanges": "Discard changes",
   "hDownloadGridView": "Gallery view",
   "hDownloadListView": "List view",
+  "hDownloadDeselectRecords": "Deselect all",
   "hDownloadSelectRecords": "Select all visible records",
   "hWallpaperQueueSubtitle": "Preview local media and rotate still wallpapers",
   "hWallpaperQueueAdd": "Add to wallpaper queue",

@@ -9,6 +9,38 @@ import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
 import '../support/download_list_fixture.dart';
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'download selection keeps the cover and title fixed at $scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final f = await DownloadListFixture.create(history: 10, active: 0);
+        addTearDown(f.dispose);
+        await tester.pumpWidget(f.app(textScale: scale));
+        await tester.pumpAndSettle();
+        final top = find.byKey(const ValueKey('download-select-all'));
+        final title = find.text(f.queue.value.last.fileName);
+        final cover = find.byKey(const ValueKey('gallery-list-cover')).first;
+        final before = tester.getRect(cover);
+        final titleBefore = tester.getRect(title);
+        expect(tester.getCenter(top).dy, lessThan(tester.getTopLeft(cover).dy));
+        await tester.tap(top);
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.deselect_rounded), findsOneWidget);
+        expect(find.byTooltip('取消全选'), findsOneWidget);
+        expect(tester.getRect(cover), before);
+        expect(tester.getRect(title), titleBefore);
+        await tester.tap(top);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(cover), before);
+        expect(find.byIcon(Icons.select_all_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'terminal failure and persistence errors reach the page immediately',
     (tester) async {
@@ -150,9 +182,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('sample.one failed.png'), findsOneWidget);
     expect(find.text('sample.two failed.png'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('download-queue-actions')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('重试全部失败'));
+    expect(find.byKey(const ValueKey('download-queue-actions')), findsNothing);
+    final all = find.byKey(const ValueKey('download-select-all'));
+    Future<void> selectStatus(String name) async {
+      final filter = find.byKey(ValueKey('download-filter-$name'));
+      await tester.ensureVisible(filter);
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+    }
+
+    await selectStatus('failed');
+    await tester.tap(find.widgetWithText(TextButton, '重试 / 继续'));
     await tester.pumpAndSettle();
     expect(
       f.queue.value.firstWhere((task) => task.id == 'sample.one-failed').status,
@@ -162,9 +204,10 @@ void main() {
       f.queue.value.firstWhere((task) => task.id == 'sample.two-failed').status,
       'failed',
     );
-    await tester.tap(find.byKey(const ValueKey('download-queue-actions')));
+    await selectStatus('completed');
+    await tester.tap(find.widgetWithText(TextButton, '仅移除记录'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清理已完成记录'));
+    await tester.tap(find.widgetWithText(FilledButton, '仅移除记录'));
     await tester.pumpAndSettle();
     expect(
       f.queue.value.where(

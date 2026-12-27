@@ -280,6 +280,7 @@
   "hWallpaperQueueDiscardChanges": "放弃修改",
   "hDownloadGridView": "图库视图",
   "hDownloadListView": "列表视图",
+  "hDownloadDeselectRecords": "取消全选",
   "hDownloadSelectRecords": "全选当前结果",
   "hWallpaperQueueSubtitle": "预览本地素材并轮换静态桌面壁纸",
   "hWallpaperQueueAdd": "加入壁纸队列",
