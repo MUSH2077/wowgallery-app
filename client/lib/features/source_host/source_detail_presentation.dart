@@ -1381,28 +1381,29 @@ class _WorkDetailPresentation {
       galleryCreatorDisplayName(work.creator).isNotEmpty;
 
   Widget _creator(SourceRegistry? registry, SourceWork work) {
-    final creatorId = '${work.creator['lookupKey'] ?? work.creator['id'] ?? ''}';
+    final creatorId =
+        '${work.creator['lookupKey'] ?? work.creator['id'] ?? ''}';
     return WowCreatorTile(
-    registry: registry,
-    instanceId: work.instanceId,
-    creator: work.creator,
-    workRef: work.ref,
-    variant: WowCreatorTileVariant.detailRow,
-    canFollow:
-        registry != null &&
-        (_content.description?.canFollowCreator(work.creator) ?? false),
-    followSettings: registry == null
-        ? null
-        : galleryLongPressAction(_content.description, 'follow'),
-    revealActions: _reveal,
-    onTap: registry == null || creatorId.isEmpty
-        ? null
-        : () => GalleryInlineVideo.visitCreator(
-            registry,
-            work.ref,
-            () => context.push<void>(creatorPath(work.instanceId, creatorId)),
-          ),
-  );
+      registry: registry,
+      instanceId: work.instanceId,
+      creator: work.creator,
+      workRef: work.ref,
+      variant: WowCreatorTileVariant.detailRow,
+      canFollow:
+          registry != null &&
+          (_content.description?.canFollowCreator(work.creator) ?? false),
+      followSettings: registry == null
+          ? null
+          : galleryLongPressAction(_content.description, 'follow'),
+      revealActions: _reveal,
+      onTap: registry == null || creatorId.isEmpty
+          ? null
+          : () => GalleryInlineVideo.visitCreator(
+              registry,
+              work.ref,
+              () => context.push<void>(creatorPath(work.instanceId, creatorId)),
+            ),
+    );
   }
 
   Widget _reveal(Widget child) => TweenAnimationBuilder<double>(
