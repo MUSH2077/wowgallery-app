@@ -407,11 +407,14 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
         ),
         child: viewport,
       ),
-      items: navItems,
+      items: navItems.length <= 1 ? const [] : navItems,
       selectedIndex: _index(_selected),
       onDestinationSelected: (index) => _select(widget.destinations[index].id),
       floating: widget.floatingNav,
-      hideOnScroll: _selected != '/settings' && _selected != 'settings',
+      hideOnScroll:
+          _selected != '/settings' &&
+          _selected != 'settings' &&
+          _selected != 'sec:settings',
       scrollScope: (_selected, widget.instanceId),
       acceptsScroll: (origin) =>
           origin?.getInheritedWidgetOfExactType<PrimaryPageScope>()?.id ==

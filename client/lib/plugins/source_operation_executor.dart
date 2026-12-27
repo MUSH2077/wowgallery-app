@@ -4,6 +4,8 @@ part of 'source_registry.dart';
 abstract interface class _SourceOperationAccess {
   _SourceExecutionContexts get _contexts;
   SourceStore get store;
+  SourceCapabilityPolicyStore get capabilityPolicies;
+  SourceDescription? cachedRawDescription(String id);
   PluginPackages get packages;
   SourceHostBridge get bridge;
   PluginRuntime get runtime;
@@ -199,6 +201,26 @@ class _SourceOperationExecutor {
     if (!instance.enabled) {
       throw const PluginExecutionException('此来源已禁用', code: 'disabled');
     }
+    final capabilityPolicy = _source.capabilityPolicies.policyFor(instance.id);
+    if (!validateOnly && !capabilityPolicy.isDefault) {
+      final rawDesc = _source.cachedRawDescription(instance.id);
+      if (!capabilityPolicy.allowsOperation(rawDesc, operation)) {
+        throw const PluginExecutionException(
+          '此功能已被当前实例的能力策略禁用',
+          code: 'capability_disabled',
+        );
+      }
+      if (operation == 'browse' && rawDesc != null) {
+        final entry = parameters['entry'];
+        if (entry is String &&
+            capabilityPolicy.resolveBlockedEntries(rawDesc).contains(entry)) {
+          throw const PluginExecutionException(
+            '此浏览分区已被当前实例的能力策略禁用',
+            code: 'capability_disabled',
+          );
+        }
+      }
+    }
     final cancel = CancelToken();
     final account = _source.accountVersion(instance.id);
     final context = _source._contexts.executionContext(instance.id, source);
@@ -308,6 +330,12 @@ class _SourceOperationExecutor {
               checkAccount();
               socketLease?.check();
               if (op == 'commentImageUpload' && !validateOnly) {
+                if (capabilityPolicy.readOnly) {
+                  throw const PluginExecutionException(
+                    '只读模式已拦截远端上传操作',
+                    code: 'capability_disabled',
+                  );
+                }
                 return _source._uploadCommentImage(
                   instance,
                   source,
@@ -447,7 +475,16 @@ class _SourceOperationExecutor {
                           source.manifest,
                           instance,
                           op,
-                          arguments,
+                          op == 'http' &&
+                                  isHostLifecycleOperation(
+                                    _source.cachedRawDescription(instance.id),
+                                    operation,
+                                  )
+                              ? {
+                                  ...arguments,
+                                  '_hostAllowReadOnlyHttpWrite': true,
+                                }
+                              : arguments,
                           cancel,
                         ));
               transportDescribe?.mark(

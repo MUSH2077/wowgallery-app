@@ -1,14 +1,19 @@
 import 'buffered_response.dart';
+
 import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'creator_update_channel.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' as ui;
+
 import 'package:crypto/crypto.dart';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
@@ -18,12 +23,15 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
+
 import '../core/host_cache.dart';
 import '../core/host_diagnostics.dart';
 import '../core/localization.dart';
 import '../core/preferences.dart';
 import '../core/error_message.dart';
+
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+
 import '../core/preference_store.dart';
 import '../core/storage.dart';
 import 'host_bridge.dart';
@@ -38,6 +46,8 @@ import 'read_coalescer.dart';
 import 'source_read_queue.dart';
 import '../core/network/system_proxy.dart';
 import 'source_store.dart';
+import 'source_capability_policy.dart';
+import 'source_bottom_bar_policy.dart';
 import 'source_operation_policy.dart';
 import 'source_media_policy.dart';
 import 'source_browse_policy.dart';
@@ -142,20 +152,46 @@ class SourceRegistry
     this.imagePreparationActivity,
     InteractionJournal? journal,
     PluginAppearanceStore? appearance,
+    SourceCapabilityPolicyStore? capabilityPolicies,
+    SourceBottomBarStore? bottomBars,
   }) : interactionJournal = journal ?? InteractionJournal(store.preferences),
        appearance =
            appearance ??
-           PluginAppearanceStore(packages.root, store.preferences) {
+           PluginAppearanceStore(packages.root, store.preferences),
+       capabilityPolicies =
+           capabilityPolicies ?? SourceCapabilityPolicyStore(store.preferences),
+       bottomBars = bottomBars ?? SourceBottomBarStore(store.preferences) {
     store.unavailable = packages.blocked;
     store.secrets.writesBlocked = (id) {
       final instance = store.executionInstanceOrNull(id);
       return instance != null && packages.blocked(instance.pluginId);
     };
     if (useHostPersistence) store.databaseReady = () => hostDatabase;
+    bridge.isReadOnlyInstance = (id) =>
+        this.capabilityPolicies.policyFor(id).readOnly;
+    this.capabilityPolicies.addListener(_onCapabilityPoliciesChanged);
   }
   @override
   final SourceStore store;
   final PluginAppearanceStore appearance;
+  @override
+  final SourceCapabilityPolicyStore capabilityPolicies;
+  final SourceBottomBarStore bottomBars;
+  final Map<String, int> _seenPolicyRevisions = {};
+
+  void _onCapabilityPoliciesChanged() {
+    for (final instance in store.metadataInstances) {
+      final rev = capabilityPolicies.revision(instance.id);
+      if (_seenPolicyRevisions[instance.id] != rev) {
+        _seenPolicyRevisions[instance.id] = rev;
+        _browseContexts.remove(instance.id);
+        _descriptionCoordinator.invalidate(instance.id);
+        _execution.invalidateReads(instance.id);
+      }
+    }
+    browsingPolicy.value++;
+  }
+
   @override
   final String Function()? uiLocale;
   static bool _dataSaverOff() => false;
@@ -245,6 +281,9 @@ class SourceRegistry
       // The existing notification stream close is an admission signal, not a
       // wait on possibly paused UI subscribers; no media resources belong to it.
       'descriptionNotifications': () => _descriptionCoordinator.dispose(),
+      'capabilityPolicies': () {
+        capabilityPolicies.removeListener(_onCapabilityPoliciesChanged);
+      },
       'reads': () => _execution.clearReads(),
       'declarations': () => _descriptionCoordinator.clearValidated(),
       'bridgeCache': () => bridge.sessionCache.clear(),
@@ -410,14 +449,17 @@ class SourceRegistry
         ].any(manifest.permissions.contains)) {
       return null;
     }
-    final scope = await store.secrets
-        .browsingCacheScope(id, SourceHostBridge.credentialFields, [
-          id,
-          instance.pluginId,
-          instance.configurationJson,
-          packages.activationContext(instance.pluginId),
-          favoriteCoverEpoch(id),
-        ]);
+    final scope = await store.secrets.browsingCacheScope(
+      id,
+      SourceHostBridge.credentialFields,
+      [
+        id,
+        instance.pluginId,
+        instance.configurationJson,
+        packages.activationContext(instance.pluginId),
+        favoriteCoverEpoch(id),
+      ],
+    );
     return live == browseSessionContext(id) &&
             credentialRevision == store.secrets.revision(id)
         ? scope
@@ -946,6 +988,9 @@ class SourceRegistry
   @override
   SourceDescription? cachedDescription(String id) =>
       _descriptionCoordinator.cachedDescription(id);
+  @override
+  SourceDescription? cachedRawDescription(String id) =>
+      _descriptionCoordinator.cachedRawDescription(id);
   Stream<void> get descriptionChanges => _descriptionCoordinator.changes.stream;
 
   Future<PreparedExternalAction> prepareExternal(
@@ -1157,7 +1202,10 @@ class SourceRegistry
   final _browseContexts =
       <
         String,
-        ({(int, String, bool, String, String, bool) inputs, String encoded})
+        ({
+          (int, String, bool, String, String, bool, int) inputs,
+          String encoded,
+        })
       >{};
 
   /// Navigation and display preferences do not change authorization or results.
@@ -1170,6 +1218,7 @@ class SourceRegistry
     }
     final activation = packages.activationContext(instance.pluginId);
     final enabled = packages.isEnabled(instance.pluginId);
+    final policyRev = capabilityPolicies.revision(id);
     final inputs = (
       version,
       instance.pluginId,
@@ -1177,6 +1226,7 @@ class SourceRegistry
       instance.configurationJson,
       activation,
       enabled,
+      policyRev,
     );
     final previous = _browseContexts[id];
     if (previous != null && previous.inputs == inputs) return previous.encoded;
@@ -1187,6 +1237,7 @@ class SourceRegistry
       jsonDecode(instance.configurationJson),
       activation,
       enabled,
+      if (policyRev > 0) policyRev,
     ]);
     _browseContexts[id] = (inputs: inputs, encoded: encoded);
     return encoded;
@@ -1293,6 +1344,18 @@ class SourceRegistry
     PluginCancellation? cancellation,
   }) => _descriptionCoordinator.specification(id, cancellation: cancellation);
 
+  /// Unmasked raw declaration (before per-instance capability projection),
+  /// used by capability toggle & bottom bar editors so disabled items remain
+  /// visible and re-enableable.
+  Future<SourceDescription> rawSpecification(
+    String id, {
+    PluginCancellation? cancellation,
+  }) => _descriptionCoordinator.specification(
+    id,
+    cancellation: cancellation,
+    applyCapabilityPolicy: false,
+  );
+
   /// Local editor metadata: no network, platform access or credential mutation.
   Future<SourceDescription> localSpecification(
     String id, {
@@ -1300,6 +1363,16 @@ class SourceRegistry
   }) => _descriptionCoordinator.localSpecification(
     id,
     cancellation: cancellation,
+  );
+
+  /// Unmasked local declaration for capability & bottom bar editors.
+  Future<SourceDescription> rawLocalSpecification(
+    String id, {
+    PluginCancellation? cancellation,
+  }) => _descriptionCoordinator.localSpecification(
+    id,
+    cancellation: cancellation,
+    applyCapabilityPolicy: false,
   );
 
   /// Installed-plugin declarations for unbound public links, with no host I/O.

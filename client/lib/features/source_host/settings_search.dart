@@ -12,6 +12,7 @@ import '../../l10n/app_localizations_zh.dart';
 import '../../l10n/host_messages.dart';
 import '../../plugins/source_registry.dart';
 import '../../shared/widgets/wow_components.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import 'plugin_capability_tree.dart';
 import 'settings_template.dart';
 import 'settings_summary.dart';
@@ -952,6 +953,9 @@ class _PluginCapabilityCardState extends ConsumerState<_PluginCapabilityCard> {
     final disabled =
         source?.enabled == false || !registry.packages.isEnabled(pluginId);
     final needsLogin = source != null && registry.accountNeedsLogin(source.id);
+    final policy = source == null
+        ? null
+        : registry.capabilityPolicies.policyFor(source.id);
     final statusText = disabled
         ? ht('hOpsSourceDisabled')
         : failed
@@ -990,6 +994,19 @@ class _PluginCapabilityCardState extends ConsumerState<_PluginCapabilityCard> {
                 ),
               ),
             ),
+            if (policy?.readOnly == true) ...[
+              const SizedBox(width: 6),
+              WowStatusBadge(
+                label: isZh ? '只读' : 'Read-only',
+                color: theme.colorScheme.primary,
+              ),
+            ] else if (policy != null && !policy.isDefault) ...[
+              const SizedBox(width: 6),
+              WowStatusBadge(
+                label: isZh ? '已裁剪' : 'Custom',
+                color: theme.colorScheme.tertiary,
+              ),
+            ],
             if (manifest?.role == SourcePluginRole.imageSearch) ...[
               const SizedBox(width: 6),
               WowStatusBadge(
@@ -1011,6 +1028,30 @@ class _PluginCapabilityCardState extends ConsumerState<_PluginCapabilityCard> {
           ),
         ),
         children: [
+          if (source != null)
+            ListTile(
+              key: ValueKey('capability-index-manage:${source.id}'),
+              dense: true,
+              leading: Icon(
+                Icons.tune_rounded,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              title: Text(
+                isZh ? '管理此实例能力与只读模式' : 'Configure Instance Capabilities',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+              onTap: () => Navigator.of(context).push(
+                wowBidirectionalRoute<void>(
+                  builder: (_) =>
+                      SourceSettings(source.id, section: 'capabilities'),
+                ),
+              ),
+            ),
           if (!live && source != null)
             ListTile(
               dense: true,

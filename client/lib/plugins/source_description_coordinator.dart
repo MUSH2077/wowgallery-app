@@ -3,6 +3,7 @@ part of 'source_registry.dart';
 /// Existing source operations used while loading and validating declarations.
 abstract interface class _SourceDescriptionAccess {
   SourceStore get store;
+  SourceCapabilityPolicyStore get capabilityPolicies;
   PluginPackages get packages;
   SourceHostBridge get bridge;
   PluginRuntime get runtime;
@@ -37,6 +38,7 @@ class _SourceDescriptionCoordinator {
   _SourceDescriptionCoordinator(this._source);
   final _SourceDescriptionAccess _source;
   final _descriptions = <String, SourceDescription>{};
+  final _rawDescriptions = <String, SourceDescription>{};
   final _descriptionContexts = <String, String>{};
   final _playbackDescriptions =
       <
@@ -67,6 +69,7 @@ class _SourceDescriptionCoordinator {
 
   void invalidate(String id) {
     _descriptions.remove(id);
+    _rawDescriptions.remove(id);
     _descriptionContexts.remove(id);
     _playbackDescriptions.remove(id);
     _validating.clearInstance(id);
@@ -90,6 +93,30 @@ class _SourceDescriptionCoordinator {
       manifest: manifest,
     );
     return description;
+  }
+
+  SourceDescription _parseDeclarationForInstance(
+    String instanceId,
+    PluginManifest manifest,
+    Map<String, dynamic> value, {
+    PluginLocalization? localization,
+    bool applyPolicy = true,
+  }) {
+    final raw = _parseDeclaration(manifest, value, localization: localization);
+    _rawDescriptions[instanceId] = raw;
+    if (!applyPolicy) return raw;
+    final policy = _source.capabilityPolicies.policyFor(instanceId);
+    if (policy.isDefault) return raw;
+    final projectedJson = SourceCapabilityProjector.projectRawJson(
+      value,
+      raw,
+      policy,
+    );
+    return _parseDeclaration(
+      manifest,
+      projectedJson,
+      localization: localization,
+    );
   }
 
   Future<Map<String, dynamic>> validatedSpecification(
@@ -136,12 +163,15 @@ class _SourceDescriptionCoordinator {
   String _descriptionContext(String id, {int? account}) {
     final metadata = _source.store.metadata(id);
     if (metadata == null) throw StateError('No element');
+    final policy = _source.capabilityPolicies.policyFor(id);
     return jsonEncode([
       metadata.pluginId,
       _source.packages.activationEpoch(metadata.pluginId),
       metadata.enabled,
       account ?? _source.accountVersion(id),
       metadata.configurationJson,
+      if (!policy.isDefault) policy.toJson(),
+      _source.capabilityPolicies.revision(id),
     ]);
   }
 
@@ -152,6 +182,14 @@ class _SourceDescriptionCoordinator {
     return _descriptionContexts[id] == _descriptionContext(id)
         ? _descriptions[id]
         : null;
+  }
+
+  SourceDescription? cachedRawDescription(String id) {
+    if (!_rawDescriptions.containsKey(id) ||
+        _source.store.metadata(id) == null) {
+      return null;
+    }
+    return _rawDescriptions[id];
   }
 
   SourceDescription? playbackDescription(String id, {required bool consume}) {
@@ -170,6 +208,7 @@ class _SourceDescriptionCoordinator {
   Future<SourceDescription> specification(
     String instanceId, {
     PluginCancellation? cancellation,
+    bool applyCapabilityPolicy = true,
   }) async {
     final instance = _source.store.find(instanceId);
     // Settings must remain accessible when an account expires or a plugin is disabled.
@@ -184,14 +223,17 @@ class _SourceDescriptionCoordinator {
     }
     SourceInstanceDirectory.requireBinding(source.manifest, instance);
     if (active) {
-      return _parseDeclaration(
+      return _parseDeclarationForInstance(
+        instanceId,
         source.manifest,
         await validatedSpecification(instance, source, cancellation),
         localization: source.manifest.localization,
+        applyPolicy: applyCapabilityPolicy,
       );
     }
     final cancel = CancelToken();
-    return _parseDeclaration(
+    return _parseDeclarationForInstance(
+      instanceId,
       source.manifest,
       jsonMap(
         await _source.runtime.execute(
@@ -212,6 +254,7 @@ class _SourceDescriptionCoordinator {
         ),
       ),
       localization: source.manifest.localization,
+      applyPolicy: applyCapabilityPolicy,
     );
   }
 
@@ -223,12 +266,14 @@ class _SourceDescriptionCoordinator {
     _source.packages.activationEpoch(instance.pluginId),
     _source.accountVersion(instance.id),
     _source.store.secrets.revision(instance.id),
+    _source.capabilityPolicies.revision(instance.id),
     _source.uiLocale?.call(),
   ]);
 
   Future<SourceDescription> localSpecification(
     String id, {
     PluginCancellation? cancellation,
+    bool applyCapabilityPolicy = true,
   }) async {
     final instance = _source.store.find(id);
     final context = _localContext(instance);
@@ -294,10 +339,12 @@ class _SourceDescriptionCoordinator {
         code: 'auth_changed',
       );
     }
-    return _parseDeclaration(
+    return _parseDeclarationForInstance(
+      id,
       source.manifest,
       value,
       localization: source.manifest.localization,
+      applyPolicy: applyCapabilityPolicy,
     );
   }
 
@@ -398,7 +445,8 @@ class _SourceDescriptionCoordinator {
         'description_live_ready',
         count: clock?.elapsedMilliseconds,
       );
-      description = _parseDeclaration(
+      description = _parseDeclarationForInstance(
+        instance.id,
         source.manifest,
         raw,
         localization: _source.messageCatalogs[instance.pluginId],
@@ -459,7 +507,8 @@ class _SourceDescriptionCoordinator {
   ) async {
     final SourceDescription description;
     try {
-      description = _parseDeclaration(
+      description = _parseDeclarationForInstance(
+        instance.id,
         source.manifest,
         raw,
         localization: _source.messageCatalogs[instance.pluginId],
