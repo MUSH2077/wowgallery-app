@@ -178,33 +178,24 @@ Set<String> operationsForDomain(
   final matched = <String>{};
   switch (domain) {
     case CapabilityDomain.remoteWrite:
+      // Collect action bindings once. Partial declarations can reference
+      // writes outside operations. Keep those after the advertised names.
+      final writes = <String>{
+        for (final action in raw.interactions) action.operation,
+        for (final action in raw.externalActions)
+          if (action.submit case final submit?) submit,
+        for (final action in raw.boundActions)
+          if (action.writes && action.operation != null) action.operation!,
+        if (raw.commentEditor.isNotEmpty)
+          '${raw.commentEditor['operation'] ?? 'sendComment'}',
+      };
       for (final op in ops) {
-        if (!isHostLifecycleOperation(raw, op) &&
-            requiresIsolatedExecution(raw, op)) {
+        if (requiresIsolationByName(raw, op) || writes.contains(op)) {
           matched.add(op);
         }
       }
-      for (final interaction in raw.interactions) {
-        if (!isHostLifecycleOperation(raw, interaction.operation)) {
-          matched.add(interaction.operation);
-        }
-      }
-      for (final action in raw.externalActions) {
-        final submit = action.submit;
-        if (submit != null && !isHostLifecycleOperation(raw, submit)) {
-          matched.add(submit);
-        }
-      }
-      for (final action in raw.boundActions) {
-        final op = action.operation;
-        if (action.writes && op != null && !isHostLifecycleOperation(raw, op)) {
-          matched.add(op);
-        }
-      }
-      if (raw.commentEditor.isNotEmpty) {
-        final op = '${raw.commentEditor['operation'] ?? 'sendComment'}';
-        if (!isHostLifecycleOperation(raw, op)) matched.add(op);
-      }
+      matched.addAll(writes);
+      matched.removeWhere((op) => isHostLifecycleOperation(raw, op));
     case CapabilityDomain.browseFeed:
       if (ops.contains('browse')) matched.add('browse');
     case CapabilityDomain.search:
@@ -314,10 +305,7 @@ class SourceCapabilityPolicy {
   /// Computes every plugin operation disabled by this policy against [raw].
   Set<String> resolveBlockedOperations(SourceDescription raw) {
     if (isDefault) return const {};
-    final blocked = <String>{
-      for (final op in disabledOperations)
-        if (!isHostLifecycleOperation(raw, op)) op,
-    };
+    final blocked = {...disabledOperations};
     for (final domain in CapabilityDomain.values) {
       if (!isDomainDisabled(domain)) continue;
       blocked.addAll(operationsForDomain(raw, domain));
@@ -353,39 +341,20 @@ class SourceCapabilityPolicy {
     if (isDefault) return true;
     if (isHostLifecycleOperation(raw, operation)) return true;
     if (disabledOperations.contains(operation)) return false;
-    // Legacy effects may run before a complete declaration is cached.
-    // An absent operation in a partial declaration cannot authorize a write.
     if (isDomainDisabled(CapabilityDomain.remoteWrite) &&
-        const {
-          'like',
-          'vote',
-          'bookmark',
-          'subscribe',
-          'subscriptionAction',
-          'setFavoriteFolders',
-          'videoWatchLater',
-          'videoFavorite',
-          'favorite',
-          'editFavorite',
-          'editFollow',
-          'follow',
-          'watchSeries',
-          'creatorFavorite',
-          'sendComment',
-          'deleteComment',
-          'likeComment',
-          'saveBlacklist',
-          'saveFollowingGroup',
-          'deleteFollowingGroup',
-          'saveFavoriteGroup',
-          'deleteFavoriteGroup',
-          'setFavoriteGroupMembership',
-          'setSpecialFollow',
-          'setFollowingGroups',
-        }.contains(operation)) {
+        isLegacyWriteOperation(operation)) {
       return false;
     }
-    return raw == null || !resolveBlockedOperations(raw).contains(operation);
+    if (raw == null) return true;
+    // The single-operation gate already handled lifecycle and explicit
+    // overrides. Stop at the first matching domain without a union set.
+    for (final domain in CapabilityDomain.values) {
+      if (isDomainDisabled(domain) &&
+          operationsForDomain(raw, domain).contains(operation)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   SourceCapabilityPolicy copyWith({
