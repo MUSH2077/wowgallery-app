@@ -27,8 +27,9 @@ class WaitingBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     if (args['path'] == 'search') {
       searches++;
       return {'items': []};

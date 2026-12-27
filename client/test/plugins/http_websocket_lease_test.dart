@@ -41,15 +41,23 @@ class LeaseFixtureBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> arguments,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     if (operation == 'http') {
       httpCalls++;
       reached.complete();
       await finish.future;
       return {'ok': true};
     }
-    return super.call(manifest, instance, operation, arguments, cancel);
+    return super.call(
+      manifest,
+      instance,
+      operation,
+      arguments,
+      cancel,
+      allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+    );
   }
 }
 

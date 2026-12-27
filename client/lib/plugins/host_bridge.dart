@@ -247,13 +247,16 @@ class SourceHostBridge {
     'clientSecret',
   ];
 
+  /// Only the host may grant [allowReadOnlyHttpWrite] for account lifecycle
+  /// requests. Plugin arguments never grant this permission.
   Future<Object?> call(
     PluginManifest manifest,
     SourceInstance instance,
     String operation,
     Map<String, dynamic> arguments,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     SourceInstanceDirectory.requireBinding(manifest, instance);
     switch (operation) {
       case 'sessionCache':
@@ -297,12 +300,10 @@ class SourceHostBridge {
         return extractHtml(arguments);
       case 'http':
         _permission(manifest, 'http');
-        final allowReadOnlyWrite =
-            arguments['_hostAllowReadOnlyHttpWrite'] == true;
         final httpArgs = arguments.containsKey('_hostAllowReadOnlyHttpWrite')
             ? ({...arguments}..remove('_hostAllowReadOnlyHttpWrite'))
             : arguments;
-        if (!allowReadOnlyWrite &&
+        if (!allowReadOnlyHttpWrite &&
             isReadOnlyInstance?.call(instance.id) == true) {
           final method = '${httpArgs['method'] ?? 'GET'}'.toUpperCase();
           if (!const {'GET', 'HEAD', 'OPTIONS'}.contains(method)) {

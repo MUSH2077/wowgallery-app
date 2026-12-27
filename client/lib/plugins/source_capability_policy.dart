@@ -89,12 +89,14 @@ bool isHostLifecycleOperation(SourceDescription? raw, String operation) {
     'beginAuth',
     'completeAuth',
     'refreshAuth',
+    'identityAuth',
+    'pollAuth',
+    'cancelAuth',
     'signOut',
     'revokeAuth',
   }.contains(operation)) {
     return true;
   }
-  if (operation.endsWith('Auth')) return true;
   if (raw != null) {
     final auth = raw.auth.data;
     if (operation == auth['refreshOperation'] ||

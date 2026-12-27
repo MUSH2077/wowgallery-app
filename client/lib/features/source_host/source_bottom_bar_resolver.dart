@@ -253,51 +253,39 @@ abstract final class SourceBottomBarResolver {
       return tabParam;
     }
 
-    // 3. Explicit entry parameter -> prefer pinned entry tab, then owning destination/section.
+    String? tabForDestination(String? id) {
+      if (id == null || id.isEmpty) return null;
+      final pinned = tabs.where((t) => t.destinationId == id).firstOrNull;
+      if (pinned != null) return pinned.id;
+      final destination = description?.navigation.destinations
+          .where((d) => d.id == id)
+          .firstOrNull;
+      if (destination == null) return null;
+      return tabs
+          .where(
+            (t) =>
+                t.slot.kind == SourceBottomBarSlotKind.section &&
+                t.section == destination.section,
+          )
+          .firstOrNull
+          ?.id;
+    }
+
+    // 3. Explicit entry parameter -> pinned entry, then owning destination/section.
     final entryParam = parameters['entry'];
     if (entryParam != null && entryParam.isNotEmpty) {
       final byEntry = tabs.where((t) => t.entryId == entryParam).firstOrNull;
       if (byEntry != null) return byEntry.id;
-      final ownerDest = description?.navigation.destinations
+      final owner = description?.navigation.destinations
           .where((d) => d.entries.contains(entryParam))
           .firstOrNull;
-      if (ownerDest != null) {
-        final byDest = tabs
-            .where((t) => t.destinationId == ownerDest.id)
-            .firstOrNull;
-        if (byDest != null) return byDest.id;
-        final bySec = tabs
-            .where(
-              (t) =>
-                  t.slot.kind == SourceBottomBarSlotKind.section &&
-                  t.section == ownerDest.section,
-            )
-            .firstOrNull;
-        if (bySec != null) return bySec.id;
-      }
+      final tab = tabForDestination(owner?.id);
+      if (tab != null) return tab;
     }
 
     // 4. Explicit destination parameter.
-    final destParam = parameters['destination'];
-    if (destParam != null && destParam.isNotEmpty) {
-      final byDest = tabs
-          .where((t) => t.destinationId == destParam)
-          .firstOrNull;
-      if (byDest != null) return byDest.id;
-      final targetDest = description?.navigation.destinations
-          .where((d) => d.id == destParam)
-          .firstOrNull;
-      if (targetDest != null) {
-        final bySec = tabs
-            .where(
-              (t) =>
-                  t.slot.kind == SourceBottomBarSlotKind.section &&
-                  t.section == targetDest.section,
-            )
-            .firstOrNull;
-        if (bySec != null) return bySec.id;
-      }
-    }
+    final explicit = tabForDestination(parameters['destination']);
+    if (explicit != null) return explicit;
 
     // 5. Explicit section parameter.
     final secParam = explicitSection ?? parameters['section'];
@@ -314,20 +302,11 @@ abstract final class SourceBottomBarResolver {
       if (anyInSec != null) return anyInSec.id;
     }
 
-    // 6. Configured startDestination or plugin startDestination.
-    final preferredDest =
-        (configuredStartDestination != null &&
-            configuredStartDestination.isNotEmpty)
-        ? configuredStartDestination
-        : description?.navigation.startDestination ?? savedDestination;
-    if (preferredDest != null && preferredDest.isNotEmpty) {
-      final byDest = tabs
-          .where((t) => t.destinationId == preferredDest)
-          .firstOrNull;
-      if (byDest != null) return byDest.id;
-    }
-
-    return tabs.first.id;
+    // 6. Skip destinations that were removed or disabled by policy.
+    return tabForDestination(configuredStartDestination) ??
+        tabForDestination(description?.navigation.startDestination) ??
+        tabForDestination(savedDestination) ??
+        tabs.first.id;
   }
 
   /// Enumerates all candidate tabs for the Bottom Bar Studio palette by

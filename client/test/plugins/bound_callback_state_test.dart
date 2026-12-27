@@ -27,9 +27,19 @@ class _SyntheticOAuthBridge extends SourceHostBridge {
     SourceInstance instance,
     String op,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
-    if (op != 'http') return super.call(manifest, instance, op, args, cancel);
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
+    if (op != 'http') {
+      return super.call(
+        manifest,
+        instance,
+        op,
+        args,
+        cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+      );
+    }
     grants.add('${instance.id}:${args['code']}');
     if (!requested.isCompleted) requested.complete();
     if (delay != null) await delay!.future;

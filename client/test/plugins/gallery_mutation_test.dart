@@ -21,8 +21,9 @@ class MutationBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) => reply('${args['op']}');
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) => reply('${args['op']}');
 }
 
 class MutationRegistry extends SourceRegistry {

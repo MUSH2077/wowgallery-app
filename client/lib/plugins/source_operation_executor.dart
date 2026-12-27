@@ -5,7 +5,6 @@ abstract interface class _SourceOperationAccess {
   _SourceExecutionContexts get _contexts;
   SourceStore get store;
   SourceCapabilityPolicyStore get capabilityPolicies;
-  SourceDescription? cachedRawDescription(String id);
   PluginPackages get packages;
   SourceHostBridge get bridge;
   PluginRuntime get runtime;
@@ -185,25 +184,16 @@ class _SourceOperationExecutor {
   void invalidateReads(String id, {PluginCancellation? completingRead}) =>
       _readRequests.clearInstance(id, completingRead: completingRead);
 
-  Future<Map<String, dynamic>> call(
-    SourceInstance instance,
-    SourcePackage source,
+  // Use the declaration validated for this request, even when no UI has
+  // requested metadata or a policy change has invalidated the UI cache.
+  void checkCapability(
+    String instanceId,
+    SourceDescription? rawDesc,
     String operation,
-    Map<String, dynamic> parameters, {
-    PluginCancellation? cancellation,
-    bool validateOnly = false,
-  }) async {
-    final transportDescribe = operation == 'describe'
-        ? VideoPlaybackTrace.currentTransportDescription
-        : null;
-    SourceInstanceDirectory.requireOperation(instance.role, operation);
-    _source._contexts.checkInstanceSnapshot(instance);
-    if (!instance.enabled) {
-      throw const PluginExecutionException('此来源已禁用', code: 'disabled');
-    }
-    final capabilityPolicy = _source.capabilityPolicies.policyFor(instance.id);
-    if (!validateOnly && !capabilityPolicy.isDefault) {
-      final rawDesc = _source.cachedRawDescription(instance.id);
+    Map<String, dynamic> parameters,
+  ) {
+    final capabilityPolicy = _source.capabilityPolicies.policyFor(instanceId);
+    if (!capabilityPolicy.isDefault) {
       if (!capabilityPolicy.allowsOperation(rawDesc, operation)) {
         throw const PluginExecutionException(
           '此功能已被当前实例的能力策略禁用',
@@ -220,6 +210,29 @@ class _SourceOperationExecutor {
           );
         }
       }
+    }
+  }
+
+  Future<Map<String, dynamic>> call(
+    SourceInstance instance,
+    SourcePackage source,
+    String operation,
+    Map<String, dynamic> parameters, {
+    PluginCancellation? cancellation,
+    bool validateOnly = false,
+    bool authRenewal = false,
+    SourceDescription? validatedDescription,
+  }) async {
+    final transportDescribe = operation == 'describe'
+        ? VideoPlaybackTrace.currentTransportDescription
+        : null;
+    SourceInstanceDirectory.requireOperation(instance.role, operation);
+    _source._contexts.checkInstanceSnapshot(instance);
+    if (!instance.enabled) {
+      throw const PluginExecutionException('此来源已禁用', code: 'disabled');
+    }
+    if (!validateOnly && !authRenewal) {
+      checkCapability(instance.id, validatedDescription, operation, parameters);
     }
     final cancel = CancelToken();
     final account = _source.accountVersion(instance.id);
@@ -330,7 +343,9 @@ class _SourceOperationExecutor {
               checkAccount();
               socketLease?.check();
               if (op == 'commentImageUpload' && !validateOnly) {
-                if (capabilityPolicy.readOnly) {
+                if (_source.capabilityPolicies
+                    .policyFor(instance.id)
+                    .readOnly) {
                   throw const PluginExecutionException(
                     '只读模式已拦截远端上传操作',
                     code: 'capability_disabled',
@@ -475,17 +490,15 @@ class _SourceOperationExecutor {
                           source.manifest,
                           instance,
                           op,
-                          op == 'http' &&
-                                  isHostLifecycleOperation(
-                                    _source.cachedRawDescription(instance.id),
-                                    operation,
-                                  )
-                              ? {
-                                  ...arguments,
-                                  '_hostAllowReadOnlyHttpWrite': true,
-                                }
-                              : arguments,
+                          arguments,
                           cancel,
+                          allowReadOnlyHttpWrite:
+                              op == 'http' &&
+                              (authRenewal ||
+                                  isHostLifecycleOperation(
+                                    validatedDescription,
+                                    operation,
+                                  )),
                         ));
               transportDescribe?.mark(
                 'describe_bridge_ready',
@@ -614,6 +627,7 @@ class _SourceOperationExecutor {
         ? null
         : await _source._validatedSpecification(instance, source, cancellation);
     final description = SourceDescription.fromJson(specification ?? {});
+    checkCapability(instanceId, description, operation, parameters);
     final write =
         confirmedMutation || requiresIsolatedExecution(description, operation);
     final publicRead =
@@ -755,6 +769,7 @@ class _SourceOperationExecutor {
           operation,
           parameters,
           cancellation: cancellation,
+          validatedDescription: binding,
         );
       } on PluginExecutionException catch (error) {
         // Uploads require a fresh explicit attempt after any send. Preflight
@@ -774,6 +789,7 @@ class _SourceOperationExecutor {
           operation,
           parameters,
           cancellation: cancellation,
+          validatedDescription: binding,
         );
       }
     } on PluginExecutionException catch (error) {

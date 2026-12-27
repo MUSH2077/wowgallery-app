@@ -985,7 +985,6 @@ class SourceRegistry
   @override
   SourceDescription? cachedDescription(String id) =>
       _descriptionCoordinator.cachedDescription(id);
-  @override
   SourceDescription? cachedRawDescription(String id) =>
       _descriptionCoordinator.cachedRawDescription(id);
   Stream<void> get descriptionChanges => _descriptionCoordinator.changes.stream;
@@ -1302,6 +1301,7 @@ class SourceRegistry
     Map<String, dynamic> parameters, {
     PluginCancellation? cancellation,
     bool validateOnly = false,
+    bool authRenewal = false,
   }) => _execution.call(
     instance,
     source,
@@ -1309,6 +1309,7 @@ class SourceRegistry
     parameters,
     cancellation: cancellation,
     validateOnly: validateOnly,
+    authRenewal: authRenewal,
   );
 
   @override

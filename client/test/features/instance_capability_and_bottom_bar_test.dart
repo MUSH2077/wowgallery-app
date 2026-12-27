@@ -339,6 +339,43 @@ void main() {
 
   group('T-33: Declarative Per-Instance Source Bottom Bar Resolver', () {
     test(
+      'start destinations select their section unless pinned or overridden',
+      () {
+        final data = _richDeclarationJson();
+        (data['navigation'] as Map)['startDestination'] = 'following';
+        final desc = SourceDescription.fromJson(data);
+        String selected({
+          String? start,
+          String? section,
+          SourceBottomBarConfig config = const SourceBottomBarConfig(),
+        }) => SourceBottomBarResolver.matchSelectedTabId(
+          tabs: SourceBottomBarResolver.resolve(desc, config).tabs,
+          description: desc,
+          configuredStartDestination: start,
+          explicitSection: section,
+        );
+
+        expect(selected(), 'sec:activity');
+        expect(selected(start: 'bookmarks'), 'sec:personal');
+        expect(selected(start: 'removed'), 'sec:activity');
+        expect(selected(start: 'bookmarks', section: 'browse'), 'sec:browse');
+        expect(
+          selected(
+            config: SourceBottomBarConfig(
+              customized: true,
+              slots: [
+                SourceBottomBarSlot.section('browse'),
+                SourceBottomBarSlot.section('activity'),
+                SourceBottomBarSlot.destination('following'),
+              ],
+            ),
+          ),
+          'dst:following',
+        );
+      },
+    );
+
+    test(
       'smart defaults omit empty activity/personal tabs on simple sources',
       () {
         final simple = SourceDescription.fromJson(_simpleSourceJson());

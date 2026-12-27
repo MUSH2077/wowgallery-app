@@ -60,8 +60,9 @@ class _Bridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> arguments,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     if (instance.id != 'one' ||
         !{'secretWrite', 'credentials'}.contains(operation)) {
       violations.add('bridge:$operation');
@@ -71,7 +72,14 @@ class _Bridge extends SourceHostBridge {
     trace.add('bridge:$operation');
     started++;
     try {
-      return await super.call(manifest, instance, operation, arguments, cancel);
+      return await super.call(
+        manifest,
+        instance,
+        operation,
+        arguments,
+        cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+      );
     } finally {
       settled++;
     }

@@ -120,8 +120,9 @@ class _PagingBridge extends ServiceBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     if (operation == 'fixtureObserve') {
       observed[args['operation'] as String] = jsonMap(args['parameters']);
       return null;
@@ -133,12 +134,20 @@ class _PagingBridge extends ServiceBridge {
         operation,
         args,
         cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
       );
       writeEntered.complete();
       await writeRelease.future;
       return result;
     }
-    return super.call(manifest, instance, operation, args, cancel);
+    return super.call(
+      manifest,
+      instance,
+      operation,
+      args,
+      cancel,
+      allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+    );
   }
 }
 
