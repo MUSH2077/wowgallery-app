@@ -39,6 +39,7 @@ import 'gallery_interactions.dart';
 import 'gallery_creator_header.dart';
 import 'gallery_creator_display.dart';
 import 'gallery_creator_pages.dart';
+import 'wow_creator_tile.dart';
 import 'gallery_catalog.dart';
 import 'tag_information_page.dart';
 import 'gallery_sequence.dart';

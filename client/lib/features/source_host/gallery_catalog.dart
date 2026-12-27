@@ -5,14 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
-import 'gallery_detail_link.dart';
 import 'gallery_actions.dart';
-import 'gallery_creator_display.dart';
+import 'wow_creator_tile.dart';
 import 'gallery_interactions.dart';
 import 'source_branding.dart';
-import 'creator_library_actions.dart';
-import 'creator_list_import.dart';
-import 'creator_selection_overlay.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import '../../shared/widgets/wow_toast.dart';
 
@@ -216,7 +212,9 @@ class _GalleryFollowButtonState extends State<GalleryFollowButton> {
   }
 }
 
-class GalleryCreatorCard extends StatefulWidget {
+/// Backwards-compatible alias forwarding directly to the canonical
+/// [WowCreatorTile] (`WowCreatorTileVariant.card`).
+class GalleryCreatorCard extends StatelessWidget {
   const GalleryCreatorCard(
     this.registry,
     this.instanceId,
@@ -232,316 +230,14 @@ class GalleryCreatorCard extends StatefulWidget {
   final Map<String, dynamic>? followSettings;
 
   @override
-  State<GalleryCreatorCard> createState() => _GalleryCreatorCardState();
-}
-
-class _GalleryCreatorCardState extends State<GalleryCreatorCard> {
-  final GlobalKey _avatarKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    final registry = widget.registry;
-    final instanceId = widget.instanceId;
-    final creator = widget.creator;
-    final canFollow = widget.canFollow;
-    final followSettings = widget.followSettings;
-    final selection = CreatorSelectionScope.maybeOf(context);
-    final selectable = selectableCreatorFromMap(instanceId, creator);
-    final selectionActive = selection?.active == true;
-
-    void startSelection() {
-      selection?.startDragSelect(selectable);
-    }
-
-    Widget card = LayoutBuilder(
-      builder: (context, constraints) {
-        final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
-        final isZh = HostStrings.locale.languageCode == 'zh';
-        final textScale = MediaQuery.textScalerOf(context).scale(1);
-        final displayName = galleryCreatorDisplayName(creator);
-        final instance = registry.store.instances
-            .where((item) => item.id == instanceId)
-            .firstOrNull;
-        final publicIdentity = galleryCreatorPublicIdentity(
-          creator,
-          instanceId: instanceId,
-          pluginId: instance?.pluginId,
-        );
-        final description = '${creator['description'] ?? ''}'
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
-        final metrics = galleryCreatorCardMetrics(creator, isZh: isZh);
-        final previewWorks = jsonMaps(creator['previewWorks']);
-
-        double labelWidth(String label) {
-          final painter = TextPainter(
-            text: TextSpan(text: label, style: theme.textTheme.labelLarge),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-          )..layout();
-          final width = painter.width;
-          painter.dispose();
-          return width;
-        }
-
-        final fullActionWidth =
-            labelWidth(
-              ht('hAddCreatorToLibrary703'),
-            ).clamp(labelWidth(ht('hInLibrary584')), double.infinity) +
-            56 +
-            (canFollow ? labelWidth(ht('hFollowing577')) + 48 : 0);
-        final compactButtons =
-            constraints.maxWidth < 400 ||
-            textScale > 1.35 ||
-            constraints.maxWidth < fullActionWidth + 220;
-        final stackActionsBelow =
-            constraints.maxWidth <
-                (compactButtons
-                    ? 200 + (canFollow ? 180 : 96)
-                    : fullActionWidth + 220) ||
-            textScale > 1.35;
-
-        void openCreator() {
-          if (selectionActive) {
-            selection!.toggle(selectable);
-          } else {
-            context.push(
-              creatorPath(
-                instanceId,
-                '${creator['lookupKey'] ?? creator['id']}',
-              ),
-            );
-          }
-        }
-
-        final actionsRow = Wrap(
-          spacing: 8,
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            AuthorLibraryButton(
-              registry,
-              CreatorRef(
-                instanceId,
-                '${creator['lookupKey'] ?? creator['id'] ?? ''}',
-              ),
-              creator,
-              compact: compactButtons,
-              openAfterImport: false,
-              enabled: !selectionActive,
-            ),
-            if (canFollow) ...[
-              GalleryInteractionScope(
-                ready:
-                    !selectionActive &&
-                    GalleryInteractionScope.isReady(context),
-                child: GalleryFollowButton(
-                  registry,
-                  instanceId,
-                  creator,
-                  settings: followSettings,
-                  compact: compactButtons,
-                ),
-              ),
-            ],
-          ],
-        );
-
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  enableFeedback: false,
-                  onLongPress: selection == null ? null : startSelection,
-                  onTap: openCreator,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        KeyedSubtree(
-                          key: _avatarKey,
-                          child: SelectableCreatorAvatar(
-                            registry: registry,
-                            creator: selectable,
-                            size: 48,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 2,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                  if (publicIdentity != null)
-                                    SourceIdentityTag(
-                                      instanceId,
-                                      publicIdentity,
-                                      key: const ValueKey(
-                                        'creator-card-identity',
-                                      ),
-                                      maxWidth: 152,
-                                    ),
-                                ],
-                              ),
-                              if (description.isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  description,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (!stackActionsBelow) ...[
-                          const SizedBox(width: 10),
-                          actionsRow,
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                if (stackActionsBelow) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: actionsRow,
-                  ),
-                ],
-                if (previewWorks.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 124,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: previewWorks.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final work = SourceWork.fromJson(
-                          instanceId,
-                          previewWorks[index],
-                        );
-                        return GalleryDetailLink(
-                          siblings: () => previewWorks.map(
-                            (w) => SourceWork.fromJson(instanceId, w),
-                          ),
-                          registry: registry,
-                          work: work,
-                          media: GalleryCatalogPreview(registry, work),
-                          builder: (media, open) => SizedBox(
-                            width: 124,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: InkWell(
-                                enableFeedback: false,
-                                onLongPress: selection == null
-                                    ? null
-                                    : startSelection,
-                                onTap: selectionActive
-                                    ? () => selection!.toggle(selectable)
-                                    : open,
-                                child: media,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-                if (metrics.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    key: const ValueKey('creator-card-metrics'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Wrap(
-                      spacing: 14,
-                      runSpacing: 4,
-                      children: [
-                        for (final metric in metrics)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (metric.icon != null) ...[
-                                Icon(
-                                  metric.icon,
-                                  size: 13,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Text(
-                                metric.value,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.onSurface,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                metric.label,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (selection != null) {
-      card = CreatorSelectionCardWrapper(
-        creator: selectable,
-        avatarKey: _avatarKey,
-        child: card,
-      );
-    }
-    return card;
-  }
+  Widget build(BuildContext context) => WowCreatorTile(
+    registry: registry,
+    instanceId: instanceId,
+    creator: creator,
+    variant: WowCreatorTileVariant.card,
+    canFollow: canFollow,
+    followSettings: followSettings,
+  );
 }
 
 class GallerySeriesCard extends StatelessWidget {
