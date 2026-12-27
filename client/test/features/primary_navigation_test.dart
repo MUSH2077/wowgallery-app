@@ -22,13 +22,39 @@ import 'package:wowgallery/features/source_host/gallery_library.dart';
 import 'package:wowgallery/features/source_host/local_favorites_screen.dart';
 import 'package:wowgallery/plugins/local_favorites.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
+import 'package:wowgallery/plugins/source_bottom_bar_policy.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:wowgallery/features/source_host/source_settings.dart';
 import 'package:wowgallery/shared/widgets/host_action_theme.dart';
 
 import 'source_host_test.dart' show fixture;
 import 'source_session_test.dart' as session;
 
 void main() {
+  testWidgets('hidden settings stay reachable from a one-tab source', (
+    tester,
+  ) async {
+    final registry = session.SessionFixture((await fixture()).store);
+    await registry.bottomBars.setConfig(
+      'sample.one',
+      SourceBottomBarConfig(
+        customized: true,
+        slots: [SourceBottomBarSlot.section('browse')],
+      ),
+    );
+    await mountRoot(tester, registry, '/sources/sample.one');
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('source-appbar-settings-fallback')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceSettings), findsOneWidget);
+    expect(
+      registry.bottomBars.configFor('sample.one').slots.single.targetId,
+      'browse',
+    );
+  });
+
   testWidgets(
     'one mounted progress indicator spans specification and the first page',
     (tester) async {
@@ -102,7 +128,7 @@ void main() {
   testWidgets('plugin navigation has five sections without a fallback feed', (
     tester,
   ) async {
-    final registry = HistoryFixture((await fixture()).store);
+    final registry = AllSectionsFixture((await fixture()).store);
     await mountRoot(tester, registry, '/sources/sample.one?section=browse');
     final destinations = tester
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
@@ -112,8 +138,23 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, '动态'));
     await tester.pumpAndSettle();
     expect(find.text('当前条件下没有内容'), findsOneWidget);
-    expect(registry.reads.length, reads);
+    expect(registry.reads.length, reads + 1);
+    expect(registry.reads.last.$3['entry'], 'activity');
   });
+
+  testWidgets(
+    'undeclared activity is omitted without triggering a fallback read',
+    (tester) async {
+      final registry = HistoryFixture((await fixture()).store);
+      await mountRoot(tester, registry, '/sources/sample.one?section=browse');
+      expect(find.widgetWithText(NavigationDestination, '动态'), findsNothing);
+      final reads = registry.reads.length;
+      await tester.tap(find.widgetWithText(NavigationDestination, '浏览'));
+      await tester.pumpAndSettle();
+      expect(registry.reads.length, reads);
+      expect(registry.reads.every((r) => r.$3['entry'] == 'home'), isTrue);
+    },
+  );
 
   testWidgets(
     'source history pushes without replacing the current personal page',
@@ -282,7 +323,7 @@ void main() {
   testWidgets(
     'five source sections isolate reads and restore their positions',
     (tester) async {
-      final registry = PersonalFixture((await fixture()).store);
+      final registry = AllSectionsFixture((await fixture()).store);
       await mountRoot(tester, registry, '/sources/sample.one?section=browse');
       expect(find.byType(NavigationDestination), findsNWidgets(5));
       session.browserScroll(tester).position.jumpTo(120);
@@ -313,7 +354,16 @@ void main() {
       expect(selectedIndex(tester), 0);
       router.push('/sources/sample.one/settings');
       await tester.pumpAndSettle();
-      expect(selectedIndex(tester), 4);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((d) => d.label),
+        ['浏览', '本地', '设置'],
+      );
+      expect(selectedIndex(tester), 2);
+      expect(find.byType(SourceSettings), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
       expect(selectedIndex(tester), 0);
@@ -494,7 +544,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(LocalFavoritesScreen).hitTestable(), findsOneWidget);
-      expect(selectedIndex(tester), 3);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((d) => d.label),
+        ['浏览', '本地', '设置'],
+      );
+      expect(selectedIndex(tester), 1);
       expect(tester.takeException(), isNull);
     },
   );
@@ -672,6 +730,39 @@ class HistoryFixture extends PersonalFixture {
         'label': 'Image history',
         'kind': 'history',
         'section': 'personal',
+      });
+    }
+    return result;
+  }
+}
+
+// A declared Activity feed returning no items is different from a source
+// without Activity. The latter never gets an Activity tab.
+class AllSectionsFixture extends PersonalFixture {
+  AllSectionsFixture(super.store);
+  @override
+  Future<Map<String, dynamic>> call(
+    String id,
+    String operation,
+    Map<String, dynamic> parameters, {
+    PluginCancellation? cancellation,
+  }) async {
+    final result = await super.call(
+      id,
+      operation,
+      parameters,
+      cancellation: cancellation,
+    );
+    if (operation == 'browse' && parameters['entry'] == 'activity') {
+      return {'items': <dynamic>[]};
+    }
+    if (operation == 'describe') {
+      (result['entries'] as List).add({'id': 'activity', 'label': 'Activity'});
+      (jsonMap(result['navigation'])['destinations'] as List).add({
+        'id': 'activity',
+        'label': 'Activity',
+        'section': 'activity',
+        'entries': ['activity'],
       });
     }
     return result;

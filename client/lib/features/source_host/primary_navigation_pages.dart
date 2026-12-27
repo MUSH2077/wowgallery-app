@@ -195,7 +195,32 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
     final config =
         _registry?.bottomBars.configFor(widget.instanceId) ??
         const SourceBottomBarConfig();
-    return SourceBottomBarResolver.resolve(desc, config);
+    // A failed first declaration is not an empty plugin. Keep the retry
+    // surface mounted even if all custom destinations require a declaration.
+    final failed = _preparedContext == null && _error != null;
+    final bar = SourceBottomBarResolver.resolve(
+      failed ? null : desc,
+      failed ? const SourceBottomBarConfig() : config,
+    );
+    // A direct host route must work even when omitted from a customized bar.
+    // Add it just for this route without changing the stored configuration.
+    final section = widget.section;
+    if (section != null &&
+        (section == 'settings' || section == 'local') &&
+        !bar.tabs.any((tab) => tab.section == section)) {
+      return SourceBottomBarResolver.resolve(
+        desc,
+        SourceBottomBarConfig(
+          customized: true,
+          slots: [
+            for (final tab in bar.tabs.take(kMaxSourceBottomBarSlots - 1))
+              tab.slot,
+            SourceBottomBarSlot.section(section),
+          ],
+        ),
+      );
+    }
+    return bar;
   }
 
   String _initialTabSelection() {
