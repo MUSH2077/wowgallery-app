@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../../shared/widgets/wow_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,12 +66,9 @@ class _HostUpdateScreenState extends ConsumerState<HostUpdateScreen> {
             if (release.notes.isEmpty)
               Text(ht('hHostUpdateNoNotes'))
             else
-              MarkdownBody(
+              WowMarkdown(
                 data: release.notes,
-                // Never render external tracking pixels or resolve local paths.
-                imageBuilder: (_, title, alt) => Text(alt ?? title ?? ''),
-                onTapLink: (_, href, _) {
-                  final target = href == null ? null : Uri.tryParse(href);
+                onLink: (target) {
                   if (target != null &&
                       target.scheme == 'https' &&
                       target.host == release.page.host &&
@@ -313,7 +310,7 @@ class _HostUpdateScreenState extends ConsumerState<HostUpdateScreen> {
                   subtitle: ht('hHostUpdatePreviewNote'),
                   onChanged: u.busy ? null : u.setPreviews,
                 ),
-                SwitchListTile(
+                settingsSwitchTile(
                   title: Text(ht('hHostUpdateAuto')),
                   subtitle: Text(ht('hHostUpdateAutoHint')),
                   value: u.autoCheck,
@@ -331,7 +328,7 @@ class _HostUpdateScreenState extends ConsumerState<HostUpdateScreen> {
                     onChanged: u.busy ? null : u.setHours,
                   ),
                   if (u.build?.official == true && u.build?.canExport == true)
-                    SwitchListTile(
+                    settingsSwitchTile(
                       title: Text(ht('hHostUpdateDownloadAuto')),
                       subtitle: Text(ht('hHostUpdateDownloadHint')),
                       value: u.autoDownload,

@@ -1121,11 +1121,10 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
           IconButton(
             tooltip: ht('hSettingsHelp'),
             icon: const Icon(Icons.help_outline),
-            onPressed: () => showDialog<void>(
+            onPressed: () => showWowFormSheet<void>(
               context: context,
-              builder: (context) => AlertDialog(
-                scrollable: true,
-                title: Text(ht('hOnlyUnseen')),
+              builder: (context) => WowFormSheet.fields(
+                title: ht('hOnlyUnseen'),
                 content: Text(ht('hSeenFilterHint')),
                 actions: [
                   TextButton(

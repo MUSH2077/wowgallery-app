@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -79,10 +80,10 @@ class MixedFeedSettings extends StatelessWidget {
   ) async {
     final form = GlobalKey<FormState>();
     var input = '$initial';
-    return showDialog<int>(
+    return showWowFormSheet<int>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(ht(title)),
+      builder: (dialog) => WowFormSheet.fields(
+        title: ht(title),
         content: Form(
           key: form,
           child: TextFormField(

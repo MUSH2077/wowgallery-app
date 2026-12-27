@@ -127,6 +127,20 @@ class HostSearchStore extends ChangeNotifier {
         ].take(20).toList(),
     },
   );
+
+  /// A search added while the dialog was open must survive the queued write.
+  Future<void> deleteConfirmed(Set<String> terms) {
+    final confirmed = Set<String>.of(terms);
+    return _change(
+      (state) => {
+        ...state,
+        'history': List<String>.from(
+          state['history'] as List? ?? [],
+        ).where((term) => !confirmed.contains(term)).toList(),
+      },
+    );
+  }
+
   Future<void> delete(String? term) => _change(
     (state) => {
       ...state,

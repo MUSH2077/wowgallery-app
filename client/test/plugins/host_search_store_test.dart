@@ -5,6 +5,22 @@ import 'package:wowgallery/plugins/host_search_store.dart';
 import 'package:wowgallery/plugins/host_search_preferences.dart';
 
 void main() {
+  test(
+    'clear only deletes the terms confirmed when the dialog opened',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = HostSearchStore(prefs);
+      addTearDown(store.dispose);
+      await store.record('one', 'works');
+      final terms = store.history.toSet();
+      final pending = store.record('two', 'works');
+      await store.deleteConfirmed(terms);
+      await pending;
+      expect(store.history, ['two']);
+      expect(HostSearchStore(prefs).history, ['two']);
+    },
+  );
   test('damaged search preferences do not prevent opening search', () async {
     SharedPreferences.setMockInitialValues({
       HostSearchStore.key: '{',

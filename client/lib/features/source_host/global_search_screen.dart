@@ -1,3 +1,4 @@
+import 'search_history_actions.dart';
 import 'search_coverage.dart';
 import 'search_help.dart';
 import 'source_identity_icon.dart';
@@ -745,26 +746,15 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
           SettingsGroup(
             ht('hRecordSearchHistory259'),
             children: [
-              SwitchListTile(
+              settingsSwitchTile(
                 title: Text(ht('hRecordSearchHistory259')),
                 value: _preferences!.recordHistory,
                 onChanged: (v) => _save(_preferences!.set('recordHistory', v)),
               ),
               if (_preferences!.history.isNotEmpty)
-                ListTile(
-                  leading: Icon(
-                    Icons.delete_sweep_outlined,
-                    color: WowDesignTokens.of(context).danger,
-                  ),
-                  title: Text(
-                    ht('hClearSearchHistory384'),
-                    style: TextStyle(color: WowDesignTokens.of(context).danger),
-                  ),
-                  trailing: WowStatusBadge(
-                    label: '${_preferences!.history.length}',
-                    color: WowDesignTokens.of(context).muted,
-                  ),
-                  onTap: () => _save(_preferences!.delete(null)),
+                ClearSearchHistoryTile(
+                  store: _preferences!,
+                  title: ht('hClearSearchHistory384'),
                 ),
             ],
           ),
@@ -787,12 +777,12 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
       listenable: _preferences!,
       builder: (context, _) => Column(
         children: [
-          SwitchListTile(
+          settingsSwitchTile(
             title: Text(ht('hShowPreviewInformation541')),
             value: _preferences!.showInformation,
             onChanged: (v) => _save(_preferences!.set('showInformation', v)),
           ),
-          SwitchListTile(
+          settingsSwitchTile(
             title: Text(ht('hShowEmptyGroups538')),
             value: _preferences!.showEmpty,
             onChanged: (v) => _save(_preferences!.set('showEmpty', v)),
@@ -1175,8 +1165,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
                                 ),
-                                onPressed: () =>
-                                    _save(_preferences!.delete(null)),
+                                onPressed: () => confirmClearSearchHistory(
+                                  context,
+                                  _preferences!,
+                                ),
                                 child: Text(ht('hClearSearchHistory384')),
                               ),
                               children: [

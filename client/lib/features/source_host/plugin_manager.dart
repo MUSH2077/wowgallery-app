@@ -774,6 +774,22 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                 ],
                                               ),
                                             ),
+                                            if (expanded && status == null)
+                                              Text(
+                                                ht(
+                                                  packages.needsPublisherTrust(
+                                                        id,
+                                                      )
+                                                      ? 'hPluginNoTrust'
+                                                      : packages.needsRestore(
+                                                          id,
+                                                        )
+                                                      ? 'hPluginRestore'
+                                                      : pluginEnabled
+                                                      ? 'hPluginActive'
+                                                      : 'hPluginDisabled',
+                                                ),
+                                              ),
                                             if (failure != null)
                                               Text(
                                                 renderHostStatus(failure),
@@ -993,7 +1009,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                             onTap: _busy ? null : () => _run(_enableOfficial),
                           ),
                         if (_repositories!.urls.isNotEmpty)
-                          SwitchListTile(
+                          settingsSwitchTile(
                             title: Text(ht('hAutoCheckPlugins')),
                             subtitle: _repositories!.autoCheck
                                 ? null

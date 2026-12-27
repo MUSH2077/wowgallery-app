@@ -258,7 +258,7 @@ class _DiagnosticsBodyState extends State<_DiagnosticsBody>
             children: [
               SettingAnchor(
                 'app.diagnostics',
-                child: SwitchListTile(
+                child: settingsSwitchTile(
                   key: const ValueKey('diagnostics-enabled'),
                   title: Text(hostSettingTitle('app.diagnostics')),
                   subtitle: Text(

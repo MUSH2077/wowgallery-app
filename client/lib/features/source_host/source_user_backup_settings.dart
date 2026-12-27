@@ -112,7 +112,7 @@ class _SourceUserBackupSettingsState
         SettingsGroup(
           '',
           children: [
-            SwitchListTile(
+            settingsSwitchTile(
               title: Text(ht('hSourceUserBackupAutomatic')),
               subtitle: Text(ht('hSourceUserBackupAutomaticHint')),
               value: enabled,

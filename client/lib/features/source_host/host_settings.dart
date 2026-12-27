@@ -1,3 +1,4 @@
+import 'search_history_actions.dart';
 import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'source_identity_icon.dart';
@@ -543,7 +544,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         SettingsGroup(
           zh ? '触感反馈' : 'Haptic feedback',
           children: [
-            SwitchListTile(
+            settingsSwitchTile(
               key: const ValueKey('haptics-enabled'),
               title: Text(zh ? '启用触感反馈' : 'Enable haptics'),
               value: preferences.hapticsEnabled,
@@ -592,7 +593,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.dynamicColor',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.dynamicColor')),
                 subtitle: Text(
                   ht('hTheAppFollowsDeviceColorsSourcesRetain595'),
@@ -651,7 +652,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 ],
               ),
             ),
-            SwitchListTile(
+            settingsSwitchTile(
               key: const ValueKey('remember-browse-pinch'),
               title: Text(zh ? '浏览页捏合调整布局' : 'Pinch to resize gallery'),
               subtitle: Text(
@@ -665,7 +666,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.floatingNav',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.floatingNav')),
                 subtitle: Text(ht('hFloatingNavBarHint')),
                 value: preferences.floatingNavigationBar,
@@ -706,7 +707,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.downloadWifi',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.downloadWifi')),
                 value: preferences.downloadWifiOnly,
                 onChanged: (v) =>
@@ -720,7 +721,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.downloadFolder',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.downloadFolder')),
                 subtitle: Text(ht('hSaveSeparatelyBySourceWhenDisabled224')),
                 value: preferences.downloadSingleFolder,
@@ -748,22 +749,18 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.downloadQueue',
-              child: ListTile(
-                leading: const Icon(Icons.list_alt_outlined),
-                title: Text(hostSettingTitle('app.downloadQueue')),
-                subtitle: Text(
-                  ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.list_alt_outlined,
+                title: hostSettingTitle('app.downloadQueue'),
+                subtitle: ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
                 onTap: () => context.push('/downloads'),
               ),
             ),
             SettingAnchor(
               'app.cache',
-              child: ListTile(
-                leading: const Icon(Icons.storage_outlined),
-                title: Text(hostSettingTitle('app.cache')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.storage_outlined,
+                title: hostSettingTitle('app.cache'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const CacheSettings(),
@@ -932,35 +929,23 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         children: [
                           SettingAnchor(
                             'app.searchSources',
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.travel_explore_outlined,
-                              ),
-                              title: Text(
-                                hostSettingTitle('app.searchSources'),
-                              ),
-                              subtitle: Text(
-                                ht('hChangeThisInGlobalSearchFilters614'),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 20,
+                            child: SettingsMenuTile(
+                              icon: Icons.travel_explore_outlined,
+                              title: hostSettingTitle('app.searchSources'),
+                              subtitle: ht(
+                                'hChangeThisInGlobalSearchFilters614',
                               ),
                               onTap: () => context.push('/search'),
                             ),
                           ),
-                          ListTile(
-                            leading: const Icon(Icons.image_search_outlined),
-                            title: Text(ht('hImageSearchTitle')),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                            ),
+                          SettingsMenuTile(
+                            icon: Icons.image_search_outlined,
+                            title: ht('hImageSearchTitle'),
                             onTap: () => context.push('/image-search'),
                           ),
                           SettingAnchor(
                             'app.searchInformation',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(
                                 hostSettingTitle('app.searchInformation'),
                               ),
@@ -971,7 +956,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                           ),
                           SettingAnchor(
                             'app.searchEmpty',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(hostSettingTitle('app.searchEmpty')),
                               value: settings.showEmpty,
                               onChanged: (v) =>
@@ -988,7 +973,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         children: [
                           SettingAnchor(
                             'app.recordSearch',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(hostSettingTitle('app.recordSearch')),
                               value: settings.recordHistory,
                               onChanged: (v) =>
@@ -997,46 +982,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                           ),
                           SettingAnchor(
                             'app.clearSearch',
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.delete_sweep_outlined,
-                                color: settings.history.isEmpty
-                                    ? WowDesignTokens.of(context).muted
-                                    : WowDesignTokens.of(context).danger,
-                              ),
-                              title: Text(
-                                hostSettingTitle('app.clearSearch'),
-                                style: TextStyle(
-                                  color: settings.history.isEmpty
-                                      ? WowDesignTokens.of(context).muted
-                                      : WowDesignTokens.of(context).danger,
-                                ),
-                              ),
-                              trailing: settings.history.isEmpty
-                                  ? null
-                                  : WowStatusBadge(
-                                      label: '${settings.history.length}',
-                                      color: WowDesignTokens.of(context).muted,
-                                    ),
-                              enabled: settings.history.isNotEmpty,
-                              onTap: () async {
-                                final confirmed = await showWowConfirmDialog(
-                                  context: context,
-                                  title: hostSettingTitle('app.clearSearch'),
-                                  confirmLabel: ht('hClearSearchHistory384'),
-                                  destructive: true,
-                                );
-                                if (confirmed == true) {
-                                  await save(settings.delete(null));
-                                  if (context.mounted) {
-                                    showWowToast(
-                                      context,
-                                      ht('hCompleted589'),
-                                      tone: WowToastTone.success,
-                                    );
-                                  }
-                                }
-                              },
+                            child: ClearSearchHistoryTile(
+                              store: settings,
+                              title: hostSettingTitle('app.clearSearch'),
                             ),
                           ),
                         ],
@@ -1282,13 +1230,10 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                   footer: ht('hSourceUserBackupPageHint'),
                   children: [
                     for (final instance in enabledSources)
-                      ListTile(
-                        leading: SourceIdentityIcon(instance.id),
-                        title: Text(instance.name),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                        ),
+                      SettingsMenuTile(
+                        icon: Icons.backup_outlined,
+                        sourceInstanceId: instance.id,
+                        title: instance.name,
                         onTap: () => context.push(
                           '${sourcePath(instance.id)}/settings/user-backup',
                         ),
@@ -1345,10 +1290,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.licenses',
-              child: ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(hostSettingTitle('app.licenses')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.description_outlined,
+                title: hostSettingTitle('app.licenses'),
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'WowGallery',

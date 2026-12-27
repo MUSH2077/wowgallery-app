@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,11 +67,12 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
     var text = '';
     var kind = 'tag', saving = false;
     String? error;
-    await showDialog<void>(
+    await showWowFormSheet<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, set) => AlertDialog(
-          title: Text(ht('hAddLocalBlockingRule550')),
+        builder: (context, set) => WowFormSheet.fields(
+          title: ht('hAddLocalBlockingRule550'),
+          scrollable: false,
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

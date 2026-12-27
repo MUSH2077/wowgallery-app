@@ -109,7 +109,7 @@ class _SourceCapabilitySettingsState extends State<SourceCapabilitySettings> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SwitchListTile(
+                  settingsSwitchTile(
                     key: const ValueKey('capability-readonly-switch'),
                     contentPadding: EdgeInsets.zero,
                     secondary: Icon(
@@ -180,7 +180,7 @@ class _SourceCapabilitySettingsState extends State<SourceCapabilitySettings> {
                 children: [
                   for (final entry in rawEntries)
                     if (entry['id'] is String)
-                      SwitchListTile(
+                      settingsSwitchTile(
                         key: ValueKey('capability-entry:${entry['id']}'),
                         title: Text('${entry['label'] ?? entry['id']}'),
                         subtitle: Text(
@@ -241,7 +241,7 @@ class _SourceCapabilitySettingsState extends State<SourceCapabilitySettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
+        settingsSwitchTile(
           key: ValueKey('capability-domain:${item.domain.id}'),
           title: Row(
             children: [

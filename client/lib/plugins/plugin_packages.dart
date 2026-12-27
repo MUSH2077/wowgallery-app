@@ -288,6 +288,11 @@ class PluginPackages {
       !retiredImageSearchIds.contains(id) &&
       _isAuthorized(id) &&
       jsonMap(_activePackages[id])['enabled'] != false;
+
+  /// For status display only. Calls still have to pass isEnabled and the
+  /// execution-time package and capability checks.
+  bool needsPublisherTrust(String id) => !_isAuthorized(id);
+
   bool _isAuthorized(String id) {
     final info = jsonMap(_activePackages[id]);
     return info['publisherKey'] == null ||

@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'source_identity_icon.dart';
@@ -491,14 +492,12 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
       final registry = _registry!;
       final session = registry.browseSessionContext(id);
       final revision = registry.store.secrets.revision(id);
-      final params = await showDialog<Map<String, dynamic>>(
+      final params = await showSettingsFormSheet(
         context: context,
-        builder: (_) => SettingsFormDialog(
-          title: '${descriptor.auth.data['label'] ?? ht('hSignIn170')}',
-          fields: fields,
-          submitLabel: ht('hSignIn170'),
-          present: () => descriptor.auth.data,
-        ),
+        title: '${descriptor.auth.data['label'] ?? ht('hSignIn170')}',
+        fields: fields,
+        submitLabel: ht('hSignIn170'),
+        present: () => descriptor.auth.data,
       );
       if (params != null && mounted) {
         final auth = await ref.read(sourceAuthenticationProvider.future);
@@ -524,14 +523,12 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     );
     if (!mounted) return;
     if (result['kind'] == 'form') {
-      final params = await showDialog<Map<String, dynamic>>(
+      final params = await showSettingsFormSheet(
         context: context,
-        builder: (_) => SettingsFormDialog(
-          title: '${result['label'] ?? ht('hSignIn170')}',
-          fields: jsonMaps(result['fields']),
-          submitLabel: ht('hSignIn170'),
-          present: () => _registry!.presentUi(widget.instanceId, result),
-        ),
+        title: '${result['label'] ?? ht('hSignIn170')}',
+        fields: jsonMaps(result['fields']),
+        submitLabel: ht('hSignIn170'),
+        present: () => _registry!.presentUi(widget.instanceId, result),
       );
       if (params != null && mounted) {
         await authentication.complete(
@@ -570,17 +567,22 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
   }
 
   Future<void> _authForm(Map<String, dynamic> form) async {
-    final values = await showDialog<Map<String, dynamic>>(
+    final id = widget.instanceId;
+    final registry = _registry!;
+    final session = registry.browseSessionContext(id);
+    final values = await showSettingsFormSheet(
       context: context,
-      builder: (_) => SettingsFormDialog(
-        title: '${form['label']}',
-        fields: jsonMaps(form['fields']),
-        submitLabel: ht('hSubmit478'),
-        present: () => _registry!.presentUi(widget.instanceId, form),
-      ),
+      title: '${form['label']}',
+      fields: jsonMaps(form['fields']),
+      submitLabel: ht('hSubmit478'),
+      present: () => _registry!.presentUi(widget.instanceId, form),
     );
-    if (values != null) {
-      await _registry!.call(widget.instanceId, '${form['operation']}', values);
+    if (values != null &&
+        mounted &&
+        widget.instanceId == id &&
+        identical(registry, _registry) &&
+        session == registry.browseSessionContext(id)) {
+      await registry.call(id, '${form['operation']}', values);
     }
   }
 
@@ -649,7 +651,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     final label = labels.first;
     final hint = labels.length > 1 ? labels[1] : null;
     if (field['type'] == 'boolean') {
-      return SwitchListTile(
+      return settingsSwitchTile(
         title: Text(label),
         subtitle: hint == null ? null : Text(hint),
         value: _values[key] == true,
@@ -867,7 +869,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
         helperMaxLines: 4,
         suffixIcon: field['type'] == 'directory'
             ? IconButton(
-                tooltip: ht('hChooseFolder563'),
+                tooltip: ht('hReauthorizeFolder'),
                 icon: const Icon(Icons.folder_open_outlined, size: 20),
                 onPressed: _busy ? null : () => _run(() => _directory(key)),
               )
@@ -1216,7 +1218,7 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                   ),
                 ),
               ),
-              SwitchListTile(
+              settingsSwitchTile(
                 title: Text(ht('hEnableThisInstance374')),
                 value: instance.enabled,
                 onChanged: _busy
@@ -1612,61 +1614,27 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     SourceRegistry registry,
     SourceDomainSlot slot,
   ) async {
-    final controller = TextEditingController();
-    String? error;
-    final submitted = await showDialog<String>(
+    final session = registry.browseSessionContext(widget.instanceId);
+    final submitted = await showWowNameSheet(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(ht('hDomainSlotAdd')),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: ht(
-                slot.allowsWildcard
-                    ? 'hDomainSlotHostHint'
-                    : 'hDomainSlotHostHintExact',
-              ),
-              errorText: error,
-            ),
-            onSubmitted: (value) {
-              final normalized = SourceDomainHostValidator.normalizeAndValidate(
-                value,
-                allowWildcard: slot.allowsWildcard,
-              );
-              if (normalized == null) {
-                setDialogState(() => error = ht('hDomainSlotInvalidHost'));
-                return;
-              }
-              Navigator.of(dialogContext).pop(normalized);
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(ht('hCancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final normalized =
-                    SourceDomainHostValidator.normalizeAndValidate(
-                      controller.text,
-                      allowWildcard: slot.allowsWildcard,
-                    );
-                if (normalized == null) {
-                  setDialogState(() => error = ht('hDomainSlotInvalidHost'));
-                  return;
-                }
-                Navigator.of(dialogContext).pop(normalized);
-              },
-              child: Text(ht('hDomainSlotAdd')),
-            ),
-          ],
-        ),
+      title: ht('hDomainSlotAdd'),
+      label: ht(
+        slot.allowsWildcard
+            ? 'hDomainSlotHostHint'
+            : 'hDomainSlotHostHintExact',
       ),
+      confirmLabel: ht('hDomainSlotAdd'),
+      validator: (raw) =>
+          SourceDomainHostValidator.normalizeAndValidate(
+                raw,
+                allowWildcard: slot.allowsWildcard,
+              ) ==
+              null
+          ? ht('hDomainSlotInvalidHost')
+          : null,
     );
-    controller.dispose();
+    if (!mounted || registry.browseSessionContext(widget.instanceId) != session)
+      return;
     if (submitted == null || !context.mounted) return;
     await _addDomainGrant(context, registry, slot, submitted);
   }
@@ -1713,24 +1681,17 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     }
     var confirmedCredentials = false;
     if (slot.allowCredentials) {
-      final ok = await showDialog<bool>(
+      final session = registry.browseSessionContext(widget.instanceId);
+      final ok = await showWowConfirmDialog(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(ht('hDomainSlotConfirmCredentialsTitle')),
-          content: Text(ht('hDomainSlotConfirmCredentialsBody', [normalized])),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(ht('hCancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(ht('hTrustAndContinue554')),
-            ),
-          ],
-        ),
+        title: ht('hDomainSlotConfirmCredentialsTitle'),
+        message: ht('hDomainSlotConfirmCredentialsBody', [normalized]),
+        confirmLabel: ht('hTrustAndContinue554'),
       );
-      if (ok != true || !mounted) return;
+      if (!ok ||
+          !mounted ||
+          registry.browseSessionContext(widget.instanceId) != session)
+        return;
       confirmedCredentials = true;
     }
     await _run(() async {

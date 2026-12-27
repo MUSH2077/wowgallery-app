@@ -87,7 +87,7 @@ class PrivacySettings extends ConsumerWidget {
             children: [
               SettingAnchor(
                 'app.appLock',
-                child: SwitchListTile(
+                child: settingsSwitchTile(
                   key: const ValueKey('privacy-app-lock'),
                   title: Text(hostSettingTitle('app.appLock')),
                   subtitle: Text(ht('hPrivacyAppLockHint')),
@@ -118,7 +118,7 @@ class PrivacySettings extends ConsumerWidget {
             children: [
               SettingAnchor(
                 'app.secureScreen',
-                child: SwitchListTile(
+                child: settingsSwitchTile(
                   key: const ValueKey('privacy-secure-screen'),
                   title: Text(hostSettingTitle('app.secureScreen')),
                   subtitle: Text(ht('hPrivacySecureScreenHint')),
@@ -133,7 +133,7 @@ class PrivacySettings extends ConsumerWidget {
               ),
               SettingAnchor(
                 'app.incognitoMode',
-                child: SwitchListTile(
+                child: settingsSwitchTile(
                   key: const ValueKey('privacy-incognito-mode'),
                   title: Text(hostSettingTitle('app.incognitoMode')),
                   subtitle: Text(ht('hPrivacyIncognitoHint')),
@@ -145,7 +145,7 @@ class PrivacySettings extends ConsumerWidget {
               ),
               SettingAnchor(
                 'app.doubleBackToExit',
-                child: SwitchListTile(
+                child: settingsSwitchTile(
                   key: const ValueKey('privacy-double-back-exit'),
                   title: Text(hostSettingTitle('app.doubleBackToExit')),
                   subtitle: Text(ht('hPrivacyDoubleBackExitHint')),

@@ -748,37 +748,24 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
     SourceInstance source,
   ) async {
     final isZh = HostStrings.locale.languageCode == 'zh';
-    final controller = TextEditingController(text: source.name);
-    final nextName = await showDialog<String>(
+    final session = registry.browseSessionContext(source.id);
+    final nextName = await showWowNameSheet(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(isZh ? '展示 / 重命名来源' : 'Source Name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: ht('hInstanceName440'),
-            helperText: isZh
-                ? '插件 ID：${source.pluginId}'
-                : 'Plugin: ${source.pluginId}',
-          ),
-          onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(ht('hCancel393')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
-            child: Text(ht('hSave44')),
-          ),
-        ],
-      ),
+      initial: source.name,
+      title: isZh ? '展示 / 重命名来源' : 'Source Name',
+      label: ht('hInstanceName440'),
+      helper: 'Plugin ID · ${source.pluginId}',
     );
-    controller.dispose();
-    if (nextName != null && nextName.isNotEmpty && nextName != source.name) {
-      await registry.store.save(source.copyWith(name: nextName));
+    if (!mounted ||
+        !context.mounted ||
+        nextName == null ||
+        nextName == source.name ||
+        registry.store.metadata(source.id) == null ||
+        registry.browseSessionContext(source.id) != session)
+      return;
+    final current = registry.store.find(source.id);
+    if (current.name == source.name) {
+      await registry.store.save(current.copyWith(name: nextName));
       if (mounted) setState(() {});
     }
   }

@@ -277,14 +277,10 @@ class _PreviewSectionState extends State<_PreviewSection> {
   }
 
   Future<void> _detail(BuildContext context, LibraryBackupDetail row) =>
-      showDialog<void>(
+      showWowFormSheet<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
-          ),
-          scrollable: true,
-          title: Text(row.title),
+        builder: (context) => WowFormSheet.fields(
+          title: row.title,
           content: SelectableText(
             [
               row.reference,

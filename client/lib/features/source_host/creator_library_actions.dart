@@ -241,36 +241,13 @@ Future<String?> creatorNameDialog(
   String initial = '',
   String? title,
 }) async {
-  final result = await showDialog<String>(
+  return showWowNameSheet(
     context: context,
-    builder: (context) => _CreatorTextDialog(
-      initial: initial,
-      builder: (context, text) => AlertDialog(
-        title: Text(title ?? hostLabel('作者名称')),
-        content: TextField(
-          controller: text,
-          autofocus: true,
-          maxLength: 120,
-          decoration: InputDecoration(labelText: ht('hName347')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(ht('hCancel393')),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (text.text.trim().isNotEmpty) {
-                Navigator.pop(context, text.text.trim());
-              }
-            },
-            child: Text(ht('hSave44')),
-          ),
-        ],
-      ),
-    ),
+    title: title ?? hostLabel('作者名称'),
+    initial: initial,
+    maxLength: 120,
+    label: ht('hName347'),
   );
-  return result;
 }
 
 Future<String?> editCreatorAccount(
@@ -293,16 +270,15 @@ Future<String?> editCreatorAccount(
   }
   var busy = false;
   String? error;
-  final saved = await showDialog<String>(
+  final saved = await showWowFormSheet<String>(
     context: context,
     builder: (dialog) => _CreatorTextDialog(
       initial: account?.url ?? '',
       builder: (dialog, text) => StatefulBuilder(
-        builder: (dialog, refresh) => AlertDialog(
-          scrollable: true,
-          title: Text(
-            account == null ? ht('hAddSiteAccount485') : ht('hEditSiteLink65'),
-          ),
+        builder: (dialog, refresh) => WowFormSheet.fields(
+          title: account == null
+              ? ht('hAddSiteAccount485')
+              : ht('hEditSiteLink65'),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -401,12 +377,10 @@ Future<String?> editCreatorAccount(
                         }
                         var shared = false;
                         if (owner != null && dialog.mounted) {
-                          final choice = await showDialog<String>(
+                          final choice = await showWowFormSheet<String>(
                             context: dialog,
-                            builder: (child) => AlertDialog(
-                              title: Text(
-                                ht('hAccountIsLinkedToAnotherCreator642'),
-                              ),
+                            builder: (child) => WowFormSheet.fields(
+                              title: ht('hAccountIsLinkedToAnotherCreator642'),
                               content: Text(
                                 ht('hThisAccountAlreadyBelongsTo139', [
                                   owner.name,
@@ -564,14 +538,15 @@ Future<String?> createLibraryCreator(
     }
   }
 
-  final selected = await showDialog<Map<String, dynamic>>(
+  final selected = await showWowFormSheet<Map<String, dynamic>>(
     context: context,
     builder: (dialog) => _CreatorTextDialog(
       builder: (dialog, text) {
         query = text;
         return StatefulBuilder(
-          builder: (dialog, refresh) => AlertDialog(
-            title: Text(ht('hFindCreatorMappings116')),
+          builder: (dialog, refresh) => WowFormSheet.fields(
+            title: ht('hFindCreatorMappings116'),
+            scrollable: false,
             content: SizedBox(
               width: 520,
               height: 380,
@@ -781,17 +756,17 @@ Future<void> manageLibraryCreator(
   }
   if (action == 'merge') {
     if (!context.mounted) return;
-    final other = await showDialog<String>(
+    final other = await showWowFormSheet<String>(
       context: context,
-      builder: (dialog) => SimpleDialog(
-        title: Text(ht('hChooseTheCreatorToMergeInto564')),
+      builder: (dialog) => WowFormSheet.options(
+        title: ht('hChooseTheCreatorToMergeInto564'),
         children: [
           for (final c in service.library.items.where(
             (c) => c.id != creator.id,
           ))
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialog, c.id),
-              child: Text(c.name),
+            ListTile(
+              onTap: () => Navigator.pop(dialog, c.id),
+              title: Text(c.name),
             ),
         ],
       ),
@@ -802,12 +777,12 @@ Future<void> manageLibraryCreator(
     if (!context.mounted) return;
     final selected = <String>{};
     var name = '';
-    final accepted = await showDialog<bool>(
+    final accepted = await showWowFormSheet<bool>(
       context: context,
       builder: (dialog) => _CreatorTextDialog(
         builder: (dialog, text) => StatefulBuilder(
-          builder: (dialog, refresh) => AlertDialog(
-            title: Text(ht('hSplitIntoANewCreator118')),
+          builder: (dialog, refresh) => WowFormSheet.fields(
+            title: ht('hSplitIntoANewCreator118'),
             content: SizedBox(
               width: 420,
               child: SingleChildScrollView(

@@ -168,7 +168,7 @@ class _GallerySettingsBodyState extends State<GallerySettingsBody> {
                         ht('hBrowsingAndCards332'),
                         children: [
                           for (final field in widget.cardFields)
-                            SwitchListTile(
+                            settingsSwitchTile(
                               title: Text(field.label),
                               value: galleryCardFieldVisible(field, values),
                               onChanged: (value) async {

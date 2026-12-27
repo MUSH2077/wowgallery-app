@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ Future<void> showSeenWorkDialog(
   SourceRegistry registry,
   WorkRef ref, {
   required bool Function() current,
-}) => showDialog<void>(
+}) => showWowFormSheet<void>(
   context: context,
   builder: (_) => _SeenWorkDialog(registry, ref, current),
 );
@@ -166,9 +167,8 @@ class _SeenWorkDialogState extends State<_SeenWorkDialog> {
       final seen =
           snapshot.data?[widget.registry.gallery.seen.key(widget.ref)] == true;
       final error = _error ?? snapshot.error;
-      return AlertDialog(
-        scrollable: true,
-        title: Text(ht('hSeenMenu')),
+      return WowFormSheet.fields(
+        title: ht('hSeenMenu'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
