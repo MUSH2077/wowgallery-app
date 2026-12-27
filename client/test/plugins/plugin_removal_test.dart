@@ -1,12 +1,12 @@
+import '../support/plugin_removal_flow.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/plugins/plugin_removal_coordinator.dart';
+import 'package:wowgallery/plugins/source_auth.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wowgallery/core/preference_store.dart';
-import 'package:wowgallery/features/source_host/plugin_manager.dart';
 import 'package:wowgallery/plugins/distribution_policy.dart';
 import 'package:wowgallery/plugins/host_bridge.dart';
 import 'package:wowgallery/plugins/platform_bridge.dart';
@@ -124,29 +124,45 @@ void main() {
     },
   );
 
-  testWidgets(
-    'disabled external plugin can be removed offline with explicit confirmation',
-    (tester) async {
+  test(
+    'two sources are stopped without claiming orphan or unrelated tasks',
+    () async {
       const id = 'example';
       SharedPreferences.setMockInitialValues({
         PluginPackages.installedKey: jsonEncode({
-          id: {'enabled': false, 'removed': true},
+          id: {'version': '1.0.0', 'enabled': true},
         }),
+        SourceAuthentication.pendingKey: jsonEncode({'instanceId': 'one'}),
       });
       final prefs = await SharedPreferences.getInstance();
+      final data = <String, String>{};
       final store = SourceStore(
         prefs,
         SourceSecrets(
-          read: (_) async => null,
-          write: (_, _) async {},
-          delete: (_) async {},
+          read: (k) async => data[k],
+          write: (k, v) async {
+            data[k] = v;
+          },
+          delete: (k) async {
+            data.remove(k);
+          },
+          storedKeys: () async => data.keys,
         ),
       );
-      final packages = PluginPackages(
-        Directory('unused-test-root'),
-        prefs,
-        validate: (_) async {},
-      );
+      for (final name in ['one', 'two', 'other']) {
+        await store.save(
+          SourceInstance(
+            id: name,
+            pluginId: name == 'other' ? 'untouched' : id,
+            name: name,
+            config: const {'theme': 'green'},
+          ),
+        );
+        await store.secrets.write(name, 'customSecret', 'synthetic');
+      }
+      final dir = await Directory.systemTemp.createTemp('two-sources-');
+      addTearDown(() => dir.delete(recursive: true));
+      final packages = PluginPackages(dir, prefs, validate: (_) async {});
       final registry = SourceRegistry(
         store,
         packages,
@@ -156,46 +172,44 @@ void main() {
       );
       final queue = SourceDownloadQueue(registry, SourceDownloadStore(prefs));
       addTearDown(queue.dispose);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            sourceRegistryProvider.overrideWith((_) async => registry),
-            sourceDownloadsProvider.overrideWith((_) async => queue),
-          ],
-          child: const MaterialApp(home: PluginManager()),
-        ),
+      SourceDownload task(String name) => SourceDownload(
+        id: name,
+        ref: AssetRef(WorkRef(name, '42'), 'image'),
+        fileName: 'test.png',
+        mimeType: 'image/png',
       );
-      await tester.pumpAndSettle();
-      Future<void> open() async {
-        await tester.tap(find.byKey(const ValueKey('plugin-actions:example')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('plugin-delete:example')));
-        // The manager remains busy behind the modal until the user decides.
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds:600));
-        await tester.pump(const Duration(milliseconds:600));
+      queue.value = [task('missing'), task('one'), task('other')];
+      final stale = PluginRemovalPreview(registry, queue, id);
+      queue.value = [...queue.value, task('two')];
+      await expectLater(stale.remove(), throwsStateError);
+      expect(packages.isRemoving(id), isFalse);
+      final preview = PluginRemovalPreview(registry, queue, id);
+      expect(preview.tasks, {'one', 'two'});
+      await preview.remove();
+      expect(queue.value.map((t) => t.status), [
+        'queued',
+        'paused',
+        'queued',
+        'paused',
+      ]);
+      expect(prefs.getString(SourceAuthentication.pendingKey), isNull);
+      for (final name in ['one', 'two']) {
+        expect(store.find(name).config['theme'], 'green');
+        expect(await store.secrets.read(name, 'customSecret'), isNull);
+        await expectLater(
+          store.secrets.write(name, 'customSecret', 'late'),
+          throwsStateError,
+        );
       }
-
-      await open();
-      expect(packages.pluginIds, contains(id));
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(packages.pluginIds, contains(id));
-      await open();
-      final button = find.textContaining(RegExp(r'^(删除插件|Delete plugin)$'));
-      expect(button, findsOneWidget);
-      await tester.tap(button);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds:500));
-      await tester.runAsync(() async {
-        for (var i = 0; i < 100 && !packages.wasDeleted(id); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
-      await tester.pumpAndSettle();
+      expect(await store.secrets.read('other', 'customSecret'), 'synthetic');
       expect(packages.wasDeleted(id), isTrue);
-      expect(find.byKey(const ValueKey('plugin-card:example')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'disabled external plugin can be removed offline with explicit confirmation',
+    (tester) async {
+      await checkPluginRemovalFlow(tester);
     },
   );
 }

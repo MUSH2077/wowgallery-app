@@ -1,3 +1,4 @@
+import '../test/support/plugin_removal_flow.dart';
 import 'dart:io';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -211,8 +212,10 @@ Future<dynamic> sourcePlugin(Map request) async {
       reason:
           'WorkManager must load a signed plugin and write an isolated SQLite row',
     );
+    await checkPluginRemovalFlow(tester);
     binding.reportData = {
       'suite': 'qa-isolation',
+      'pluginRemoval': true,
       'completed': true,
       'creatorWorker': success,
       'd4rtBridge': d4rtBridge,
