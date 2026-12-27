@@ -1350,12 +1350,23 @@ class _DownloadTaskItemState extends State<_DownloadTaskItem> {
       ],
     );
     if (!glass) return menu;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.46),
-        shape: BoxShape.circle,
+    return SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .46),
+                shape: BoxShape.circle,
+              ),
+              child: const SizedBox.square(dimension: 36),
+            ),
+          ),
+          menu,
+        ],
       ),
-      child: SizedBox(width: 36, height: 36, child: menu),
     );
   }
 
@@ -1495,46 +1506,26 @@ class _DownloadTaskItemState extends State<_DownloadTaskItem> {
     final mediaBadge = _buildMediaTypeBadge(task);
 
     final selectionOverlay = IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: widget.selected ? 1 : 0,
-        duration: reduceMotion ? Duration.zero : WowDesignTokens.fastMotion,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (widget.selected)
             DecoratedBox(
               decoration: BoxDecoration(
-                color: selectionColor.withValues(alpha: 0.16),
+                color: selectionColor.withValues(alpha: .16),
                 border: Border.all(color: selectionColor, width: 2),
                 borderRadius: BorderRadius.circular(
                   WowDesignTokens.controlRadius,
                 ),
               ),
             ),
-            Positioned(
-              left: 6,
+          if (widget.selecting)
+            PositionedDirectional(
+              start: 6,
               top: 6,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: selectionColor,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 14,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              ),
+              child: WowSelectionMark(selected: widget.selected),
             ),
-          ],
-        ),
+        ],
       ),
     );
 

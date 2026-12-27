@@ -417,10 +417,8 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                       }).toList()
                     : group;
                 final items = order.arrange(matches);
-                final showIndex =
-                    order.byName &&
-                    items.length >= 20 &&
-                    !_selectionController.active;
+                final reserveIndex = order.byName && items.length >= 20;
+                final showIndex = reserveIndex && !_selectionController.active;
                 final selectable = [
                   for (final c in items) _toSelectable(c, library),
                 ];
@@ -691,7 +689,7 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                                           context,
                                           EdgeInsets.only(
                                             bottom: 88,
-                                            right: showIndex ? 24 : 0,
+                                            right: reserveIndex ? 24 : 0,
                                           ),
                                         ),
                                         itemCount: items.length,
@@ -815,15 +813,19 @@ class _CreatorLibraryTileState extends State<_CreatorLibraryTile> {
       onTap: active
           ? () => selection!.toggle(widget.selectable)
           : () => context.push(hostCreatorPath(c.id)),
-      trailing: IconButton(
-        tooltip: ht('hManage230', [c.name]),
-        icon: const Icon(Icons.more_vert),
-        onPressed: active
-            ? null
-            : () => creatorUiAction(
-                context,
-                () => manageLibraryCreator(context, widget.service, c),
-              ),
+      trailing: Visibility(
+        visible: !active,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: IconButton(
+          tooltip: ht('hManage230', [c.name]),
+          icon: const Icon(Icons.more_vert),
+          onPressed: () => creatorUiAction(
+            context,
+            () => manageLibraryCreator(context, widget.service, c),
+          ),
+        ),
       ),
     );
     if (selection == null) return tile;

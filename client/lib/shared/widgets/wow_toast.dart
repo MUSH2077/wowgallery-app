@@ -303,6 +303,13 @@ class _AnimatedWowToastOverlayState extends State<_AnimatedWowToastOverlay>
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    // Float below the toolbar while typing, without moving the scroll view.
+    final typing =
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null;
+
     final reduced = MediaQuery.disableAnimationsOf(context);
     final curved = CurvedAnimation(
       parent: _controller,
@@ -310,7 +317,7 @@ class _AnimatedWowToastOverlayState extends State<_AnimatedWowToastOverlay>
       reverseCurve: Curves.easeIn,
     );
     return Positioned(
-      top: topInset + WowDesignTokens.space12,
+      top: topInset + WowDesignTokens.space12 + (typing ? kToolbarHeight : 0),
       left: WowDesignTokens.space16,
       right: WowDesignTokens.space16,
       child: SafeArea(
