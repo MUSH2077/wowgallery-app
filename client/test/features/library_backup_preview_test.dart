@@ -56,10 +56,9 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
               builder: (context) => Scaffold(
                 body: TextButton(
                   onPressed: () async {
-                    result = await showDialog<bool>(
+                    result = await showLibraryBackupPreview(
                       context: context,
-                      builder: (_) =>
-                          LibraryBackupPreviewDialog(preview: preview),
+                      preview: preview,
                     );
                   },
                   child: const Text('Open preview'),
@@ -126,9 +125,20 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: LibraryBackupPreviewDialog(preview: preview)),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showLibraryBackupPreview(
+                  context: context,
+                  preview: preview,
+                ),
+                child: const Text('Preview'),
+              ),
+            ),
+          ),
         ),
       );
+      await tester.tap(find.text('Preview'));
       await tester.pumpAndSettle();
       expect(
         tester

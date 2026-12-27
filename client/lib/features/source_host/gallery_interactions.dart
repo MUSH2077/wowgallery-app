@@ -1,3 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../plugins/bookmark_linkage.dart';
+import '../../plugins/source_downloads.dart';
+import '../../core/design_tokens.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -44,7 +48,125 @@ IconData interactionIcon(SourceInteraction action, bool active) =>
       _ => Icons.touch_app_outlined,
     };
 
+Future<void> finishGalleryBookmark(
+  BuildContext context,
+  SourceRegistry registry,
+  SourceWork work,
+  Map<String, dynamic> receipt,
+  bool Function() current, {
+  required bool wasFavorite,
+  bool journaled = false,
+}) => afterBookmark(
+  registry,
+  work,
+  receipt: receipt,
+  wasFavorite: wasFavorite,
+  journaled: journaled,
+  current: current,
+  download: (complete) async {
+    if (!context.mounted || !current()) return;
+    final queue = await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(sourceDownloadsProvider.future);
+    if (current()) await queue.enqueue(complete, applyBookmark: false);
+  },
+  onFailure: (error) {
+    if (context.mounted && current()) {
+      showWowToast(context, sourceError(error), tone: WowToastTone.error);
+    }
+  },
+);
+
+Future<void> toggleGalleryBookmark(
+  BuildContext context,
+  SourceRegistry registry,
+  SourceWork work,
+  SourceDescription? description, {
+  ValueChanged<SourceWork>? onChanged,
+}) async {
+  final instance = work.instanceId;
+  final session = registry.browseSessionContext(instance);
+  bool current() =>
+      context.mounted &&
+      GalleryInteractionScope.isReady(context) &&
+      session == registry.browseSessionContext(instance);
+  if (!current()) return;
+  final interaction = galleryTargetInteractions(
+    registry.cachedDescription(instance) ?? description,
+    'favorite',
+  ).firstOrNull;
+  if (interaction != null) {
+    await performGalleryInteraction(
+      context,
+      registry,
+      instance,
+      work.id,
+      interaction,
+      entity: work.data,
+    );
+    return;
+  }
+  await withBookmarkIntent(registry, work.ref, () async {
+    final desired = !work.isFavorite;
+    final receipt = await registry.call(instance, 'favorite', {
+      'id': work.id,
+      'value': desired,
+    });
+    if (!context.mounted || !current()) return;
+    if (!bookmarkConfirmed(receipt, desired)) {
+      throw registry.responseError(
+        instance,
+        receipt,
+        ht('rExtraResultNeedsVerificationReloadOrCheckThe10'),
+        code: 'pending_write',
+      );
+    }
+    onChanged?.call(
+      SourceWork.fromJson(instance, {...work.data, 'isFavorite': desired}),
+    );
+    if (desired && context.mounted && current()) {
+      await finishGalleryBookmark(
+        context,
+        registry,
+        work,
+        receipt,
+        current,
+        wasFavorite: false,
+      );
+    }
+  });
+}
+
+bool _isBookmark(SourceInteraction action) =>
+    action.scope == 'work' &&
+    action.stateKey == 'isFavorite' &&
+    (action.operation == 'favorite' || action.id == 'favorite');
+
 Future<void> performGalleryInteraction(
+  BuildContext context,
+  SourceRegistry registry,
+  String instance,
+  String id,
+  SourceInteraction action, {
+  Map<String, dynamic>? entity,
+}) async {
+  Future<void> run() => _performInteraction(
+    context,
+    registry,
+    instance,
+    id,
+    action,
+    entity: entity,
+  );
+  if (_isBookmark(action)) {
+    await withBookmarkIntent(registry, WorkRef(instance, id), run);
+  } else {
+    await run();
+  }
+}
+
+Future<void> _performInteraction(
   BuildContext context,
   SourceRegistry registry,
   String instance,
@@ -211,6 +333,22 @@ Future<void> performGalleryInteraction(
     'id': id,
     'value': desired,
   });
+  if (_isBookmark(action) &&
+      entity != null &&
+      desired == true &&
+      !active &&
+      context.mounted &&
+      ready()) {
+    await finishGalleryBookmark(
+      context,
+      registry,
+      SourceWork.fromJson(instance, entity),
+      result,
+      ready,
+      wasFavorite: active,
+      journaled: true,
+    );
+  }
   if (context.mounted && ready() && result['confirmed'] != true) {
     showWowToast(
       context,
@@ -516,7 +654,7 @@ class _GalleryInteractionButtonState extends State<GalleryInteractionButton> {
                         child: AnimatedSwitcher(
                           duration: disableAnim
                               ? Duration.zero
-                              : const Duration(milliseconds: 200),
+                              : WowDesignTokens.standardMotion,
                           child: widget.compact
                               ? Semantics(
                                   key: ValueKey((active, pending, state)),

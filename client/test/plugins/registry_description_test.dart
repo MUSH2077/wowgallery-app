@@ -24,8 +24,9 @@ class DescriptionBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async => {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async => {
     'operations': ['search'],
     'performance': {'cacheValidatedDescription': cache},
     'actions': [

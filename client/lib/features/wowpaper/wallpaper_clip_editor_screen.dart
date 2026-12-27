@@ -1,3 +1,4 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -131,7 +132,7 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
   }
 
   void _resetFraming() {
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     setState(() {
       _draft = _draft.copyWith(
         scale: 1.0,

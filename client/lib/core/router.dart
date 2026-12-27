@@ -1,3 +1,4 @@
+import '../shared/widgets/wow_motion_kit.dart';
 import 'design_tokens.dart';
 import 'host_strings.dart';
 import '../features/source_host/creator_messages.dart';
@@ -183,23 +184,8 @@ Page<void> _searchTransitionPage(
     reverseTransitionDuration: reduced
         ? Duration.zero
         : WowDesignTokens.standardReverseMotion,
-    transitionsBuilder: (_, animation, _, page) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: WowDesignTokens.symmetricEnterCurve,
-        reverseCurve: WowDesignTokens.symmetricExitCurve,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.03),
-            end: Offset.zero,
-          ).animate(curved),
-          child: page,
-        ),
-      );
-    },
+    transitionsBuilder: (context, animation, _, page) =>
+        wowPageTransition(context, animation, page),
   );
 }
 
@@ -221,12 +207,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/search',
         redirect: (_, state) => state.uri.queryParameters['instance'] == null
             ? null
-            : Uri(
-                path:
-                    '/sources/${Uri.encodeComponent(state.uri.queryParameters['instance']!)}/search',
-                queryParameters: {...state.uri.queryParameters}
-                  ..remove('instance'),
-              ).toString(),
+            : sourceSearchPath(
+                state.uri.queryParameters['instance']!,
+                {...state.uri.queryParameters}..remove('instance'),
+              ),
         pageBuilder: (context, state) => _searchTransitionPage(
           context,
           state,
@@ -353,10 +337,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: child,
             transitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 180 : 280),
+                : player
+                ? WowDesignTokens.fastMotion
+                : WowDesignTokens.sharedElementMotion,
             reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : Duration(milliseconds: player ? 180 : 260),
+                : player
+                ? WowDesignTokens.fastMotion
+                : WowDesignTokens.sharedElementMotion,
             transitionsBuilder: (_, animation, _, child) =>
                 GalleryDetailTransitionSurface(
                   animatePreview: !player,
@@ -398,30 +386,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/sources/:instance/browse/:operation',
+        redirect: (_, state) => state.pathParameters['operation'] == 'search'
+            ? sourceSearchPath(
+                state.pathParameters['instance']!,
+                state.uri.queryParameters,
+              )
+            : null,
         pageBuilder: (context, state) {
           final instance = state.pathParameters['instance']!;
-          final operation = state.pathParameters['operation']!;
-          final child = SourceSessionHost(
-            instance,
-            operation == 'search'
-                ? SourceSearchScreen(
-                    instance,
-                    parameters: state.uri.queryParameters,
-                    autoSubmit: true,
-                  )
-                : SourceBrowser(
-                    key: ValueKey(state.uri.toString()),
-                    instanceId: instance,
-                    operation: operation,
-                    title: state.extra is String ? state.extra as String : null,
-                    parameters: state.uri.queryParameters,
-                  ),
-            key: ValueKey(instance),
+          return MaterialPage<void>(
+            key: state.pageKey,
+            child: SourceSessionHost(
+              instance,
+              SourceBrowser(
+                key: ValueKey(state.uri.toString()),
+                instanceId: instance,
+                operation: state.pathParameters['operation']!,
+                title: state.extra is String ? state.extra as String : null,
+                parameters: state.uri.queryParameters,
+              ),
+              key: ValueKey(instance),
+            ),
           );
-          if (operation == 'search') {
-            return _searchTransitionPage(context, state, child);
-          }
-          return MaterialPage<void>(key: state.pageKey, child: child);
         },
       ),
       GoRoute(path: '/messages', builder: (_, __) => const CreatorMessages()),
@@ -483,14 +469,3 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
-String? safeInternalReturnTo(String? value) {
-  if (value == null || value.isEmpty || !value.startsWith('/')) return null;
-  final uri = Uri.tryParse(value);
-  if (uri == null ||
-      uri.hasScheme ||
-      uri.hasAuthority ||
-      value.startsWith('//')) {
-    return null;
-  }
-  return value;
-}

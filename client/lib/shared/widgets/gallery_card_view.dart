@@ -1,3 +1,7 @@
+import '../../plugins/gallery_preferences.dart';
+import 'gallery_density.dart';
+import '../../core/theme.dart';
+import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../features/source_host/gallery_scroll_restore.dart';
@@ -19,8 +23,7 @@ class GalleryCardView extends StatelessWidget {
     this.sourceBadge,
     this.repost,
     this.badgeColor,
-    this.mediaBottomLeading,
-    this.mediaBottomTrailing,
+    this.cardData = const {},
     this.listTrailing,
     this.listFooter,
     this.timestamps = const [],
@@ -38,14 +41,22 @@ class GalleryCardView extends StatelessWidget {
   final String? creatorName;
   final Widget? sourceBadge, repost;
   final Color? badgeColor;
-  final Widget? mediaBottomLeading, mediaBottomTrailing;
+  final Map<CardSnapSlot, List<Widget>> cardData;
   final Widget? listTrailing, listFooter;
   final List<Widget> timestamps, localStates, statuses;
   final VoidCallback? onTap, onLongPress, onCreatorTap;
 
-  Widget? _creator(BuildContext context) {
-    final creator = settings['showCreator'] != false && creatorName != null;
-    final source = settings['showSourceBadge'] != false && sourceBadge != null;
+  Widget? _creator(
+    BuildContext context, {
+    bool hideCreator = false,
+    bool hideSource = false,
+  }) {
+    final creator =
+        !hideCreator && settings['showCreator'] != false && creatorName != null;
+    final source =
+        !hideSource &&
+        settings['showSourceBadge'] != false &&
+        sourceBadge != null;
     if (!creator && !source) return null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -101,13 +112,172 @@ class GalleryCardView extends StatelessWidget {
     );
   }
 
+  static Widget withOverlays(
+    Widget media,
+    Map<CardSnapSlot, List<Widget>> slots,
+  ) {
+    if (!slots.keys.any((key) => key != CardSnapSlot.footer)) return media;
+    Widget corner(CardSnapSlot slot, bool trailing) => Flexible(
+      child: Wrap(
+        key: ValueKey('card-slot:${slot.name}'),
+        spacing: 3,
+        runSpacing: 3,
+        alignment: trailing ? WrapAlignment.end : WrapAlignment.start,
+        children: slots[slot]!,
+      ),
+    );
+    return Stack(
+      children: [
+        media,
+        for (final (top, left, right) in const [
+          (true, CardSnapSlot.topLeft, CardSnapSlot.topRight),
+          (false, CardSnapSlot.bottomLeft, CardSnapSlot.bottomRight),
+        ])
+          if (slots.containsKey(left) || slots.containsKey(right))
+            Positioned(
+              left: 6,
+              right: 6,
+              top: top ? 6 : null,
+              bottom: top ? null : 6,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: top
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.end,
+                children: [
+                  if (slots.containsKey(left))
+                    corner(left, false)
+                  else
+                    const SizedBox.shrink(),
+                  if (slots.containsKey(right)) corner(right, true),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final creator = _creator(context);
-    final showTitle = settings['showTitle'] != false && title.trim().isNotEmpty;
     final mode = settings['layout'];
     final effectiveBadgeColor =
         badgeColor ?? Theme.of(context).colorScheme.primary;
+    final slots = <CardSnapSlot, List<Widget>>{
+      for (final e in cardData.entries) e.key: [...e.value],
+    };
+    final compact = mode == 'list' || mode == 'post';
+    bool move(String key, Widget child) {
+      if (compact) return false;
+      final target = cardSlot(settings, key, CardSnapSlot.footer);
+      if (target == CardSnapSlot.footer) return false;
+      (slots[target] ??= []).add(child);
+      return true;
+    }
+
+    Widget chip(String text) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: Colors.white),
+        ),
+      ),
+    );
+    final showTitle =
+        settings['showTitle'] != false &&
+        title.trim().isNotEmpty &&
+        !move('showTitle', chip(title));
+    final movedCreator =
+        settings['showCreator'] != false &&
+        creatorName != null &&
+        move(
+          'showCreator',
+          GestureDetector(onTap: onCreatorTap, child: chip(creatorName!)),
+        );
+    final movedSource =
+        settings['showSourceBadge'] != false &&
+        sourceBadge != null &&
+        move('showSourceBadge', sourceBadge!);
+    final creator = _creator(
+      context,
+      hideCreator: movedCreator,
+      hideSource: movedSource,
+    );
+    final movedTime =
+        this.timestamps.isNotEmpty &&
+        move(
+          'showTime',
+          DefaultTextStyle.merge(
+            style: const TextStyle(
+              color: Colors.white,
+              shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+            ),
+            child: Wrap(children: this.timestamps),
+          ),
+        );
+    final timestamps = [
+      ...?slots[CardSnapSlot.footer],
+      if (!movedTime) ...this.timestamps,
+    ];
+    final localStates = this.localStates;
+    final pages = settings['showMediaBadges'] != false && pageCount > 1
+        ? WowStatusBadge(
+            label: '${pageCount}P',
+            icon: Icons.layers_outlined,
+            color: effectiveBadgeColor,
+          )
+        : null;
+    if (!compact && mode != 'image') {
+      if (localStates.isNotEmpty) {
+        final target = cardSlot(
+          settings,
+          'showLocalStatus',
+          CardSnapSlot.topLeft,
+        );
+        if (target == CardSnapSlot.footer) {
+          timestamps.add(Wrap(children: localStates));
+        } else {
+          (slots[target] ??= []).addAll(localStates);
+        }
+      }
+      if (pages != null) {
+        final target = cardSlot(
+          settings,
+          'showMediaBadges',
+          CardSnapSlot.topRight,
+        );
+        if (target == CardSnapSlot.footer) {
+          timestamps.add(pages);
+        } else {
+          (slots[target] ??= []).add(pages);
+        }
+      }
+    }
+    if (mode == 'image') {
+      (slots[CardSnapSlot.topLeft] ??= []).addAll([
+        if (!movedSource &&
+            settings['showSourceBadge'] != false &&
+            sourceBadge != null)
+          sourceBadge!,
+        ...timestamps,
+        ...localStates,
+      ]);
+      if (slots[CardSnapSlot.topLeft]!.isEmpty) {
+        slots.remove(CardSnapSlot.topLeft);
+      }
+    }
+    // An overlay Stack loosens its non-positioned child. Keep the list
+    // frame tight so fixed artwork cannot fall back to its square ratio.
+    final media = withOverlays(
+      mode == 'list' ? SizedBox.expand(child: this.media) : this.media,
+      slots,
+    );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
     if (mode == 'post') {
@@ -160,7 +330,7 @@ class GalleryCardView extends StatelessWidget {
       return wrapBadgeTheme(
         Card(
           clipBehavior: listFooter == null ? null : Clip.antiAlias,
-          child: InkWell(
+          child: WowSpringPress(
             onTap: onTap,
             onLongPress: onLongPress,
             child: Column(
@@ -168,50 +338,69 @@ class GalleryCardView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 72, height: 90, child: media),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (showTitle)
-                              Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            if (creator != null) creator,
-                            ...timestamps,
-                            if (localStates.isNotEmpty)
-                              Wrap(children: localStates),
-                            if (settings['showMediaBadges'] != false ||
-                                statuses.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Wrap(
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (settings['showMediaBadges'] != false)
-                                      WowStatusBadge(
-                                        label: '${pageCount}P',
-                                        icon: pageCount > 1
-                                            ? Icons.layers_outlined
-                                            : null,
-                                      ),
-                                    ...statuses,
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      ?listTrailing,
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Leave space for the download row's two trailing controls.
+                      final width =
+                          constraints.maxWidth -
+                          (listTrailing == null ? 0 : 96);
+                      final coverWidth = (width * .44).clamp(0.0, 220.0);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            key: const ValueKey('gallery-list-cover'),
+                            width: coverWidth,
+                            height: coverWidth * 9 / 16,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: media,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (showTitle)
+                                  Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                if (creator != null) creator,
+                                ...timestamps,
+                                if (localStates.isNotEmpty)
+                                  Wrap(children: localStates),
+                                if (settings['showMediaBadges'] != false ||
+                                    statuses.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Wrap(
+                                      spacing: 4,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        if (settings['showMediaBadges'] !=
+                                            false)
+                                          WowStatusBadge(
+                                            label: '${pageCount}P',
+                                            icon: pageCount > 1
+                                                ? Icons.layers_outlined
+                                                : null,
+                                          ),
+                                        ...statuses,
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          ?listTrailing,
+                        ],
+                      );
+                    },
                   ),
                 ),
                 ?listFooter,
@@ -223,58 +412,17 @@ class GalleryCardView extends StatelessWidget {
     }
     if (mode == 'image') {
       return wrapBadgeTheme(
-        InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Stack(
-            children: [
-              media,
-              if (localStates.isNotEmpty ||
-                  timestamps.isNotEmpty ||
-                  settings['showSourceBadge'] != false && sourceBadge != null)
-                Positioned(
-                  left: 6,
-                  right: 6,
-                  top: 6,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (settings['showSourceBadge'] != false &&
-                          sourceBadge != null)
-                        sourceBadge!,
-                      ...timestamps,
-                      Wrap(children: localStates),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+        WowSpringPress(onTap: onTap, onLongPress: onLongPress, child: media),
       );
     }
     return wrapBadgeTheme(
       GalleryWorkCard(
+        radius: (settings['tileRadius'] as num? ?? 24).toDouble(),
         media: media,
         title: showTitle ? title : '',
         onTap: onTap,
         onLongPress: onLongPress,
         creator: creator,
-        topTrailing: settings['showMediaBadges'] != false && pageCount > 1
-            ? WowStatusBadge(
-                label: '${pageCount}P',
-                icon: Icons.layers_outlined,
-                color: effectiveBadgeColor,
-              )
-            : null,
-        topLeading: localStates.isEmpty
-            ? null
-            : Wrap(spacing: 4, runSpacing: 4, children: localStates),
-        bottomLeading: settings['showMediaBadges'] != false
-            ? mediaBottomLeading
-            : null,
-        bottomTrailing: settings['showMediaBadges'] != false
-            ? mediaBottomTrailing
-            : null,
         statuses: statuses,
         metadata: timestamps,
       ),
@@ -336,7 +484,15 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
   Object _identity(int i) => widget.itemKey?.call(i) ?? i;
   Widget _wrap(Object identity, Widget child) => KeyedSubtree(
     key: _keys.putIfAbsent(identity, GlobalKey.new),
-    child: child,
+    child: widget.itemKey == null || widget.sliverBuilder != null
+        ? child
+        : WowFlipItem(
+            id: identity,
+            radius: settings['layout'] == 'list'
+                ? 16
+                : (settings['tileRadius'] as num? ?? 2).toDouble(),
+            child: child,
+          ),
   );
 
   Widget cardBuilder(BuildContext context, int index, bool fixed) =>
@@ -346,6 +502,34 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     final box = _keys[identity]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  int? _pinchedColumns;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final columns = GalleryDensity.maybeOf(context)?.columns;
+    if (columns == _pinchedColumns) return;
+    _pinchedColumns = columns;
+    if (_keys.isEmpty || _sliverOffset < 1) return;
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return;
+    final center = viewport.localToGlobal(viewport.size.center(Offset.zero));
+    var best = double.infinity;
+    for (final id in _keys.keys) {
+      final rect = _rect(id);
+      if (rect == null) continue;
+      final distance = (rect.center - center).distanceSquared;
+      if (distance < best) {
+        _anchor = _lastAnchor = id;
+        _anchorY = rect.top;
+        best = distance;
+      }
+    }
+    if (best.isFinite) {
+      _attempts = 0;
+      _scheduleRestore();
+    }
   }
 
   @override
@@ -472,32 +656,28 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     }
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final density =
-        settings[landscape ? 'densityLandscape' : 'densityPortrait'];
-    final densityExtent = density == 'compact'
-        ? 150.0
-        : density == 'comfortable'
-        ? 240.0
-        : 190.0;
-    final width = (settings['columnWidth'] as num? ?? 0).toDouble();
-    final extent = width > 0 ? width.clamp(120, 320) : densityExtent;
+    final gap = (settings['spacingDp'] as num? ?? 8).toDouble();
+    final dense = compactCards(settings);
+    final extent = galleryCardWidth(settings, landscape: landscape);
     final requested =
+        _pinchedColumns ??
         (settings[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ??
                 0)
             .toInt();
     int? cachedColumns;
     Widget? cachedSliver;
-    return SliverLayoutBuilder(
+    final sliver = SliverLayoutBuilder(
       builder: (context, constraints) {
         _sliverOffset = constraints.scrollOffset;
-        final columns =
-            (requested > 0
-                    ? requested
-                    : (constraints.crossAxisExtent / extent).ceil())
-                .clamp(
-                  1,
-                  (constraints.crossAxisExtent / 140).floor().clamp(1, 8),
-                );
+        final columns = galleryColumns(
+          constraints.crossAxisExtent,
+          extent,
+          requested,
+          dense: dense,
+          resized:
+              _pinchedColumns != null ||
+              (settings['columnWidth'] as num? ?? 0) > 0 && requested > 0,
+        );
         // Scroll offsets change the constraints every frame. Reuse the child
         // while columns stay the same; render objects still receive new sizes.
         // A parent rebuild resets this cache for new items/settings/callbacks.
@@ -516,12 +696,12 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           child = SliverList.builder(
             itemCount: rows,
             itemBuilder: (context, row) => Padding(
-              padding: EdgeInsets.only(bottom: row + 1 < rows ? 8 : 0),
+              padding: EdgeInsets.only(bottom: row + 1 < rows ? gap : 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var column = 0; column < columns; column++) ...[
-                    if (column > 0) const SizedBox(width: 8),
+                    if (column > 0) SizedBox(width: gap),
                     Expanded(
                       child: row * columns + column < itemCount
                           ? cardBuilder(context, row * columns + column, true)
@@ -535,8 +715,8 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         } else {
           child = SliverMasonryGrid.count(
             crossAxisCount: columns,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
+            mainAxisSpacing: gap,
+            crossAxisSpacing: gap,
             childCount: itemCount,
             itemBuilder: (context, index) => cardBuilder(context, index, false),
           );
@@ -547,12 +727,37 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
             if (_restoreOffset != null) GalleryScrollRestore(_restoreOffset!),
             SliverPadding(
               key: const ValueKey('gallery-cards'),
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(gap),
               sliver: child,
             ),
           ],
         );
       },
     );
+    final palette = switch (settings['cardPalette']) {
+      'paper' => _paper,
+      'darkroom' => _darkroom,
+      _ => null,
+    };
+    final styled = Theme(
+      data: palette ?? Theme.of(context),
+      child: DecoratedSliver(
+        decoration: BoxDecoration(color: palette?.scaffoldBackgroundColor),
+        sliver: sliver,
+      ),
+    );
+    if (widget.itemKey == null || widget.sliverBuilder != null) return styled;
+    return FlipLayoutSwitcher(
+      mode: switch (settings['layout']) {
+        'list' || 'post' => FlipViewMode.list,
+        'grid' => FlipViewMode.grid,
+        _ => FlipViewMode.masonry,
+      },
+      itemKeys: Iterable<int>.generate(itemCount).map(_identity),
+      child: styled,
+    );
   }
+
+  static final _paper = buildPaperTheme();
+  static final _darkroom = buildDarkroomTheme();
 }

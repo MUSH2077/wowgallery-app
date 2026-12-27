@@ -66,7 +66,9 @@ class HandoffRegistry extends InlineRegistry {
 
   @override
   SourceDescription? cachedDescription(String id) =>
-      supportsDanmaku ? _videoDescription : super.cachedDescription(id);
+      supportsDanmaku || supportsVideoDetail
+      ? _videoDescription
+      : super.cachedDescription(id);
 
   @override
   Future<SourceDescription> descriptionFor(
@@ -281,6 +283,10 @@ class HandoffHarness {
           ),
         ),
         GoRoute(
+          path: '/sources/:source/creators/:id',
+          builder: (_, _) => const Scaffold(body: Text('Author destination')),
+        ),
+        GoRoute(
           path: '/other',
           builder: (_, __) => const Scaffold(body: Text('Other route')),
         ),
@@ -398,6 +404,79 @@ Future<void> finishVideo(WidgetTester tester, HandoffHarness h) async {
 }
 
 void main() {
+  for (final mode in ['playing', 'paused', 'unrelated', 'contextChanged']) {
+    testWidgets('creator route return $mode', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(426, 900);
+      addTearDown(tester.view.reset);
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'demo',
+        'title': 'Demo',
+        'type': 'video',
+        'creator': {'name': 'Example author', 'id': 'creator1'},
+        'assets': [videoAsset()],
+      });
+      final h = await HandoffHarness.mount(
+        tester,
+        work: work,
+        supportsVideoDetail: true,
+        response: Future.value(work.data),
+        directDetail: true,
+      );
+      try {
+        final p = controls(tester);
+        await p.seek(const Duration(seconds: 7));
+        if (mode == 'paused') {
+          await p.pause();
+        }
+        expect(h.platform.playing.isEmpty, mode == 'paused');
+        if (mode == 'unrelated') {
+          h.router.push('/other');
+        } else {
+          await tester.tap(find.text('Example author').hitTestable().first);
+        }
+        await tester.pumpAndSettle();
+        await settleVideo(tester);
+        expect(
+          find.text(mode == 'unrelated' ? 'Other route' : 'Author destination'),
+          findsOneWidget,
+        );
+        expect(h.platform.playing, isEmpty);
+        if (mode == 'contextChanged') {
+          h.registry.epoch++;
+        }
+        await h.back(tester);
+        await settleVideo(tester);
+        expect(h.platform.playing.length, mode == 'playing' ? 1 : 0);
+        if (mode == 'playing') {
+          expect(controls(tester).value?.position, const Duration(seconds: 7));
+        }
+      } finally {
+        await finishVideo(tester, h);
+      }
+    });
+  }
+
+  test(
+    'declared video detail wins over direct player for card entry',
+    () async {
+      final r = HandoffRegistry((await fixture()).store)
+        ..supportsVideoDetail = true;
+      for (final dimensions in [(640, 360), (360, 360), (0, 0), (360, 640)]) {
+        final work = SourceWork.fromJson('sample.one', {
+          'id': 'video-card',
+          'type': 'video',
+          'assets': [
+            {...videoAsset(), 'width': dimensions.$1, 'height': dimensions.$2},
+          ],
+        });
+        final data = GalleryDetailRouteData.fromCard(r, work);
+        expect(data.openPlayer, isFalse, reason: dimensions.toString());
+        expect(data.openFeed, dimensions.$1 < dimensions.$2);
+      }
+    },
+  );
+
   testWidgets('the detail tabs fill the portrait height below a wide video', (
     tester,
   ) async {

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/gallery_sequence.dart';
-import 'package:wowgallery/features/source_host/gallery_sequence_notice.dart';
+import '../support/isolated/features/source_host/gallery_sequence_notice.dart';
 import 'package:wowgallery/plugins/gallery_continuation.dart';
 
 void main() {

@@ -78,7 +78,7 @@ Route<void> galleryViewerRoute(
   );
   final duration = MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
-      : const Duration(milliseconds: 260);
+      : WowDesignTokens.standardMotion;
   return _ViewerPageRoute(
     handoff,
     duration: duration,
@@ -485,7 +485,7 @@ class _ViewerTransitionSurfaceState extends State<_ViewerTransitionSurface> {
             ignoring: widget.animation.status == AnimationStatus.forward,
             child: FadeTransition(
               opacity: widget.animation.drive(
-                CurveTween(curve: Curves.easeOutCubic),
+                CurveTween(curve: WowDesignTokens.outQuintEnter),
               ),
               child: widget.child,
             ),

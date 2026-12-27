@@ -15,6 +15,7 @@ void main() {
   const url = 'https://example.org/index.json';
   const id = 'example';
   for (final change in [
+    'permanent removal',
     'confirmation',
     'validation',
     'uninstall',
@@ -79,6 +80,112 @@ void main() {
       }
 
       final signed = await build(id, '1.0.0');
+      if (change == 'permanent removal') {
+        final manager = PluginPackages(root, prefs, validate: (_) async {});
+        await manager.trust('test', key);
+        await manager.install(signed);
+        final latest = await build(id, '1.1.0');
+        await manager.install(latest);
+        final old = manager.activationEpoch(id);
+        await expectLater(
+          manager.removePackage(
+            id,
+            epoch: old,
+            instances: ['a'],
+            stop: (_) async {
+              expect(await manager.active(id), isNull);
+              throw StateError('interrupted');
+            },
+          ),
+          throwsStateError,
+        );
+        final restarted = PluginPackages(root, prefs, validate: (_) async {});
+        expect(restarted.isRemoving(id), isTrue);
+        expect(await restarted.inspect(id), isNull);
+        await expectLater(restarted.setEnabled(id, true), throwsStateError);
+        await expectLater(restarted.rollback(id), throwsStateError);
+        await expectLater(restarted.install(latest), throwsStateError);
+        await expectLater(
+          restarted.removePackage(
+            id,
+            epoch: old,
+            instances: ['a'],
+            stop: (_) async {},
+          ),
+          throwsStateError,
+        );
+        await restarted.removePackage(
+          id,
+          epoch: restarted.activationEpoch(id),
+          instances: ['a'],
+          stop: (ids) async {
+            expect(ids, ['a']);
+          },
+        );
+        expect(restarted.pluginIds, isNot(contains(id)));
+        expect(restarted.isEnabled(id), isFalse);
+        expect(restarted.hasInstalled(id), isFalse);
+        expect(await Directory('${root.path}/$id').exists(), isFalse);
+        await expectLater(
+          restarted.install(
+            signed,
+            fromRepository: true,
+            allowNewPermissions: true,
+          ),
+          throwsFormatException,
+        );
+        final changed = await build(id, '1.1.0', 'different');
+        await expectLater(
+          restarted.install(
+            changed,
+            fromRepository: true,
+            allowNewPermissions: true,
+          ),
+          throwsFormatException,
+        );
+        await expectLater(
+          restarted.install(latest, fromRepository: true),
+          throwsA(isA<PluginPermissionRequired>()),
+        );
+        await restarted.install(
+          latest,
+          fromRepository: true,
+          allowNewPermissions: true,
+        );
+        expect(restarted.hasInstalled(id), isTrue);
+        expect(restarted.isEnabled(id), isFalse);
+        expect(restarted.hasPublisherRecovery(id), isFalse);
+        expect(restarted.needsRestore(id), isTrue);
+        await expectLater(restarted.setEnabled(id, true), throwsStateError);
+        final restoreEpoch = restarted.activationEpoch(id);
+        await expectLater(
+          restarted.setEnabled(id, true, restoreEpoch: restoreEpoch - 1),
+          throwsStateError,
+        );
+        await expectLater(
+          restarted.setEnabled(
+            id,
+            true,
+            restoreEpoch: restoreEpoch,
+            checkSources: () => throw StateError('changed'),
+          ),
+          throwsStateError,
+        );
+        expect(restarted.isEnabled(id), isFalse);
+        await restarted.setEnabled(id, true, restoreEpoch: restoreEpoch);
+        expect(restarted.needsRestore(id), isFalse);
+        expect((await restarted.active(id))!.manifest.version, '1.1.0');
+        await expectLater(
+          restarted.removePackage(
+            'smb',
+            epoch: 0,
+            instances: [],
+            stop: (_) async {},
+          ),
+          throwsStateError,
+        );
+        return;
+      }
       final item = <String, dynamic>{
         'id': id,
         'version': '1.0.0',

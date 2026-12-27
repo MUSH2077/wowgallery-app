@@ -1,3 +1,4 @@
+import '../../core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -15,6 +16,7 @@ class CancellableSourceFileImage extends StatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.firstFrameOnly = false,
+    this.fadeIn = false,
     this.loading,
     super.key,
   });
@@ -22,7 +24,7 @@ class CancellableSourceFileImage extends StatefulWidget {
   final CancelToken cancellation;
   final BoxFit fit;
   final int? cacheWidth, cacheHeight;
-  final bool firstFrameOnly;
+  final bool firstFrameOnly, fadeIn;
   final Widget? loading;
   final VoidCallback onReady;
   final Widget Function(Object, StackTrace?) failureBuilder;
@@ -39,6 +41,7 @@ class _CancellableSourceFileImageState
   Object? _error;
   StackTrace? _stack;
   int _generation = 0;
+  bool _fade = false;
   void _detach() {
     if (_stream != null && _listener != null) {
       _stream!.removeListener(_listener!);
@@ -83,6 +86,7 @@ class _CancellableSourceFileImageState
           image.dispose();
           return;
         }
+        if (_image == null) _fade = widget.fadeIn && !synchronous;
         _image?.dispose();
         _image = image;
         if (widget.firstFrameOnly && _stream != null && _listener != null) {
@@ -129,11 +133,14 @@ class _CancellableSourceFileImageState
     if (_image == null) {
       return widget.loading ?? const Center(child: CircularProgressIndicator());
     }
-    return RawImage(
+    final raw = RawImage(
       image: _image!.image,
       scale: _image!.scale,
       fit: widget.fit,
     );
+    return _fade
+        ? ThumbnailReveal(key: ValueKey(_generation), child: raw)
+        : raw;
   }
 
   @override
@@ -141,5 +148,22 @@ class _CancellableSourceFileImageState
     ++_generation;
     _detach();
     super.dispose();
+  }
+}
+
+/// Cached/synchronous frames bypass this entirely. Fade only, no persistent
+/// image filters on scrolling thumbnails.
+class ThumbnailReveal extends StatelessWidget {
+  const ThumbnailReveal({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: WowDesignTokens.imageMotion,
+      child: child,
+      builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+    );
   }
 }

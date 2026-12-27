@@ -470,7 +470,7 @@ class _SelectionStackPreviewOverlayState
   Future<void> _remove(SourceWork work) async {
     _removing = true;
     _stopVideo();
-    HapticFeedback.lightImpact();
+    WowHaptics.lightImpact();
     await _springTo(-MediaQuery.sizeOf(context).height * .75);
     if (!mounted || _invalid) return;
     setState(() {
@@ -581,7 +581,7 @@ class _SelectionStackPreviewOverlayState
 
   void _changePage(int index) {
     if (_closing || _invalid || _drill.isAnimating) return;
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     setState(() {
       _stopVideo();
       if (_showPages) {

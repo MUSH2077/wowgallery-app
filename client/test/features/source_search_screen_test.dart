@@ -163,6 +163,8 @@ void main() {
         '${prefix}query=https%3A%2F%2Fexample.org%2Fartworks%2F24&target=exact',
       );
       await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/sources/sample.one/search');
+      expect(router.state.uri.queryParameters['target'], 'exact');
       expect(find.byType(SourceSearchScreen), findsOneWidget);
       expect(find.text('账号一 · 作品 24'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);

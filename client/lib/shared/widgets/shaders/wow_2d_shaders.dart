@@ -387,22 +387,7 @@ class WowRevealTransition extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final maskColor = overlayColor ?? WowDesignTokens.of(context).canvas;
 
-    if (disableAnimations || tier == VisualQualityTier.tier0Lite) {
-      return Stack(
-        fit: StackFit.passthrough,
-        children: [
-          child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(
-                color: maskColor.withValues(alpha: 1.0 - clamped),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
+    if (disableAnimations || tier == VisualQualityTier.tier0Lite) return child;
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -462,6 +447,8 @@ class _RevealPainter extends CustomPainter {
       ..setFloat(4, color.b)
       ..setFloat(5, color.a)
       ..setFloat(6, progress)
+      // FlutterFragCoord() is local to this canvas, like uSize. The canvas
+      // transform already accounts for device pixel ratio.
       ..setFloat(7, cellSize);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
@@ -471,4 +458,94 @@ class _RevealPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.color != color ||
       oldDelegate.cellSize != cellSize;
+}
+
+/// Only the overlay animates. The live navigator never moves or gets remounted.
+class WowThemeReveal extends StatefulWidget {
+  const WowThemeReveal({
+    super.key,
+    required this.revision,
+    required this.tier,
+    required this.child,
+  });
+  final Object revision;
+  final VisualQualityTier tier;
+  final Widget child;
+  @override
+  State<WowThemeReveal> createState() => _WowThemeRevealState();
+}
+
+class _WowThemeRevealState extends State<WowThemeReveal>
+    with SingleTickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: WowDesignTokens.revealMotion,
+    value: 1,
+  );
+  @override
+  void didUpdateWidget(WowThemeReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.revision != oldWidget.revision &&
+        widget.tier != VisualQualityTier.tier0Lite &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _motion.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      widget.child,
+      if (widget.tier != VisualQualityTier.tier0Lite &&
+          !MediaQuery.disableAnimationsOf(context))
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _motion,
+              builder: (context, _) => _motion.isCompleted
+                  ? const SizedBox.shrink()
+                  : WowRevealTransition(
+                      tier: widget.tier,
+                      cellSize: 32,
+                      progress: WowDesignTokens.standardEasing.transform(
+                        _motion.value,
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class WowGalleryEdges extends StatelessWidget {
+  const WowGalleryEdges({super.key, required this.tier});
+  final VisualQualityTier tier;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Stack(
+      children: [
+        for (final edge in VerticalDirection.values)
+          Align(
+            alignment: edge == VerticalDirection.up
+                ? Alignment.topCenter
+                : Alignment.bottomCenter,
+            child: WowScrollEdgeBlur(
+              edge: edge,
+              height: edge == VerticalDirection.up ? 12 : 22,
+              strength: .65,
+              tier: tier,
+            ),
+          ),
+      ],
+    ),
+  );
 }

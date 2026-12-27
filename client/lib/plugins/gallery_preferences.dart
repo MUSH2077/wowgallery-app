@@ -1,5 +1,18 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+enum CardSnapSlot { topLeft, topRight, bottomLeft, bottomRight, footer }
+
+CardSnapSlot cardSlot(
+  Map<String, dynamic> settings,
+  String key,
+  CardSnapSlot fallback,
+) {
+  final slots = settings['cardSlots'];
+  final saved = slots is Map ? slots[key] : null;
+  return CardSnapSlot.values.where((item) => item.name == saved).firstOrNull ??
+      fallback;
+}
+
 /// Shared presentation defaults; source queries and credentials never belong here.
 class GalleryPreferences {
   static const cardKeys = {
@@ -21,11 +34,18 @@ class GalleryPreferences {
     'columnsPortrait': 0,
     'columnsLandscape': 0,
     'columnWidth': 0,
+    'spacingDp': 8,
+    'tileRadius': 24,
+    'cardPalette': 'inherit',
     'showTitle': true,
     'showCreator': true,
     'showBadges': true,
     'showTime': false,
     'cardFields': <String, bool>{},
+    'cardSlots': <String, String>{},
+    'showVideoDuration': true,
+    'showVideoViews': true,
+    'showVideoDanmaku': true,
     'restrictedMask': false,
     'shareTemplate': '{title}\n{url}',
     'previewQuality': 'medium',
@@ -52,6 +72,7 @@ class GalleryPreferences {
     'readerKeepScreenOn': false,
   };
   static const choices = <String, List<String>>{
+    'cardPalette': ['inherit', 'paper', 'darkroom'],
     'layout': ['masonry', 'grid', 'image', 'list', 'post', 'timeline'],
     'densityPortrait': ['compact', 'balanced', 'comfortable'],
     'densityLandscape': ['compact', 'balanced', 'comfortable'],
@@ -75,6 +96,19 @@ class GalleryPreferences {
     final result = jsonMap(raw);
     for (final entry in result.entries) {
       final expected = defaults[entry.key], value = entry.value;
+      if (entry.key == 'cardSlots') {
+        if (value is! Map ||
+            value.length > 80 ||
+            value.entries.any(
+              (field) =>
+                  field.key is! String ||
+                  !RegExp(r'^[a-zA-Z0-9_.-]{1,70}$').hasMatch(field.key) ||
+                  !CardSnapSlot.values.any((slot) => slot.name == field.value),
+            )) {
+          throw const FormatException('卡片位置无效');
+        }
+        continue;
+      }
       if (expected == null ||
           expected is bool && value is! bool ||
           expected is String && (value is! String || value.length > 4096) ||
@@ -94,7 +128,12 @@ class GalleryPreferences {
           expected is int &&
               (value is! int ||
                   value < 0 ||
-                  value > (entry.key == 'columnWidth' ? 320 : 8))) {
+                  value >
+                      switch (entry.key) {
+                        'columnWidth' => 320,
+                        'spacingDp' || 'tileRadius' => 24,
+                        _ => 8,
+                      })) {
         throw const FormatException('浏览与阅读设置值无效');
       }
     }

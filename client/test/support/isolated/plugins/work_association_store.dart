@@ -1,6 +1,6 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
-import '../library/host_database.dart';
+import 'package:wowgallery/library/host_database.dart';
 import 'work_associations.dart';
 
 enum AssociationCorrection { separate, unrelated }

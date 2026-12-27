@@ -22,17 +22,113 @@ import 'package:wowgallery/features/source_host/gallery_library.dart';
 import 'package:wowgallery/features/source_host/local_favorites_screen.dart';
 import 'package:wowgallery/plugins/local_favorites.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
+import 'package:wowgallery/plugins/source_bottom_bar_policy.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:wowgallery/features/source_host/source_settings.dart';
 import 'package:wowgallery/shared/widgets/host_action_theme.dart';
 
 import 'source_host_test.dart' show fixture;
 import 'source_session_test.dart' as session;
 
 void main() {
+  testWidgets('hidden settings stay reachable from a one-tab source', (
+    tester,
+  ) async {
+    final registry = session.SessionFixture((await fixture()).store);
+    await registry.bottomBars.setConfig(
+      'sample.one',
+      SourceBottomBarConfig(
+        customized: true,
+        slots: [SourceBottomBarSlot.section('browse')],
+      ),
+    );
+    await mountRoot(tester, registry, '/sources/sample.one');
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('source-appbar-settings-fallback')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceSettings), findsOneWidget);
+    expect(
+      registry.bottomBars.configFor('sample.one').slots.single.targetId,
+      'browse',
+    );
+  });
+
+  testWidgets(
+    'one mounted progress indicator spans specification and the first page',
+    (tester) async {
+      final registry = DeferredSpecificationFixture((await fixture()).store)
+        ..deferred = Completer<Map<String, dynamic>>();
+      await mountRoot(tester, registry, '/sources/sample.one', settle: false);
+      final progress = find.byKey(const ValueKey('source-entry-progress'));
+      final state = tester.state(progress);
+      final center = tester.getCenter(progress);
+      registry.description.complete(
+        await registry.describe(registry.store.find('sample.one')),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(tester.state(progress), same(state));
+        expect(tester.getCenter(progress), center);
+      }
+      expect(registry.reads, hasLength(1));
+      registry.deferred!.complete({'items': <dynamic>[]});
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(registry.reads, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'personal overview ignores saved child query and returns from declared subpages',
+    (tester) async {
+      final registry = MultiPersonalFixture((await fixture()).store);
+      final instance = registry.store.find('sample.one');
+      await registry.store.save(
+        instance.copyWith(
+          navigation: {
+            'sectionDestinations': {'personal': 'private'},
+            'sections': {
+              'private': {'entry': 'private', 'query': 'old'},
+            },
+          },
+        ),
+      );
+      await mountRoot(tester, registry, '/sources/sample.one?section=personal');
+      final hub = find.byKey(const ValueKey('source-personal-hub'));
+      expect(hub, findsOneWidget);
+      expect(registry.reads, isEmpty);
+      for (final id in [
+        'private',
+        'watchLater',
+        'favorites',
+        'videos',
+        'series',
+        'recent',
+      ]) {
+        expect(find.byKey(ValueKey('personal-hub-tile:$id')), findsOneWidget);
+      }
+      await tester.tap(
+        find.byKey(const ValueKey('personal-hub-tile:watchLater')),
+      );
+      await tester.pumpAndSettle();
+      expect(registry.reads.single.$3['entry'], 'watchLater');
+      expect(
+        find.byKey(const ValueKey('personal-subpage-switcher')),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(hub, findsOneWidget);
+      expect(registry.reads, hasLength(1));
+    },
+  );
+
   testWidgets('plugin navigation has five sections without a fallback feed', (
     tester,
   ) async {
-    final registry = HistoryFixture((await fixture()).store);
+    final registry = AllSectionsFixture((await fixture()).store);
     await mountRoot(tester, registry, '/sources/sample.one?section=browse');
     final destinations = tester
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
@@ -42,8 +138,23 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, '动态'));
     await tester.pumpAndSettle();
     expect(find.text('当前条件下没有内容'), findsOneWidget);
-    expect(registry.reads.length, reads);
+    expect(registry.reads.length, reads + 1);
+    expect(registry.reads.last.$3['entry'], 'activity');
   });
+
+  testWidgets(
+    'undeclared activity is omitted without triggering a fallback read',
+    (tester) async {
+      final registry = HistoryFixture((await fixture()).store);
+      await mountRoot(tester, registry, '/sources/sample.one?section=browse');
+      expect(find.widgetWithText(NavigationDestination, '动态'), findsNothing);
+      final reads = registry.reads.length;
+      await tester.tap(find.widgetWithText(NavigationDestination, '浏览'));
+      await tester.pumpAndSettle();
+      expect(registry.reads.length, reads);
+      expect(registry.reads.every((r) => r.$3['entry'] == 'home'), isTrue);
+    },
+  );
 
   testWidgets(
     'source history pushes without replacing the current personal page',
@@ -212,7 +323,7 @@ void main() {
   testWidgets(
     'five source sections isolate reads and restore their positions',
     (tester) async {
-      final registry = PersonalFixture((await fixture()).store);
+      final registry = AllSectionsFixture((await fixture()).store);
       await mountRoot(tester, registry, '/sources/sample.one?section=browse');
       expect(find.byType(NavigationDestination), findsNWidgets(5));
       session.browserScroll(tester).position.jumpTo(120);
@@ -243,7 +354,16 @@ void main() {
       expect(selectedIndex(tester), 0);
       router.push('/sources/sample.one/settings');
       await tester.pumpAndSettle();
-      expect(selectedIndex(tester), 4);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((d) => d.label),
+        ['浏览', '本地', '设置'],
+      );
+      expect(selectedIndex(tester), 2);
+      expect(find.byType(SourceSettings), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
       expect(selectedIndex(tester), 0);
@@ -424,7 +544,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(LocalFavoritesScreen).hitTestable(), findsOneWidget);
-      expect(selectedIndex(tester), 3);
+      expect(
+        tester
+            .widgetList<NavigationDestination>(
+              find.byType(NavigationDestination),
+            )
+            .map((d) => d.label),
+        ['浏览', '本地', '设置'],
+      );
+      expect(selectedIndex(tester), 1);
       expect(tester.takeException(), isNull);
     },
   );
@@ -545,6 +673,42 @@ class PersonalFixture extends session.SessionFixture {
   }
 }
 
+class MultiPersonalFixture extends PersonalFixture {
+  MultiPersonalFixture(super.store);
+  @override
+  Future<Map<String, dynamic>> call(
+    String id,
+    String operation,
+    Map<String, dynamic> parameters, {
+    PluginCancellation? cancellation,
+  }) async {
+    final result = await super.call(
+      id,
+      operation,
+      parameters,
+      cancellation: cancellation,
+    );
+    if (operation == 'describe') {
+      for (final name in [
+        'watchLater',
+        'favorites',
+        'videos',
+        'series',
+        'recent',
+      ]) {
+        (result['entries'] as List).add({'id': name, 'label': name});
+        (jsonMap(result['navigation'])['destinations'] as List).add({
+          'id': name,
+          'label': name,
+          'section': 'personal',
+          'entries': [name],
+        });
+      }
+    }
+    return result;
+  }
+}
+
 class HistoryFixture extends PersonalFixture {
   HistoryFixture(super.store);
   @override
@@ -566,6 +730,39 @@ class HistoryFixture extends PersonalFixture {
         'label': 'Image history',
         'kind': 'history',
         'section': 'personal',
+      });
+    }
+    return result;
+  }
+}
+
+// A declared Activity feed returning no items is different from a source
+// without Activity. The latter never gets an Activity tab.
+class AllSectionsFixture extends PersonalFixture {
+  AllSectionsFixture(super.store);
+  @override
+  Future<Map<String, dynamic>> call(
+    String id,
+    String operation,
+    Map<String, dynamic> parameters, {
+    PluginCancellation? cancellation,
+  }) async {
+    final result = await super.call(
+      id,
+      operation,
+      parameters,
+      cancellation: cancellation,
+    );
+    if (operation == 'browse' && parameters['entry'] == 'activity') {
+      return {'items': <dynamic>[]};
+    }
+    if (operation == 'describe') {
+      (result['entries'] as List).add({'id': 'activity', 'label': 'Activity'});
+      (jsonMap(result['navigation'])['destinations'] as List).add({
+        'id': 'activity',
+        'label': 'Activity',
+        'section': 'activity',
+        'entries': ['activity'],
       });
     }
     return result;

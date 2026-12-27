@@ -16,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../plugins/source_downloads.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/video_playback_trace.dart';
@@ -40,6 +39,7 @@ import 'gallery_interactions.dart';
 import 'gallery_creator_header.dart';
 import 'gallery_creator_display.dart';
 import 'gallery_creator_pages.dart';
+import 'wow_creator_tile.dart';
 import 'gallery_catalog.dart';
 import 'tag_information_page.dart';
 import 'gallery_sequence.dart';
@@ -59,12 +59,19 @@ import 'work_multipage_prefetcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'creator_library_actions.dart';
+import 'creator_source_profile.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 import 'gallery_action_bar.dart';
 import 'video_orientation.dart';
 import 'video_player_controls.dart'
-    show VideoFlowChrome, FlowSleep, VideoFlowMenu, VideoFlowProgress;
+    show
+        VideoFlowChrome,
+        FlowSleep,
+        VideoFlowMenu,
+        VideoFlowProgress,
+        DetailDanmakuScope,
+        DetailDanmakuController;
 import '../../plugins/gallery_continuation.dart';
 
 part 'gallery_video_flow.dart';
@@ -126,7 +133,6 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
     _content,
     context,
     changed: _changed,
-    downloads: () => ref.read(sourceDownloadsProvider.future),
   );
 
   @override
@@ -143,7 +149,7 @@ class _SourceWorkDetailState extends ConsumerState<SourceWorkDetail>
     widget.videoHandoff?.mount(reload: _content.load);
     widget.videoHandoff?.addListener(_changed);
     _content.load(
-      previewRegistry: widget.flow == null
+      previewRegistry: widget.preview == null
           ? null
           : ref.read(sourceRegistryProvider).asData?.value,
     );
@@ -795,193 +801,162 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         ),
         profile: Padding(
           padding: const EdgeInsets.all(16),
-          child: GalleryRegion(
-            _registry!,
-            _description!,
-            widget.creatorRef,
-            name: 'creator.profile',
-            entity: value,
-            defaults: {
-              if (creatorStatistics(value).isNotEmpty)
-                'statistics': Text(
-                  creatorStatistics(value)
-                      .map(
-                        (stat) =>
-                            '${value.containsKey('statistics') ? stat['label'] : hostLabel('${stat['label']}')} ${HostStrings.value(stat['value'])}',
-                      )
-                      .join(' · '),
+          child: CreatorSourceProfileCard(
+            instanceId: origin.id,
+            name:
+                '${value['displayName'] ?? value['name'] ?? widget.creatorRef.id}',
+            sourceName: origin.name,
+            profileUrl: '${value['profileUrl'] ?? ''}',
+            child: GalleryRegion(
+              _registry!,
+              _description!,
+              widget.creatorRef,
+              name: 'creator.profile',
+              entity: value,
+              defaults: {
+                ...creatorProfileSections(
+                  context,
+                  value,
+                  '${value['profileUrl'] ?? ''}',
                 ),
-              if (value['description'] != null)
-                'body': Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: GalleryRichText(
-                    '${value['description']}',
-                    baseUrl: value['profileUrl'] as String?,
-                  ),
-                ),
-              'profile': Column(
-                children: [
-                  for (final field in jsonMaps(value['profileFields']))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${field['label']}'),
-                      subtitle: SelectableText('${field['value']}'),
-                      trailing: WowCopyActionButton(
-                        tooltip: ht('hCopy207', [field['label']]),
-                        onPressed: () => Clipboard.setData(
-                          ClipboardData(text: '${field['value']}'),
+                'profile': Column(
+                  children: [
+                    for (final field in jsonMaps(value['profileFields']))
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${field['label']}'),
+                        subtitle: SelectableText('${field['value']}'),
+                        trailing: WowCopyActionButton(
+                          tooltip: ht('hCopy207', [field['label']]),
+                          onPressed: () => Clipboard.setData(
+                            ClipboardData(text: '${field['value']}'),
+                          ),
                         ),
+                        onTap: galleryLink('${field['url']}') == null
+                            ? null
+                            : () => launchUrl(
+                                galleryLink('${field['url']}')!,
+                                mode: LaunchMode.externalApplication,
+                              ),
                       ),
-                      onTap: galleryLink('${field['url']}') == null
-                          ? null
-                          : () => launchUrl(
-                              galleryLink('${field['url']}')!,
-                              mode: LaunchMode.externalApplication,
-                            ),
-                    ),
-                ],
-              ),
-              'actions': Builder(
-                builder: (context) {
-                  final scheme = Theme.of(context).colorScheme;
-                  final pillStyle = TextButton.styleFrom(
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    foregroundColor: scheme.onSurface,
-                    side: BorderSide(color: scheme.outlineVariant, width: 1),
-                    minimumSize: const Size(44, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  );
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (caps.supports('creatorFavorite'))
-                          WowPressScale(
-                            enabled: !_busy,
-                            child: TextButton(
-                              style: pillStyle,
-                              onPressed: _busy
-                                  ? null
-                                  : () => _action('creatorFavorite', {}),
-                              child: Text(
-                                value['isFollowed'] == true
-                                    ? ht('hUnfavorite397')
-                                    : ht('hFavoriteCreator451'),
+                  ],
+                ),
+                'actions': Builder(
+                  builder: (context) {
+                    final scheme = Theme.of(context).colorScheme;
+                    final pillStyle = TextButton.styleFrom(
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      foregroundColor: scheme.onSurface,
+                      side: BorderSide(color: scheme.outlineVariant, width: 1),
+                      minimumSize: const Size(44, 42),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (caps.supports('creatorFavorite'))
+                            WowPressScale(
+                              enabled: !_busy,
+                              child: TextButton(
+                                style: pillStyle,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _action('creatorFavorite', {}),
+                                child: Text(
+                                  value['isFollowed'] == true
+                                      ? ht('hUnfavorite397')
+                                      : ht('hFavoriteCreator451'),
+                                ),
                               ),
                             ),
-                          ),
-                        for (final form in _description!.actions.where(
-                          (a) =>
-                              a['scope'] == 'creator' &&
-                              a['trigger'] != 'longPress' &&
-                              jsonMaps(a['fields']).isNotEmpty &&
-                              sourceActionAvailable(
-                                _description!,
-                                a,
-                                scope: 'creator',
-                                entity: value,
-                              ),
-                        ))
-                          WowPressScale(
-                            child: TextButton(
-                              style: pillStyle,
-                              onPressed: () async {
-                                if (await showGalleryAction(
-                                      context,
-                                      _registry!,
-                                      widget.creatorRef,
-                                      form,
-                                      entity: value,
-                                    ) &&
-                                    mounted) {
-                                  await _load();
-                                }
-                              },
-                              child: Text('${form['label']}'),
-                            ),
-                          ),
-                        for (final page in jsonMaps(value['pages']))
-                          if (page['placement'] == 'profile' &&
-                              page['enabled'] != false &&
-                              _description!.canOpenPage(page['operation']))
+                          for (final form in _description!.actions.where(
+                            (a) =>
+                                a['scope'] == 'creator' &&
+                                a['trigger'] != 'longPress' &&
+                                jsonMaps(a['fields']).isNotEmpty &&
+                                sourceActionAvailable(
+                                  _description!,
+                                  a,
+                                  scope: 'creator',
+                                  entity: value,
+                                ),
+                          ))
                             WowPressScale(
                               child: TextButton(
                                 style: pillStyle,
-                                onPressed: () => _page(
-                                  '${page['operation']}',
-                                  values: jsonMap(page['parameters']),
-                                ),
-                                child: Text('${page['label']}'),
+                                onPressed: () async {
+                                  if (await showGalleryAction(
+                                        context,
+                                        _registry!,
+                                        widget.creatorRef,
+                                        form,
+                                        entity: value,
+                                      ) &&
+                                      mounted) {
+                                    await _load();
+                                  }
+                                },
+                                child: Text('${form['label']}'),
                               ),
                             ),
-                        if (caps.supports('subscribe'))
-                          WowPressScale(
-                            enabled: !_busy,
-                            child: TextButton(
-                              style: pillStyle,
-                              onPressed: _busy
-                                  ? null
-                                  : () => _action('subscribe', {
-                                      'name':
-                                          value['displayName'] ?? value['name'],
-                                    }),
-                              child: Text(ht('hSubscriptions177')),
+                          for (final page in jsonMaps(value['pages']))
+                            if (page['placement'] == 'profile' &&
+                                page['enabled'] != false &&
+                                _description!.canOpenPage(page['operation']))
+                              WowPressScale(
+                                child: TextButton(
+                                  style: pillStyle,
+                                  onPressed: () => _page(
+                                    '${page['operation']}',
+                                    values: jsonMap(page['parameters']),
+                                  ),
+                                  child: Text('${page['label']}'),
+                                ),
+                              ),
+                          if (caps.supports('subscribe'))
+                            WowPressScale(
+                              enabled: !_busy,
+                              child: TextButton(
+                                style: pillStyle,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _action('subscribe', {
+                                        'name':
+                                            value['displayName'] ??
+                                            value['name'],
+                                      }),
+                                child: Text(ht('hSubscriptions177')),
+                              ),
                             ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                'accounts': Column(
+                  children: [
+                    for (final account in accounts)
+                      ListTile(
+                        title: Text('${account['name']}'),
+                        subtitle: Text('${account['sourceId']}'),
+                        onTap: () => context.push(
+                          creatorPath(
+                            widget.creatorRef.instanceId,
+                            '${account['lookupKey'] ?? account['id']}',
                           ),
-                        if (galleryLink('${value['profileUrl'] ?? ''}')
-                            case final Uri url)
-                          WowPressScale(
-                            child: IconButton(
-                              style: IconButton.styleFrom(
-                                backgroundColor: scheme.surfaceContainerHighest,
-                                foregroundColor: scheme.onSurfaceVariant,
-                                side: BorderSide(
-                                  color: scheme.outlineVariant,
-                                  width: 1,
-                                ),
-                                minimumSize: const Size(48, 48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              tooltip: ht('hOpenOriginalWebpage144'),
-                              icon: const Icon(
-                                Icons.open_in_new_rounded,
-                                size: 20,
-                              ),
-                              onPressed: () => launchUrl(
-                                url,
-                                mode: LaunchMode.externalApplication,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              'accounts': Column(
-                children: [
-                  for (final account in accounts)
-                    ListTile(
-                      title: Text('${account['name']}'),
-                      subtitle: Text('${account['sourceId']}'),
-                      onTap: () => context.push(
-                        creatorPath(
-                          widget.creatorRef.instanceId,
-                          '${account['lookupKey'] ?? account['id']}',
                         ),
                       ),
-                    ),
-                ],
-              ),
-            },
+                  ],
+                ),
+              },
+            ),
           ),
         ),
       ),

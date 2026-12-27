@@ -347,6 +347,12 @@ class _SourceInteractionCoordinator {
         ? null
         : await _source._validatedSpecification(instance, source, cancellation);
     final description = raw == null ? null : SourceDescription.fromJson(raw);
+    _source._execution.checkCapability(
+      instanceId,
+      description,
+      operation,
+      parameters,
+    );
     final visibility = jsonMap(raw?['visibility']);
     final workPage = description?.isWorkPage(operation, parameters) == true;
     String? visibilityWarning;

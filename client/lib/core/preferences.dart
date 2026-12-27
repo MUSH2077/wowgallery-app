@@ -1,3 +1,5 @@
+import 'mood_presets.dart';
+import 'haptics.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,15 @@ import 'preference_store.dart';
 import 'network/system_proxy.dart';
 import 'local_write_queue.dart';
 
-enum WowThemePreference { system, light, paper, dark, amoled }
+enum WowThemePreference {
+  system,
+  light,
+  paper,
+  dark,
+  amoled,
+  darkroom,
+  deepDarkroom,
+}
 
 T _enumValue<T extends Enum>(List<T> values, Object? raw, T fallback) {
   final name = raw is String ? raw : null;
@@ -42,6 +52,10 @@ class LocalAppPreferences {
     this.appLockTimeoutSeconds = 60,
     this.secureScreen = false,
     this.incognitoMode = false,
+    this.hapticsEnabled = true,
+    this.hapticsIntensity = HapticIntensity.medium,
+    this.fixedAccent = 0,
+    this.rememberBrowsePinch = false,
     this.doubleBackToExit = false,
   });
 
@@ -69,6 +83,20 @@ class LocalAppPreferences {
           : fallback.appLockTimeoutSeconds,
       secureScreen: json['secureScreen'] as bool? ?? fallback.secureScreen,
       incognitoMode: json['incognitoMode'] as bool? ?? fallback.incognitoMode,
+      hapticsEnabled: json['hapticsEnabled'] is bool
+          ? json['hapticsEnabled'] as bool
+          : fallback.hapticsEnabled,
+      hapticsIntensity: _enumValue(
+        HapticIntensity.values,
+        json['hapticsIntensity'],
+        fallback.hapticsIntensity,
+      ),
+      fixedAccent: accentPalette.containsKey(json['fixedAccent'])
+          ? json['fixedAccent'] as int
+          : 0,
+      rememberBrowsePinch: json['rememberBrowsePinch'] is bool
+          ? json['rememberBrowsePinch'] as bool
+          : fallback.rememberBrowsePinch,
       doubleBackToExit:
           json['doubleBackToExit'] as bool? ?? fallback.doubleBackToExit,
       showAiBadge: json['showAiBadge'] as bool? ?? fallback.showAiBadge,
@@ -129,6 +157,10 @@ class LocalAppPreferences {
   final int appLockTimeoutSeconds;
   final bool secureScreen;
   final bool incognitoMode;
+  final bool hapticsEnabled;
+  final HapticIntensity hapticsIntensity;
+  final int fixedAccent;
+  final bool rememberBrowsePinch;
   final bool doubleBackToExit;
 
   LocalAppPreferences copyWith({
@@ -151,6 +183,10 @@ class LocalAppPreferences {
     int? appLockTimeoutSeconds,
     bool? secureScreen,
     bool? incognitoMode,
+    bool? hapticsEnabled,
+    HapticIntensity? hapticsIntensity,
+    int? fixedAccent,
+    bool? rememberBrowsePinch,
     bool? doubleBackToExit,
   }) {
     return LocalAppPreferences(
@@ -163,6 +199,10 @@ class LocalAppPreferences {
           appLockTimeoutSeconds ?? this.appLockTimeoutSeconds,
       secureScreen: secureScreen ?? this.secureScreen,
       incognitoMode: incognitoMode ?? this.incognitoMode,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      hapticsIntensity: hapticsIntensity ?? this.hapticsIntensity,
+      fixedAccent: fixedAccent ?? this.fixedAccent,
+      rememberBrowsePinch: rememberBrowsePinch ?? this.rememberBrowsePinch,
       doubleBackToExit: doubleBackToExit ?? this.doubleBackToExit,
       showAiBadge: showAiBadge ?? this.showAiBadge,
       pageSize: pageSize ?? this.pageSize,
@@ -188,6 +228,10 @@ class LocalAppPreferences {
     'appLockTimeoutSeconds': appLockTimeoutSeconds,
     'secureScreen': secureScreen,
     'incognitoMode': incognitoMode,
+    'hapticsEnabled': hapticsEnabled,
+    'hapticsIntensity': hapticsIntensity.name,
+    'fixedAccent': fixedAccent,
+    'rememberBrowsePinch': rememberBrowsePinch,
     'doubleBackToExit': doubleBackToExit,
     'showAiBadge': showAiBadge,
     'pageSize': pageSize,
@@ -235,7 +279,7 @@ LocalAppPreferences loadLocalAppPreferences(SharedPreferences prefs) {
       'wowgallery_theme_mode',
       WowThemePreference.system,
     ),
-    dynamicColor: prefs.getBool('wowgallery_dynamic_color') ?? false,
+    dynamicColor: prefs.getBool('wowgallery_dynamic_color') ?? true,
     proxyMode: _legacyEnum(
       prefs,
       ProxyMode.values,
@@ -274,6 +318,10 @@ class LocalAppPreferencesController extends Notifier<LocalAppPreferences> {
   LocalAppPreferences build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final value = loadLocalAppPreferences(prefs);
+    WowHaptics.configure(
+      enabled: value.hapticsEnabled,
+      intensity: value.hapticsIntensity,
+    );
     return value;
   }
 
@@ -306,6 +354,10 @@ class LocalAppPreferencesController extends Notifier<LocalAppPreferences> {
       );
     }
     state = value;
+    WowHaptics.configure(
+      enabled: value.hapticsEnabled,
+      intensity: value.hapticsIntensity,
+    );
   }
 
   Future<void> _persist(

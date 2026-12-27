@@ -12,40 +12,6 @@ import 'source_widgets.dart';
 import 'source_branding.dart';
 import '../../shared/widgets/wow_toast.dart';
 
-class GalleryEntityMenu extends StatelessWidget {
-  const GalleryEntityMenu(
-    this.registry,
-    this.entity, {
-    required this.items,
-    required this.onSelected,
-    this.liveItems,
-    super.key,
-  });
-  final SourceRegistry registry;
-  final ExternalEntity? entity;
-  final List<PopupMenuEntry<String>> items;
-  final Widget? liveItems;
-  final ValueChanged<String> onSelected;
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return IconButton(
-      tooltip: entity?.target == 'creator'
-          ? ht('hCreatorMenu698')
-          : ht('hWorkMenu689'),
-      onPressed: () => showGalleryEntityMenu(
-        context,
-        registry,
-        entity,
-        items: items,
-        liveItems: liveItems,
-        onSelected: onSelected,
-      ),
-      icon: const Icon(Icons.more_horiz),
-    );
-  }
-}
-
 const _openCardDetails = Object();
 
 Future<void> showGalleryEntityMenu(

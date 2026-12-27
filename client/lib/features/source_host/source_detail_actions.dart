@@ -1,16 +1,10 @@
 part of 'source_detail.dart';
 
 class _WorkDetailActions {
-  _WorkDetailActions(
-    this._content,
-    this.context, {
-    required this.changed,
-    required this.downloads,
-  });
+  _WorkDetailActions(this._content, this.context, {required this.changed});
   final _WorkDetailContent _content;
   final BuildContext context;
   final VoidCallback changed;
-  final Future<SourceDownloadQueue> Function() downloads;
   bool busy = false;
 
   Future<void> run(Future<void> Function() action) async {
@@ -33,89 +27,24 @@ class _WorkDetailActions {
   Future<void> editFavorite() async {
     final registry = _content.registry!;
     final work = registry.gallery.present(_content.work!);
-    final session = registry.browseSessionContext(work.instanceId);
-    if (await showGalleryAction(
-          context,
-          _content.registry!,
-          work.ref,
-          galleryLongPressAction(_content.description, 'favorite')!,
-          entity: work.data,
-        ) &&
-        context.mounted &&
-        session == registry.browseSessionContext(work.instanceId)) {
-      if (galleryLongPressAction(
-            _content.description,
-            'favorite',
-          )?['confirmedWrite'] ==
-          true) {
-        return;
-      }
-      await run(() => favorite(edited: true, previous: work));
-    }
+    await showGalleryAction(
+      context,
+      registry,
+      work.ref,
+      galleryLongPressAction(_content.description, 'favorite')!,
+      entity: work.data,
+    );
   }
 
-  Future<void> favorite({bool edited = false, SourceWork? previous}) async {
+  Future<void> favorite() async {
     final registry = _content.registry!;
-    final work = previous ?? registry.gallery.present(_content.work!);
-    final session = registry.browseSessionContext(work.instanceId);
-    bool current() =>
-        context.mounted &&
-        session == registry.browseSessionContext(work.instanceId);
-    if (!current()) return;
-    final interaction = galleryTargetInteractions(
-      registry.cachedDescription(work.instanceId) ?? _content.description,
-      'favorite',
-    ).firstOrNull;
-    if (!edited && interaction != null) {
-      await performGalleryInteraction(
-        context,
-        registry,
-        work.instanceId,
-        work.id,
-        interaction,
-        entity: work.data,
-      );
-      return;
-    }
-    final favorite = edited || !work.isFavorite;
-    if (!edited) {
-      await registry.call(work.instanceId, 'favorite', {
-        'id': work.id,
-        'value': favorite,
-      });
-    }
-    if (!current()) return;
-    final config = registry.store.find(work.instanceId).config;
-    if (favorite &&
-        !work.isFavorite &&
-        config['followAfterBookmark'] == true &&
-        work.creator['id'] != null &&
-        galleryActionAppliesTo(
-          registry.cachedDescription(work.instanceId),
-          'follow',
-          registry.gallery.entity(work.instanceId, 'creator', work.creator),
-          scope: 'creator',
-        )) {
-      await registry.call(work.instanceId, 'follow', {
-        'id': work.creator['id'],
-        'value': true,
-      });
-    }
-    if (!current()) return;
-    if (favorite &&
-        !work.isFavorite &&
-        config['downloadAfterBookmark'] == true &&
-        SourceMediaPolicy(_content.description).canSaveImages(work)) {
-      await (await downloads()).enqueue(work, applyBookmark: false);
-    }
-    if (current()) {
-      _content.replaceWork(
-        SourceWork.fromJson(work.instanceId, {
-          ...work.data,
-          'isFavorite': favorite,
-        }),
-      );
-    }
+    await toggleGalleryBookmark(
+      context,
+      registry,
+      registry.gallery.present(_content.work!),
+      _content.description,
+      onChanged: _content.replaceWork,
+    );
   }
 
   VoidCallback? tagTap(String tag) {

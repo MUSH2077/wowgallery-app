@@ -62,7 +62,7 @@ void main() {
               ),
             )
             .map((d) => d.label),
-        ['浏览', '动态', '个人', '本地', '设置'],
+        ['浏览', '个人', '本地', '设置'],
       );
       expect(tester.takeException(), isNull);
     },

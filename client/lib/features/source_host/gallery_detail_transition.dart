@@ -1,4 +1,4 @@
-import 'dart:async';
+import '../../core/design_tokens.dart';
 
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -28,13 +28,13 @@ class GalleryDetailTransition extends ChangeNotifier
           true {
     origin.isVisible = () => current;
     _changes = Listenable.merge([
+      SystemProxyManager.instance.changes,
       registry.store,
       registry.gallery,
       registry.browsingPolicy,
     ]);
     _changes.addListener(_check);
     WidgetsBinding.instance.addObserver(this);
-    _watch = Timer.periodic(const Duration(milliseconds: 100), (_) => _check());
   }
 
   static GalleryDetailTransition? capture(
@@ -96,7 +96,6 @@ class GalleryDetailTransition extends ChangeNotifier
   GalleryPreviewOrigin? returning, destination;
   final target = GalleryPreviewTarget();
   late final Listenable _changes;
-  Timer? _watch;
   VoidCallback? onAttached;
   bool Function()? routeCovered;
   bool _disposed = false, _retired = false, _ready = false, _arrived = false;
@@ -122,6 +121,7 @@ class GalleryDetailTransition extends ChangeNotifier
       ('${asset['id']}' == assetId || '${asset['id']}' == _detailVideoAssetId);
 
   void _check() {
+    if (_retired || _disposed) return;
     if (!_contextCurrent) {
       retire();
     } else if (routeCovered?.call() == true && origin.image != null) {
@@ -229,7 +229,6 @@ class GalleryDetailTransition extends ChangeNotifier
   void retire({bool notify = true}) {
     if (_retired || _disposed) return;
     _retired = true;
-    _watch?.cancel();
     _changes.removeListener(_check);
     WidgetsBinding.instance.removeObserver(this);
     origin.dispose();
@@ -316,6 +315,14 @@ class _GalleryDetailTransitionSurfaceState
     final route = ModalRoute.of(context);
     widget.transition?.routeCovered = () =>
         mounted && route?.isActive == true && route?.isCurrent == false;
+    // ModalRoute.of registers for coverage changes. Release retained frames
+    // outside the build pass, and re-check coverage before acting.
+    final visual = widget.transition;
+    if (visual?.routeCovered?.call() == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.transition == visual) visual?._check();
+      });
+    }
   }
 
   @override
@@ -356,9 +363,8 @@ class _GalleryDetailTransitionSurfaceState
       widget.transition?.prepareReturn();
       if (widget.transition?.reversingEntry == true) {
         _reverseStart = _lastPosition;
-        _reverseProgress = Curves.easeOutCubic.transform(
-          widget.animation.value,
-        );
+        // The painter already maps both geometry and crop to standardEasing.
+        _reverseProgress = _lastProgress;
       }
     }
     if (status == AnimationStatus.dismissed) widget.transition?.finishReturn();
@@ -379,25 +385,32 @@ class _GalleryDetailTransitionSurfaceState
       final visual = widget.transition;
       final returning =
           !forward && visual?.returning != null && visual?.destination != null;
-      // Reveal the target list at the same rate as the returning image.
-      // Reversing a partial entry must retain the original opacity curve.
-      final curve = returning && !visual!.videoPoster
-          ? Curves.easeOutCubic.flipped
-          : Curves.easeOutCubic;
+      final reduced = MediaQuery.disableAnimationsOf(context);
+      final flying =
+          !reduced &&
+          widget.animatePreview &&
+          visual?.current == true &&
+          (returning ||
+              visual!.reversingEntry ||
+              forward && visual.origin.canPaint);
+      final curve = !flying
+          ? WowDesignTokens.standardEasing
+          : returning
+          ? WowDesignTokens.flightFade.flipped
+          : WowDesignTokens.flightFade;
       return Stack(
         fit: StackFit.expand,
         children: [
           IgnorePointer(
-            ignoring: widget.animation.isAnimating,
+            ignoring: !reduced && widget.animation.isAnimating,
             child: FadeTransition(
-              opacity: widget.animation.drive(CurveTween(curve: curve)),
+              opacity: reduced
+                  ? kAlwaysCompleteAnimation
+                  : widget.animation.drive(CurveTween(curve: curve)),
               child: widget.child,
             ),
           ),
-          if (widget.animatePreview &&
-              (forward || returning || visual?.reversingEntry == true) &&
-              visual?.current == true &&
-              !widget.animation.isCompleted)
+          if (flying && !widget.animation.isCompleted)
             IgnorePointer(
               child: CustomPaint(
                 key: _surface,

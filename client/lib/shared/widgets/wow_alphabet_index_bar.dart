@@ -1,5 +1,5 @@
+import '../../core/haptics.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Standard A–Z plus `#` index rail letters.
 const List<String> kAlphabetIndexLetters = [
@@ -331,7 +331,7 @@ class _WowAlphabetIndexBarState extends State<WowAlphabetIndexBar> {
     final letter = _letters[idx];
     final target = _resolveNearestTarget(letter);
     if (_draggingLetter != letter) {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
     }
     setState(() {
       _draggingLetter = letter;

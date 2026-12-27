@@ -81,16 +81,20 @@ class GalleryDetailRouteData {
       candidate?.close();
     }
     final item = work.assets.firstOrNull;
+    // A video detail declaration requests the embedded player and information
+    // tabs. Only a portrait feed opt-in may bypass that route from a card.
+    final videoDetail =
+        registry
+            .cachedDescription(work.instanceId)
+            ?.playback
+            .videoDetailPresentation ==
+        true;
     final playable =
         item != null &&
         videoFeedCandidate(work, portraitOnly: false) &&
         (assetId == null || assetId == item['id']) &&
         !registry.hidden(work) &&
-        (registry
-                    .cachedDescription(work.instanceId)
-                    ?.playback
-                    .videoDetailPresentation ==
-                true ||
+        (videoDetail ||
             SourceMediaItem.fromJson(item).hasFormatCatalog ||
             SourceMediaItem.fromJson(item).playableVariants.isNotEmpty);
     final direction = item == null
@@ -105,6 +109,7 @@ class GalleryDetailRouteData {
       sequence: sequence,
       openFeed: playable && allowFeed && direction == VideoOrientation.portrait,
       openPlayer:
+          !videoDetail &&
           playable &&
           (direction == VideoOrientation.landscape ||
               direction == VideoOrientation.square ||

@@ -22,6 +22,7 @@ import 'source_branding.dart';
 import 'gallery_catalog.dart';
 import 'gallery_detail_link.dart';
 import 'global_search_results.dart';
+import 'wow_creator_tile.dart';
 import 'saved_search_editor.dart';
 import 'saved_search_library.dart';
 import 'settings_template.dart';
@@ -264,9 +265,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
         _search!.replaceProvider(
           SourceSearchProvider(registry.store.find(id), description),
         );
-        final request = {...params}..remove('searchObject');
-        request['inputMode'] = 'keyword';
-        return registry.call(id, 'search', request, cancellation: token);
+        return registry.searchKeywords(id, params, token);
       }, previewContextFor: registry.browseSessionContext);
       _search!.addListener(_changed);
       preferences.addListener(_changed);
@@ -826,12 +825,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                 _chosen.single.description.searchHints.isNotEmpty));
     return SourceScaffold(
       title: ht('hGlobalSearch405'),
-      titleWidget: Hero(
+      titleWidget: WowSearchHero(
         tag: kGlobalSearchHeroTag,
-        flightShuttleBuilder: (_, _, _, _, toHeroContext) => Material(
-          type: MaterialType.transparency,
-          child: toHeroContext.widget,
-        ),
         child: Material(
           type: MaterialType.transparency,
           child: WowSearchBar(
@@ -1563,6 +1558,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
                               }
                               open();
                             },
+                            enableFeedback: false,
                             onLongPress: selection == null
                                 ? null
                                 : () => selection.startDragSelect(work),
@@ -1647,61 +1643,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
     );
   }
 
-  Widget _creatorPreview(
-    String id,
-    Map<String, dynamic> creator,
-  ) => WowSurfaceCard(
-    padding: const EdgeInsets.all(10),
-    onTap: () => context.push(
-      creatorPath(id, '${creator['lookupKey'] ?? creator['id']}'),
-    ),
-    child: Column(
-      children: [
-        SizedBox.square(
-          dimension: 68,
-          child: ClipOval(
-            child:
-                creator['avatarUrl'] == null &&
-                    creator['avatarResource'] == null
-                ? const CircleAvatar(child: Icon(Icons.person_outline))
-                : SourceImage(
-                    registry: _registry!,
-                    ref: AssetRef(
-                      CreatorRef(id, '${creator['id']}'),
-                      'avatar',
-                      quality: 'thumbnail',
-                    ),
-                    asset: {
-                      'thumbnailUrl': creator['avatarUrl'],
-                      'thumbnailResource': creator['avatarResource'],
-                    },
-                    fit: BoxFit.cover,
-                  ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${creator['displayName'] ?? creator['name'] ?? creator['id']}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        if (_preferences!.showInformation && creator['totalWorks'] != null)
-          Text(
-            '${HostStrings.value(creator['totalWorks'])}${creator['totalWorks'] == null ? '' : ht('rExtraWorks3')}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: WowDesignTokens.of(context).muted,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-      ],
-    ),
-  );
+  Widget _creatorPreview(String id, Map<String, dynamic> creator) =>
+      WowCreatorTile(
+        registry: _registry,
+        instanceId: id,
+        creator: creator,
+        variant: WowCreatorTileVariant.compactCard,
+        showInformation: _preferences?.showInformation ?? true,
+      );
 
   @override
   void dispose() {

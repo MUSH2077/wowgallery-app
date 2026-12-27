@@ -1,10 +1,12 @@
+import '../../shared/widgets/inertial_scrub.dart';
+import '../../core/haptics.dart';
+import '../../core/design_tokens.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/host_strings.dart';
@@ -20,6 +22,68 @@ import '../../shared/widgets/wow_toast.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 part 'video_flow_controls.dart';
+
+/// The portrait tab strip outlives the player's auto-hiding overlay. Bind it
+/// only to the controls in this route, and never retain a departed player.
+class DetailDanmakuScope extends InheritedWidget {
+  const DetailDanmakuScope({
+    required this.controller,
+    required super.child,
+    super.key,
+  });
+
+  final DetailDanmakuController? controller;
+
+  @override
+  bool updateShouldNotify(DetailDanmakuScope oldWidget) =>
+      controller != oldWidget.controller;
+}
+
+class DetailDanmakuController extends ChangeNotifier {
+  _VideoPlayerControlsState? _owner;
+  (bool, bool, bool)? _display;
+  bool _pending = false;
+
+  void _update(_VideoPlayerControlsState? owner) {
+    final display = owner == null
+        ? null
+        : (
+            owner.widget.danmakuEnabled,
+            owner.widget.active && owner.player.firstFrameReady,
+            owner._hasDanmakuButton,
+          );
+    if (_owner == owner && display == _display) return;
+    _owner = owner;
+    _display = display;
+    // Media and tabs are sibling subtrees. A part change can replace the
+    // owner while layouts are being built.
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (hasListeners) notifyListeners();
+    });
+  }
+
+  Widget beside(Widget tabs) => ListenableBuilder(
+    listenable: this,
+    child: tabs,
+    builder: (context, child) {
+      final owner = _owner;
+      return Row(
+        children: [
+          Expanded(child: child!),
+          if (owner != null && owner.mounted) ...[
+            owner._danmakuButton(inTabs: true),
+            if (owner._hasDanmakuButton)
+              owner._danmakuSettingsButton(inTabs: true),
+            const SizedBox(width: 8),
+          ],
+        ],
+      );
+    },
+  );
+}
 
 const _detailSaveAction = 'save-detail';
 
@@ -188,6 +252,16 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
   double? _position;
   int _seekEpoch = 0;
   VideoPlaybackController get player => widget.player;
+  DetailDanmakuController? _tabs;
+  DetailDanmakuController? _boundTabs;
+
+  void _bindTabs(DetailDanmakuController? next) {
+    if (_boundTabs != next && _boundTabs?._owner == this) {
+      _boundTabs!._update(null);
+    }
+    _boundTabs = next;
+    next?._update(this);
+  }
 
   @override
   void initState() {
@@ -201,6 +275,9 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tabs = context
+        .dependOnInheritedWidgetOfExactType<DetailDanmakuScope>()
+        ?.controller;
     _accessibleNavigation = MediaQuery.accessibleNavigationOf(context);
     _scheduleHide();
   }
@@ -323,7 +400,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
 
   Future<void> _toggle({bool pulse = false}) {
     final playing = player.value?.isPlaying == true;
-    unawaited(HapticFeedback.lightImpact());
+    unawaited(WowHaptics.lightImpact());
     if (pulse && mounted) {
       _togglePulseTimer?.cancel();
       setState(() {
@@ -348,7 +425,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
       _heldSpeed = player.rate;
       _activeHoldSpeed = speed;
     });
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     unawaited(_perform(() => player.setSpeed(speed)));
   }
 
@@ -363,7 +440,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         : base;
     if (target == _activeHoldSpeed) return;
     setState(() => _activeHoldSpeed = target);
-    unawaited(HapticFeedback.selectionClick());
+    unawaited(WowHaptics.selectionClick());
     unawaited(_perform(() => player.setSpeed(target)));
   }
 
@@ -521,7 +598,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
 
   Future<void> _skip(int seconds) async {
     if (!_canSeek || _locked || _dragging) return;
-    unawaited(HapticFeedback.lightImpact());
+    unawaited(WowHaptics.lightImpact());
     final target = player.value!.position + Duration(seconds: seconds);
     final epoch = ++_seekEpoch;
     setState(() => _skipping = true);
@@ -617,10 +694,9 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     _scheduleHide();
   }
 
-  bool get _hasDanmakuButton =>
-      widget.fullscreen &&
-      widget.danmakuEnabled &&
-      widget.danmakuSettingsBuilder != null;
+  bool get _hasDanmakuButton => widget.fullscreen
+      ? widget.danmakuSettingsBuilder != null
+      : widget.detailControls && widget.onDanmakuSettings != null;
 
   Widget _options() {
     // Compact players still need the menu for settings without a direct control.
@@ -826,7 +902,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
             widget.onDanmakuSettings != null))
       PopupMenuItem(
         value: 'danmaku-settings',
-        child: _actionLabel(Icons.tune, '弹幕设置'),
+        child: _actionLabel(Icons.tune, ht('hVideoDanmakuGroup')),
       ),
     if (widget.flow != null || widget.compact && !widget.detailControls)
       for (final speed in const [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0])
@@ -953,7 +1029,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     onOpened: () => _popupChanged(true),
     onCanceled: () => _popupChanged(false),
     onSelected: (speed) {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(WowHaptics.selectionClick());
       _selectSpeed(speed);
     },
     itemBuilder: _speedItems,
@@ -1015,7 +1091,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     ),
     onPressed: widget.active && !player.loading
         ? () {
-            unawaited(HapticFeedback.selectionClick());
+            unawaited(WowHaptics.selectionClick());
             _perform(widget.onFormats!);
           }
         : null,
@@ -1035,7 +1111,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     ),
   );
 
-  Widget _danmakuButton() {
+  Widget _danmakuButton({bool inTabs = false}) {
     final canOpenSettings =
         widget.active &&
         player.firstFrameReady &&
@@ -1044,21 +1120,34 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final button = IconButton(
       tooltip: ht(widget.danmakuEnabled ? 'hDanmakuHide' : 'hDanmakuShow'),
       isSelected: widget.danmakuEnabled,
-      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-      selectedIcon: Icon(
-        Icons.chat_bubble_rounded,
-        size: 19,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      icon: _DanmakuIcon(enabled: widget.danmakuEnabled, inTabs: inTabs),
       onPressed: widget.active && player.firstFrameReady
           ? () {
-              unawaited(HapticFeedback.selectionClick());
+              unawaited(WowHaptics.selectionClick());
               widget.onDanmaku?.call();
             }
           : null,
     );
     if (!canOpenSettings) return button;
     return GestureDetector(onLongPress: _openDanmakuSettings, child: button);
+  }
+
+  Widget _danmakuSettingsButton({bool inTabs = false}) {
+    final ready = widget.active && player.firstFrameReady;
+    return WowPressScale(
+      enabled: ready,
+      child: IconButton(
+        key: const ValueKey('danmaku-settings-button'),
+        tooltip: ht('hVideoDanmakuGroup'),
+        icon: _DanmakuIcon(settings: true, inTabs: inTabs),
+        onPressed: ready
+            ? () {
+                unawaited(WowHaptics.selectionClick());
+                _openDanmakuSettings();
+              }
+            : null,
+      ),
+    );
   }
 
   Widget _fullscreenBar(Widget clock, List<Widget> tools) {
@@ -1249,7 +1338,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   icon: AnimatedSwitcher(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
-                        : const Duration(milliseconds: 140),
+                        : WowDesignTokens.fastMotion,
                     transitionBuilder: (child, anim) => ScaleTransition(
                       scale: Tween(begin: 0.78, end: 1.0).animate(anim),
                       child: FadeTransition(opacity: anim, child: child),
@@ -1284,7 +1373,10 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   ),
                 ),
               ),
-              if (widget.onDanmaku != null) _danmakuButton(),
+              if (_boundTabs == null) ...[
+                if (widget.onDanmaku != null) _danmakuButton(),
+                if (_hasDanmakuButton) _danmakuSettingsButton(),
+              ],
               if (widget.onFormats != null && !widget.detailControls)
                 Flexible(child: _formatButton()),
               WowPressScale(
@@ -1294,7 +1386,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   icon: const Icon(Icons.fullscreen),
                   onPressed: canFullscreen
                       ? () {
-                          unawaited(HapticFeedback.selectionClick());
+                          unawaited(WowHaptics.selectionClick());
                           widget.onFullscreen();
                         }
                       : null,
@@ -1315,53 +1407,62 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final accent = Theme.of(context).colorScheme.primary;
     final trackHeight = _dragging ? 5.0 : 3.0;
     final thumbRadius = _dragging ? 8.0 : 5.5;
-    final slider = SliderTheme(
-      data: SliderTheme.of(context).copyWith(
-        trackHeight: trackHeight,
-        activeTrackColor: accent,
-        inactiveTrackColor: Colors.white24,
-        secondaryActiveTrackColor: Colors.white54,
-        thumbColor: Colors.white,
-        overlayColor: accent.withValues(alpha: 0.24),
-        thumbShape: RoundSliderThumbShape(
-          enabledThumbRadius: thumbRadius,
-          elevation: _dragging ? 4 : 1.5,
-          pressedElevation: 6,
+    void start(double _) {
+      _seekEpoch++;
+      setState(() => _dragging = true);
+      _hide?.cancel();
+    }
+
+    void preview(double value) => setState(() => _position = value);
+    void stopPreview() {
+      setState(() {
+        _position = null;
+        _dragging = false;
+      });
+      _scheduleHide();
+    }
+
+    Future<void> seek(double value) async {
+      final epoch = _seekEpoch;
+      await _perform(() => player.seek(Duration(milliseconds: value.toInt())));
+      if (mounted && epoch == _seekEpoch) stopPreview();
+    }
+
+    final slider = InertialScrub(
+      enabled: enabled,
+      target: (player, max),
+      inset: 12,
+      tick: (fraction) => (fraction * max / 5000).floor(),
+      onStart: () => start(0),
+      onPreview: (fraction) => preview(fraction * max),
+      onCommit: (fraction) => seek(fraction * max),
+      onCancel: stopPreview,
+      child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          trackHeight: trackHeight,
+          activeTrackColor: accent,
+          inactiveTrackColor: Colors.white24,
+          secondaryActiveTrackColor: Colors.white54,
+          thumbColor: Colors.white,
+          overlayColor: accent.withValues(alpha: 0.24),
+          thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: thumbRadius,
+            elevation: _dragging ? 4 : 1.5,
+            pressedElevation: 6,
+          ),
+          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
         ),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-      ),
-      child: Slider(
-        secondaryTrackValue: buffered?.clamp(0, max > 0 ? max : 1),
-        semanticFormatterCallback: (v) =>
-            '${videoTime(Duration(milliseconds: v.toInt()))} / ${videoTime(value?.duration ?? Duration.zero)}',
-        value: (_position ?? value?.position.inMilliseconds.toDouble() ?? 0)
-            .clamp(0, max > 0 ? max : 1),
-        max: max > 0 ? max : 1,
-        onChangeStart: enabled
-            ? (_) {
-                unawaited(HapticFeedback.selectionClick());
-                _seekEpoch++;
-                setState(() => _dragging = true);
-                _hide?.cancel();
-              }
-            : null,
-        onChanged: enabled ? (v) => setState(() => _position = v) : null,
-        onChangeEnd: enabled
-            ? (v) async {
-                unawaited(HapticFeedback.selectionClick());
-                final epoch = _seekEpoch;
-                await _perform(
-                  () => player.seek(Duration(milliseconds: v.toInt())),
-                );
-                if (mounted && epoch == _seekEpoch) {
-                  setState(() {
-                    _position = null;
-                    _dragging = false;
-                  });
-                  _scheduleHide();
-                }
-              }
-            : null,
+        child: Slider(
+          secondaryTrackValue: buffered?.clamp(0, max > 0 ? max : 1),
+          semanticFormatterCallback: (v) =>
+              '${videoTime(Duration(milliseconds: v.toInt()))} / ${videoTime(value?.duration ?? Duration.zero)}',
+          value: (_position ?? value?.position.inMilliseconds.toDouble() ?? 0)
+              .clamp(0, max > 0 ? max : 1),
+          max: max > 0 ? max : 1,
+          onChangeStart: enabled ? start : null,
+          onChanged: enabled ? preview : null,
+          onChangeEnd: enabled ? seek : null,
+        ),
       ),
     );
     if (widget.timelineSegments.isEmpty || max <= 0) return slider;
@@ -1415,8 +1516,16 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final frameReady = player.firstFrameReady;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 170);
+        : WowDesignTokens.fastMotion;
     final controlsVisible = (_visible || player.error != null) && !_locked;
+    _bindTabs(
+      widget.compact &&
+              widget.detailControls &&
+              !widget.fullscreen &&
+              widget.onDanmaku != null
+          ? _tabs
+          : null,
+    );
     final busy = player.showProgress;
     final label = completed
         ? ht('hPlayerReplay')
@@ -1574,7 +1683,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(opacity: t, child: child),
                   child: _options(),
                 ),
@@ -1593,11 +1702,11 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                           ? Offset.zero
                           : const Offset(0, 0.14),
                       duration: motion,
-                      curve: Curves.easeOutCubic,
+                      curve: WowDesignTokens.outQuintEnter,
                       child: AnimatedOpacity(
                         opacity: controlsVisible ? 1 : 0,
                         duration: motion,
-                        curve: Curves.easeOutCubic,
+                        curve: WowDesignTokens.outQuintEnter,
                         child: _compactBar(
                           canFullscreen: frameReady && widget.active,
                           duration: value?.duration ?? Duration.zero,
@@ -1617,7 +1726,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(
                     opacity: t,
                     child: Transform.translate(
@@ -1660,7 +1769,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                       : ht('hCloseViewer223'),
                                   icon: const Icon(Icons.arrow_back),
                                   onPressed: () {
-                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(WowHaptics.selectionClick());
                                     if (widget.fullscreen) {
                                       widget.onFullscreen();
                                     } else {
@@ -1693,13 +1802,17 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                             ),
                             if (widget.flow?.regular == true) _detailsButton(),
+                            if (widget.fullscreen && widget.flow == null) ...[
+                              if (widget.onDanmaku != null) _danmakuButton(),
+                              if (_hasDanmakuButton) _danmakuSettingsButton(),
+                            ],
                             if (widget.fullscreen)
                               WowPressScale(
                                 child: IconButton(
                                   tooltip: ht('hPlayerLock'),
                                   icon: const Icon(Icons.lock_open_rounded),
                                   onPressed: () {
-                                    unawaited(HapticFeedback.lightImpact());
+                                    unawaited(WowHaptics.lightImpact());
                                     setState(() => _locked = true);
                                     _setVisible(true);
                                   },
@@ -1720,7 +1833,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.01, end: 1),
                     duration: motion,
-                    curve: Curves.easeOutCubic,
+                    curve: WowDesignTokens.outQuintEnter,
                     builder: (_, t, child) => Opacity(
                       opacity: t,
                       child: Transform.scale(
@@ -1766,7 +1879,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                 duration:
                                     MediaQuery.disableAnimationsOf(context)
                                     ? Duration.zero
-                                    : const Duration(milliseconds: 160),
+                                    : WowDesignTokens.fastMotion,
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(
                                       scale: Tween(
@@ -1808,7 +1921,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.01, end: 1),
                   duration: motion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   builder: (_, t, child) => Opacity(
                     opacity: t,
                     child: Transform.translate(
@@ -1876,7 +1989,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                           ),
                                           onPressed: () {
                                             unawaited(
-                                              HapticFeedback.selectionClick(),
+                                              WowHaptics.selectionClick(),
                                             );
                                             _perform(() async {
                                               final nextMuted = !player.muted;
@@ -1888,34 +2001,13 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                           },
                                         ),
                                       ),
-                                    if (widget.onDanmaku != null)
-                                      _danmakuButton(),
-                                    if (_hasDanmakuButton)
-                                      WowPressScale(
-                                        enabled:
-                                            widget.active &&
-                                            player.firstFrameReady,
-                                        child: IconButton(
-                                          key: const ValueKey(
-                                            'danmaku-settings-button',
-                                          ),
-                                          tooltip: '弹幕设置',
-                                          icon: const Icon(
-                                            Icons.tune_rounded,
-                                            size: 19,
-                                          ),
-                                          onPressed:
-                                              widget.active &&
-                                                  player.firstFrameReady
-                                              ? () {
-                                                  unawaited(
-                                                    HapticFeedback.selectionClick(),
-                                                  );
-                                                  _setDrawerOpen(!_drawerOpen);
-                                                }
-                                              : null,
-                                        ),
-                                      ),
+                                    if (!widget.fullscreen ||
+                                        widget.flow != null) ...[
+                                      if (widget.onDanmaku != null)
+                                        _danmakuButton(),
+                                      if (_hasDanmakuButton)
+                                        _danmakuSettingsButton(),
+                                    ],
                                   ];
                                   if (widget.fullscreen) {
                                     return _fullscreenBar(clock, tools);
@@ -1946,7 +2038,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                                 value.size.height > 0
                                             ? () {
                                                 unawaited(
-                                                  HapticFeedback.selectionClick(),
+                                                  WowHaptics.selectionClick(),
                                                 );
                                                 widget.onFullscreen();
                                               }
@@ -2021,7 +2113,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                               icon: const Icon(Icons.lock_rounded),
                               onPressed: () {
-                                unawaited(HapticFeedback.lightImpact());
+                                unawaited(WowHaptics.lightImpact());
                                 setState(() => _locked = false);
                                 _setVisible(true);
                               },
@@ -2063,7 +2155,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 160),
+                      : WowDesignTokens.fastMotion,
                   transitionBuilder: (child, anim) => FadeTransition(
                     opacity: anim,
                     child: ScaleTransition(
@@ -2352,8 +2444,11 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                                 ),
                                 child: SafeArea(
                                   left: false,
-                                  child: widget.danmakuSettingsBuilder!(
-                                    () => _setDrawerOpen(false),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: widget.danmakuSettingsBuilder!(
+                                      () => _setDrawerOpen(false),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2395,7 +2490,10 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                         Text(
                           sourceError(player.errorObject ?? player.error!),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13.5, height: 1.4),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: DefaultTextStyle.of(context).style.color,
+                              ),
                         ),
                         const SizedBox(height: 12),
                         Wrap(
@@ -2417,9 +2515,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                               ),
                               onPressed: widget.active
                                   ? () {
-                                      unawaited(
-                                        HapticFeedback.selectionClick(),
-                                      );
+                                      unawaited(WowHaptics.selectionClick());
                                       widget.onPlaybackIntent?.call(true);
                                       unawaited(_perform(player.start));
                                     }
@@ -2483,6 +2579,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     if (identical(widget.flow?.menu?._owner, this)) {
       widget.flow?.menu?._owner = null;
     }
+    _bindTabs(null);
     _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _restoreSpeed();
@@ -2549,3 +2646,78 @@ class _TimelineSegmentsPainter extends CustomPainter {
 }
 
 /// Keep the cover clear when transport or a seek returns almost immediately.
+
+/// The crossed mark stays legible on bright video and without colour.
+class _DanmakuIcon extends StatelessWidget {
+  const _DanmakuIcon({
+    this.enabled = true,
+    this.settings = false,
+    required this.inTabs,
+  });
+  final bool inTabs;
+
+  final bool enabled;
+  final bool settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = inTabs
+        ? (enabled && !settings ? scheme.primary : scheme.onSurfaceVariant)
+        : IconTheme.of(context).color ?? Colors.white;
+    final chinese = HostStrings.locale.languageCode == 'zh';
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: 26,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 24,
+              height: 21,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: inTabs ? null : Colors.black26,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: color, width: 1.7),
+              ),
+              child: Text(
+                chinese ? '弹' : 'DM',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: color,
+                  fontSize: chinese ? 14 : 10,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+            if (!enabled)
+              Transform.rotate(
+                angle: .72,
+                child: Container(
+                  width: 26,
+                  height: 4,
+                  color: inTabs ? scheme.surface : Colors.black87,
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: ColoredBox(color: color),
+                ),
+              ),
+            if (settings)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: inTabs ? scheme.surface : const Color(0xFF191919),
+                  ),
+                  child: Icon(Icons.settings_rounded, size: 13, color: color),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

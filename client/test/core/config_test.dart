@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wowgallery/core/config.dart';
+import '../support/isolated/core/config.dart';
 
 void main() {
   test('normalizes LAN base URLs', () {

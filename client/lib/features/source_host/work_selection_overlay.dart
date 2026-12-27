@@ -1,3 +1,5 @@
+import 'selection_bar_position.dart';
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 import 'dart:io';
@@ -8,7 +10,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
@@ -112,7 +113,7 @@ class _WowUnifiedPreviewScaffoldState extends State<WowUnifiedPreviewScaffold>
     super.initState();
     _pullReset = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: WowDesignTokens.standardMotion,
     );
   }
 
@@ -293,7 +294,7 @@ class _WowUnifiedPreviewScaffoldState extends State<WowUnifiedPreviewScaffold>
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
               duration: WowDesignTokens.fastMotion,
-              curve: Curves.easeOutCubic,
+              curve: WowDesignTokens.outQuintEnter,
               builder: (context, t, child) => Opacity(
                 opacity: (0.4 + 0.6 * t).clamp(0.0, 1.0),
                 child: Transform.scale(
@@ -542,7 +543,7 @@ class WorkSelectionController extends ChangeNotifier {
       onPrefetch?.call(work, priority: false);
     }
     _syncPreviewWindowToLatest();
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     _emitFlight(work, selected: selected);
   }
@@ -636,7 +637,7 @@ class WorkSelectionController extends ChangeNotifier {
     _applySelection(key, work, _sweep.selecting);
     if (_sweep.selecting) onPrefetch?.call(work, priority: true);
     _syncPreviewWindowToLatest();
-    HapticFeedback.mediumImpact();
+    WowHaptics.mediumImpact();
     notifyListeners();
     if (_wasActiveBeforeDrag) {
       _emitFlight(work, selected: _sweep.selecting);
@@ -656,7 +657,7 @@ class WorkSelectionController extends ChangeNotifier {
     _capsuleVisible = true;
     final changed = _applySelection(hitKey, card.work, _sweep.selecting);
     _syncPreviewWindowToLatest();
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     notifyListeners();
     if (wasFirstMultiTransition &&
         !_wasActiveBeforeDrag &&
@@ -833,7 +834,7 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
     return AnimatedScale(
       scale: selected ? 0.94 : 1.0,
       duration: WowDesignTokens.standardMotion,
-      curve: Curves.easeOutCubic,
+      curve: WowDesignTokens.outQuintEnter,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
@@ -843,7 +844,7 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
               child: AnimatedOpacity(
                 opacity: selected ? 1.0 : 0.0,
                 duration: WowDesignTokens.fastMotion,
-                curve: Curves.easeOutCubic,
+                curve: WowDesignTokens.outQuintEnter,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(
@@ -863,11 +864,11 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
               child: AnimatedOpacity(
                 opacity: showChrome ? 1.0 : 0.0,
                 duration: WowDesignTokens.fastMotion,
-                curve: Curves.easeOutCubic,
+                curve: WowDesignTokens.outQuintEnter,
                 child: AnimatedScale(
                   scale: showChrome ? 1.0 : 0.65,
                   duration: WowDesignTokens.fastMotion,
-                  curve: Curves.easeOutCubic,
+                  curve: WowDesignTokens.outQuintEnter,
                   child: AnimatedContainer(
                     duration: WowDesignTokens.fastMotion,
                     width: 24,
@@ -992,7 +993,7 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
     _controller.onSelectionCleared = _clearPrefetch;
     _capsulePulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: WowDesignTokens.standardMotion,
     );
   }
 
@@ -1096,7 +1097,9 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
 
     final flightController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: selected ? 340 : 300),
+      duration: selected
+          ? WowDesignTokens.sharedElementMotion
+          : WowDesignTokens.imageMotion,
     );
     final flight = _LiveCardFlight(
       id: ++_nextFlightId,
@@ -1353,41 +1356,25 @@ class _WorkSelectionHostState extends ConsumerState<WorkSelectionHost>
               ]),
               builder: (context, _) {
                 final visible = _controller.showSelectionBar;
-                return Positioned(
-                  left: WowDesignTokens.space12,
-                  right: WowDesignTokens.space12,
-                  bottom:
-                      10 +
-                      MediaQuery.viewPaddingOf(context).bottom +
-                      widget.bottomInset,
-                  child: IgnorePointer(
-                    ignoring: !visible,
-                    child: AnimatedSlide(
-                      offset: visible ? Offset.zero : const Offset(0, 1.35),
-                      duration: WowDesignTokens.standardMotion,
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
-                        opacity: visible ? 1 : 0,
-                        duration: WowDesignTokens.fastMotion,
-                        // Keep the capsule's media mounted while the deck
-                        // owns its visible cards.
-                        child: _controller.shouldHideBottomNav
-                            ? _FloatingSelectionBar(
-                                registry: widget.registry,
-                                controller: _controller,
-                                capsuleKey: _capsuleKey,
-                                capsulePulse: _capsulePulse,
-                                allLoadedWorks: widget.allLoadedWorks,
-                                actions: _resolveBatchActions(context),
-                                onOpenStackPreview: () => _openStackPreview(
-                                  singleQuickMode: false,
-                                  originRect: _captureCapsuleRect(),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
+                return SelectionBarPosition(
+                  visible: visible,
+                  bottomInset: widget.bottomInset,
+                  // Keep the capsule's media mounted while the deck
+                  // owns its visible cards.
+                  child: _controller.shouldHideBottomNav
+                      ? _FloatingSelectionBar(
+                          registry: widget.registry,
+                          controller: _controller,
+                          capsuleKey: _capsuleKey,
+                          capsulePulse: _capsulePulse,
+                          allLoadedWorks: widget.allLoadedWorks,
+                          actions: _resolveBatchActions(context),
+                          onOpenStackPreview: () => _openStackPreview(
+                            singleQuickMode: false,
+                            originRect: _captureCapsuleRect(),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 );
               },
             ),

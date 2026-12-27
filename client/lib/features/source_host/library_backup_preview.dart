@@ -25,14 +25,15 @@ Future<bool?> showLibraryBackupPreview({
       ),
       child: _LibraryBackupPreviewBody(preview: preview, previous: previous),
     ),
-    footer: Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+    footer: OverflowBar(
+      alignment: MainAxisAlignment.end,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: WowDesignTokens.space8,
       children: [
         TextButton(
           onPressed: () => Navigator.pop(sheet, false),
           child: Text(ht('hCancel393')),
         ),
-        const SizedBox(width: WowDesignTokens.space8),
         FilledButton(
           key: const ValueKey('backup-confirm-merge'),
           onPressed: preview.blockingConflicts.isEmpty
@@ -44,46 +45,6 @@ Future<bool?> showLibraryBackupPreview({
     ),
   ),
 );
-
-/// Displays only one small page of a section; the backup stays local throughout.
-class LibraryBackupPreviewDialog extends StatelessWidget {
-  const LibraryBackupPreviewDialog({
-    required this.preview,
-    this.previous,
-    super.key,
-  });
-  final LibraryBackupPreview preview;
-  final LibraryBackupPreview? previous;
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
-      ),
-      scrollable: true,
-      title: Text(ht('hMergeLibraryBackup240')),
-      content: SizedBox(
-        width: 560,
-        child: _LibraryBackupPreviewBody(preview: preview, previous: previous),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(ht('hCancel393')),
-        ),
-        FilledButton(
-          key: const ValueKey('backup-confirm-merge'),
-          onPressed: preview.blockingConflicts.isEmpty
-              ? () => Navigator.pop(context, true)
-              : null,
-          child: Text(ht('hMergeAndRestore238')),
-        ),
-      ],
-    );
-  }
-}
 
 class _LibraryBackupPreviewBody extends StatelessWidget {
   const _LibraryBackupPreviewBody({required this.preview, this.previous});

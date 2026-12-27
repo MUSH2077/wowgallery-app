@@ -1,3 +1,4 @@
+import 'gallery_interactions.dart' show finishGalleryBookmark;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
@@ -117,15 +118,53 @@ Future<bool> showGalleryAction(
   }
 
   if (!isCurrent(checkApplicability: true)) return false;
-  return await showModalBottomSheet<bool>(
+  final bookmark =
+      scope == 'work' &&
+          target == 'favorite' &&
+          entity != null &&
+          '${entity['id']}' == ref.id &&
+          description != null &&
+          SourceMutation.resolve(
+                description,
+                SourceActionBinding(action).operation!,
+              ) ==
+              SourceMutation.favorite
+      ? registry.gallery.present(SourceWork.fromJson(ref.instanceId, entity))
+      : null;
+  Map<String, dynamic>? receipt;
+  final saved =
+      await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: !_editsSettings(action),
-        builder: (_) =>
-            _ActionForm(registry, ref, action, initialValues, isCurrent),
+        builder: (_) => _ActionForm(
+          registry,
+          ref,
+          action,
+          initialValues,
+          isCurrent,
+          (value) => receipt = value,
+        ),
       ) ??
       false;
+  bool current() => context.mounted && isCurrent(checkApplicability: false);
+  if (saved &&
+      bookmark != null &&
+      receipt != null &&
+      context.mounted &&
+      current()) {
+    await finishGalleryBookmark(
+      context,
+      registry,
+      bookmark,
+      receipt!,
+      current,
+      wasFavorite: bookmark.isFavorite,
+      journaled: action['confirmedWrite'] == true,
+    );
+  }
+  return saved;
 }
 
 class _ActionForm extends StatefulWidget {
@@ -135,7 +174,9 @@ class _ActionForm extends StatefulWidget {
     this.action,
     this.initialValues,
     this.isCurrent,
+    this.onReceipt,
   );
+  final ValueChanged<Map<String, dynamic>> onReceipt;
   final SourceRegistry registry;
   final WorkRef ref;
   final Map<String, dynamic> action;
@@ -359,6 +400,7 @@ class _ActionFormState extends State<_ActionForm> {
           code: 'pending_write',
         );
       }
+      widget.onReceipt(result);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       await _refreshPendingAfterFailure();

@@ -96,6 +96,7 @@ class GalleryVideoPoster extends StatelessWidget {
     this.showPlayControl = true,
     this.cinema = false,
     this.showThumbnail = true,
+    this.showDuration = true,
     this.loadingPlaceholder,
     this.onImageResult,
     super.key,
@@ -106,6 +107,7 @@ class GalleryVideoPoster extends StatelessWidget {
   final VoidCallback onPlay;
   final bool showPlayControl, cinema;
   final bool showThumbnail;
+  final bool showDuration;
   final Widget? loadingPlaceholder;
   final ValueChanged<Object?>? onImageResult;
   @override
@@ -131,6 +133,7 @@ class GalleryVideoPoster extends StatelessWidget {
               registry: registry,
               ref: AssetRef(work.ref, media.id, quality: 'thumbnail'),
               asset: {'thumbnailResource': hint},
+              fadeSlowThumbnail: loadingPlaceholder == null && showPlayControl,
               loadingPlaceholder:
                   loadingPlaceholder ??
                   (cinema ? const SizedBox.shrink() : null),
@@ -150,7 +153,10 @@ class GalleryVideoPoster extends StatelessWidget {
                 onPressed: onPlay,
               ),
             ),
-          if (!cinema && media.durationMs != null && media.durationMs! > 0)
+          if (!cinema &&
+              showDuration &&
+              media.durationMs != null &&
+              media.durationMs! > 0)
             Positioned(
               bottom: 8,
               right: 8,
@@ -417,6 +423,7 @@ class GalleryVideo extends StatefulWidget {
     this.detailSaveTargets = const [],
     this.loadedDetail,
     this.posterPlaceholder,
+    this.showPosterDuration = true,
     this.onPosterImageResult,
     super.key,
   });
@@ -424,6 +431,7 @@ class GalleryVideo extends StatefulWidget {
   final SourceWork work;
   final SourceWork? loadedDetail;
   final Widget? posterPlaceholder;
+  final bool showPosterDuration;
   final ValueChanged<Object?>? onPosterImageResult;
   final Map<String, dynamic> asset;
   final bool active;
@@ -784,6 +792,7 @@ class _GalleryVideoState extends State<GalleryVideo>
         if (!mounted) return;
         final selectionTrace = VideoPlaybackTrace('selection');
         SourceMediaSelection? selection, lower;
+        var automatic = preparedSelection != null;
         if (preparedSelection != null) {
           // The current stream has already decoded on this device. The
           // default applies to fresh playback and the picker can change it.
@@ -848,6 +857,7 @@ class _GalleryVideoState extends State<GalleryVideo>
           );
           check();
           selection = choices.preferred;
+          automatic = selection != null;
           lower = choices.lower;
           if (selection == null && mounted) {
             selection = await _showFormats(context, catalog);
@@ -865,8 +875,21 @@ class _GalleryVideoState extends State<GalleryVideo>
           registry,
           AssetRef(widget.work.ref, media.id),
         );
-        selectedId = formats.remember(selection, read!);
-        if (lower != null) lowerId = formats.rememberAlternative(lower, read);
+        final allowFallback =
+            automatic &&
+            description.playback.data['automaticMp4Fallback'] == true;
+        selectedId = formats.remember(
+          selection,
+          read!,
+          automatic: allowFallback,
+        );
+        if (lower != null) {
+          lowerId = formats.rememberAlternative(
+            lower,
+            read,
+            automatic: allowFallback,
+          );
+        }
         _formatRead = null;
       }
       final formats = _formats;
@@ -1100,7 +1123,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       final selected = await _showFormats(
         presenter,
         catalog,
-        initial: previous,
+        initial: player.automaticMp4Height != null ? null : previous,
         reusePreparedProfiles: reuse,
       );
       check();
@@ -1234,7 +1257,7 @@ class _GalleryVideoState extends State<GalleryVideo>
             player.muted,
             player.volume,
             player.rate,
-            selection: _selection,
+            selection: player.automaticMp4Height != null ? null : _selection,
           ),
         );
       }
@@ -1465,7 +1488,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       return;
     }
     final targets = widget.detailSaveTargets;
-    final selected = _selection;
+    final selected = _player?.automaticMp4Height != null ? null : _selection;
     _controlsPopup = true;
     widget.onPopupChanged?.call(true);
     try {
@@ -1502,6 +1525,7 @@ class _GalleryVideoState extends State<GalleryVideo>
           widget.work,
           widget.asset,
           cinema: widget.flow != null,
+          showDuration: widget.showPosterDuration,
           onPlay: () {
             setState(() => _formatDismissed = false);
             widget.onPlayRequested?.call();
@@ -1576,6 +1600,7 @@ class _GalleryVideoState extends State<GalleryVideo>
     onPlay: () {},
     showPlayControl: false,
     cinema: widget.flow != null,
+    showDuration: full || widget.showPosterDuration,
     loadingPlaceholder: full ? null : widget.posterPlaceholder,
     onImageResult: full ? null : widget.onPosterImageResult,
   );
@@ -1637,12 +1662,13 @@ class _GalleryVideoState extends State<GalleryVideo>
     final source = widget.registry;
     final id = widget.work.instanceId;
     final session = source.browseSessionContext(id);
-    final ref = widget.work.ref;
+    final workId = widget.work.id;
     final assetId = widget.asset['id'];
     bool current() =>
         mounted &&
         identical(source, widget.registry) &&
-        ref == widget.work.ref &&
+        id == widget.work.instanceId &&
+        workId == widget.work.id &&
         assetId == widget.asset['id'] &&
         session == source.browseSessionContext(id) &&
         PlaybackCapabilities(
@@ -1676,7 +1702,12 @@ class _GalleryVideoState extends State<GalleryVideo>
                 builder: (_, setSheetState) => SafeArea(
                   top: false,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      0,
+                      20,
+                      20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+                    ),
                     child: DanmakuSettingsPanel(
                       value: _danmakuPrefs,
                       onChanged: (next) {
@@ -1812,11 +1843,13 @@ class _GalleryVideoState extends State<GalleryVideo>
       onToggleAutoPictureInPicture: canPip
           ? () => windows.toggleAuto(this)
           : null,
-      qualityLabel: switch (_selection?.video) {
-        final format? when galleryVideoResolution(format) != null =>
-          '${galleryVideoResolution(format)}p',
-        _ => null,
-      },
+      qualityLabel: player.automaticMp4Height != null
+          ? '${player.automaticMp4Height}p'
+          : switch (_selection?.video) {
+              final format? when galleryVideoResolution(format) != null =>
+                '${galleryVideoResolution(format)}p',
+              _ => null,
+            },
       onFullscreen: full
           ? () => Navigator.pop(context)
           : widget.onFullscreen == null
@@ -1868,13 +1901,20 @@ class _GalleryVideoState extends State<GalleryVideo>
               _controlsPopup = true;
               widget.onPopupChanged?.call(true);
               try {
-                await showSourceVideoSave(context, widget.registry, [
-                  SourceVideoSaveTarget(
-                    widget.work.ref,
-                    assetId: selected.catalog.ref.id,
-                    label: '${widget.asset['title'] ?? widget.work.title}',
-                  ),
-                ], initialSelection: selected);
+                await showSourceVideoSave(
+                  context,
+                  widget.registry,
+                  [
+                    SourceVideoSaveTarget(
+                      widget.work.ref,
+                      assetId: selected.catalog.ref.id,
+                      label: '${widget.asset['title'] ?? widget.work.title}',
+                    ),
+                  ],
+                  initialSelection: player.automaticMp4Height != null
+                      ? null
+                      : selected,
+                );
               } finally {
                 if (mounted) {
                   _controlsPopup = false;
@@ -1950,25 +1990,10 @@ class _GalleryVideoState extends State<GalleryVideo>
       danmakuSettingsBuilder: canShowDanmaku
           ? (close) => SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: close,
-                    ),
-                  ),
-                  DanmakuSettingsPanel(
-                    value: _danmakuPrefs,
-                    onChanged: _updateDanmakuPreferences,
-                  ),
-                ],
+              child: DanmakuSettingsPanel(
+                value: _danmakuPrefs,
+                onChanged: _updateDanmakuPreferences,
+                onClose: close,
               ),
             )
           : null,

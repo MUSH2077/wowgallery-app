@@ -1,7 +1,7 @@
+import '../../core/haptics.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 import '../../core/design_tokens.dart';
@@ -297,7 +297,7 @@ class _FilterTile extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () {
-            unawaited(HapticFeedback.selectionClick());
+            unawaited(WowHaptics.selectionClick());
             onSelect();
           },
           child: AnimatedContainer(

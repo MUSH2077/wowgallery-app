@@ -164,6 +164,50 @@ class GalleryState extends ChangeNotifier {
   };
 
   static const _defaultsKey = 'wowgallery_gallery_defaults_v1';
+  static const legacySlotsKey = 'wowgallery_declarative_card_slots_v1';
+  static const _slotsMigrated = 'wowgallery_card_slots_imported_v1';
+
+  /// The old editor had a single global key, even on instance pages.
+  /// Import only recognized placements and never replay after a reset.
+  Future<void> migrateCardSlots() => _serialize(() async {
+    final prefs = store.preferences;
+    if (prefs.getBool(_slotsMigrated) == true) return;
+    final raw = prefs.get(legacySlotsKey);
+    if (raw is String) {
+      Map<String, dynamic> legacy;
+      try {
+        legacy = jsonMap(jsonDecode(raw));
+      } on FormatException {
+        legacy = {};
+      }
+      final values = _readDisplay(_defaultsKey);
+      final saved = jsonMap(values['cardSlots']);
+      final reset = values.containsKey('cardSlots') && saved.isEmpty;
+      if (!reset) {
+        const fields = {
+          'showTitle',
+          'showCreator',
+          'showSourceBadge',
+          'showMediaBadges',
+          'showLocalStatus',
+          'showTime',
+          'restrictedMask',
+        };
+        final slots = {...saved};
+        for (final key in fields) {
+          if (slots.length >= 80) break;
+          if (CardSnapSlot.values.any((s) => s.name == legacy[key])) {
+            slots.putIfAbsent(key, () => legacy[key]);
+          }
+        }
+        if (slots.length != saved.length) {
+          await _writeDisplay(_defaultsKey, {...values, 'cardSlots': slots});
+        }
+      }
+    }
+    await commitLocalPreference(prefs, _slotsMigrated, true);
+  });
+
   static const _scopePrefix = 'wowgallery_host_display_';
   Map<String, dynamic> _readDisplay(String key) {
     try {
@@ -204,20 +248,27 @@ class GalleryState extends ChangeNotifier {
   }
 
   Future<void> setDefaultDisplay(String key, dynamic value) =>
+      changeDefaults({key: value});
+
+  Future<void> changeDefaults(Map<String, dynamic> changes) =>
       _serialize(() async {
         await _writeDisplay(_defaultsKey, {
           ..._readDisplay(_defaultsKey),
-          key: value,
+          ...changes,
         });
         notifyListeners();
       });
   Future<void> setHostDisplay(String scope, String key, dynamic value) =>
+      changeHostDisplay(scope, {key: value});
+  Future<void> changeHostDisplay(String scope, Map<String, dynamic> patch) =>
       _serialize(() async {
         final values = hostDisplayOverrides(scope);
-        if (value == null) {
-          values.remove(key);
-        } else {
-          values[key] = value;
+        for (final entry in patch.entries) {
+          if (entry.value == null) {
+            values.remove(entry.key);
+          } else {
+            values[entry.key] = entry.value;
+          }
         }
         await _writeDisplay('$_scopePrefix$scope', values);
         notifyListeners();
@@ -242,6 +293,7 @@ class GalleryState extends ChangeNotifier {
       ...values,
       if (values['cardFields'] case final Map fields)
         'cardFields': jsonMap(fields),
+      if (values['cardSlots'] case final Map slots) 'cardSlots': jsonMap(slots),
     };
   }
 
@@ -296,12 +348,24 @@ class GalleryState extends ChangeNotifier {
 
   Map<String, dynamic> display(String instanceId) {
     final overrides = _sourceDisplayOverrides(instanceId);
-    return overrides == null
-        ? hostDisplay('library')
-        : {...defaultDisplay, ...overrides, ..._preview(instanceId)};
+    if (overrides == null) return hostDisplay('library');
+    final defaults = defaultDisplay;
+    return {
+      ...defaults,
+      ...overrides,
+      if (overrides.containsKey('cardSlots'))
+        'cardSlots': {
+          ...jsonMap(defaults['cardSlots']),
+          ...jsonMap(overrides['cardSlots']),
+        },
+      ..._preview(instanceId),
+    };
   }
 
   Future<void> setDisplay(String id, String key, dynamic value) =>
+      changeDisplay(id, {key: value});
+
+  Future<void> changeDisplay(String id, Map<String, dynamic> changes) =>
       _serialize(() async {
         final instance = store.find(id);
         await _saveDisplay(
@@ -311,7 +375,7 @@ class GalleryState extends ChangeNotifier {
               'galleryVersion': 2,
               'gallery': GalleryPreferences.validate({
                 ...displayOverrides(id),
-                key: value,
+                ...changes,
               }),
             },
           ),
@@ -335,25 +399,49 @@ class GalleryState extends ChangeNotifier {
     notifyListeners();
   });
 
+  /// Save placement and visibility together so a drag cannot briefly show
+  /// a second copy. Merge inside the queue to preserve concurrent field edits.
+  Future<void> editCardComponent(
+    String? id,
+    String key,
+    bool enabled, {
+    CardSnapSlot? slot,
+  }) => _serialize(() async {
+    final values = id == null
+        ? _readDisplay(_defaultsKey)
+        : displayOverrides(id);
+    final updated = GalleryPreferences.validate({
+      ...values,
+      if (key.startsWith('field.'))
+        'cardFields': {
+          ...jsonMap(values['cardFields']),
+          key.substring(6): enabled,
+        }
+      else
+        key: enabled,
+      if (slot != null)
+        'cardSlots': {...jsonMap(values['cardSlots']), key: slot.name},
+    });
+    if (id == null) {
+      await _writeDisplay(_defaultsKey, updated);
+    } else {
+      final instance = store.find(id);
+      await _saveDisplay(
+        instance.copyWith(
+          navigation: {
+            ...instance.navigation,
+            'galleryVersion': 2,
+            'gallery': updated,
+          },
+        ),
+      );
+    }
+    notifyListeners();
+  });
+
   /// Updates a single card field without discarding other field selections.
   Future<void> setCardField(String id, String key, bool value) =>
-      _serialize(() async {
-        final instance = store.find(id);
-        final overrides = displayOverrides(id);
-        await _saveDisplay(
-          instance.copyWith(
-            navigation: {
-              ...instance.navigation,
-              'galleryVersion': 2,
-              'gallery': GalleryPreferences.validate({
-                ...overrides,
-                'cardFields': {...jsonMap(overrides['cardFields']), key: value},
-              }),
-            },
-          ),
-        );
-        notifyListeners();
-      });
+      editCardComponent(id, 'field.$key', value);
 
   /// Restore exactly the fields on one settings page with one durable write.
   Future<void> resetDisplayKeys(String id, Iterable<String> keys) =>

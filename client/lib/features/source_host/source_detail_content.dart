@@ -81,6 +81,7 @@ class _WorkDetailContent {
   int? _retainedPage;
   double? _retainedOffset;
   final videoHeaderScroll = ScrollController(keepScrollOffset: false);
+  final danmakuControls = DetailDanmakuController();
   final videoHeaderPlaying = ValueNotifier<({String assetId, bool playing})?>(
     null,
   );
@@ -108,8 +109,8 @@ class _WorkDetailContent {
     }
     await videoHeaderScroll.animateTo(
       0,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      duration: WowDesignTokens.standardMotion,
+      curve: WowDesignTokens.outQuintEnter,
     );
   }
 
@@ -626,8 +627,9 @@ class _WorkDetailContent {
       preview = routePreview()?.resolve(registry!, workRef);
       _transitionPreview = preview;
     }
-    // A settled neighbor already has a decoded poster. Keep its subtree
-    // mounted on this first frame, before either asynchronous session read.
+    // A card without a captured image can still supply a poster. Validate the
+    // snapshot in the warm registry before the first frame. The session and
+    // live detail checks below still gate actions and playback.
     if (!_previewDiscarded &&
         visual == null &&
         video == null &&
@@ -677,6 +679,16 @@ class _WorkDetailContent {
           generation == _generation;
       final startupTrace = VideoPlaybackTrace('detail_load');
       void acceptWork(SourceWork result) {
+        // The list still paints behind the translucent route. A stricter
+        // detail rating must cover that source even if describe() fails.
+        // Only patch presentation state for this live work, never loosen a
+        // restriction or copy media, URLs or other private detail fields.
+        if (result.instanceId == workRef.instanceId &&
+            result.id == workRef.id &&
+            isRestrictedPreviewWork(registry, result) &&
+            route?.currentFor(registry, workRef) == true) {
+          registry.gallery.patch(workRef, {'rating': result.rating});
+        }
         visual?.acceptDetail(result);
         video?.acceptDetail(result);
       }
@@ -856,6 +868,7 @@ class _WorkDetailContent {
     _scroll?.dispose();
     _pages?.dispose();
     videoHeaderScroll.dispose();
+    danmakuControls.dispose();
     videoHeaderPlaying.dispose();
     registry?.gallery.presentation.removeListener(changed);
   }

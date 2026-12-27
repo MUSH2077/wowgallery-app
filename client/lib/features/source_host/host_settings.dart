@@ -1,3 +1,5 @@
+import '../../core/mood_presets.dart';
+import '../../core/haptics.dart';
 import 'source_identity_icon.dart';
 import '../../core/host_strings.dart';
 import 'download_file_name_setting.dart';
@@ -384,6 +386,10 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         WowThemePreference.system => ht('hFollowSystem217'),
         WowThemePreference.light => ht('hLight378'),
         WowThemePreference.paper => '纸色',
+        WowThemePreference.darkroom =>
+          HostStrings.locale.languageCode == 'zh' ? '暗房灰' : 'Darkroom grey',
+        WowThemePreference.deepDarkroom =>
+          HostStrings.locale.languageCode == 'zh' ? '深暗房' : 'Deep darkroom',
         WowThemePreference.dark => ht('hDark436'),
         WowThemePreference.amoled => ht('hPureBlack125'),
       };
@@ -452,6 +458,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         ],
       ]);
     } else if (section == HostSettingsSection.appearance) {
+      final zh = HostStrings.locale.languageCode == 'zh';
       controls.addAll([
         SettingsGroup(
           '',
@@ -480,7 +487,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 options: {
                   WowThemePreference.system: ht('hFollowSystem217'),
                   WowThemePreference.light: ht('hLight378'),
-                  WowThemePreference.paper: '纸色',
+                  WowThemePreference.paper: zh ? '纸色' : 'Paper',
+                  WowThemePreference.darkroom: zh ? '暗房灰' : 'Darkroom grey',
+                  WowThemePreference.deepDarkroom: zh ? '深暗房' : 'Deep darkroom',
                   WowThemePreference.dark: ht('hDark436'),
                   WowThemePreference.amoled: ht('hPureBlack125'),
                 },
@@ -505,6 +514,53 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           ],
         ),
         SettingsGroup(
+          zh ? '触感反馈' : 'Haptic feedback',
+          children: [
+            SwitchListTile(
+              key: const ValueKey('haptics-enabled'),
+              title: Text(zh ? '启用触感反馈' : 'Enable haptics'),
+              value: preferences.hapticsEnabled,
+              onChanged: (enabled) =>
+                  update((p) => p.copyWith(hapticsEnabled: enabled)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: SegmentedButton<HapticIntensity>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: HapticIntensity.light,
+                    label: Text(zh ? '轻' : 'Light'),
+                  ),
+                  ButtonSegment(
+                    value: HapticIntensity.medium,
+                    label: Text(zh ? '中' : 'Medium'),
+                  ),
+                  ButtonSegment(
+                    value: HapticIntensity.strong,
+                    label: Text(zh ? '强' : 'Strong'),
+                  ),
+                ],
+                selected: {preferences.hapticsIntensity},
+                onSelectionChanged: preferences.hapticsEnabled
+                    ? (values) => update(
+                        (p) => p.copyWith(hapticsIntensity: values.single),
+                      )
+                    : null,
+              ),
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: preferences.hapticsEnabled
+                    ? WowHaptics.lightImpact
+                    : null,
+                icon: const Icon(Icons.vibration_rounded),
+                label: Text(zh ? '测试震动' : 'Test vibration'),
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
           ht('hTheme668'),
           children: [
             SettingAnchor(
@@ -515,9 +571,70 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                   ht('hTheAppFollowsDeviceColorsSourcesRetain595'),
                 ),
                 value: preferences.dynamicColor,
-                onChanged: (v) =>
-                    update((current) => current.copyWith(dynamicColor: v)),
+                onChanged: (v) => update(
+                  (current) =>
+                      current.copyWith(dynamicColor: v, fixedAccent: 0),
+                ),
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 2,
+                runSpacing: 4,
+                children: [
+                  for (final entry in accentPalette.entries)
+                    Semantics(
+                      selected: preferences.fixedAccent == entry.key,
+                      child: IconButton(
+                        tooltip: zh ? entry.value.$1 : entry.value.$2,
+                        icon: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
+                            color: Color(entry.key),
+                          ),
+                          child: SizedBox.square(
+                            dimension: 32,
+                            child: preferences.fixedAccent == entry.key
+                                ? Icon(
+                                    Icons.check,
+                                    size: 19,
+                                    color:
+                                        Color(entry.key).computeLuminance() > .2
+                                        ? Colors.black
+                                        : Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        onPressed: () => update(
+                          (p) => p.copyWith(
+                            fixedAccent: p.fixedAccent == entry.key
+                                ? 0
+                                : entry.key,
+                            dynamicColor: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              key: const ValueKey('remember-browse-pinch'),
+              title: Text(zh ? '浏览页捏合调整布局' : 'Pinch to resize gallery'),
+              subtitle: Text(
+                preferences.rememberBrowsePinch
+                    ? (zh ? '记住布局' : 'Remember layout')
+                    : (zh ? '仅本次' : 'This session only'),
+              ),
+              value: preferences.rememberBrowsePinch,
+              onChanged: (v) =>
+                  update((p) => p.copyWith(rememberBrowsePinch: v)),
             ),
             SettingAnchor(
               'app.floatingNav',
@@ -663,6 +780,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.photo_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.image,
@@ -677,6 +797,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.play_circle_outline,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => VideoSettings(registry),
                           ),
                         ),
@@ -690,6 +813,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.menu_book_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.manga,
@@ -711,6 +837,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.grid_view_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.feed,
@@ -725,6 +854,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         icon: Icons.share_outlined,
                         onTap: () => Navigator.of(context).push(
                           wowBidirectionalRoute<void>(
+                            reducedMotion: MediaQuery.disableAnimationsOf(
+                              context,
+                            ),
                             builder: (_) => GalleryDefaultsSettings(
                               registry,
                               mode: GalleryDefaultsMode.sharing,

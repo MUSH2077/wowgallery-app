@@ -276,8 +276,8 @@ class _GalleryVideoFlowState extends ConsumerState<GalleryVideoFlow> {
       unawaited(
         pages.animateToPage(
           target,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
+          duration: WowDesignTokens.standardReverseMotion,
+          curve: WowDesignTokens.outQuintEnter,
         ),
       );
     }
@@ -694,28 +694,21 @@ class _FlowWorkState extends State<_FlowWork> {
         creator: galleryCreatorDisplayName(work.creator),
         avatar: work.creator['avatarUrl'] == null
             ? null
-            : SizedBox.square(
-                dimension: 34,
-                child: ClipOval(
-                  child: SourceImage(
-                    registry: registry,
-                    ref: AssetRef(work.ref, 'avatar', quality: 'thumbnail'),
-                    asset: {
-                      'thumbnailUrl': work.creator['avatarUrl'],
-                      'thumbnailResource': work.creator['avatarResource'],
-                    },
-                    fit: BoxFit.cover,
-                  ),
-                ),
+            : WowCreatorAvatar(
+                registry: registry,
+                instanceId: work.instanceId,
+                creator: work.creator,
+                workRef: work.ref,
+                size: 34,
               ),
         onCreator: creatorId.isEmpty
             ? null
-            : () async {
+            : () => handle.visitCreator(() async {
                 await handle.pause();
                 if (context.mounted) {
                   await context.push(creatorPath(work.instanceId, creatorId));
                 }
-              },
+              }),
       ),
     );
   }

@@ -4,6 +4,11 @@ import 'package:crypto/crypto.dart';
 /// decisions. A verified key alone never subscribes or installs anything.
 abstract final class DistributionPolicy {
   static const baseIds = {'device', 'webdav', 'smb'};
+  // Retirement applies to our signing identities, not unrelated catalogs.
+  static bool retiredSite(String id, String? publisher) =>
+      const {'pixiv-web', 'danbooru-read'}.contains(id) &&
+      (publisher == sites || publisher == legacy || publisher == null);
+
   static const legacySites = {
     'pixiv',
     'danbooru',

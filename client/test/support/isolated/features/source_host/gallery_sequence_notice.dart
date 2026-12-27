@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/host_strings.dart';
-import '../../plugins/gallery_continuation.dart';
-import '../../shared/widgets/wow_toast.dart';
-import 'gallery_sequence.dart';
-import 'source_widgets.dart';
+import 'package:wowgallery/core/host_strings.dart';
+import 'package:wowgallery/plugins/gallery_continuation.dart';
+import 'package:wowgallery/shared/widgets/wow_toast.dart';
+import 'package:wowgallery/features/source_host/gallery_sequence.dart';
+import 'package:wowgallery/features/source_host/source_widgets.dart';
 
 void showGallerySequenceBoundary(
   BuildContext context,

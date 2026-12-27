@@ -1,8 +1,9 @@
+import '../support/experimental_playback.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
-import 'package:wowgallery/features/library/zero_copy_directory_link.dart';
-import 'package:wowgallery/features/playback/audio_session_privacy.dart';
+import '../support/isolated/features/library/zero_copy_directory_link.dart';
+import '../support/isolated/features/playback/audio_session_privacy.dart';
 import 'package:wowgallery/features/playback/engine/dual_video_engine_router.dart';
 import 'package:wowgallery/features/playback/engine/mpv_video_engine.dart';
 import 'package:wowgallery/plugins/video_playback.dart';

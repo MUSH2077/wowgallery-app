@@ -106,10 +106,18 @@ class ServiceBridge extends SourceHostBridge {
     SourceInstance instance,
     String operation,
     Map<String, dynamic> args,
-    CancelToken cancel,
-  ) async {
+    CancelToken cancel, {
+    bool allowReadOnlyHttpWrite = false,
+  }) async {
     if (operation != 'fixtureGate') {
-      return super.call(manifest, instance, operation, args, cancel);
+      return super.call(
+        manifest,
+        instance,
+        operation,
+        args,
+        cancel,
+        allowReadOnlyHttpWrite: allowReadOnlyHttpWrite,
+      );
     }
     observedParameters = jsonMap(args['parameters']);
     if (++gates == 2) bothEntered.complete();

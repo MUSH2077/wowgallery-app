@@ -922,7 +922,7 @@ void main() {
         expect(authorButton.creatorRef.id, 'author');
         expect(authorButton.creatorRef.id, isNot(registry.work.id));
         expect(find.text('作品入库'), findsOneWidget);
-        expect(find.byType(GalleryEntityMenu), findsNothing);
+        expect(find.byType(GalleryEntityMenuItems), findsNothing);
         expect(find.text('复制作品 ID'), findsNothing);
         for (final tooltip in ['分享作品', '复制链接', '打开原网页']) {
           final tool = find.byTooltip(tooltip);
@@ -976,7 +976,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byTooltip('切换来源'), findsOneWidget);
       expect(find.bySemanticsLabel('作者头图'), findsOneWidget);
-      expect(find.byType(GalleryEntityMenu), findsNothing);
+      expect(find.byType(GalleryEntityMenuItems), findsNothing);
       expect(find.text('复制作者 ID'), findsNothing);
       expect(find.text('关注设置'), findsNothing);
       await tester.longPress(find.text('关注'));
@@ -1031,7 +1031,7 @@ void main() {
           findsNothing,
         );
       }
-      expect(find.byType(GalleryEntityMenu), findsNothing);
+      expect(find.byType(GalleryEntityMenuItems), findsNothing);
       expect(find.text('复制作者 ID'), findsNothing);
       expect(registry.writes, isEmpty);
     }

@@ -1,7 +1,7 @@
+import '../../core/haptics.dart';
 import 'package:wowgallery/plugins/source_operation_policy.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/design_tokens.dart';
 import 'source_branding.dart';
@@ -154,6 +154,24 @@ class SourceSettingsTemplate {
         ht('hSourceUserBackupPageHint'),
         Icons.backup_outlined,
       ),
+      'capabilities': SourceSettingsEntry(
+        'capabilities',
+        isZh ? '能力与只读模式' : 'Capabilities & Read-Only',
+        isZh
+            ? '按实例开关只读模式、写入交互、搜索、作者映射与下载'
+            : 'Per-instance read-only mode, writes, search, mapping, and download switches',
+        Icons.checklist_outlined,
+        sourceSpecific: true,
+      ),
+      'bottom-bar': SourceSettingsEntry(
+        'bottom-bar',
+        isZh ? '内部底栏编排' : 'Source Bottom Bar',
+        isZh
+            ? '拖拽调整此来源内部底栏标签、提权常用分区或隐藏多余入口'
+            : 'Customize, reorder, or pin entries on this source bottom bar',
+        Icons.view_carousel_outlined,
+        sourceSpecific: true,
+      ),
       'appearance': SourceSettingsEntry(
         'appearance',
         ht('hSourceAppearance'),
@@ -246,6 +264,8 @@ class SourceSettingsTemplate {
         entries['user-backup']!,
       ]),
       SourceSettingsGroup(ht('hInstancesAndPlugins442'), [
+        entries['capabilities']!,
+        entries['bottom-bar']!,
         entries['appearance']!,
         entries['advanced']!,
       ]),
@@ -540,7 +560,7 @@ class SettingsChoiceTile<T> extends StatelessWidget {
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
     final canTap = enabled && onChanged != null;
     Future<void> open() async {
-      HapticFeedback.selectionClick();
+      WowHaptics.selectionClick();
       final picked = await showWowActionSheet<T>(
         context: context,
         builder: (sheet) => WowActionSheet(
@@ -626,7 +646,7 @@ class SettingsMenuTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   void _handleTap() {
-    HapticFeedback.selectionClick();
+    WowHaptics.selectionClick();
     onTap?.call();
   }
 
@@ -860,29 +880,81 @@ class _SettingsFormSheetBody extends StatefulWidget {
   State<_SettingsFormSheetBody> createState() => _SettingsFormSheetBodyState();
 }
 
-class _SettingsFormSheetBodyState extends State<_SettingsFormSheetBody> {
-  late final controllers = {
-    for (final field in widget.fields)
-      '${field['key']}': TextEditingController(),
-  };
-
+mixin _SettingsFormFields<T extends StatefulWidget> on State<T> {
+  List<Map<String, dynamic>> get fields;
+  final _controllers = <String, TextEditingController>{};
+  final _invalid = <String>{};
   @override
   void dispose() {
-    for (final controller in controllers.values) {
+    for (final controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  void _submit() => Navigator.pop(context, {
-    for (final entry in controllers.entries) entry.key: entry.value.text,
-  });
+  void _submit() {
+    final active = fields;
+    _invalid.clear();
+    final values = <String, String>{};
+    for (final field in active) {
+      final key = field['key'] as String;
+      final text = _controllers[key]?.text ?? '';
+      if (field['required'] == true && text.trim().isEmpty) _invalid.add(key);
+      values[key] = text;
+    }
+    if (_invalid.isNotEmpty) {
+      setState(() {});
+      return;
+    }
+    Navigator.pop(context, values);
+  }
+
+  List<Widget> _inputs() {
+    final active = fields;
+    return [
+      for (final field in active) _input(field, identical(field, active.last)),
+    ];
+  }
+
+  Widget _input(Map<String, dynamic> field, bool last) {
+    final key = field['key'] as String;
+    final secret = field['secret'] == true;
+    final label = '${field['label']}';
+    return Padding(
+      key: ValueKey(key),
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space12),
+      child: TextField(
+        controller: _controllers.putIfAbsent(key, TextEditingController.new),
+        obscureText: secret,
+        autocorrect: !secret,
+        enableSuggestions: !secret,
+        enableIMEPersonalizedLearning: !secret,
+        textInputAction: last ? TextInputAction.done : TextInputAction.next,
+        onSubmitted: last ? (_) => _submit() : null,
+        onChanged: (text) {
+          if (_invalid.contains(key) && text.trim().isNotEmpty) {
+            setState(() => _invalid.remove(key));
+          }
+        },
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: _invalid.contains(key) ? ht('hEnter388', [label]) : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsFormSheetBodyState extends State<_SettingsFormSheetBody>
+    with _SettingsFormFields<_SettingsFormSheetBody> {
+  @override
+  List<Map<String, dynamic>> get fields =>
+      jsonMaps(widget.present?.call()['fields'] ?? widget.fields);
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final presented = widget.present?.call();
-    final activeFields = jsonMaps(presented?['fields'] ?? widget.fields);
     return WowFormSheet(
       title: '${presented?['label'] ?? widget.title}',
       body: SingleChildScrollView(
@@ -892,28 +964,7 @@ class _SettingsFormSheetBodyState extends State<_SettingsFormSheetBody> {
           WowDesignTokens.space20,
           WowDesignTokens.space8,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final field in activeFields)
-              Padding(
-                padding: const EdgeInsets.only(bottom: WowDesignTokens.space12),
-                child: TextField(
-                  controller: controllers[field['key']],
-                  obscureText: field['secret'] == true,
-                  autocorrect: field['secret'] != true,
-                  enableSuggestions: field['secret'] != true,
-                  textInputAction: identical(field, activeFields.last)
-                      ? TextInputAction.done
-                      : TextInputAction.next,
-                  onSubmitted: identical(field, activeFields.last)
-                      ? (_) => _submit()
-                      : null,
-                  decoration: InputDecoration(labelText: '${field['label']}'),
-                ),
-              ),
-          ],
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: _inputs()),
       ),
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.end,
@@ -949,18 +1000,11 @@ class SettingsFormDialog extends StatefulWidget {
   State<SettingsFormDialog> createState() => _SettingsFormDialogState();
 }
 
-class _SettingsFormDialogState extends State<SettingsFormDialog> {
-  late final controllers = {
-    for (final field in widget.fields)
-      '${field['key']}': TextEditingController(),
-  };
+class _SettingsFormDialogState extends State<SettingsFormDialog>
+    with _SettingsFormFields<SettingsFormDialog> {
   @override
-  void dispose() {
-    for (final controller in controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
+  List<Map<String, dynamic>> get fields =>
+      jsonMaps(widget.present?.call()['fields'] ?? widget.fields);
 
   @override
   Widget build(BuildContext context) {
@@ -971,34 +1015,14 @@ class _SettingsFormDialogState extends State<SettingsFormDialog> {
       ),
       title: Text('${widget.present?.call()['label'] ?? widget.title}'),
       scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final field in jsonMaps(
-            widget.present?.call()['fields'] ?? widget.fields,
-          ))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: TextField(
-                controller: controllers[field['key']],
-                obscureText: field['secret'] == true,
-                autocorrect: field['secret'] != true,
-                enableSuggestions: field['secret'] != true,
-                decoration: InputDecoration(labelText: '${field['label']}'),
-              ),
-            ),
-        ],
-      ),
+      content: Column(mainAxisSize: MainAxisSize.min, children: _inputs()),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(ht('hCancel393')),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, {
-            for (final entry in controllers.entries)
-              entry.key: entry.value.text,
-          }),
+          onPressed: _submit,
           child: Text(hostLabel(widget.submitLabel)),
         ),
       ],

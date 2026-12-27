@@ -12,6 +12,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../plugins/plugin_packages.dart';
+import '../../plugins/plugin_removal_coordinator.dart';
 import '../../plugins/distribution_policy.dart';
 import '../../plugins/plugin_repositories.dart';
 import '../../plugins/source_registry.dart';
@@ -157,7 +158,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     Map<String, dynamic> form() => {
       'label': ht('hAddPluginRepository481'),
       'fields': [
-        {'key': 'url', 'label': ht('hSignedIndexUrl376')},
+        {'key': 'url', 'label': ht('hSignedIndexUrl376'), 'required': true},
       ],
     };
     final values = await showSettingsFormSheet(
@@ -300,7 +301,11 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     if (mounted) {
       showWowToast(
         context,
-        ht('hPluginInstalledNewRequestsUseTheUpdated102'),
+        _registry!.packages.needsRestore(item['id'] as String)
+            ? (HostStrings.locale.languageCode == 'zh'
+                  ? '已重新安装，请确认设置后启用'
+                  : 'Reinstalled. Review settings before enabling.')
+            : ht('hPluginInstalledNewRequestsUseTheUpdated102'),
         tone: WowToastTone.success,
       );
     }
@@ -344,12 +349,108 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
   }
 
   Future<void> _disable(String id, bool enabled) async {
-    await _registry!.packages.setEnabled(id, enabled);
+    final registry = _registry!;
+    final packages = registry.packages;
+    if (enabled && packages.needsRestore(id)) {
+      final epoch = packages.activationEpoch(id);
+      final package = await packages.inspect(id);
+      if (!mounted) return;
+      if (package == null) throw StateError('无法验证插件');
+      final role = package.manifest.role;
+      List<(String, String)> matching() => [
+        for (final item in registry.store.instances)
+          if (item.pluginId == id && item.role == role) (item.id, item.name),
+      ];
+      final retained = matching();
+      final zh = HostStrings.locale.languageCode == 'zh';
+      if (retained.isNotEmpty &&
+          !await _confirm(
+            zh ? '沿用原来的来源设置？' : 'Reuse saved source settings?',
+            [
+              retained.map((v) => v.$2).join(zh ? '、' : ', '),
+              zh
+                  ? '启用后将沿用这些来源的普通设置。需要重新登录，已暂停的下载不会自动恢复。'
+                  : 'Enabling restores these settings. Sign in again to use your account. Downloads stay paused.',
+            ].join('\n\n'),
+            action: zh ? '沿用并启用' : 'Reuse and enable',
+          )) {
+        return;
+      }
+      if (!mounted) return;
+      await packages.setEnabled(
+        id,
+        true,
+        restoreEpoch: epoch,
+        checkSources: () {
+          final current = matching();
+          if (current.length != retained.length ||
+              !retained.every(current.contains)) {
+            throw StateError('来源已变化，请重新确认');
+          }
+        },
+      );
+    } else {
+      await packages.setEnabled(id, enabled);
+    }
     if (!enabled) {
       await (await ref.read(sourceDownloadsProvider.future)).pausePlugin(id);
     }
     _registry!.invalidateMedia();
     ref.invalidate(sourceBrandingProvider);
+  }
+
+  Future<void> _removePackage(String id, PluginManifest? manifest) async {
+    final registry = _registry!;
+    final packages = registry.packages;
+    final repositories = _repositories!;
+    final refresh = ref.read(_afterActivationProvider);
+    final downloads = await ref.read(sourceDownloadsProvider.future);
+    if (!mounted || !packages.canRemove(id)) return;
+    final preview = PluginRemovalPreview(registry, downloads, id);
+    final zh = HostStrings.locale.languageCode == 'zh';
+    final label = manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ?? id;
+    final names = preview.instances.values.join(zh ? '、' : ', ');
+    final count = preview.instances.length;
+    final tasks = preview.tasks.length;
+    final retry = packages.isRemoving(id);
+    final details = [
+      [
+        id,
+        packages.installedVersion(id),
+        packages.installedPublisher(id),
+      ].whereType<String>().join(' · '),
+      zh
+          ? '$count 个来源，$tasks 个未完成的下载'
+          : '$count sources, $tasks unfinished downloads',
+      if (names.isNotEmpty) names,
+      zh
+          ? '暂停下载，移除本机插件及回退版本，清除本机登录信息和插件授权。保留普通设置、收藏、历史和下载文件。重新安装后需重新授权并登录。'
+          : 'Downloads will pause. This removes the plugin, rollback copies, local sign-in and grants. Settings, favorites, history and downloaded files stay. Reinstalling requires new consent and sign-in.',
+    ].join('\n\n');
+    if (!await showWowConfirmDialog(
+          context: context,
+          destructive: true,
+          title: zh ? '删除插件「$label」？' : 'Delete $label?',
+          confirmLabel: retry
+              ? (zh ? '重试清理' : 'Retry cleanup')
+              : (zh ? '删除插件' : 'Delete plugin'),
+          message: details,
+        ) ||
+        !mounted) {
+      return;
+    }
+    try {
+      await preview.remove();
+    } finally {
+      await refresh(registry, repositories);
+    }
+    if (mounted) {
+      showWowToast(
+        context,
+        zh ? '已删除插件' : 'Plugin deleted',
+        tone: WowToastTone.success,
+      );
+    }
   }
 
   Future<void> _showPluginActions(
@@ -358,7 +459,10 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
     PluginManifest? manifest,
   ) async {
     final tokens = WowDesignTokens.of(context);
-    final publisher = _registry!.packages.installedPublisher(id);
+    final packages = _registry!.packages;
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final blocked = packages.blocked(id);
+    final publisher = packages.installedPublisher(id);
     final canRevoke =
         publisher != null &&
         publisher != DistributionPolicy.base &&
@@ -370,50 +474,57 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
       builder: (sheet) => WowActionSheet(
         title: manifest?.nameFor(uiLocaleCode(HostStrings.locale)) ?? id,
         sections: [
-          WowActionSection(
-            children: [
-              if (hasBundledUpdate)
-                ListTile(
-                  leading: const Icon(Icons.system_update_alt_rounded),
-                  title: Text(ht('hUpdateBundledPlugins218')),
-                  onTap: () => Navigator.pop(sheet, 'update'),
-                ),
-              if (hasRecovery)
-                ListTile(
-                  leading: const Icon(Icons.restore_rounded),
-                  title: Text(ht('hRestorePublisher')),
-                  onTap: () => Navigator.pop(sheet, 'restorePublisher'),
-                )
-              else
-                ListTile(
-                  leading: const Icon(Icons.history_rounded),
-                  title: Text(ht('hRollBackToPreviousVersion253')),
-                  onTap: () => Navigator.pop(sheet, 'rollback'),
-                ),
-            ],
-          ),
-          WowActionSection(
-            destructive: true,
-            children: [
-              if (canRevoke)
-                ListTile(
-                  leading: Icon(Icons.block_rounded, color: tokens.danger),
-                  title: Text(
-                    ht('hDisablePublisher'),
-                    style: TextStyle(color: tokens.danger),
+          if (!blocked &&
+              (hasBundledUpdate || hasRecovery || packages.canRollback(id)))
+            WowActionSection(
+              children: [
+                if (hasBundledUpdate)
+                  ListTile(
+                    leading: const Icon(Icons.system_update_alt_rounded),
+                    title: Text(ht('hUpdateBundledPlugins218')),
+                    onTap: () => Navigator.pop(sheet, 'update'),
                   ),
-                  onTap: () => Navigator.pop(sheet, 'revoke'),
-                ),
-              ListTile(
-                leading: Icon(Icons.delete_outline, color: tokens.danger),
-                title: Text(
-                  ht('hUninstallUpdateKeepConfiguration548'),
-                  style: TextStyle(color: tokens.danger),
-                ),
-                onTap: () => Navigator.pop(sheet, 'uninstall'),
-              ),
-            ],
-          ),
+                if (hasRecovery)
+                  ListTile(
+                    leading: const Icon(Icons.restore_rounded),
+                    title: Text(ht('hRestorePublisher')),
+                    onTap: () => Navigator.pop(sheet, 'restorePublisher'),
+                  )
+                else if (packages.canRollback(id))
+                  ListTile(
+                    leading: const Icon(Icons.history_rounded),
+                    title: Text(ht('hRollBackToPreviousVersion253')),
+                    onTap: () => Navigator.pop(sheet, 'rollback'),
+                  ),
+              ],
+            ),
+          if (canRevoke || packages.canRemove(id))
+            WowActionSection(
+              destructive: true,
+              children: [
+                if (canRevoke)
+                  ListTile(
+                    leading: Icon(Icons.block_rounded, color: tokens.danger),
+                    title: Text(
+                      ht('hDisablePublisher'),
+                      style: TextStyle(color: tokens.danger),
+                    ),
+                    onTap: () => Navigator.pop(sheet, 'revoke'),
+                  ),
+                if (packages.canRemove(id))
+                  ListTile(
+                    key: ValueKey('plugin-delete:$id'),
+                    leading: Icon(Icons.delete_outline, color: tokens.danger),
+                    title: Text(
+                      packages.isRemoving(id)
+                          ? (isZh ? '重试清理' : 'Retry cleanup')
+                          : (isZh ? '删除插件' : 'Delete plugin'),
+                      style: TextStyle(color: tokens.danger),
+                    ),
+                    onTap: () => Navigator.pop(sheet, 'uninstall'),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -430,9 +541,10 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
         final afterActivation = ref.read(_afterActivationProvider);
         await _registry!.packages.rollback(id);
         return afterActivation(_registry!, _repositories!);
+      } else if (selected == 'uninstall') {
+        return _removePackage(id, manifest);
       } else {
-        await _disable(id, false);
-        await _registry!.packages.uninstall(id);
+        return;
       }
       _registry!.invalidateMedia();
       ref.invalidate(sourceBrandingProvider);
@@ -561,9 +673,29 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                               ),
                             for (final id in pluginIds)
                               FutureBuilder<SourcePackage?>(
-                                future: _registry!.packages.active(id),
+                                future: _registry!.packages.inspect(id),
                                 builder: (context, snapshot) {
                                   final manifest = snapshot.data?.manifest;
+                                  final packages = _registry!.packages;
+                                  final blocked = packages.blocked(id);
+                                  final showMenu =
+                                      packages.canRemove(id) ||
+                                      packages.pendingBundled.containsKey(id) ||
+                                      packages.hasPublisherRecovery(id) ||
+                                      packages.canRollback(id);
+                                  final status = packages.isRemoving(id)
+                                      ? (isZh
+                                            ? '清理未完成，请重试'
+                                            : 'Cleanup incomplete. Retry from the menu.')
+                                      : packages.isRetired(id)
+                                      ? (id == 'pixiv-web'
+                                            ? (isZh
+                                                  ? '已停止维护，可另行安装 Pixiv 并重新登录'
+                                                  : 'Retired. Install Pixiv separately and sign in again.')
+                                            : (isZh
+                                                  ? '只读版已停止维护'
+                                                  : 'Read-only edition retired.'))
+                                      : null;
                                   final failure =
                                       _registry!.packages.updateFailures[id];
                                   final hasPending = _registry!
@@ -634,7 +766,8 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              '${manifest?.version ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? ''}',
+                                              status ??
+                                                  '${manifest?.version ?? packages.installedVersion(id) ?? ht('rExtraUninstalled28')} · ${manifest?.publisher ?? packages.installedPublisher(id) ?? ''}',
                                               style: const TextStyle(
                                                 fontFeatures: [
                                                   FontFeature.tabularFigures(),
@@ -664,7 +797,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                               ),
                                               child: Switch(
                                                 value: pluginEnabled,
-                                                onChanged: _busy
+                                                onChanged: _busy || blocked
                                                     ? null
                                                     : (value) => _run(
                                                         () =>
@@ -672,22 +805,27 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                       ),
                                               ),
                                             ),
-                                            IconButton(
-                                              tooltip: MaterialLocalizations.of(
-                                                context,
-                                              ).showMenuTooltip,
-                                              icon: Icon(
-                                                Icons.more_horiz_rounded,
-                                                color: tokens.muted,
-                                              ),
-                                              onPressed: _busy
-                                                  ? null
-                                                  : () => _showPluginActions(
+                                            if (showMenu)
+                                              IconButton(
+                                                key: ValueKey(
+                                                  'plugin-actions:$id',
+                                                ),
+                                                tooltip:
+                                                    MaterialLocalizations.of(
                                                       context,
-                                                      id,
-                                                      manifest,
-                                                    ),
-                                            ),
+                                                    ).showMenuTooltip,
+                                                icon: Icon(
+                                                  Icons.more_horiz_rounded,
+                                                  color: tokens.muted,
+                                                ),
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () => _showPluginActions(
+                                                        context,
+                                                        id,
+                                                        manifest,
+                                                      ),
+                                              ),
                                             AnimatedRotation(
                                               turns: expanded ? 0.5 : 0.0,
                                               duration: const Duration(
@@ -801,9 +939,11 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                       color: tokens.muted,
                                                       size: 18,
                                                     ),
-                                                    onTap: () => context.push(
-                                                      '${sourcePath(instance.id)}/settings',
-                                                    ),
+                                                    onTap: blocked
+                                                        ? null
+                                                        : () => context.push(
+                                                            '${sourcePath(instance.id)}/settings',
+                                                          ),
                                                   ),
                                               ],
                                             ),
@@ -814,6 +954,14 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                   );
                                 },
                               ),
+                            if (orphanInstances.isNotEmpty)
+                              ListTile(
+                                title: Text(
+                                  isZh
+                                      ? '保留的来源与配置'
+                                      : 'Retained sources and settings',
+                                ),
+                              ),
                             for (final instance in orphanInstances)
                               ListTile(
                                 key: ValueKey('plugin-instance:${instance.id}'),
@@ -823,14 +971,7 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                   ht('hOpsSourceDisabled'),
                                   style: TextStyle(color: tokens.danger),
                                 ),
-                                trailing: Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: tokens.muted,
-                                  size: 20,
-                                ),
-                                onTap: () => context.push(
-                                  '${sourcePath(instance.id)}/settings',
-                                ),
+                                trailing: Text(instance.pluginId),
                               ),
                           ],
                         ),
@@ -932,66 +1073,82 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                               ),
                             ),
                             if (_indices[url] != null)
-                              for (final item in _indices[url]!.plugins) ...[
-                                Divider(
-                                  height: 0.5,
-                                  thickness: 0.5,
-                                  indent: WowDesignTokens.space16,
-                                  endIndent: WowDesignTokens.space16,
-                                  color: tokens.border.withValues(alpha: 0.5),
-                                ),
-                                FutureBuilder<SourcePackage?>(
-                                  future: item['id'] is String
-                                      ? _registry!.packages.active(
-                                          item['id'] as String,
-                                        )
-                                      : null,
-                                  builder: (context, installedSnap) {
-                                    final installedVersion =
-                                        installedSnap.data?.manifest.version;
-                                    final remoteVersion = '${item['version']}';
-                                    final upToDate =
-                                        installedVersion != null &&
-                                        installedVersion == remoteVersion;
-                                    return ListTile(
-                                      title: Text(
-                                        '${item['name'] ?? item['id']}',
-                                      ),
-                                      subtitle: Text(
-                                        installedVersion == null
-                                            ? ht('hVersion41', [remoteVersion])
-                                            : upToDate
-                                            ? installedVersion
-                                            : '$installedVersion → $remoteVersion',
-                                        style: const TextStyle(
-                                          fontFeatures: [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                              for (final item in _indices[url]!.plugins)
+                                if (item['id'] is String &&
+                                    !DistributionPolicy.retiredSite(
+                                      item['id'] as String,
+                                      _indices[url]!.publisher,
+                                    ) &&
+                                    !_registry!.packages.isRemoving(
+                                      item['id'] as String,
+                                    ) &&
+                                    !_registry!.packages.isRetired(
+                                      item['id'] as String,
+                                    )) ...[
+                                  Divider(
+                                    height: 0.5,
+                                    thickness: 0.5,
+                                    indent: WowDesignTokens.space16,
+                                    endIndent: WowDesignTokens.space16,
+                                    color: tokens.border.withValues(alpha: 0.5),
+                                  ),
+                                  FutureBuilder<SourcePackage?>(
+                                    future: item['id'] is String
+                                        ? _registry!.packages.inspect(
+                                            item['id'] as String,
+                                          )
+                                        : null,
+                                    builder: (context, installedSnap) {
+                                      final installedVersion =
+                                          installedSnap.data?.manifest.version;
+                                      final remoteVersion =
+                                          '${item['version']}';
+                                      final upToDate =
+                                          installedVersion != null &&
+                                          installedVersion == remoteVersion;
+                                      return ListTile(
+                                        title: Text(
+                                          '${item['name'] ?? item['id']}',
                                         ),
-                                      ),
-                                      trailing: upToDate
-                                          ? WowStatusBadge(
-                                              label: ht('hInstalledPlugins572'),
-                                              color: tokens.success,
-                                            )
-                                          : FilledButton.tonal(
-                                              onPressed: _busy
-                                                  ? null
-                                                  : () => _run(
-                                                      () => _install(
-                                                        url,
-                                                        _indices[url]!,
-                                                        item,
+                                        subtitle: Text(
+                                          installedVersion == null
+                                              ? ht('hVersion41', [
+                                                  remoteVersion,
+                                                ])
+                                              : upToDate
+                                              ? installedVersion
+                                              : '$installedVersion → $remoteVersion',
+                                          style: const TextStyle(
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                        trailing: upToDate
+                                            ? WowStatusBadge(
+                                                label: ht(
+                                                  'hInstalledPlugins572',
+                                                ),
+                                                color: tokens.success,
+                                              )
+                                            : FilledButton.tonal(
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () => _run(
+                                                        () => _install(
+                                                          url,
+                                                          _indices[url]!,
+                                                          item,
+                                                        ),
                                                       ),
-                                                    ),
-                                              child: Text(
-                                                ht('hInstallUpdate38'),
+                                                child: Text(
+                                                  ht('hInstallUpdate38'),
+                                                ),
                                               ),
-                                            ),
-                                    );
-                                  },
-                                ),
-                              ],
+                                      );
+                                    },
+                                  ),
+                                ],
                           ],
                         ),
                       ),

@@ -7,6 +7,7 @@ import 'gallery_preview_origin.dart';
 import 'gallery_video.dart' show GalleryVideoHandoff, galleryVideoAvailable;
 import 'gallery_viewer.dart';
 import 'primary_navigation.dart';
+import 'source_bottom_bar_resolver.dart';
 import 'source_switcher.dart';
 import 'work_selection_overlay.dart';
 import 'gallery_post_card.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../plugins/source_bottom_bar_policy.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_read_queue.dart';
 import 'source_branding.dart';
@@ -61,17 +63,31 @@ import '../../shared/widgets/wow_toast.dart';
 String sourcePath(String id) => '/sources/${Uri.encodeComponent(id)}';
 String workPath(WorkRef ref) =>
     '${sourcePath(ref.instanceId)}/works/${Uri.encodeComponent(ref.id)}';
+String sourceSearchPath(String instance, Map<String, dynamic> parameters) =>
+    Uri(
+      path: '${sourcePath(instance)}/search',
+      queryParameters: parameters.isEmpty
+          ? null
+          : {
+              for (final entry in parameters.entries)
+                if (entry.value != null) entry.key: '${entry.value}',
+            },
+    ).toString();
+
 String browsePath(
   String instance,
   String operation,
   Map<String, dynamic> parameters,
-) => Uri(
-  path: '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
-  queryParameters: {
-    for (final entry in parameters.entries)
-      if (entry.value != null) entry.key: '${entry.value}',
-  },
-).toString();
+) => operation == 'search'
+    ? sourceSearchPath(instance, parameters)
+    : Uri(
+        path:
+            '${sourcePath(instance)}/browse/${Uri.encodeComponent(operation)}',
+        queryParameters: {
+          for (final entry in parameters.entries)
+            if (entry.value != null) entry.key: '${entry.value}',
+        },
+      ).toString();
 String creatorPath(String instance, String id) =>
     '${sourcePath(instance)}/creators/${Uri.encodeComponent(id)}';
 String sourceError(Object error) => renderError(error);
@@ -111,53 +127,6 @@ final sourceDescriptionProvider = FutureProvider.autoDispose
       return registry.describe(registry.store.find(id));
     });
 
-/// A stable exit/switch control, independent of the current route's back stack.
-class SourceTitle extends ConsumerWidget {
-  const SourceTitle(this.instanceId, {super.key});
-  final String instanceId;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    HostStrings.bind(context);
-    final registry = ref.watch(sourceRegistryProvider).asData?.value;
-    final metadata = registry?.store.metadata(instanceId);
-    final name = metadata?.name;
-    final colors = SourceBrandColors.resolve(
-      Theme.of(context),
-      ref.watch(sourceBrandingProvider(instanceId)).asData?.value,
-    );
-    return Tooltip(
-      message: ht('hSwitchSource379'),
-      child: FilledButton(
-        onPressed: () =>
-            showSourceSwitcher(context, registry, currentInstance: instanceId),
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.background,
-          foregroundColor: sourceContrast(
-            colors.background,
-            preferred: colors.foreground,
-          ),
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 4,
-          children: [
-            if (name != null)
-              Flexible(
-                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            const Icon(Icons.expand_more, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class SourceScaffold extends ConsumerWidget {
   const SourceScaffold({
     required this.title,
@@ -178,6 +147,7 @@ class SourceScaffold extends ConsumerWidget {
     this.showBack = false,
     this.immersive = false,
     this.immersiveTrailing,
+    this.immersiveBottomLeft,
     this.immersiveHeaderInFlow = false,
     super.key,
   });
@@ -186,7 +156,7 @@ class SourceScaffold extends ConsumerWidget {
   /// An interactive title can also occupy the otherwise empty primary bar.
   final Widget? titleWidget;
   final Widget body;
-  final Widget? immersiveTrailing;
+  final Widget? immersiveTrailing, immersiveBottomLeft;
   final PreferredSizeWidget? appBarBottom;
   final bool showNavigation, showBack, immersive;
   final bool immersiveHeaderInFlow;
@@ -235,6 +205,7 @@ class SourceScaffold extends ConsumerWidget {
     final List<WowNavItem> navItems;
     final int navIndex;
     final ValueChanged<int> onNavSelected;
+    var needsSettingsAppBarFallback = false;
     if (id == null) {
       navItems = [
         WowNavItem(icon: hostPrimaryIcon(0), label: ht('hHostHome')),
@@ -248,8 +219,16 @@ class SourceScaffold extends ConsumerWidget {
         ['/', '/library', '/creator-library', '/downloads', '/settings'][value],
       );
     } else {
-      const sections = sourcePrimarySections;
-      final active = localScope != null
+      final registry = ref.watch(sourceRegistryProvider).asData?.value;
+      final barConfig =
+          registry?.bottomBars.configFor(id) ?? const SourceBottomBarConfig();
+      final resolvedBar = SourceBottomBarResolver.resolve(spec, barConfig);
+      final resolvedTabs = resolvedBar.tabs;
+      needsSettingsAppBarFallback =
+          resolvedBar.needsAppBarSettingsShortcut &&
+          section != 'settings' &&
+          !showBack;
+      final activeSection = localScope != null
           ? 'local'
           : section ??
                 (destination == 'settings' ||
@@ -264,30 +243,53 @@ class SourceScaffold extends ConsumerWidget {
                               .firstOrNull
                               ?.section ??
                           'browse');
-      navItems = [
-        for (final s in sections)
-          WowNavItem(icon: sourcePrimaryIcon(s), label: sourcePrimaryLabel(s)),
-      ];
-      navIndex = sections.indexOf(active).clamp(0, sections.length - 1);
+      final activeId = SourceBottomBarResolver.matchSelectedTabId(
+        tabs: resolvedTabs,
+        description: spec,
+        explicitSection: activeSection,
+        parameters: {if (destination != null) 'destination': destination!},
+      );
+      navItems = resolvedBar.showBottomBar
+          ? [
+              for (final t in resolvedTabs)
+                WowNavItem(icon: t.icon, label: t.label),
+            ]
+          : const [];
+      navIndex = resolvedTabs
+          .indexWhere((t) => t.id == activeId)
+          .clamp(0, resolvedTabs.isEmpty ? 0 : resolvedTabs.length - 1);
       onNavSelected = (value) {
-        final target = sections[value];
-        if (target == active && onSectionSelected == null) return;
-        if (onSectionSelected != null) {
-          onSectionSelected!(target);
-        } else if (target == 'settings') {
+        if (value < 0 || value >= resolvedTabs.length) return;
+        final target = resolvedTabs[value];
+        if (target.id == activeId && onSectionSelected == null) return;
+        if (onSectionSelected != null &&
+            target.slot.kind == SourceBottomBarSlotKind.section &&
+            target.section != null) {
+          onSectionSelected!(target.section!);
+        } else if (target.isSettings) {
           final settings = tabs.where((d) => d.kind == 'settings').firstOrNull;
           if (settings != null) {
             select(settings);
           } else {
             context.go('${sourcePath(id)}/settings');
           }
-        } else if (target == 'local') {
+        } else if (target.isLocal) {
           context.go('${sourcePath(id)}/local');
         } else {
           context.go(
             Uri(
               path: sourcePath(id),
-              queryParameters: {'section': target},
+              queryParameters: {
+                'tab': target.id,
+                if (target.slot.kind == SourceBottomBarSlotKind.destination &&
+                    target.destinationId != null)
+                  'destination': target.destinationId!
+                else if (target.slot.kind == SourceBottomBarSlotKind.entry &&
+                    target.entryId != null)
+                  'entry': target.entryId!
+                else if (target.section != null)
+                  'section': target.section!,
+              },
             ).toString(),
           );
         }
@@ -330,6 +332,8 @@ class SourceScaffold extends ConsumerWidget {
                   )
                 else
                   body,
+                if (immersiveBottomLeft != null)
+                  Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
                 if (immersiveTrailing != null)
                   Positioned(
                     top: immersiveHeaderInFlow ? 4 : 8,
@@ -377,7 +381,17 @@ class SourceScaffold extends ConsumerWidget {
                             ],
                           ),
                         ),
-                  actions: actions,
+                  actions: [
+                    ...?actions,
+                    if (needsSettingsAppBarFallback && id != null)
+                      IconButton(
+                        key: const ValueKey('source-appbar-settings-fallback'),
+                        tooltip: ht('hSettings433'),
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () =>
+                            context.go('${sourcePath(id)}/settings'),
+                      ),
+                  ],
                 ),
               ),
         body: contentBody,
@@ -603,6 +617,7 @@ class SourceImage extends StatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.retainFrameOnResize = false,
+    this.fadeSlowThumbnail = true,
     this.firstFrameOnly = false,
     this.loadingPlaceholder,
     super.key,
@@ -617,6 +632,10 @@ class SourceImage extends StatefulWidget {
   final Widget Function(Object error)? failureBuilder;
   final ValueChanged<Object?>? onImageResult;
   final Widget? loadingPlaceholder;
+
+  /// A handoff already has visible pixels. Starting a reveal at zero opacity
+  /// after removing them would expose the background for another frame.
+  final bool fadeSlowThumbnail;
   final bool naturalSize;
 
   /// Reports header dimensions from the displayed file, independent of layout.
@@ -651,6 +670,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  bool _slowThumbnail = false;
   Size? _size;
   int _generation = 0;
   bool _reportedResult = false;
@@ -814,6 +834,8 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   void _load() {
+    final latency = Stopwatch()..start();
+    _slowThumbnail = false;
     _retryableFailure = false;
     final hint = _usedHint = _thumbnailHint();
     final generation = ++_generation;
@@ -883,6 +905,10 @@ class _SourceImageState extends State<SourceImage> {
           if (mounted &&
               generation == _generation &&
               token?.isCancelled != true) {
+            _slowThumbnail =
+                widget.fadeSlowThumbnail &&
+                widget.ref.quality == 'thumbnail' &&
+                latency.elapsed > WowDesignTokens.badgeMotion;
             _lease = widget.registry.retainMedia(file);
           }
           return file;
@@ -977,6 +1003,7 @@ class _SourceImageState extends State<SourceImage> {
           return CancellableSourceFileImage(
             file: state.data!,
             cancellation: token,
+            fadeIn: _slowThumbnail,
             fit: widget.fit,
             cacheWidth:
                 widget.cacheWidth ??
@@ -1023,15 +1050,12 @@ class _SourceImageState extends State<SourceImage> {
                   FileImage(state.data!),
                 ),
           fit: widget.fit,
-          frameBuilder:
-              widget.onImageResult == null && widget.loadingPlaceholder == null
-              ? null
-              : (context, child, frame, synchronous) {
-                  if (frame != null) _reportResult(null);
-                  return frame == null
-                      ? widget.loadingPlaceholder ?? child
-                      : child;
-                },
+          frameBuilder: (context, child, frame, synchronous) {
+            if (frame == null) return widget.loadingPlaceholder ?? child;
+            _reportResult(null);
+            if (!_slowThumbnail || synchronous) return child;
+            return ThumbnailReveal(key: ValueKey(_generation), child: child);
+          },
           errorBuilder: (context, error, stack) {
             final failure = SourceImageFailure(
               SourceImageFailurePhase.decode,
@@ -1265,55 +1289,13 @@ class SourceWorkCard extends ConsumerWidget {
         if (!description.capabilities.supports('favorite')) {
           throw FormatException(ht('hThisSourceDoesNotSupportFavorites129'));
         }
-        final interaction = galleryTargetInteractions(
-          registry.cachedDescription(work.instanceId) ?? description,
-          'favorite',
-        ).firstOrNull;
-        if (interaction != null) {
-          if (context.mounted) {
-            await performGalleryInteraction(
-              context,
-              registry,
-              work.instanceId,
-              work.id,
-              interaction,
-              entity: registry.gallery.present(work).data,
-            );
-          }
-          return;
-        }
-        final favorite = !registry.gallery.present(work).isFavorite;
-        await registry.call(work.instanceId, 'favorite', {
-          'id': work.id,
-          'value': favorite,
-        });
-        if (!currentContext()) return;
-        final config = registry.store.find(work.instanceId).config;
-        if (favorite &&
-            config['followAfterBookmark'] == true &&
-            work.creator['id'] != null &&
-            description.capabilities.supports('follow') &&
-            galleryActionAppliesTo(
-              registry.cachedDescription(work.instanceId),
-              'follow',
-              registry.gallery.entity(work.instanceId, 'creator', work.creator),
-              scope: 'creator',
-            )) {
-          await registry.call(work.instanceId, 'follow', {
-            'id': work.creator['id'],
-            'value': true,
-          });
-          if (!currentContext()) return;
-        }
-        if (favorite &&
-            config['downloadAfterBookmark'] == true &&
-            SourceMediaPolicy(description).canSaveImages(work)) {
-          final complete = await registry.getWork(work.ref);
-          if (!currentContext()) return;
-          final downloads = await ref.read(sourceDownloadsProvider.future);
-          if (currentContext()) {
-            await downloads.enqueue(complete, applyBookmark: false);
-          }
+        if (context.mounted) {
+          await toggleGalleryBookmark(
+            context,
+            registry,
+            registry.gallery.present(work),
+            description,
+          );
         }
       } else if (action.startsWith('block-')) {
         final kind = action.substring(6);
@@ -1731,7 +1713,6 @@ class SourceWorkCard extends ConsumerWidget {
           registry.cachedDescription(current.instanceId),
         );
         final timestamps = <Widget>[
-          ...galleryCardMetadata(context, current, fields, settings),
           if (settings['showTime'] == true &&
               !fields.any(
                 (field) =>
@@ -1965,6 +1946,7 @@ class SourceWorkCard extends ConsumerWidget {
                 source?.name ?? '${current.data['sourceName'] ?? ''}',
               ),
               timestamps: timestamps,
+              cardFields: fields,
               badges: [
                 ...localStates,
                 if (settings['showMediaBadges'] != false) ...[
@@ -2049,101 +2031,16 @@ class SourceWorkCard extends ConsumerWidget {
             ),
           );
         }
+        final cardData = galleryCardMetadata(
+          context,
+          current,
+          fields,
+          settings,
+          video:
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
+        );
         final badgeColor = galleryBadgeColor(context, ref, current.instanceId);
-        final firstMedia = current.mediaItems.firstOrNull;
-        final isVideoWork =
-            current.type == 'video' ||
-            firstMedia?.kind == SourceMediaKind.video;
-        Widget? videoOverlayLeading;
-        Widget? videoOverlayTrailing;
-        if (isVideoWork) {
-          final durationMs = firstMedia?.durationMs?.toInt() ?? 0;
-          final videoStats = jsonMap(current.data['stats']);
-          final viewsValue = videoStats['views'];
-          final danmakuValue = videoStats['danmaku'];
-          if (durationMs > 0 || viewsValue is num || danmakuValue is num) {
-            String compactCount(num value) {
-              if (value >= 100000000) {
-                return '${(value / 100000000).toStringAsFixed(1)}亿';
-              }
-              if (value >= 10000) {
-                return '${(value / 10000).toStringAsFixed(1)}万';
-              }
-              return '${value.round()}';
-            }
-
-            if (viewsValue is num || danmakuValue is num) {
-              videoOverlayLeading = Container(
-                key: const ValueKey('video-card-metrics-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.58),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (viewsValue is num) ...[
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 12,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(viewsValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                    if (viewsValue is num && danmakuValue is num)
-                      const SizedBox(width: 6),
-                    if (danmakuValue is num) ...[
-                      const Icon(
-                        Icons.subtitles_outlined,
-                        size: 11,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        compactCount(danmakuValue),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }
-            if (durationMs > 0) {
-              videoOverlayTrailing = Container(
-                key: const ValueKey('video-card-duration-overlay'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.68),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  videoTime(Duration(milliseconds: durationMs)),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              );
-            }
-          }
-        }
         return GalleryPreviewAnchor.withBounds(
           key: ValueKey((
             current.instanceId,
@@ -2197,8 +2094,7 @@ class SourceWorkCard extends ConsumerWidget {
             child: GalleryCardView(
               settings: settings,
               badgeColor: badgeColor,
-              mediaBottomLeading: videoOverlayLeading,
-              mediaBottomTrailing: videoOverlayTrailing,
+              cardData: cardData,
               media: media,
               title: current.title,
               pageCount: current.pageCount,
@@ -2487,22 +2383,23 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
   @override
   void didUpdateWidget(GalleryRestrictedPreview old) {
     super.didUpdateWidget(old);
-    if (old.work.id != widget.work.id) _revealed = false;
+    if (old.work.id != widget.work.id ||
+        old.work.instanceId != widget.work.instanceId ||
+        old.work.rating != widget.work.rating ||
+        old.registry != widget.registry) {
+      _revealed = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    final rating = widget.work.rating?.toLowerCase();
-    final restricted =
-        rating != null &&
-        !{'safe', 'general', 'g', 's', 'all'}.contains(rating);
-    if (!_revealed &&
-        restricted &&
-        widget.registry.gallery.display(
-              widget.work.instanceId,
-            )['restrictedMask'] ==
-            true) {
+    // Catalogs can supply the original snapshot even after the detail
+    // request has tightened its rating in the gallery presentation layer.
+    final work = isRestrictedPreviewWork(widget.registry, widget.work)
+        ? widget.work
+        : widget.registry.gallery.forDisplay(widget.work);
+    if (!_revealed && isRestrictedPreviewWork(widget.registry, work)) {
       final contents = Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -2511,7 +2408,7 @@ class _GalleryRestrictedPreviewState extends State<GalleryRestrictedPreview> {
           children: [
             const Icon(Icons.visibility_off_outlined),
             Text(
-              ht('hTapToReveal6', [widget.work.rating]),
+              ht('hTapToReveal6', [work.rating]),
               textAlign: TextAlign.center,
             ),
           ],

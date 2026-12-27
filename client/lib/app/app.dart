@@ -1,3 +1,4 @@
+import '../core/visual_quality_tier.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -70,7 +71,6 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(WowShaderRegistry.warmupAll());
     ref.listenManual(sourceRegistryProvider, (_, next) {
       _sourceBackup?.setForeground(false);
       _sourceRegistry?.setCreatorMappingForeground(false);
@@ -125,20 +125,28 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
       _nativeLocale = localeCode;
       unawaited(_updateNativeLocale(localeCode));
     }
-    final dynamicAccent = preferences.dynamicColor
+    final dynamicAccent = preferences.fixedAccent != 0
+        ? Color(preferences.fixedAccent)
+        : preferences.dynamicColor
         ? ref.watch(dynamicAccentProvider).asData?.value
         : null;
     final themeMode = switch (preferences.theme) {
       WowThemePreference.system => ThemeMode.system,
-      WowThemePreference.light || WowThemePreference.paper => ThemeMode.light,
-      WowThemePreference.dark || WowThemePreference.amoled => ThemeMode.dark,
+      WowThemePreference.light ||
+      WowThemePreference.paper ||
+      WowThemePreference.darkroom => ThemeMode.light,
+      WowThemePreference.dark ||
+      WowThemePreference.amoled ||
+      WowThemePreference.deepDarkroom => ThemeMode.dark,
     };
 
     final instance = _brandInstance = _instanceFor(router);
     final brand = instance == null
         ? null
         : ref.watch(sourceBrandingProvider(instance)).asData?.value;
-    final accent = dynamicAccent ?? wowAccent;
+    final grey = preferences.theme == WowThemePreference.darkroom;
+    final deep = preferences.theme == WowThemePreference.deepDarkroom;
+    final accent = dynamicAccent ?? (grey || deep ? darkroomAccent : wowAccent);
     final paper = preferences.theme == WowThemePreference.paper;
     final amoled = preferences.theme == WowThemePreference.amoled;
     // Recreating equal-looking theme extensions notifies even retained panes.
@@ -147,6 +155,8 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
       accent,
       paper,
       amoled,
+      grey,
+      deep,
       brand?.color,
       brand?.light.foreground,
       brand?.light.background,
@@ -154,12 +164,16 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
       brand?.dark.background,
     );
     // A source route changes its own palette, never the host palette below it.
-    if (_hostInputs != (accent, paper, amoled)) {
-      _hostInputs = (accent, paper, amoled);
-      _hostLight = paper
+    if (_hostInputs != (accent, paper, amoled, grey, deep)) {
+      _hostInputs = (accent, paper, amoled, grey, deep);
+      _hostLight = grey
+          ? buildDarkroomTheme(accent: accent)
+          : paper
           ? buildPaperTheme(accent: accent)
           : buildLightTheme(accent: accent);
-      _hostDark = buildDarkTheme(amoled: amoled, accent: accent);
+      _hostDark = deep
+          ? buildDarkroomTheme(deep: true, accent: accent)
+          : buildDarkTheme(amoled: amoled, accent: accent);
     }
     if (inputs != _themeInputs) {
       _light = applySourceBranding(_hostLight, brand);
@@ -184,7 +198,13 @@ class _WowGalleryAppState extends ConsumerState<WowGalleryApp>
           child: GalleryPlaybackWindows(
             child: SourceAuthLinks(
               router: router,
-              child: child ?? const SizedBox.shrink(),
+              child: Consumer(
+                builder: (context, ref, _) => WowThemeReveal(
+                  revision: preferences.theme,
+                  tier: effectiveVisualQualityTier(context, ref),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
         ),
