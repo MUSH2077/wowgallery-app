@@ -351,11 +351,9 @@ class SourceCapabilityPolicy {
     if (isDefault) return true;
     if (isHostLifecycleOperation(raw, operation)) return true;
     if (disabledOperations.contains(operation)) return false;
-    if (raw != null) {
-      return !resolveBlockedOperations(raw).contains(operation);
-    }
-    // Conservative fallback when raw description hasn't been cached yet.
-    if (readOnly &&
+    // Legacy effects may run before a complete declaration is cached.
+    // An absent operation in a partial declaration cannot authorize a write.
+    if (isDomainDisabled(CapabilityDomain.remoteWrite) &&
         const {
           'like',
           'vote',
@@ -385,7 +383,7 @@ class SourceCapabilityPolicy {
         }.contains(operation)) {
       return false;
     }
-    return true;
+    return raw == null || !resolveBlockedOperations(raw).contains(operation);
   }
 
   SourceCapabilityPolicy copyWith({

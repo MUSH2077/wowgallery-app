@@ -69,6 +69,9 @@ Future<void> afterBookmark(
   }
 
   if (preferences()['followAfterBookmark'] == true &&
+      registry.capabilityPolicies
+          .policyFor(instance)
+          .allowsOperation(registry.cachedRawDescription(instance), 'follow') &&
       creator['id'] != null &&
       creator['isFollowed'] != true &&
       creator['followState'] != 'pending' &&
@@ -102,6 +105,7 @@ Future<void> afterBookmark(
   }
   if (!current() ||
       download == null ||
+      !registry.capabilityPolicies.policyFor(instance).allowsMediaDownload ||
       preferences()['downloadAfterBookmark'] != true) {
     return;
   }

@@ -952,6 +952,16 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
 
               check();
               final instance = work.instanceId;
+              // A policy change evicts the description. Skip disabled remote
+              // effects even while the local save still has permission.
+              if (!registry.capabilityPolicies
+                  .policyFor(instance)
+                  .allowsOperation(
+                    registry.cachedRawDescription(instance),
+                    'favorite',
+                  )) {
+                return;
+              }
               final description = registry.cachedDescription(instance);
               final action = description?.interactions
                   .where((a) => a.scope == 'work' && a.operation == 'favorite')
