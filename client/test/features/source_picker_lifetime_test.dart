@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/source_switcher.dart';
 import 'package:wowgallery/plugins/plugin_packages.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
