@@ -10,6 +10,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
+import androidx.core.content.pm.PackageInfoCompat
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -20,10 +21,14 @@ import java.util.concurrent.Executor
  * controls the path, package, signing certificate or destination. */
 internal class HostUpdateChannel(private val activity: MainActivity, private val io: Executor) {
     private val staged get() = File(activity.cacheDir, "host-update.apk")
-    private val abi get() = if (Process.is64Bit()) "arm64-v8a" else "armeabi-v7a"
-    private val offset get() = if (Process.is64Bit()) 2000 else 1000
-    private val flags get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
-        else PackageManager.GET_SIGNATURES
+    private val abi = if (Process.is64Bit()) HostUpdateAbi.ARM64 else HostUpdateAbi.ARM
+    private val flags get() = if (Build.VERSION.SDK_INT >= 28) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        // Android 7 and 8 only populate PackageInfo.signatures with this flag.
+        @Suppress("DEPRECATION")
+        PackageManager.GET_SIGNATURES
+    }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         if (call.method == "unmetered") {
@@ -38,13 +43,14 @@ internal class HostUpdateChannel(private val activity: MainActivity, private val
         io.execute {
             try {
                 val current = activity.packageManager.getPackageInfo(activity.packageName, flags)
+                val currentCode = PackageInfoCompat.getLongVersionCode(current)
                 val official = authentic(current)
                 val value: Any = if (call.method == "installed") {
-                    mapOf("version" to current.versionName, "code" to current.versionCode - offset,
-                        "abi" to abi, "official" to official, "staging" to staged.path,
-                        "canExport" to (Build.VERSION.SDK_INT >= 29 && abi in Build.SUPPORTED_ABIS))
+                    mapOf("version" to current.versionName, "code" to abi.baseCode(currentCode),
+                        "abi" to abi.label, "official" to official, "staging" to staged.path,
+                        "canExport" to (Build.VERSION.SDK_INT >= 29 && abi.label in Build.SUPPORTED_ABIS))
                 } else {
-                    official && verifyAndExport(call, current)
+                    official && verifyAndExport(call, currentCode)
                 }
                 activity.runOnUiThread {
                     result.success(value)
@@ -60,10 +66,14 @@ internal class HostUpdateChannel(private val activity: MainActivity, private val
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun authentic(info: PackageInfo): Boolean {
         if (info.packageName != "io.wowgallery.wowgallery") return false
-        val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
         val signer = signatures?.singleOrNull() ?: return false
         return hex(MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())) ==
             "fcdb45c985b4091e6061c0b45aa02e616cd593ad378927d31507fc032313ed92"
@@ -71,18 +81,18 @@ internal class HostUpdateChannel(private val activity: MainActivity, private val
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
-    @Suppress("DEPRECATION")
-    private fun verifyAndExport(call: MethodCall, current: PackageInfo): Boolean {
+    private fun verifyAndExport(call: MethodCall, currentCode: Long): Boolean {
         if (Build.VERSION.SDK_INT < 29 || !staged.isFile) return false
         val code = call.argument<Int>("code") ?: return false
+        val expectedCode = abi.upgradeCode(code, currentCode) ?: return false
         val version = call.argument<String>("version") ?: return false
         val size = call.argument<Int>("size") ?: return false
         val hash = call.argument<String>("sha256") ?: return false
         if (size !in 1..268435456 || staged.length() != size.toLong() ||
-            code !in 1..2100000000 || code + offset <= current.versionCode ||
             !version.matches(Regex("""\d+\.\d+\.\d+(-beta\.\d+)?"""))) return false
         val apk = activity.packageManager.getPackageArchiveInfo(staged.path, flags) ?: return false
-        if (!authentic(apk) || apk.versionName != version || apk.versionCode != code + offset) return false
+        if (!authentic(apk) || apk.versionName != version ||
+            PackageInfoCompat.getLongVersionCode(apk) != expectedCode) return false
         val digest = MessageDigest.getInstance("SHA-256")
         staged.inputStream().buffered().use { input ->
             val buffer = ByteArray(65536)
@@ -96,7 +106,7 @@ internal class HostUpdateChannel(private val activity: MainActivity, private val
         if (call.method == "verifyApk") return true
         val resolver = activity.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "WowGallery-$version-$code-$abi-release.apk")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "WowGallery-$version-$code-${abi.label}-release.apk")
             put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }

@@ -15,16 +15,27 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 /** No resource addresses or account information enter this capability query. */
 @UnstableApi
 object DeviceMediaFormats {
+    private fun Activity.activeDisplay(): Display? = if (Build.VERSION.SDK_INT >= 30) {
+        display
+    } else {
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay
+    }
+
+    // HDR support can vary with the active mode. An empty mode list is authoritative.
+    private fun Display.hdrTypes(): IntArray = if (Build.VERSION.SDK_INT >= 34) {
+        mode.supportedHdrTypes
+    } else {
+        @Suppress("DEPRECATION")
+        hdrCapabilities.supportedHdrTypes
+    }
+
     fun displayState(activity: Activity): Map<String, Any?> {
-        val display = if (Build.VERSION.SDK_INT >= 30) activity.display else {
-            @Suppress("DEPRECATION")
-            activity.windowManager.defaultDisplay
-        }
-        if (display == null) return mapOf("available" to false)
+        val display = activity.activeDisplay() ?: return mapOf("available" to false)
         return mapOf(
             "available" to true,
             "sdk" to Build.VERSION.SDK_INT,
-            "hdrTypes" to if (Build.VERSION.SDK_INT >= 24) display.hdrCapabilities.supportedHdrTypes.toList() else emptyList<Int>(),
+            "hdrTypes" to display.hdrTypes().toList(),
             "windowColorMode" to if (Build.VERSION.SDK_INT >= 26) activity.window.colorMode else null,
             "hdrSdrRatio" to if (Build.VERSION.SDK_INT >= 34 && display.isHdrSdrRatioAvailable) display.hdrSdrRatio.toDouble() else null,
         )
@@ -84,18 +95,14 @@ object DeviceMediaFormats {
             if (supported) true else if (incomplete) null else false
         } catch (_: MediaCodecUtil.DecoderQueryException) { null }
           catch (_: IllegalArgumentException) { null }
-        val display = if (hdr == null) null else if (!video || hdr == "sdr") true else if (Build.VERSION.SDK_INT < 24) false else {
-            val activity = context as? Activity
-            val activeDisplay = if (activity == null) null else if (Build.VERSION.SDK_INT >= 30) activity.display else {
-                @Suppress("DEPRECATION")
-                activity.windowManager.defaultDisplay
-            }
+        val display = if (hdr == null) null else if (!video || hdr == "sdr") true else {
+            val activeDisplay = (context as? Activity)?.activeDisplay()
             val type = when (hdr) {
                 "hdr10" -> Display.HdrCapabilities.HDR_TYPE_HDR10
                 "hlg" -> Display.HdrCapabilities.HDR_TYPE_HLG
                 else -> Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION
             }
-            activeDisplay?.hdrCapabilities?.supportedHdrTypes?.contains(type)
+            activeDisplay?.hdrTypes()?.contains(type)
         }
         return mapOf("decoder" to decoder, "display" to display, "video" to video)
     }
