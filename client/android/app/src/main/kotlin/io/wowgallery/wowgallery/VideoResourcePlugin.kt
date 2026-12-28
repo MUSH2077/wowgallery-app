@@ -127,7 +127,6 @@ class VideoResourcePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 main.removeCallbacks(timeout)
                 session.requests.remove(task)
             }
-            Unit
         })
         session.requests[task] = request
         main.postDelayed(timeout, 20_000)

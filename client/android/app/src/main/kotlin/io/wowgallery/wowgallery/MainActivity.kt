@@ -301,7 +301,7 @@ class MainActivity : FlutterActivity() {
                 }
                 val builder = ProxyConfig.Builder().addProxyRule("$host:$port")
                 @Suppress("UNCHECKED_CAST")
-                val exclusions = arguments?.get("exclusionList") as? List<String> ?: emptyList()
+                val exclusions = arguments["exclusionList"] as? List<String> ?: emptyList()
                 exclusions.filter { it.isNotBlank() }.forEach(builder::addBypassRule)
                 controller.setProxyOverride(builder.build(), executor) { result.success(null) }
             }

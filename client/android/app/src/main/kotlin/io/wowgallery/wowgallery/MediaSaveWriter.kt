@@ -99,7 +99,7 @@ class MediaSaveWriter(private val activity: Activity) {
         if (path.isNullOrBlank() || name.isNullOrBlank() || !File(path).isFile) { result.error("invalid_media", "Media file or name is missing", null); return }
         val save = Save()
         if (jobs.putIfAbsent(id, save) != null) { result.error("save_busy", "Media save already running", null); return }
-        val source = (arguments?.get("sourceFolder") as? String)?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.takeIf { it.isNotBlank() }
+        val source = (arguments["sourceFolder"] as? String)?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.takeIf { it.isNotBlank() }
         writer.execute {
             val resolver = activity.contentResolver
             var uri: Uri? = null
