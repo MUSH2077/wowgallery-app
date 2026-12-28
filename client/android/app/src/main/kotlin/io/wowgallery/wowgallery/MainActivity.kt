@@ -161,6 +161,8 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "io.wowgallery.wowgallery/source_platform").setMethodCallHandler(sourcePlatform::handle)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "io.wowgallery.wowgallery/host_updates").setMethodCallHandler(sourcePlatform.hostUpdates::handle)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.wowgallery.wowgallery/network",
@@ -299,7 +301,7 @@ class MainActivity : FlutterActivity() {
                 }
                 val builder = ProxyConfig.Builder().addProxyRule("$host:$port")
                 @Suppress("UNCHECKED_CAST")
-                val exclusions = arguments?.get("exclusionList") as? List<String> ?: emptyList()
+                val exclusions = arguments["exclusionList"] as? List<String> ?: emptyList()
                 exclusions.filter { it.isNotBlank() }.forEach(builder::addBypassRule)
                 controller.setProxyOverride(builder.build(), executor) { result.success(null) }
             }

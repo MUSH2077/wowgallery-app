@@ -50,9 +50,10 @@ showPermanentDeleteLibraryDialog({
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
         final tokens = WowDesignTokens.of(dialogContext);
-        final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          title: Text(title),
+        return WowConfirmDialog(
+          title: title,
+          destructive: true,
+          confirmLabel: confirmLabel,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,20 +81,6 @@ showPermanentDeleteLibraryDialog({
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(ht('hCancel393')),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: tokens.danger,
-                foregroundColor: scheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(confirmLabel),
-            ),
-          ],
         );
       },
     ),
@@ -147,54 +134,14 @@ Future<void> _feedback(
   }
 }
 
-Future<String?> _nameDialog(BuildContext context, {String? name}) async {
-  return showDialog<String>(
-    context: context,
-    builder: (_) => _CategoryNameDialog(name),
-  );
-}
-
-class _CategoryNameDialog extends StatefulWidget {
-  const _CategoryNameDialog(this.name);
-  final String? name;
-  @override
-  State<_CategoryNameDialog> createState() => _CategoryNameDialogState();
-}
-
-class _CategoryNameDialogState extends State<_CategoryNameDialog> {
-  late final _controller = TextEditingController(text: widget.name);
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return AlertDialog(
-      title: Text(
-        widget.name == null ? ht('hNewCategory549') : ht('hRenameCategory658'),
-      ),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 64,
-        decoration: InputDecoration(labelText: ht('hCategoryName201')),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(ht('hCancel393')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text(ht('hSave44')),
-        ),
-      ],
+Future<String?> _nameDialog(BuildContext context, {String? name}) =>
+    showWowNameSheet(
+      context: context,
+      title: name == null ? ht('hNewCategory549') : ht('hRenameCategory658'),
+      initial: name,
+      label: ht('hCategoryName201'),
+      maxLength: 64,
     );
-  }
-}
 
 Future<void> editLocalFavorite(
   BuildContext context,

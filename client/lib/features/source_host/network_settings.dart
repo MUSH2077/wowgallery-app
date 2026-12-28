@@ -142,7 +142,7 @@ class _LocalNetworkSettingsViewState
           children: [
             SettingAnchor(
               'app.dataSaver',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 key: const ValueKey('data-saver'),
                 title: Text(HostStrings.messages.dataSaver),
                 subtitle: Text(hostSetting('app.dataSaver').hint!),

@@ -412,7 +412,7 @@ internal object WallpaperQueueRuntime {
                     ?: return if (draft != null) draftState(context, draft) else present(context, state)
                 val start = (args?.get("startMs") as? Number)?.toLong()
                     ?: throw IllegalArgumentException("Missing clip start")
-                val end = (args?.get("endMs") as? Number)?.toLong()
+                val end = (args["endMs"] as? Number)?.toLong()
                     ?: throw IllegalArgumentException("Missing clip end")
                 val limit = if (isStatic(item)) 300_000L else item.getLong("sourceDurationMs")
                 require(start >= 0 && end <= limit && end - start >= minOf(500L, limit))

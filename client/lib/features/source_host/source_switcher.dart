@@ -748,37 +748,25 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
     SourceInstance source,
   ) async {
     final isZh = HostStrings.locale.languageCode == 'zh';
-    final controller = TextEditingController(text: source.name);
-    final nextName = await showDialog<String>(
+    final session = registry.browseSessionContext(source.id);
+    final nextName = await showWowNameSheet(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(isZh ? '展示 / 重命名来源' : 'Source Name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: ht('hInstanceName440'),
-            helperText: isZh
-                ? '插件 ID：${source.pluginId}'
-                : 'Plugin: ${source.pluginId}',
-          ),
-          onSubmitted: (value) => Navigator.pop(dialog, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(ht('hCancel393')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, controller.text.trim()),
-            child: Text(ht('hSave44')),
-          ),
-        ],
-      ),
+      initial: source.name,
+      title: isZh ? '展示 / 重命名来源' : 'Source Name',
+      label: ht('hInstanceName440'),
+      helper: 'Plugin ID · ${source.pluginId}',
     );
-    controller.dispose();
-    if (nextName != null && nextName.isNotEmpty && nextName != source.name) {
-      await registry.store.save(source.copyWith(name: nextName));
+    if (!mounted ||
+        !context.mounted ||
+        nextName == null ||
+        nextName == source.name ||
+        registry.store.metadata(source.id) == null ||
+        registry.browseSessionContext(source.id) != session) {
+      return;
+    }
+    final current = registry.store.find(source.id);
+    if (current.name == source.name) {
+      await registry.store.save(current.copyWith(name: nextName));
       if (mounted) setState(() {});
     }
   }
@@ -792,8 +780,8 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
       context: context,
       title: isZh ? '删除「${source.name}」？' : 'Remove "${source.name}"?',
       message: isZh
-          ? '确认后将移除此来源实例，之后可随时在插件与仓库中重新添加。'
-          : 'This removes the source instance. You can re-add it anytime from Plugins.',
+          ? '将移除此来源的配置和导航记录。插件及其他账号会保留。重新添加后需要重新配置。'
+          : 'This removes this source’s configuration and navigation state. The plugin and other accounts stay. Set up the source again if you re-add it.',
       confirmLabel: isZh ? '确认删除' : 'Remove',
       destructive: true,
     );
@@ -1330,8 +1318,27 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
     SourceInstance source,
     Offset center,
   ) async {
+    final registry = widget.registry;
+    if (registry == null || _shatteringIds.contains(source.id)) return;
+    final metadata = registry.store.metadata(source.id);
+    if (metadata == null ||
+        metadata.pluginId != source.pluginId ||
+        metadata.name != source.name) {
+      return;
+    }
+    final session = registry.browseSessionContext(source.id);
+    bool current() {
+      if (identical(widget.registry, registry) &&
+          registry.store.metadata(source.id) == metadata &&
+          registry.browseSessionContext(source.id) == session) {
+        return true;
+      }
+      showWowToast(context, ht('hMappingChanged'), tone: WowToastTone.warning);
+      return false;
+    }
+
     final confirmed = await widget.onConfirmDeleteSource(source);
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted || !current()) return;
     WowHaptics.heavyImpact();
     final burstId = '${source.id}:${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
@@ -1342,9 +1349,16 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
     });
     await Future<void>.delayed(const Duration(milliseconds: 340));
     if (!mounted) return;
-    await widget.onDeleteSourceCommitted(source);
-    if (mounted) {
-      setState(() => _shatteringIds.remove(source.id));
+    try {
+      if (current()) {
+        await widget.onDeleteSourceCommitted(source);
+      }
+    } catch (error) {
+      if (mounted) {
+        showWowToast(context, sourceError(error), tone: WowToastTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _shatteringIds.remove(source.id));
     }
   }
 

@@ -16,6 +16,18 @@ until a newer compatible stable build is available. Never uninstall, clear
 storage or downgrade to repair a signature mismatch. Development-signed
 builds require separate handling. Site distribution and consent remain separate.
 
+## 应用内更新 / In-app updates
+
+设置 → 应用更新会匿名查询 [GitHub Releases API](https://docs.github.com/en/rest/releases/releases)。默认只看正式版，可选同时检查最近 30 条发行记录中的正式和 Beta 版本。页面会显示版本说明、架构、检查时间及可用操作。可以推迟一天或跳过单个版本，恢复提醒不会更换渠道。切回正式渠道不会降级。上次成功结果在当前会话内复用十分钟，手动检查可立即刷新。
+
+自动检查默认关闭。开启后在启动或回到前台时按 6、24 或 72 小时间隔检查。不会创建常驻后台服务。检查只使用宿主匿名请求，不发送来源账号、图库或插件凭据。可另行选择在非计费网络上自动预下载。应用进入后台时取消自动传输。错误、限流、空间不足或验证失败时可手动重试。
+
+官方签名且匹配当前架构的 Android 10 及以上设备，可以下载版本和构建号同时递增的 APK。核对附件路径、文件大小、GitHub 提供的 SHA-256、应用包名、版本和签名后，点按保存才将文件写入系统下载目录。根据发行说明检查升级起点和备份，使用系统文件管理器手动确认安装。若缺少校验信息、签名不匹配或系统不支持，使用发行说明核对兼容性。开发签名用户不要为安装公开版而卸载原应用。本功能不替换站点插件和信任设置。
+
+Settings → App updates checks the public GitHub Releases API. Stable is the default. Opting into previews includes beta releases among the 30 most recent entries. Snooze a reminder for one day or skip a version. Refresh manually to bypass the ten-minute session cache. The host sends no account or library data.
+
+Automatic checks start disabled. On launch or resume they run when the selected 6, 24 or 72 hour interval has elapsed. Optional foreground prefetch uses unmetered connections. Only official builds on Android 10 or newer can save an eligible, verified APK to Downloads. Review release notes, backup requirements and supported upgrade paths, then confirm installation in Android. Switching back to stable never downgrades. A development signature cannot accept an official APK in place. Site subscriptions and installation decisions remain separate.
+
 ## 什么时候发行 / Release decisions
 
 日常开发只推送、合并并验证主线，不随功能 PR 提升宿主发行版本。仅在所有者明确要求本次发行后，才单独准备版本和发布说明。正式版按需集中，通常间隔 2–4 周。公开 Beta 按需安排，通常每周至多一次。没有值得发布的变更就跳过。两种渠道均无定时发行任务。

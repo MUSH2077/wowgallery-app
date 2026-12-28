@@ -1,6 +1,9 @@
+import '../../../core/host_strings.dart';
+import '../../../shared/widgets/wow_containers.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/visual_quality_tier.dart';
+import '../../../shared/widgets/wow_toast.dart';
 import 'surface_controller.dart';
 import 'surface_renderer.dart';
 import 'surface_spec.dart';
@@ -96,32 +99,25 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
 
       case 'toast':
         if (action.message != null && mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(action.message!)));
+          showWowToast(context, action.message!);
         }
         return;
 
       case 'confirm':
         if (action.onConfirm == null || !mounted) return;
-        final confirmed = await showDialog<bool>(
+        final owner = widget.controller;
+        final view = owner.view;
+        final confirmed = await showWowConfirmDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(action.title ?? '确认操作'),
-            content: Text(action.message ?? ''),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(action.confirmLabel ?? '确认'),
-              ),
-            ],
-          ),
+          title: action.title ?? ht('hReviewConfirm'),
+          message: action.message,
+          confirmLabel: action.confirmLabel ?? ht('hConfirm415'),
         );
-        if (confirmed == true && mounted) {
+        if (confirmed &&
+            mounted &&
+            identical(owner, widget.controller) &&
+            identical(view, owner.view) &&
+            ModalRoute.isCurrentOf(context) != false) {
           await _handleAction(action.onConfirm!);
         }
         return;
@@ -130,6 +126,7 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    HostStrings.bind(context);
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {

@@ -689,10 +689,9 @@ class _StorageLedgerSettingsState extends ConsumerState<StorageLedgerSettings>
               ),
               _sectionCard(
                 context,
-                child: ListTile(
-                  leading: const Icon(Icons.folder_special_outlined, size: 20),
-                  title: Text(ht('hOpsSavedMediaLink')),
-                  trailing: const Icon(Icons.chevron_right),
+                child: SettingsMenuTile(
+                  icon: Icons.folder_special_outlined,
+                  title: ht('hOpsSavedMediaLink'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const CacheSettings(),

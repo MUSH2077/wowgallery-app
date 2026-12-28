@@ -13,6 +13,8 @@ import 'package:wowgallery/plugins/creator_update_channel.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 
+import 'support/android_platform_probe.dart';
+
 /// Runs inside a second engine with no Activity or UI plugins attached.
 @pragma('vm:entry-point')
 Future<void> creatorUpdateProbe() async {
@@ -157,6 +159,7 @@ Future<dynamic> sourcePlugin(Map request) async {
     // 4. Verify WorkManager background isolate under R8 shrinking.
     result['creatorWorker'] = await CreatorUpdateChannel.flag('probe');
 
+    result['androidPlatform'] = await checkAndroidPlatform();
     result['completed'] =
         result['d4rtBridge'] == true &&
         result['secureStorage'] == true &&

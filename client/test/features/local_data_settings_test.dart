@@ -256,7 +256,7 @@ void main() {
       Future<void> openSelection(Finder target) async {
         await tester.scrollUntilVisible(target, 300);
         await tester.pumpAndSettle();
-        await tester.tap(target);
+        await tester.tap(target.hitTestable());
         await tester.pump();
         await _loaded(tester, ready: find.byType(SourceWorkSliver));
         final works = tester
@@ -278,7 +278,7 @@ void main() {
             w.subtitle is Column,
       );
       await openSelection(source);
-      await openSelection(find.text('Synthetic category'));
+      await openSelection(find.widgetWithText(ListTile, 'Synthetic category'));
       expect(registry.calls, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(registry.disposeLibraryFixture);

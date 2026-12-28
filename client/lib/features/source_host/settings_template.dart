@@ -626,6 +626,26 @@ class SettingsChoiceTile<T> extends StatelessWidget {
   }
 }
 
+SwitchListTile settingsSwitchTile({
+  Key? key,
+  required Widget title,
+  Widget? subtitle,
+  Widget? secondary,
+  required bool value,
+  required ValueChanged<bool>? onChanged,
+  EdgeInsetsGeometry? contentPadding,
+}) => SwitchListTile(
+  key: key,
+  title: title,
+  subtitle: subtitle,
+  secondary: secondary,
+  value: value,
+  onChanged: onChanged,
+  materialTapTargetSize: MaterialTapTargetSize.padded,
+  contentPadding:
+      contentPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+);
+
 class SettingsMenuTile extends StatelessWidget {
   const SettingsMenuTile({
     required this.title,
@@ -955,31 +975,19 @@ class _SettingsFormSheetBodyState extends State<_SettingsFormSheetBody>
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final presented = widget.present?.call();
-    return WowFormSheet(
+    return WowFormSheet.fields(
       title: '${presented?['label'] ?? widget.title}',
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          WowDesignTokens.space20,
-          WowDesignTokens.space8,
-          WowDesignTokens.space20,
-          WowDesignTokens.space8,
+      content: Column(mainAxisSize: MainAxisSize.min, children: _inputs()),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(ht('hCancel393')),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: _inputs()),
-      ),
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(ht('hCancel393')),
-          ),
-          const SizedBox(width: WowDesignTokens.space8),
-          FilledButton(
-            onPressed: _submit,
-            child: Text(hostLabel(widget.submitLabel)),
-          ),
-        ],
-      ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(hostLabel(widget.submitLabel)),
+        ),
+      ],
     );
   }
 }

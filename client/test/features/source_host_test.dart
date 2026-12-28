@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +24,9 @@ import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/plugins/source_downloads.dart';
 import 'package:wowgallery/features/source_host/source_settings.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
+
 import '../support/isolated_library_fixture.dart';
+
 import 'package:wowgallery/library/host_database.dart';
 
 // An attached viewport can miss a layout during a route transition.
@@ -88,6 +91,19 @@ SourcePackage fixtureContentPackage({
   "Future<dynamic> sourcePlugin(Map r) async => {'operations':['browse','search']};",
 );
 
+// Avatar writes may outlive a widget teardown. Keep each synthetic registry
+// separate and let the runner remove its scratch directory after Flutter exits.
+Directory _fixturePluginRoot() {
+  final scratch = Platform.environment['WOWGALLERY_TEST_SCRATCH'];
+  final root = scratch != null
+      ? Directory(scratch)
+      : Platform.isAndroid || Platform.isIOS
+      ? Directory.systemTemp
+      : Directory('build/test/registry').absolute;
+  root.createSync(recursive: true);
+  return root.createTempSync('registry-');
+}
+
 class FixtureRegistry extends SourceRegistry with IsolatedLibraryFixture {
   // Native QA has real platform paths. Opt in once at the target entry point;
   // host widget tests remain lightweight and the base registry refuses fallback.
@@ -98,7 +114,7 @@ class FixtureRegistry extends SourceRegistry with IsolatedLibraryFixture {
     : super(
         store,
         PluginPackages(
-          Directory.systemTemp,
+          _fixturePluginRoot(),
           store.preferences,
           validate: (value) async {},
           bundled: bundled ?? {'sample': fixtureContentPackage()},
@@ -283,6 +299,16 @@ Future<FixtureRegistry> fixture({HostDatabase? database}) async {
 }
 
 void main() {
+  test(
+    'registries with identical instance IDs keep distinct plugin roots',
+    () async {
+      final first = await fixture();
+      final second = FixtureRegistry(first.store);
+      expect(first.packages.root.path, isNot(Directory.systemTemp.path));
+      expect(second.packages.root.path, isNot(first.packages.root.path));
+    },
+  );
+
   GoRouter searchRouter() => GoRouter(
     initialLocation: '/sources/sample.one',
     routes: [

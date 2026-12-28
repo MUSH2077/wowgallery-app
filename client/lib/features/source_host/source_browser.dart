@@ -1681,26 +1681,26 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
             refresh();
           },
         ),
-        GalleryFields(
+        GalleryScopedFields(
           key: ValueKey(_filterRevision),
-          fields: _controls.filters.where((f) => f['hidden'] != true).toList(),
+          fields: _controls.filters,
           values: _controls.normalize(_filters),
           onChanged: (key, value) {
             _changeFilter(key, value);
             refresh();
           },
+          hostValues: _hostFilters,
+          onHostChanged:
+              _items.isNotEmpty ||
+                  _operation == 'series' ||
+                  _description?.isWorkPage(_operation, {'entry': _entry}) ==
+                      true
+              ? (key, value) {
+                  _changeHostFilter(key, value);
+                  refresh();
+                }
+              : null,
         ),
-        if (_items.isNotEmpty ||
-            _operation == 'series' ||
-            _description?.isWorkPage(_operation, {'entry': _entry}) == true)
-          GalleryFields(
-            fields: HostBrowseControls.fields,
-            values: _hostFilters,
-            onChanged: (key, value) {
-              _changeHostFilter(key, value);
-              refresh();
-            },
-          ),
         TextButton(
           onPressed: () {
             final pending = _filterDebounce?.isActive == true;
@@ -2067,9 +2067,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               ),
               icon: const Icon(Icons.grid_view_rounded, size: 18),
               onPressed: () async {
-                final picked = await showModalBottomSheet<dynamic>(
+                final picked = await showWowActionSheet<dynamic>(
                   context: context,
-                  isScrollControlled: true,
                   showDragHandle: true,
                   builder: (sheetContext) => SafeArea(
                     top: false,

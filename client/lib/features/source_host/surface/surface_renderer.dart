@@ -1,3 +1,6 @@
+import '../../../core/host_strings.dart';
+import '../../../shared/widgets/wow_toast.dart';
+import '../../../shared/widgets/wow_markdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -441,7 +444,17 @@ class SurfaceRenderer extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: SelectableText(node.raw['markdown']?.toString() ?? ''),
+              // Surface actions are declared separately. Inline text cannot
+              // grant navigation, authentication or arbitrary external URLs.
+              child: WowMarkdown(
+                data: node.raw['markdown']?.toString() ?? '',
+                selectable: true,
+                onLink: (_) => showWowToast(
+                  context,
+                  ht('hSurfaceLinkUnavailable'),
+                  tone: WowToastTone.warning,
+                ),
+              ),
             ),
           ),
         ];

@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -42,7 +41,7 @@ if (performanceBuild) {
     }
 }
 
-android {
+extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
     namespace = "io.wowgallery.wowgallery"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -50,10 +49,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -73,7 +68,10 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        resourceConfigurations += listOf("zh", "en")
+    }
+
+    androidResources {
+        localeFilters += listOf("zh", "en")
     }
 
     packaging {
@@ -105,11 +103,17 @@ android {
         }
     }
     if (releaseQaBuild) {
-        sourceSets.getByName("release").java.srcDir("src/releaseQa/java")
+        sourceSets.getByName("release").java.directories.add("src/releaseQa/java")
         sourceSets.getByName("release").manifest.srcFile("src/releaseQa/AndroidManifest.xml")
     }
     if (vulkanMemoryLayer != null) {
-        sourceSets.getByName("profile").jniLibs.srcDir(vulkanMemoryLayer)
+        sourceSets.getByName("profile").jniLibs.directories.add(vulkanMemoryLayer)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

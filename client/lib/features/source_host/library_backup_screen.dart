@@ -58,6 +58,11 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
     'io.wowgallery.wowgallery/local_storage',
   );
   String _health(LibraryBackupPreview preview, SourceRegistry registry) => [
+    ht('hRestoreCounts', [
+      preview.count(BackupPreviewSection.newCreators),
+      preview.count(BackupPreviewSection.newWorks),
+      preview.coversToRefresh,
+    ]),
     ht('hOpsBackupHealth'),
     '${ht('hOpsBackupVersion')}: ${HostStrings.value(preview.value['version'])}',
     if (preview.hasManifest)
@@ -105,7 +110,6 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
           'name': 'wowgallery-library.json',
         });
         if (mounted && saved == true) {
-          setState(() => _status = ht('hLibraryBackupExported495'));
           showWowToast(
             context,
             ht('hLibraryBackupExported495'),

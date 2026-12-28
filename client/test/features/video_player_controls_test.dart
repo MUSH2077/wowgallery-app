@@ -8,6 +8,7 @@ import 'package:wowgallery/features/source_host/gallery_community_segments.dart'
 import 'package:wowgallery/features/source_host/video_player_controls.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/video_playback.dart';
+import 'package:wowgallery/shared/widgets/inertial_scrub.dart';
 import '../plugins/video_playback_test.dart' show Engine, Transport;
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 
@@ -238,7 +239,12 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     await tester.tap(find.byTooltip('解锁控制'));
     await tester.pump();
-    await tester.tap(find.byType(Slider));
+    // The scrubber absorbs pointer events before they reach the visual slider.
+    final scrubber = find.ancestor(
+      of: find.byType(Slider),
+      matching: find.byType(InertialScrub),
+    );
+    await tester.tap(scrubber.hitTestable());
     await tester.pump();
     expect(player.value!.position, const Duration(seconds: 10));
     expect(player.value!.isPlaying, isFalse);

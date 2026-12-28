@@ -205,7 +205,7 @@ class _VideoSettingsState extends State<VideoSettings> {
                       control(
                         'video:${entry.key}',
                         hint: inheritance(entry.key),
-                        child: SwitchListTile(
+                        child: settingsSwitchTile(
                           title: Text(ht(entry.value)),
                           value: values[entry.key] == true,
                           onChanged: (v) => _save(entry.key, v),
@@ -214,7 +214,7 @@ class _VideoSettingsState extends State<VideoSettings> {
                     if (instanceId == null)
                       control(
                         'video:autoPictureInPicture',
-                        child: SwitchListTile(
+                        child: settingsSwitchTile(
                           title: Text(ht('hPlayerAutoPictureInPicture')),
                           value:
                               _settings.storage.getBool(
@@ -382,7 +382,7 @@ class _VideoSettingsState extends State<VideoSettings> {
                       control(
                         'video:danmakuDefaultOn',
                         hint: inheritance('danmakuDefaultOn'),
-                        child: SwitchListTile(
+                        child: settingsSwitchTile(
                           title: Text(ht('hVideoDanmakuDefaultOn')),
                           subtitle: Text(ht('hVideoDanmakuDefaultOnHint')),
                           value: values['danmakuDefaultOn'] == true,
@@ -601,7 +601,7 @@ class _VideoSettingsState extends State<VideoSettings> {
                       control(
                         'video:preferHdr',
                         hint: inheritance('preferHdr'),
-                        child: SwitchListTile(
+                        child: settingsSwitchTile(
                           title: Text(ht('hVideoPreferHdr')),
                           subtitle: Text(ht('hVideoPreferHdrHint')),
                           value: values['preferHdr'] == true,

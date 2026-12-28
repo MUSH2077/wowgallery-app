@@ -1,3 +1,4 @@
+import 'package:wowgallery/shared/widgets/wow_containers.dart';
 import 'dart:io';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -972,7 +973,10 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
         () => Future<void>.delayed(const Duration(milliseconds: 60)),
       );
       await settleNativeImageFrames(tester, registry.file);
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is WowFormSheet && w.title == '跳转页码'),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(TextFormField), '3');
       await tester.tap(find.widgetWithText(TextButton, '跳转页码'));
       await settleNativeImageFrames(tester, registry.file);
@@ -1131,11 +1135,17 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       await open(tester);
       await tester.tap(find.byTooltip('跳转页码'));
       await settleNativeImageFrames(tester, registry.file);
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is WowFormSheet && w.title == '跳转页码'),
+        findsOneWidget,
+      );
       await registry.invalidateAccount('sample.one');
       await settleNativeImageFrames(tester, registry.file);
       expect(find.byType(SourceMediaViewer), findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is WowFormSheet && w.title == '跳转页码'),
+        findsNothing,
+      );
       expect(
         ReaderProgressStore(
           registry.store.preferences,

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -142,7 +143,8 @@ class ListeningService : Service() {
         val command = Intent(this, ListeningService::class.java)
             .setAction(name).putExtra("id", epoch)
         val pending = PendingIntent.getService(this, epoch.toInt(), command, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(icon, label, pending).build()
+        val drawable = Icon.createWithResource(resources.getResourcePackageName(icon), icon)
+        return Notification.Action.Builder(drawable, label, pending).build()
     }
 
     private fun render(data: Map<*, *>) {

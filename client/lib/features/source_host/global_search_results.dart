@@ -294,7 +294,7 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
             refresh();
           },
         ),
-        GalleryFields(
+        GalleryScopedFields(
           fields: _controls.filters,
           hiddenKeys: const {'resultType'},
           values: {
@@ -307,11 +307,8 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
             _condition(k, v);
             refresh();
           },
-        ),
-        GalleryFields(
-          fields: HostBrowseControls.fields,
-          values: _hostLocal,
-          onChanged: (k, v) {
+          hostValues: _hostLocal,
+          onHostChanged: (k, v) {
             setState(() => _hostLocal[k] = v);
             refresh();
           },

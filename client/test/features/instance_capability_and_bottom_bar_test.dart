@@ -12,6 +12,7 @@ import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_bottom_bar_policy.dart';
 import 'package:wowgallery/plugins/source_capability_policy.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
+import 'package:wowgallery/plugins/source_operation_policy.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 
 import 'source_host_test.dart' show FixtureRegistry;
@@ -164,6 +165,67 @@ class _RawSpecFixtureRegistry extends FixtureRegistry {
 }
 
 void main() {
+  test(
+    'partial declarations preserve write aliases and lifecycle exemptions',
+    () {
+      final raw = SourceDescription.fromJson({
+        ..._richDeclarationJson(),
+        'operations': [
+          'getWork',
+          'vote',
+          'customAuth',
+          'imageSearch',
+          'refreshAuth',
+          'alias',
+        ],
+        'interactions': [
+          for (final name in ['alias', 'outOfBand', 'refreshAuth'])
+            {
+              'id': name,
+              'operation': name,
+              'read': 'getWork',
+              'stateKey': 'isFavorite',
+              'scope': 'work',
+            },
+        ],
+        'commentEditor': {'operation': 'postReply'},
+      });
+      const policy = SourceCapabilityPolicy(readOnly: true);
+      final denied = policy.resolveBlockedOperations(raw);
+      expect(denied.toList(), [
+        'vote',
+        'customAuth',
+        'imageSearch',
+        'alias',
+        'outOfBand',
+        'postReply',
+      ]);
+      for (final op in denied) {
+        expect(requiresIsolatedExecution(raw, op), isTrue, reason: op);
+        expect(policy.allowsOperation(raw, op), isFalse, reason: op);
+      }
+      for (final op in ['getWork', 'refreshAuth', 'undeclaredAuth']) {
+        expect(policy.allowsOperation(raw, op), isTrue, reason: op);
+      }
+      for (final op in ['saveFollowingGroup', 'videoWatchLater', 'favorite']) {
+        expect(policy.allowsOperation(null, op), isFalse, reason: op);
+        expect(policy.allowsOperation(raw, op), isFalse, reason: op);
+      }
+    },
+  );
+
+  test('entry and operation overrides do not disable unrelated operations', () {
+    final raw = SourceDescription.fromJson(_richDeclarationJson());
+    const policy = SourceCapabilityPolicy(
+      disabledEntries: {'discover'},
+      disabledOperations: {'follow', 'accountInfo'},
+    );
+    expect(policy.allowsOperation(raw, 'accountInfo'), isTrue);
+    expect(policy.allowsOperation(raw, 'browse'), isTrue);
+    expect(policy.allowsOperation(raw, 'follow'), isFalse);
+    expect(policy.allowsOperation(raw, 'favorite'), isTrue);
+  });
+
   group('Instance Capability Policy & Read-Only Enforcement', () {
     test(
       'read-only mode prunes writes while keeping reads & anonymous creator mapping',
@@ -506,8 +568,11 @@ void main() {
         final resetFinder = find.byKey(
           const ValueKey('capability-reset-defaults'),
         );
-        await tester.scrollUntilVisible(resetFinder, 240);
+        // A cached row may exist while its button is still below the viewport.
+        await tester.scrollUntilVisible(resetFinder.hitTestable(), 240);
+        await tester.pumpAndSettle();
         expect(resetFinder, findsOneWidget);
+        expect(resetFinder.hitTestable(), findsOneWidget);
         await tester.tap(resetFinder);
         await tester.pumpAndSettle();
         expect(

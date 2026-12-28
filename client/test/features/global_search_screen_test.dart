@@ -418,7 +418,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(registry.requests.where((r) => r.$2 == 'search'), isEmpty);
       await tester.enterText(find.byType(TextField).first, 'name');
-      await tester.tap(find.text('作者'));
+      final authors = find.widgetWithText(ChoiceChip, '作者');
+      await tester.tap(authors.hitTestable());
+      await tester.pump();
+      expect(tester.widget<ChoiceChip>(authors).selected, isTrue);
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(

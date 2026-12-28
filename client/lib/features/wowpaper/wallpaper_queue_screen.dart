@@ -517,25 +517,10 @@ class _WallpaperQueueScreenState extends State<WallpaperQueueScreen>
     try {
       final save = await showDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
-          ),
-          title: Text(ht('hWallpaperQueueSaveChanges')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(),
-              child: Text(ht('hCancel393')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(false),
-              child: Text(ht('hWallpaperQueueDiscardChanges')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialog).pop(true),
-              child: Text(ht('hSave44')),
-            ),
-          ],
+        builder: (_) => WowConfirmDialog(
+          title: ht('hWallpaperQueueSaveChanges'),
+          discardLabel: ht('hWallpaperQueueDiscardChanges'),
+          confirmLabel: ht('hSave44'),
         ),
       );
       if (!mounted || save == null) return;

@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -134,10 +135,8 @@ Future<void> showSourceVideoSave(
     if (initialSelection != null && detached.length != 1) {
       throw const FormatException('One current selection requires one target');
     }
-    final result = await showModalBottomSheet<_VideoSaveResult>(
+    final result = await showWowActionSheet<_VideoSaveResult>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => SizedBox(
         height: MediaQuery.sizeOf(context).height * .85,
@@ -488,10 +487,8 @@ class _VideoSaveSheetState extends ConsumerState<SourceVideoSaveSheet> {
   Future<void> _formats(_SaveRow row) async {
     _check();
     final previous = row.catalog!;
-    final selected = await showModalBottomSheet<SourceMediaSelection>(
+    final selected = await showWowActionSheet<SourceMediaSelection>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => SizedBox(
         height: MediaQuery.sizeOf(context).height * .8,
