@@ -204,7 +204,9 @@ class _MappingNotificationBannerState
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '${ht('hMappingTitle')} · ${batch.caption}',
+                        batch.total == 1
+                            ? '${ht('hMappingTitle')} · ${batch.caption}'
+                            : batch.caption,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: accent,
                           fontWeight: FontWeight.w600,
