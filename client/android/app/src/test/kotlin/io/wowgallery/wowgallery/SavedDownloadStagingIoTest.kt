@@ -27,8 +27,13 @@ class SavedDownloadStagingIoTest {
         println("SAVED_DOWNLOAD_STAGING_FIXTURE ${temporary.root.toURI()}")
     }
 
+    // A null parent passed to File(parent, child) would use the working directory.
+    private fun File.requiredParent(): File =
+        checkNotNull(parentFile) { "Expected a staging directory for $name" }
+
     private fun sentinel(path: File): File {
-        check(path.parentFile.mkdirs() || path.parentFile.isDirectory)
+        val parent = path.requiredParent()
+        check(parent.mkdirs() || parent.isDirectory)
         path.writeBytes(bytes)
         return path
     }
@@ -46,7 +51,11 @@ class SavedDownloadStagingIoTest {
         val actual = copy(owner)
 
         assertArrayEquals(bytes, actual.readBytes())
-        assertNotEquals("QA_STAGE_COPY_MUST_USE_PRIVATE_SCOPE", legacy.canonicalFile, actual.parentFile.canonicalFile)
+        assertNotEquals(
+            "QA_STAGE_COPY_MUST_USE_PRIVATE_SCOPE",
+            legacy.canonicalFile,
+            actual.requiredParent().canonicalFile,
+        )
         assertTrue("QA_STAGE_LEGACY_COPY_MUST_REMAIN", retained.isFile)
         assertArrayEquals(bytes, retained.readBytes())
         assertEquals(listOf("old-copy"), legacy.listFiles()!!.map { it.name }.sorted())
@@ -62,20 +71,20 @@ class SavedDownloadStagingIoTest {
         assertArrayEquals(bytes, second.readBytes())
         assertTrue("QA_STAGE_NEW_OWNER_MUST_RETAIN_PREVIOUS_COPY", first.isFile)
         assertArrayEquals(bytes, first.readBytes())
-        assertNotEquals(first.parentFile.canonicalFile, second.parentFile.canonicalFile)
+        assertNotEquals(first.requiredParent().canonicalFile, second.requiredParent().canonicalFile)
     }
 
     @Test fun sameOwnerPrunesOnlyItsOwnOrphans() {
         val owner = SavedDownloadStagingIo(temporary.root, qaPackage)
         val active = copy(owner)
-        val orphan = sentinel(File(active.parentFile, "own-orphan"))
+        val orphan = sentinel(File(active.requiredParent(), "own-orphan"))
         val legacy = sentinel(File(temporary.root, "saved-download-share/legacy-copy"))
         val previousOwner = sentinel(File(temporary.root, "saved-download-share-qa/previous-owner/old-copy"))
 
         val next = copy(owner, listOf(active))
 
         assertArrayEquals(bytes, next.readBytes())
-        assertEquals(active.parentFile.canonicalFile, next.parentFile.canonicalFile)
+        assertEquals(active.requiredParent().canonicalFile, next.requiredParent().canonicalFile)
         assertArrayEquals(bytes, active.readBytes())
         assertFalse(orphan.exists())
         assertTrue("QA_STAGE_PRUNE_MUST_RETAIN_LEGACY_COPY", legacy.isFile)
@@ -106,7 +115,7 @@ class SavedDownloadStagingIoTest {
 
         val actual = copy(owner, listOf(active))
 
-        assertEquals(legacy.canonicalFile, actual.parentFile.canonicalFile)
+        assertEquals(legacy.canonicalFile, actual.requiredParent().canonicalFile)
         assertArrayEquals(bytes, actual.readBytes())
         assertArrayEquals(bytes, active.readBytes())
         assertFalse(orphan.exists())
@@ -118,13 +127,21 @@ class SavedDownloadStagingIoTest {
         for ((index, identity) in variants.withIndex()) {
             val root = temporary.newFolder("identity-$index")
             val actual = copy(SavedDownloadStagingIo(root, identity))
-            assertEquals(identity, File(root, "saved-download-share").canonicalFile, actual.parentFile.canonicalFile)
+            assertEquals(
+                identity,
+                File(root, "saved-download-share").canonicalFile,
+                actual.requiredParent().canonicalFile,
+            )
             assertArrayEquals(bytes, actual.readBytes())
         }
         val root = temporary.newFolder("exact-qa")
         val actual = copy(SavedDownloadStagingIo(root, qaPackage))
         assertArrayEquals(bytes, actual.readBytes())
-        assertNotEquals("QA_STAGE_EXACT_IDENTITY_MUST_BE_ISOLATED", File(root, "saved-download-share").canonicalFile, actual.parentFile.canonicalFile)
+        assertNotEquals(
+            "QA_STAGE_EXACT_IDENTITY_MUST_BE_ISOLATED",
+            File(root, "saved-download-share").canonicalFile,
+            actual.requiredParent().canonicalFile,
+        )
     }
 
     @Test fun copyFailureRemovesOnlyItsPartialOutput() {
@@ -152,7 +169,7 @@ class SavedDownloadStagingIoTest {
         }
 
         assertTrue(closed)
-        assertFalse(File(active.parentFile, token).exists())
+        assertFalse(File(active.requiredParent(), token).exists())
         assertArrayEquals(bytes, active.readBytes())
         assertTrue("QA_STAGE_FAILED_COPY_MUST_RETAIN_LEGACY_COPY", legacy.isFile)
         assertArrayEquals(bytes, legacy.readBytes())
@@ -181,7 +198,7 @@ class SavedDownloadStagingIoTest {
             fail("A missing source must not create a staged copy")
         } catch (_: SecurityException) { }
 
-        assertFalse(File(active.parentFile, token).exists())
+        assertFalse(File(active.requiredParent(), token).exists())
         assertArrayEquals(bytes, active.readBytes())
         assertArrayEquals(bytes, legacy.readBytes())
     }
@@ -230,7 +247,7 @@ class SavedDownloadStagingIoTest {
 
         assertEquals(1, opened)
         assertTrue(active.canonicalPath.startsWith(temporary.root.canonicalPath + File.separator))
-        assertFalse(File(active.parentFile, token).exists())
+        assertFalse(File(active.requiredParent(), token).exists())
         assertArrayEquals(bytes, active.readBytes())
         assertArrayEquals(bytes, legacy.readBytes())
         assertArrayEquals(bytes, previousOwner.readBytes())

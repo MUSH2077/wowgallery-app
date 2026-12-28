@@ -3,12 +3,27 @@
 Use Python 3.11+, PowerShell 7, Git, JDK 17, a configured Android SDK (including command line tools), Flutter 3.47.7 from `.flutter-version` and its Dart SDK. Use a separate disposable copy of that Flutter checkout as PATCHED. Retain the pristine SDK as ORIGINAL. The recorded [patch](scripts/flutter_patches/192724.json) changes framework semantics geometry. The [CI action](.github/actions/prepare-flutter-semantics/action.yml) shows the full Linux setup. Start from the repository root.
 
 The Android build uses the checked-in Gradle 9.3.1 wrapper, Android Gradle
-Plugin 9.1.0, Build Tools 36.0.0 and built-in Kotlin. Flutter 3.47.7 still
-reads the legacy Android variant API, so keep `android.newDsl=false` with
-this SDK. Its plugin scan detects the fallback in `photo_manager` 3.12.0.
-That plugin applies the external Kotlin plugin only when built-in Kotlin
-is unavailable. Recheck both the plugin and the variant API when upgrading
-Flutter.
+Plugin 9.1.0, Build Tools 36.0.0 and built-in Kotlin. Two separate
+[Flutter migration](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers)
+diagnostics can appear with the pinned SDK.
+
+- Flutter 3.47.7 uses `AbstractAppExtension.applicationVariants`. Keep
+  `android.newDsl=false` until the Flutter plugin supports the new DSL.
+  To recheck after upgrading Flutter, run `./gradlew :app:help -Pandroid.newDsl=true`
+  from `client/android` in an isolated checkout. The pinned SDK fails during
+  configuration. Recheck Debug and Release before removing the opt-out.
+- Flutter scans plugin build scripts as text. It matches the conditional
+  `kotlin-android` fallback in [photo_manager 3.12.0](https://pub.dev/packages/photo_manager/changelog).
+  On this build both `:app` and `:photo_manager` compile with built-in Kotlin.
+  When updating either dependency, check `pluginManager.hasPlugin` for both
+  `org.jetbrains.kotlin.android` and `kotlin-android` after project evaluation
+  and verify both modules produce classes under `intermediates/built_in_kotlinc`.
+  A newly applied legacy plugin needs investigation.
+
+For a fresh test compiler diagnostic, run
+`./gradlew :app:compileDebugUnitTestKotlin --rerun --no-build-cache` in
+`client/android`. Use the normal warning mode to count individual Kotlin
+locations. Gradle's `--warning-mode=all` can group repeated diagnostics.
 
 ```sh
 (cd client && flutter pub get --enforce-lockfile)
