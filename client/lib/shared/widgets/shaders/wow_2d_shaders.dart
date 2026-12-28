@@ -39,6 +39,39 @@ class WowShaderRegistry {
   }
 }
 
+// Keep the content at a stable element path. Swapping DecoratedBox for
+// CustomPaint remounted the source picker and restarted its directory reads.
+Widget _shaderBackground({
+  required VisualQualityTier tier,
+  required String asset,
+  required BoxDecoration Function() fallback,
+  required CustomPainter Function(ui.FragmentProgram) painter,
+  required Widget? child,
+  BorderRadius? clip,
+}) {
+  final lite = tier == VisualQualityTier.tier0Lite;
+  return FutureBuilder<ui.FragmentProgram?>(
+    future: lite ? null : WowShaderRegistry.load(asset),
+    builder: (context, snapshot) {
+      // FutureBuilder can retain the previous data after removing its future.
+      final program = lite ? null : snapshot.data;
+      return DecoratedBox(
+        decoration: program == null ? fallback() : const BoxDecoration(),
+        child: CustomPaint(
+          painter: program == null ? null : painter(program),
+          child: clip == null
+              ? child
+              : ClipRRect(
+                  borderRadius: clip,
+                  clipBehavior: program == null ? Clip.none : Clip.antiAlias,
+                  child: child,
+                ),
+        ),
+      );
+    },
+  );
+}
+
 /// 2D optical frosted glass surface with automatic Tier 0 fallback (T-12).
 class WowGlassSurface extends StatelessWidget {
   const WowGlassSurface({
@@ -67,46 +100,23 @@ class WowGlassSurface extends StatelessWidget {
     final rim = rimColor ?? tokens.glassBorder;
     final radius = borderRadius.topLeft.x;
 
-    Widget content = padding == null
-        ? child
-        : Padding(padding: padding!, child: child);
-
-    if (tier == VisualQualityTier.tier0Lite) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: borderRadius,
-          border: Border.all(color: rim, width: 0.75),
-        ),
-        child: content,
-      );
-    }
-
-    return FutureBuilder<ui.FragmentProgram?>(
-      future: WowShaderRegistry.load(WowShaderRegistry.glassSurfaceAsset),
-      builder: (context, snapshot) {
-        final program = snapshot.data;
-        if (program == null) {
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: borderRadius,
-              border: Border.all(color: rim, width: 0.75),
-            ),
-            child: content,
-          );
-        }
-        return CustomPaint(
-          painter: _GlassSurfacePainter(
-            program: program,
-            tint: fill,
-            rim: rim,
-            cornerRadius: radius,
-            intensity: tier == VisualQualityTier.tier2High ? 1.0 : 0.6,
-          ),
-          child: ClipRRect(borderRadius: borderRadius, child: content),
-        );
-      },
+    return _shaderBackground(
+      tier: tier,
+      asset: WowShaderRegistry.glassSurfaceAsset,
+      clip: borderRadius,
+      fallback: () => BoxDecoration(
+        color: fill,
+        borderRadius: borderRadius,
+        border: Border.all(color: rim, width: 0.75),
+      ),
+      painter: (program) => _GlassSurfacePainter(
+        program: program,
+        tint: fill,
+        rim: rim,
+        cornerRadius: radius,
+        intensity: tier == VisualQualityTier.tier2High ? 1.0 : 0.6,
+      ),
+      child: padding == null ? child : Padding(padding: padding!, child: child),
     );
   }
 }
@@ -284,34 +294,24 @@ class WowAmbientBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(
+    return _shaderBackground(
+      tier: tier,
+      asset: WowShaderRegistry.ambientGlowAsset,
+      fallback: () => BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [colorA, colorB, colorC],
         ),
       ),
+      painter: (program) => _AmbientMeshPainter(
+        program: program,
+        colorA: colorA,
+        colorB: colorB,
+        colorC: colorC,
+        phase: tier == VisualQualityTier.tier2High ? phase : 0.0,
+      ),
       child: child,
-    );
-    if (tier == VisualQualityTier.tier0Lite) return fallback;
-
-    return FutureBuilder<ui.FragmentProgram?>(
-      future: WowShaderRegistry.load(WowShaderRegistry.ambientGlowAsset),
-      builder: (context, snapshot) {
-        final program = snapshot.data;
-        if (program == null) return fallback;
-        return CustomPaint(
-          painter: _AmbientMeshPainter(
-            program: program,
-            colorA: colorA,
-            colorB: colorB,
-            colorC: colorC,
-            phase: tier == VisualQualityTier.tier2High ? phase : 0.0,
-          ),
-          child: child,
-        );
-      },
     );
   }
 }
