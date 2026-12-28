@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wowgallery/core/theme.dart';
+import 'package:wowgallery/shared/widgets/wow_toast.dart';
 import 'package:wowgallery/core/visual_quality_tier.dart';
 import 'package:wowgallery/features/source_host/surface/surface_controller.dart';
 import 'package:wowgallery/features/source_host/surface/surface_screen.dart';
@@ -256,6 +257,53 @@ void main() {
         controller.dispose();
       },
     );
+
+    testWidgets('declarative feedback uses the shared top notification', (
+      tester,
+    ) async {
+      final view = _sampleDiscoverView();
+      view['layout']['body'].first['onAction'] = {
+        'type': 'toast',
+        'message': 'Shared feedback',
+      };
+      final controller = SurfaceController(
+        surfaceId: 'notice',
+        loader:
+            ({
+              required surfaceId,
+              required params,
+              required state,
+              required cancellation,
+            }) async => view,
+        actionInvoker:
+            ({
+              required surfaceId,
+              required event,
+              required payload,
+              required state,
+              required cancellation,
+            }) async => {},
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildDarkTheme(),
+          home: SurfaceScreen(
+            controller: controller,
+            onOpenDetail: (_, {mediaType, title}) async {},
+            onNavigateSurface: (_, _) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('前往登录'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WowToast), findsOneWidget);
+      expect(find.text('Shared feedback'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      hideWowToast();
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('contains plugin errors with retry card', (tester) async {
       var attempts = 0;

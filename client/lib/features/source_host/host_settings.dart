@@ -1,3 +1,4 @@
+import 'search_history_actions.dart';
 import '../../core/mood_presets.dart';
 import '../../core/haptics.dart';
 import 'source_identity_icon.dart';
@@ -29,6 +30,8 @@ import '../../plugins/plugin_updates.dart';
 import 'creator_library_screen.dart';
 import 'library_backup_screen.dart';
 import 'settings_template.dart';
+import '../../core/host_updates.dart';
+import 'host_update_screen.dart';
 import 'video_settings.dart';
 import 'privacy_settings.dart';
 import 'cache_settings.dart';
@@ -57,6 +60,7 @@ enum HostSettingsSection {
   blocking,
   creators,
   backup,
+  updates,
   about,
   storage,
   statistics,
@@ -82,6 +86,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.blocking: 'hManageBlocking367',
     HostSettingsSection.creators: 'hCreatorLibraryAndMappings700',
     HostSettingsSection.backup: 'hBackupAndRestore57',
+    HostSettingsSection.updates: 'hHostUpdates',
     HostSettingsSection.about: 'hAboutWowgallery228',
     HostSettingsSection.storage: 'hSettingsStorageTitle',
     HostSettingsSection.statistics: 'hSettingsStatisticsTitle',
@@ -108,6 +113,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.creators: 'hCrossSiteAccountLinksMappingSourcesAnd298',
     HostSettingsSection.backup:
         'hImportAndExportSettingsAndDownloadReferences434',
+    HostSettingsSection.updates: 'hHostUpdatesHint',
     HostSettingsSection.about: 'hPluginSdkAndThirdPartyLicenses98',
     HostSettingsSection.storage: 'hOpsStorageHint',
     HostSettingsSection.statistics: 'hOpsLocalOnly',
@@ -135,6 +141,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.blocking: Icons.block_outlined,
     HostSettingsSection.creators: Icons.people_outline,
     HostSettingsSection.backup: Icons.settings_backup_restore_outlined,
+    HostSettingsSection.updates: Icons.system_update_rounded,
     HostSettingsSection.about: Icons.info_outline,
     HostSettingsSection.storage: Icons.storage_outlined,
     HostSettingsSection.statistics: Icons.bar_chart_outlined,
@@ -172,6 +179,7 @@ class HostSettings extends ConsumerStatefulWidget {
         HostSettingsSection.capabilities,
       ],
       ht('hAbout227'): [
+        HostSettingsSection.updates,
         HostSettingsSection.about,
         HostSettingsSection.diagnostics,
       ],
@@ -183,6 +191,21 @@ class HostSettings extends ConsumerStatefulWidget {
 }
 
 class _HostSettingsState extends ConsumerState<HostSettings> {
+  SourceRestoreSummary? _restored;
+  int _addedReferences = 0;
+  bool _importing = false;
+  String _restoreSummary(SourceRestoreSummary summary, {int? added}) => [
+    ht('hRestoreSettingsCount', [summary.sources, summary.preferences]),
+    ht('hRestoreDownloadCount', [
+      added ?? summary.paused,
+      summary.existing + summary.paused - (added ?? summary.paused),
+    ]),
+    if (summary.skipped > 0) ht('hRestoreIgnored', [summary.skipped]),
+    if (summary.missingPlugins > 0)
+      ht('hRestoreMissingPlugins', [summary.missingPlugins]),
+    ht('hRestoreAccess'),
+  ].join('\n');
+
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -345,6 +368,8 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     final icons = HostSettings.icons;
     final groups = HostSettings.groups;
     switch (section) {
+      case HostSettingsSection.updates:
+        return const HostUpdateScreen();
       case HostSettingsSection.sources:
         return const PluginManager();
       case HostSettingsSection.storage:
@@ -415,6 +440,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                     HostSettingsSection.privacy
                         when preferences.appLockEnabled =>
                       ht('hSettingsEnabled'),
+                    HostSettingsSection.updates => ref.watch(
+                      hostUpdatesProvider.select((u) => u.badge),
+                    ),
                     HostSettingsSection.about => 'SDK $pluginSdkVersion',
                     _ => null,
                   },
@@ -516,7 +544,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         SettingsGroup(
           zh ? '触感反馈' : 'Haptic feedback',
           children: [
-            SwitchListTile(
+            settingsSwitchTile(
               key: const ValueKey('haptics-enabled'),
               title: Text(zh ? '启用触感反馈' : 'Enable haptics'),
               value: preferences.hapticsEnabled,
@@ -565,7 +593,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.dynamicColor',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.dynamicColor')),
                 subtitle: Text(
                   ht('hTheAppFollowsDeviceColorsSourcesRetain595'),
@@ -624,7 +652,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                 ],
               ),
             ),
-            SwitchListTile(
+            settingsSwitchTile(
               key: const ValueKey('remember-browse-pinch'),
               title: Text(zh ? '浏览页捏合调整布局' : 'Pinch to resize gallery'),
               subtitle: Text(
@@ -638,7 +666,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.floatingNav',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.floatingNav')),
                 subtitle: Text(ht('hFloatingNavBarHint')),
                 value: preferences.floatingNavigationBar,
@@ -679,7 +707,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.downloadWifi',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.downloadWifi')),
                 value: preferences.downloadWifiOnly,
                 onChanged: (v) =>
@@ -693,7 +721,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.downloadFolder',
-              child: SwitchListTile(
+              child: settingsSwitchTile(
                 title: Text(hostSettingTitle('app.downloadFolder')),
                 subtitle: Text(ht('hSaveSeparatelyBySourceWhenDisabled224')),
                 value: preferences.downloadSingleFolder,
@@ -721,22 +749,18 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.downloadQueue',
-              child: ListTile(
-                leading: const Icon(Icons.list_alt_outlined),
-                title: Text(hostSettingTitle('app.downloadQueue')),
-                subtitle: Text(
-                  ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.list_alt_outlined,
+                title: hostSettingTitle('app.downloadQueue'),
+                subtitle: ht('hPauseResumeRetryFailuresAndRemoveCompleted619'),
                 onTap: () => context.push('/downloads'),
               ),
             ),
             SettingAnchor(
               'app.cache',
-              child: ListTile(
-                leading: const Icon(Icons.storage_outlined),
-                title: Text(hostSettingTitle('app.cache')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.storage_outlined,
+                title: hostSettingTitle('app.cache'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const CacheSettings(),
@@ -905,35 +929,23 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         children: [
                           SettingAnchor(
                             'app.searchSources',
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.travel_explore_outlined,
-                              ),
-                              title: Text(
-                                hostSettingTitle('app.searchSources'),
-                              ),
-                              subtitle: Text(
-                                ht('hChangeThisInGlobalSearchFilters614'),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 20,
+                            child: SettingsMenuTile(
+                              icon: Icons.travel_explore_outlined,
+                              title: hostSettingTitle('app.searchSources'),
+                              subtitle: ht(
+                                'hChangeThisInGlobalSearchFilters614',
                               ),
                               onTap: () => context.push('/search'),
                             ),
                           ),
-                          ListTile(
-                            leading: const Icon(Icons.image_search_outlined),
-                            title: Text(ht('hImageSearchTitle')),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                            ),
+                          SettingsMenuTile(
+                            icon: Icons.image_search_outlined,
+                            title: ht('hImageSearchTitle'),
                             onTap: () => context.push('/image-search'),
                           ),
                           SettingAnchor(
                             'app.searchInformation',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(
                                 hostSettingTitle('app.searchInformation'),
                               ),
@@ -944,7 +956,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                           ),
                           SettingAnchor(
                             'app.searchEmpty',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(hostSettingTitle('app.searchEmpty')),
                               value: settings.showEmpty,
                               onChanged: (v) =>
@@ -961,7 +973,7 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                         children: [
                           SettingAnchor(
                             'app.recordSearch',
-                            child: SwitchListTile(
+                            child: settingsSwitchTile(
                               title: Text(hostSettingTitle('app.recordSearch')),
                               value: settings.recordHistory,
                               onChanged: (v) =>
@@ -970,46 +982,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                           ),
                           SettingAnchor(
                             'app.clearSearch',
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.delete_sweep_outlined,
-                                color: settings.history.isEmpty
-                                    ? WowDesignTokens.of(context).muted
-                                    : WowDesignTokens.of(context).danger,
-                              ),
-                              title: Text(
-                                hostSettingTitle('app.clearSearch'),
-                                style: TextStyle(
-                                  color: settings.history.isEmpty
-                                      ? WowDesignTokens.of(context).muted
-                                      : WowDesignTokens.of(context).danger,
-                                ),
-                              ),
-                              trailing: settings.history.isEmpty
-                                  ? null
-                                  : WowStatusBadge(
-                                      label: '${settings.history.length}',
-                                      color: WowDesignTokens.of(context).muted,
-                                    ),
-                              enabled: settings.history.isNotEmpty,
-                              onTap: () async {
-                                final confirmed = await showWowConfirmDialog(
-                                  context: context,
-                                  title: hostSettingTitle('app.clearSearch'),
-                                  confirmLabel: ht('hClearSearchHistory384'),
-                                  destructive: true,
-                                );
-                                if (confirmed == true) {
-                                  await save(settings.delete(null));
-                                  if (context.mounted) {
-                                    showWowToast(
-                                      context,
-                                      ht('hCompleted589'),
-                                      tone: WowToastTone.success,
-                                    );
-                                  }
-                                }
-                              },
+                            child: ClearSearchHistoryTile(
+                              store: settings,
+                              title: hostSettingTitle('app.clearSearch'),
                             ),
                           ),
                         ],
@@ -1070,10 +1045,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.export',
-              child: ListTile(
-                leading: const Icon(Icons.upload_file_outlined),
-                title: Text(hostSettingTitle('app.export')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.upload_file_outlined,
+                title: hostSettingTitle('app.export'),
                 onTap: () async {
                   try {
                     final registry = await ref.read(
@@ -1115,78 +1089,127 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
             ),
             SettingAnchor(
               'app.import',
-              child: ListTile(
-                leading: const Icon(Icons.download_outlined),
-                title: Text(hostSettingTitle('app.import')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                onTap: () async {
-                  try {
-                    final raw = await const MethodChannel(
-                      'io.wowgallery.wowgallery/local_storage',
-                    ).invokeMethod<String>('importSettings');
-                    if (raw == null || !context.mounted) return;
-                    if (raw.length > 2 * 1024 * 1024) {
-                      throw FormatException(ht('hSettingsFileIsTooLarge435'));
-                    }
-                    final registry = await ref.read(
-                      sourceRegistryProvider.future,
-                    );
-                    final queue = await ref.read(
-                      sourceDownloadsProvider.future,
-                    );
-                    final backup = SourceBackup(
-                      registry.store,
-                      queue.persistence,
-                      gallery: registry.gallery,
-                    );
-                    final value = backup.normalize(jsonMap(jsonDecode(raw)));
-                    if (!context.mounted) return;
-                    final accept = await showWowConfirmDialog(
-                      context: context,
-                      title: ht('hImportSettings167'),
-                      message: ht(
-                        'hRestoreSourcesAndDownloadsCredentialsAndLocal273',
-                        [
-                          jsonMaps(
-                            jsonMap(value['sources'])['instances'],
-                          ).length,
-                          jsonMaps(value['downloads']).length,
-                        ],
-                      ),
-                      confirmLabel: ht('hImport166'),
-                    );
-                    if (accept != true) return;
-                    await backup.import(value);
-                    await ref
-                        .read(localPreferencesProvider.notifier)
-                        .change(
-                          (current) => LocalAppPreferences.fromJson(
-                            SourceBackup.portablePreferences(
-                              jsonMap(value['preferences']),
-                            ),
-                            current,
-                          ),
-                        );
-                    ref.invalidate(sourceDownloadsProvider);
-                    if (context.mounted) {
-                      showWowToast(
-                        context,
-                        ht('hCompleted589'),
-                        tone: WowToastTone.success,
-                      );
-                    }
-                  } catch (error) {
-                    if (context.mounted) {
-                      showWowToast(
-                        context,
-                        sourceError(error),
-                        tone: WowToastTone.error,
-                      );
-                    }
-                  }
-                },
+              child: SettingsMenuTile(
+                icon: Icons.download_outlined,
+                title: hostSettingTitle('app.import'),
+                onTap: _importing
+                    ? null
+                    : () async {
+                        if (_importing) return;
+                        setState(() => _importing = true);
+                        var writing = false;
+                        try {
+                          final raw = await const MethodChannel(
+                            'io.wowgallery.wowgallery/local_storage',
+                          ).invokeMethod<String>('importSettings');
+                          if (raw == null || !context.mounted) return;
+                          if (raw.length > 2 * 1024 * 1024) {
+                            throw FormatException(
+                              ht('hSettingsFileIsTooLarge435'),
+                            );
+                          }
+                          final registry = await ref.read(
+                            sourceRegistryProvider.future,
+                          );
+                          final queue = await ref.read(
+                            sourceDownloadsProvider.future,
+                          );
+                          final backup = SourceBackup(
+                            registry.store,
+                            queue.persistence,
+                            gallery: registry.gallery,
+                          );
+                          final value = backup.normalize(
+                            jsonMap(jsonDecode(raw)),
+                          );
+                          if (!context.mounted) return;
+                          final preview = SourceRestoreSummary.fromNormalized(
+                            value,
+                            supportedPreferences: preferences
+                                .toJson()
+                                .keys
+                                .toSet(),
+                            enabledPlugins: registry.packages.pluginIds
+                                .where(registry.packages.isEnabled)
+                                .toSet(),
+                            existingDownloads: queue.persistence
+                                .load()
+                                .map((d) => d.id)
+                                .toSet(),
+                          );
+                          final accept = await showWowConfirmDialog(
+                            context: context,
+                            title: ht('hRestoreReview'),
+                            message: _restoreSummary(preview),
+                            confirmLabel: ht('hImport166'),
+                          );
+                          if (!accept ||
+                              !context.mounted ||
+                              ModalRoute.isCurrentOf(context) == false) {
+                            return;
+                          }
+                          if (!identical(
+                                ref.read(sourceRegistryProvider).asData?.value,
+                                registry,
+                              ) ||
+                              !identical(
+                                ref.read(sourceDownloadsProvider).asData?.value,
+                                queue,
+                              )) {
+                            showWowToast(
+                              context,
+                              ht('hRestoreFailed'),
+                              tone: WowToastTone.warning,
+                            );
+                            return;
+                          }
+                          writing = true;
+                          setState(() => _restored = null);
+                          // Once confirmed, finish both writes even if the route closes.
+                          final container = ProviderScope.containerOf(
+                            context,
+                            listen: false,
+                          );
+                          final added = await backup.import(value);
+                          container.invalidate(sourceDownloadsProvider);
+                          await container
+                              .read(localPreferencesProvider.notifier)
+                              .change(
+                                (current) => LocalAppPreferences.fromJson(
+                                  SourceBackup.portablePreferences(
+                                    jsonMap(value['preferences']),
+                                  ),
+                                  current,
+                                ),
+                              );
+                          if (context.mounted) {
+                            setState(() {
+                              _addedReferences = added;
+                              _restored = preview;
+                            });
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            showWowToast(
+                              context,
+                              writing
+                                  ? ht('hRestoreFailed')
+                                  : ht('hLibraryBackupFailedCheckTheFileOr494'),
+                              tone: WowToastTone.error,
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _importing = false);
+                        }
+                      },
               ),
             ),
+            if (_importing) const LinearProgressIndicator(),
+            if (_restored case final result?)
+              SettingsStatusBanner(
+                title: ht('hRestoreSummary'),
+                message: _restoreSummary(result, added: _addedReferences),
+              ),
           ],
         ),
         ref
@@ -1209,13 +1232,10 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
                   footer: ht('hSourceUserBackupPageHint'),
                   children: [
                     for (final instance in enabledSources)
-                      ListTile(
-                        leading: SourceIdentityIcon(instance.id),
-                        title: Text(instance.name),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                        ),
+                      SettingsMenuTile(
+                        icon: Icons.backup_outlined,
+                        sourceInstanceId: instance.id,
+                        title: instance.name,
                         onTap: () => context.push(
                           '${sourcePath(instance.id)}/settings/user-backup',
                         ),
@@ -1272,10 +1292,9 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
           children: [
             SettingAnchor(
               'app.licenses',
-              child: ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(hostSettingTitle('app.licenses')),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              child: SettingsMenuTile(
+                icon: Icons.description_outlined,
+                title: hostSettingTitle('app.licenses'),
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'WowGallery',

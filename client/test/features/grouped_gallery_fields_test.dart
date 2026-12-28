@@ -4,6 +4,60 @@ import 'package:wowgallery/core/host_strings.dart';
 import 'package:wowgallery/features/source_host/gallery_controls.dart';
 
 void main() {
+  testWidgets('nested scopes preserve independent source and host callbacks', (
+    tester,
+  ) async {
+    final edits = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: GalleryScopedFields(
+              fields: const [
+                {
+                  'type': 'group',
+                  'label': 'Advanced',
+                  'children': [
+                    {'key': 'flag', 'label': 'Remote', 'type': 'boolean'},
+                    {
+                      'key': 'localAi',
+                      'label': 'Local',
+                      'type': 'boolean',
+                      'scope': 'loaded',
+                    },
+                    {'key': 'fixed', 'label': 'Reserved', 'type': 'boolean'},
+                  ],
+                },
+              ],
+              hiddenKeys: const {'fixed'},
+              values: const {},
+              hostValues: const {},
+              onChanged: (key, value) => edits.add('source:$key'),
+              onHostChanged: (key, value) => edits.add('host:$key'),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Reserved'), findsNothing);
+    expect(find.text('Advanced'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('Remote')).dy,
+      lessThan(tester.getTopLeft(find.text(ht('hLocalConditions'))).dy),
+    );
+    for (final label in [
+      'Remote',
+      'Local${ht('rExtraLoadedResults7')}',
+      ht('hHideAiLoadedResults593'),
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(edits, ['source:flag', 'source:localAi', 'host:localAi']);
+  });
+
   testWidgets('selected conditions show their actual query or loaded scope', (
     tester,
   ) async {

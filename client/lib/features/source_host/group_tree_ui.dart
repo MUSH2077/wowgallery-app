@@ -29,80 +29,14 @@ Future<String?> showGroupNameDialog(
   required String title,
   String? initialName,
   String? parentPath,
-}) => showDialog<String>(
+}) => showWowNameSheet(
   context: context,
-  builder: (_) => _GroupNameDialog(
-    title: title,
-    initialName: initialName,
-    parentPath: parentPath,
-  ),
+  title: title,
+  initial: initialName,
+  maxLength: 64,
+  label: ht('hCategoryName201'),
+  helper: parentPath,
 );
-
-class _GroupNameDialog extends StatefulWidget {
-  const _GroupNameDialog({
-    required this.title,
-    this.initialName,
-    this.parentPath,
-  });
-
-  final String title;
-  final String? initialName;
-  final String? parentPath;
-
-  @override
-  State<_GroupNameDialog> createState() => _GroupNameDialogState();
-}
-
-class _GroupNameDialogState extends State<_GroupNameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialName,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.parentPath != null && widget.parentPath!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                '所属分组：${widget.parentPath}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            maxLength: 64,
-            decoration: InputDecoration(labelText: ht('hCategoryName201')),
-            onSubmitted: (value) => Navigator.pop(context, value),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(ht('hCancel393')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text(ht('hSave44')),
-        ),
-      ],
-    );
-  }
-}
 
 /// Compact interactive nested-group breadcrumb + child-group chips bar shared
 /// by both the Work Library and the Creator Library.
@@ -824,20 +758,22 @@ Future<String?> _pickMoveParent(
       .flatten()
       .where((n) => tree.canReparent(nodeId, n.id))
       .toList();
-  return showDialog<String>(
+  return showWowFormSheet<String>(
     context: context,
-    builder: (dialogCtx) => SimpleDialog(
-      title: Text(isZh ? '移动到分组下' : 'Move under group'),
+    builder: (dialogCtx) => WowFormSheet.options(
+      title: isZh ? '移动到分组下' : 'Move under group',
       children: [
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(dialogCtx, ''),
-          child: Text(isZh ? '顶级（无父分组）' : 'Top level (root)'),
+        ListTile(
+          onTap: () => Navigator.pop(dialogCtx, ''),
+          title: Text(isZh ? '顶级（无父分组）' : 'Top level (root)'),
         ),
         for (final candidate in candidates)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogCtx, candidate.id),
-            child: Padding(
-              padding: EdgeInsets.only(left: candidate.depth * 16.0),
+          ListTile(
+            onTap: () => Navigator.pop(dialogCtx, candidate.id),
+            title: Padding(
+              padding: EdgeInsets.only(
+                left: (candidate.depth * 16.0).clamp(0.0, 96.0),
+              ),
               child: Text(
                 candidate.depth == 0 ? candidate.name : '↳ ${candidate.name}',
               ),
@@ -861,10 +797,10 @@ Future<String?> showGroupPickerDialog(
       .toList();
   final isZh = HostStrings.locale.languageCode == 'zh';
   final danger = WowDesignTokens.of(context).danger;
-  return showDialog<String>(
+  return showWowFormSheet<String>(
     context: context,
-    builder: (dialogCtx) => SimpleDialog(
-      title: Text(title),
+    builder: (dialogCtx) => WowFormSheet.options(
+      title: title,
       children: [
         if (nodes.isEmpty)
           Padding(
@@ -874,10 +810,12 @@ Future<String?> showGroupPickerDialog(
             ),
           ),
         for (final node in nodes)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogCtx, node.id),
-            child: Padding(
-              padding: EdgeInsets.only(left: node.depth * 16.0),
+          ListTile(
+            onTap: () => Navigator.pop(dialogCtx, node.id),
+            title: Padding(
+              padding: EdgeInsets.only(
+                left: (node.depth * 16.0).clamp(0.0, 96.0),
+              ),
               child: Text(
                 node.depth == 0 ? node.name : '↳ ${node.name}',
                 style: tree.isInRecycleBinSubtree(node.id)

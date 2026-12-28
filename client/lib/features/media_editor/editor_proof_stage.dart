@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -157,12 +158,12 @@ class _EditorProofStageState extends State<EditorProofStage>
   void _showExportInfoSheet() {
     final c = EditorOptics(context);
     final theme = Theme.of(context);
-    showModalBottomSheet<void>(
+    showWowActionSheet<void>(
       context: context,
       backgroundColor: c.bed,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: false,
+      bottomOnly: true,
+      maxWidth: 640,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),

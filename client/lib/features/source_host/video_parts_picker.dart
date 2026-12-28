@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -101,10 +102,8 @@ class _VideoPartsPickerState extends State<VideoPartsPicker> {
       formatMediaDuration(widget.work.assets[assetIndex]['durationMs'] as num?);
 
   Future<void> _showAllParts() async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showWowActionSheet<String>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => FractionallySizedBox(
         heightFactor: 0.66,

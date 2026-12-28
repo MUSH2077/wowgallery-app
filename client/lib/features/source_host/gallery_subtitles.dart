@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/design_tokens.dart';
 import 'dart:async';
 
@@ -143,7 +144,7 @@ Future<SubtitleTrack?> chooseVideoSubtitle(
         context,
       ).push(galleryPlayerPanel<SubtitleTrack>(context, buildBody));
     }
-    return await showModalBottomSheet<SubtitleTrack>(
+    return await showWowActionSheet<SubtitleTrack>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(child: buildBody(sheetContext)),

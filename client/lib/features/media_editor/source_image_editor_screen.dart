@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import '../../core/haptics.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -360,9 +361,11 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
       shader = (await EditorToneRenderer.program).fragmentShader();
       if (!mounted || _expired || !editor.mounted) return;
       setState(() => _busy = false);
-      final selection = await showModalBottomSheet<List<EditorTone>>(
+      final selection = await showWowActionSheet<List<EditorTone>>(
         context: context,
-        isScrollControlled: true,
+        showDragHandle: false,
+        bottomOnly: true,
+        maxWidth: 640,
         builder: (_) {
           transferred = true;
           return EditorToneSheet(

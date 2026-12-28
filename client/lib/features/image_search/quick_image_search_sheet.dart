@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart' show showWowActionSheet;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -55,11 +56,12 @@ Future<QuickImageSearchChoice?> showQuickEmbeddedImageSearchSheet(
   File? previewFile,
   int? pageNumber,
 }) {
-  return showModalBottomSheet<QuickImageSearchChoice>(
+  return showWowActionSheet<QuickImageSearchChoice>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    bottomOnly: true,
+    maxWidth: 640,
     builder: (sheetCtx) => _QuickEmbeddedImageSearchSheet(
       registry: registry,
       previewFile: previewFile,

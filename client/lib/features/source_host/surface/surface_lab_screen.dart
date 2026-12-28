@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design_tokens.dart';
 import '../../../core/visual_quality_tier.dart';
+import '../../../shared/widgets/wow_toast.dart';
 import '../../../plugins/engine/js_plugin_engine.dart';
 import '../../../plugins/plugin_runtime.dart';
 import '../../../shared/widgets/motion/wow_motion.dart';
@@ -441,17 +442,14 @@ export default function () {
               showDiagnostics: true,
               onOpenDetail: (itemId, {mediaType, title}) async {
                 if (!routeCtx.mounted) return;
-                ScaffoldMessenger.of(routeCtx).showSnackBar(
-                  SnackBar(
-                    content: Text('QuickJS 插件打开详情：$itemId（${title ?? ''}）'),
-                  ),
+                showWowToast(
+                  routeCtx,
+                  'QuickJS 插件打开详情：$itemId（${title ?? ''}）',
                 );
               },
               onNavigateSurface: (nextSurfaceId, nextParams) async {
                 if (!routeCtx.mounted) return;
-                ScaffoldMessenger.of(routeCtx).showSnackBar(
-                  SnackBar(content: Text('QuickJS 请求跳转界面：$nextSurfaceId')),
-                );
+                showWowToast(routeCtx, 'QuickJS 请求跳转界面：$nextSurfaceId');
               },
             ),
           ),
@@ -535,9 +533,7 @@ export default function () {
               showDiagnostics: true,
               onOpenDetail: (itemId, {mediaType, title}) async {
                 if (!routeCtx.mounted) return;
-                ScaffoldMessenger.of(routeCtx).showSnackBar(
-                  SnackBar(content: Text('打开详情：$itemId（${title ?? ''}）')),
-                );
+                showWowToast(routeCtx, '打开详情：$itemId（${title ?? ''}）');
               },
               onNavigateSurface: (nextSurfaceId, nextParams) async {
                 _openDemoSurface(surfaceId: nextSurfaceId, params: nextParams);

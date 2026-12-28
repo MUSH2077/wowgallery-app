@@ -1,3 +1,4 @@
+import '../../shared/widgets/wow_containers.dart';
 import 'package:wowgallery/plugins/source_media_policy.dart';
 import 'dart:async';
 
@@ -58,10 +59,8 @@ Future<OfflineIngestDecision?> showOfflineIngestSheet(
   Set<String>? initialAssetIds,
 }) async {
   final session = registry.browseSessionContext(work.instanceId);
-  return showModalBottomSheet<OfflineIngestDecision>(
+  return showWowActionSheet<OfflineIngestDecision>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) => _OfflineIngestSheet(
       registry: registry,

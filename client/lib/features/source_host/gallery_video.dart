@@ -1679,11 +1679,12 @@ class _GalleryVideoState extends State<GalleryVideo>
     _controlsPopup = true;
     widget.onPopupChanged?.call(true);
     try {
-      await showModalBottomSheet<void>(
+      await showWowActionSheet<void>(
         context: presenter,
         backgroundColor: const Color(0xFF14161A),
-        isScrollControlled: true,
         showDragHandle: true,
+        bottomOnly: true,
+        maxWidth: 640,
         builder: (sheetContext) => SettingsMetadataBuilder(
           registry: source,
           builder: (_) {

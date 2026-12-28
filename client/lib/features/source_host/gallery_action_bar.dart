@@ -348,7 +348,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
           }
         }
       });
-      await _showFailureSnackBar(comboAction, error);
+      await _showFailureToast(comboAction, error);
     } finally {
       if (mounted && account == _account) {
         setState(() => _inFlight.remove(comboId));
@@ -479,7 +479,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
           _optimisticCountDelta[id] = previousDelta;
         }
       });
-      await _showFailureSnackBar(action, error);
+      await _showFailureToast(action, error);
     } finally {
       if (mounted && account == _account) {
         setState(() => _inFlight.remove(id));
@@ -505,7 +505,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     }
   }
 
-  Future<void> _showFailureSnackBar(
+  Future<void> _showFailureToast(
     Map<String, dynamic> action,
     Object error,
   ) async {

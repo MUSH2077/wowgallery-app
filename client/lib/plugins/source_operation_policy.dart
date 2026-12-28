@@ -1,5 +1,43 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+/// Legacy effects must be blocked even before a declaration is available.
+bool isLegacyWriteOperation(String operation) => const {
+  'like',
+  'vote',
+  'bookmark',
+  'subscribe',
+  'subscriptionAction',
+  'setFavoriteFolders',
+  'videoWatchLater',
+  'videoFavorite',
+  'favorite',
+  'editFavorite',
+  'editFollow',
+  'follow',
+  'watchSeries',
+  'creatorFavorite',
+  'sendComment',
+  'deleteComment',
+  'likeComment',
+  'saveBlacklist',
+  'saveFollowingGroup',
+  'deleteFollowingGroup',
+  'saveFavoriteGroup',
+  'deleteFavoriteGroup',
+  'setFavoriteGroupMembership',
+  'setSpecialFollow',
+  'setFollowingGroups',
+}.contains(operation);
+
+/// Classification independent of the site's action bindings.
+bool requiresIsolationByName(SourceDescription description, String operation) =>
+    operation.endsWith('Auth') ||
+    operation == 'describe' ||
+    operation == 'imageSearch' ||
+    operation == 'imageSearchPage' ||
+    operation == description.auth.data['refreshOperation'] ||
+    isLegacyWriteOperation(operation);
+
 /// Operations that cannot be treated as plain, coalescible reads.
 /// This is a negative check. Callers still need a matching declaration and
 /// authorization for the concrete capability, target and request.
@@ -7,44 +45,12 @@ bool requiresIsolatedExecution(
   SourceDescription description,
   String operation,
 ) =>
-    operation.endsWith('Auth') ||
-    operation == 'describe' ||
-    operation == 'imageSearch' ||
-    operation == 'imageSearchPage' ||
-    operation == description.auth.data['refreshOperation'] ||
+    requiresIsolationByName(description, operation) ||
     description.interactions.any((v) => v.operation == operation) ||
     description.externalActions.any((v) => v.submit == operation) ||
     description.boundActions.any((v) => v.operation == operation && v.writes) ||
     (description.commentEditor.isNotEmpty &&
-        (description.commentEditor['operation'] ?? 'sendComment') ==
-            operation) ||
-    const {
-      'like',
-      'vote',
-      'bookmark',
-      'subscribe',
-      'subscriptionAction',
-      'setFavoriteFolders',
-      'videoWatchLater',
-      'videoFavorite',
-      'favorite',
-      'editFavorite',
-      'editFollow',
-      'follow',
-      'watchSeries',
-      'creatorFavorite',
-      'sendComment',
-      'deleteComment',
-      'likeComment',
-      'saveBlacklist',
-      'saveFollowingGroup',
-      'deleteFollowingGroup',
-      'saveFavoriteGroup',
-      'deleteFavoriteGroup',
-      'setFavoriteGroupMembership',
-      'setSpecialFollow',
-      'setFollowingGroups',
-    }.contains(operation);
+        (description.commentEditor['operation'] ?? 'sendComment') == operation);
 
 /// SDK 1 canonical setters use an absolute value and an explicit auth denial.
 /// Confirmed, uploaded or newly aliased writes never inherit legacy retries.
@@ -57,7 +63,6 @@ bool canRepeatAfterAuth(SourceDescription d, String operation) {
       d.commentEditor['operation'] != operation) {
     return true;
   }
-  if (requiresIsolatedExecution(d, operation)) return false;
   return isDeclaredRead(d, operation);
 }
 

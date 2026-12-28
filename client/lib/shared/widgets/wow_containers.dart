@@ -190,14 +190,20 @@ Future<T?> showWowActionSheet<T>({
   required WidgetBuilder builder,
   double wideBreakpoint = WowDesignTokens.expandedBreakpoint,
   double maxWidth = 560,
+  bool showDragHandle = true,
+  Color? backgroundColor,
+  // Drag-resizable pickers and canvas tools need the full bottom edge.
+  bool bottomOnly = false,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   final size = MediaQuery.sizeOf(context);
-  if (size.width >= wideBreakpoint &&
+  if (!bottomOnly &&
+      size.width >= wideBreakpoint &&
       size.height >= WowDesignTokens.compactBreakpoint) {
     return showDialog<T>(
       context: context,
       builder: (context) => Dialog(
+        backgroundColor: backgroundColor,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(WowDesignTokens.sheetRadius),
@@ -213,7 +219,8 @@ Future<T?> showWowActionSheet<T>({
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
-    showDragHandle: true,
+    showDragHandle: showDragHandle,
+    backgroundColor: backgroundColor,
     constraints: BoxConstraints(maxWidth: maxWidth),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -234,8 +241,42 @@ class WowFormSheet extends StatelessWidget {
     this.footer,
     this.closeTooltip,
     this.maxHeightFraction,
+    this.scrollableFields = false,
     super.key,
   });
+
+  /// Editors with their own scroll view pass scrollable=false.
+  factory WowFormSheet.fields({
+    required String title,
+    required Widget content,
+    required List<Widget> actions,
+    bool scrollable = true,
+  }) => WowFormSheet(
+    title: title,
+    scrollableFields: scrollable,
+    body: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: WowDesignTokens.space20),
+      child: content,
+    ),
+    footer: OverflowBar(
+      alignment: MainAxisAlignment.end,
+      spacing: 8,
+      overflowSpacing: 4,
+      children: actions,
+    ),
+  );
+
+  factory WowFormSheet.options({
+    required String title,
+    required List<Widget> children,
+  }) => WowFormSheet(
+    title: title,
+    body: ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: WowDesignTokens.space16),
+      children: children,
+    ),
+  );
 
   final String title;
   final Widget body;
@@ -243,48 +284,59 @@ class WowFormSheet extends StatelessWidget {
   final Widget? footer;
   final String? closeTooltip;
   final double? maxHeightFraction;
+  final bool scrollableFields;
 
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final theme = Theme.of(context);
+    // Keep the same subtree when the IME opens. On a short screen the
+    // header and actions must scroll with the fields to leave room for input.
+    final compact =
+        scrollableFields && MediaQuery.sizeOf(context).height <= 500;
+    final form = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            WowDesignTokens.space20,
+            WowDesignTokens.space4,
+            WowDesignTokens.space8,
+            WowDesignTokens.space8,
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+              if (trailing != null) trailing!,
+              IconButton(
+                tooltip: closeTooltip ?? ht('hClose222'),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        ),
+        if (compact)
+          body
+        else
+          Flexible(
+            child: scrollableFields ? SingleChildScrollView(child: body) : body,
+          ),
+        if (footer != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              WowDesignTokens.space16,
+              WowDesignTokens.space8,
+              WowDesignTokens.space16,
+              WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: footer!,
+          ),
+      ],
+    );
     final content = Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              WowDesignTokens.space20,
-              WowDesignTokens.space4,
-              WowDesignTokens.space8,
-              WowDesignTokens.space8,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-                if (trailing != null) trailing!,
-                IconButton(
-                  tooltip: closeTooltip ?? ht('hClose222'),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          Flexible(child: body),
-          if (footer != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                WowDesignTokens.space16,
-                WowDesignTokens.space8,
-                WowDesignTokens.space16,
-                WowDesignTokens.space16 + MediaQuery.paddingOf(context).bottom,
-              ),
-              child: footer!,
-            ),
-        ],
-      ),
+      child: compact ? SingleChildScrollView(child: form) : form,
     );
     if (maxHeightFraction == null) return content;
     return SizedBox(
@@ -307,25 +359,90 @@ Future<T?> showWowFormSheet<T>({
   maxWidth: maxWidth,
 );
 
+/// Short naming forms share route-owned field state and keyboard-safe actions.
+/// Validation here only rejects blank input. Domain rules stay with the caller.
+Future<String?> showWowNameSheet({
+  required BuildContext context,
+  required String title,
+  required String label,
+  String? initial,
+  String? helper,
+  String? confirmLabel,
+  String? Function(String)? validator,
+  int? maxLength,
+}) {
+  final form = GlobalKey<FormState>();
+  var value = initial ?? '';
+  return showWowFormSheet<String>(
+    context: context,
+    builder: (sheet) {
+      void save() {
+        if (form.currentState?.validate() == true) {
+          Navigator.pop(sheet, value.trim());
+        }
+      }
+
+      return WowFormSheet.fields(
+        title: title,
+        content: Form(
+          key: form,
+          child: TextFormField(
+            autofocus: true,
+            maxLength: maxLength,
+            initialValue: initial,
+            decoration: InputDecoration(
+              labelText: label,
+              helperText: helper,
+              helperMaxLines: 3,
+            ),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (v) => (v ?? '').trim().isEmpty
+                ? ht('hEnter388', [label])
+                : validator?.call(v!.trim()),
+            onChanged: (v) => value = v,
+            onFieldSubmitted: (_) => save(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(sheet),
+            child: Text(ht('hCancel393')),
+          ),
+          FilledButton(
+            onPressed: save,
+            child: Text(confirmLabel ?? ht('hSave44')),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 /// Standard confirmation dialog for irreversible or destructive actions.
 class WowConfirmDialog extends StatelessWidget {
   const WowConfirmDialog({
     required this.title,
     required this.confirmLabel,
     this.message,
+    this.content,
     this.cancelLabel,
     this.destructive = false,
+    this.discardLabel,
     this.selectableMessage = false,
     this.confirmEnabled = true,
     this.scrollable = true,
     super.key,
-  });
+  }) : assert(message == null || content == null);
 
   final String title;
   final String? message;
+  final Widget? content;
   final String confirmLabel;
   final String? cancelLabel;
   final bool destructive;
+
+  /// When supplied, cancel returns null, discard returns false and save true.
+  final String? discardLabel;
   final bool selectableMessage;
   final bool confirmEnabled;
   final bool scrollable;
@@ -345,12 +462,18 @@ class WowConfirmDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(WowDesignTokens.dialogRadius),
       ),
       title: Text(title),
-      content: body,
+      content: content ?? body,
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () =>
+              Navigator.of(context).pop(discardLabel == null ? false : null),
           child: Text(cancelLabel ?? ht('hCancel393')),
         ),
+        if (discardLabel case final label?)
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(label),
+          ),
         FilledButton(
           style: destructive
               ? FilledButton.styleFrom(
@@ -374,6 +497,7 @@ Future<bool> showWowConfirmDialog({
   required String title,
   required String confirmLabel,
   String? message,
+  Widget? content,
   String? cancelLabel,
   bool destructive = false,
   bool selectableMessage = false,
@@ -385,6 +509,7 @@ Future<bool> showWowConfirmDialog({
       builder: (_) => WowConfirmDialog(
         title: title,
         message: message,
+        content: content,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         destructive: destructive,

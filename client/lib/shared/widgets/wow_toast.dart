@@ -165,6 +165,8 @@ class WowToastAction extends StatelessWidget {
 
 class _WowToastHost {
   static OverlayEntry? _entry;
+  static OverlayState? _overlay;
+  static WeakReference<BuildContext>? _owner;
 
   static void show(
     BuildContext context,
@@ -202,14 +204,23 @@ class _WowToastHost {
       ),
     );
     _entry = entry;
+    _overlay = overlay;
+    _owner = WeakReference(context);
     overlay.insert(entry);
   }
 
-  static void removeImmediately() {
+  static void removeImmediately({BuildContext? owner}) {
+    if (owner != null && !identical(_owner?.target, owner)) return;
+    _owner = null;
     final entry = _entry;
+    final overlay = _overlay;
     _entry = null;
-    if (entry != null && entry.mounted) {
+    _overlay = null;
+    // Newly inserted entries may not have built yet. A second notification
+    // in the same frame must also remove the first entry from the overlay.
+    if (entry != null && overlay != null && overlay.mounted) {
       entry.remove();
+      entry.dispose();
     }
   }
 }
@@ -292,6 +303,13 @@ class _AnimatedWowToastOverlayState extends State<_AnimatedWowToastOverlay>
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    // Float below the toolbar while typing, without moving the scroll view.
+    final typing =
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null;
+
     final reduced = MediaQuery.disableAnimationsOf(context);
     final curved = CurvedAnimation(
       parent: _controller,
@@ -299,7 +317,7 @@ class _AnimatedWowToastOverlayState extends State<_AnimatedWowToastOverlay>
       reverseCurve: Curves.easeIn,
     );
     return Positioned(
-      top: topInset + WowDesignTokens.space12,
+      top: topInset + WowDesignTokens.space12 + (typing ? kToolbarHeight : 0),
       left: WowDesignTokens.space16,
       right: WowDesignTokens.space16,
       child: SafeArea(
@@ -364,5 +382,7 @@ void showWowToast(
   );
 }
 
-/// Dismisses any currently visible [WowToast].
-void hideWowToast() => _WowToastHost.removeImmediately();
+/// Dismisses the current [WowToast], optionally only if [owner] showed it.
+/// This lets a departing screen leave a newer screen's feedback intact.
+void hideWowToast({BuildContext? owner}) =>
+    _WowToastHost.removeImmediately(owner: owner);

@@ -13,6 +13,7 @@ import '../../plugins/source_registry.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'source_widgets.dart';
 import '../../shared/widgets/wow_selection_bar.dart';
+import '../../shared/widgets/wow_card_selection_drag.dart';
 
 const double kCreatorCapsuleAvatarSize = 36.0;
 
@@ -491,70 +492,12 @@ class _CreatorSelectionCardWrapperState
     if (controller == null) return widget.child;
     final selected = controller.isSelectedKey(widget.creator.key);
     final active = controller.active;
-    final selectable = controller.canSelect(widget.creator);
-    final scheme = Theme.of(context).colorScheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-
-    return AnimatedScale(
-      scale: selected && !reduced ? 0.985 : 1.0,
-      duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
-      curve: WowDesignTokens.outQuintEnter,
-      child: Stack(
-        children: [
-          AnimatedOpacity(
-            opacity: active && !selected && !selectable ? 0.55 : 1.0,
-            duration: reduced ? Duration.zero : WowDesignTokens.fastMotion,
-            child: widget.child,
-          ),
-          if (selected)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(widget.borderRadius),
-                    border: Border.all(
-                      color: scheme.primary.withValues(alpha: 0.85),
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (active && (selected || selectable))
-            Positioned(
-              top: 10,
-              right: 10,
-              child: IgnorePointer(
-                child: AnimatedContainer(
-                  duration: reduced
-                      ? Duration.zero
-                      : WowDesignTokens.fastMotion,
-                  curve: WowDesignTokens.outQuintEnter,
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primary
-                        : Colors.black.withValues(alpha: 0.28),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: scheme.onPrimary,
-                        )
-                      : null,
-                ),
-              ),
-            ),
-        ],
-      ),
+    return WowSelectionFrame(
+      active: active,
+      selected: selected,
+      selectable: controller.canSelect(widget.creator),
+      radius: widget.borderRadius,
+      child: widget.child,
     );
   }
 }

@@ -1,6 +1,87 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/design_tokens.dart';
+
+/// Selection is painted over the existing media. Keep the child in the same
+/// layout and hit-test path, including while dragging across several rows.
+class WowSelectionFrame extends StatelessWidget {
+  const WowSelectionFrame({
+    super.key,
+    required this.child,
+    required this.active,
+    required this.selected,
+    this.selectable = true,
+    this.radius = WowDesignTokens.controlRadius,
+  });
+  final Widget child;
+  final bool active, selected, selectable;
+  final double radius;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final available = selected || selectable;
+    return Semantics(
+      selected: active && available ? selected : null,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Opacity(opacity: active && !available ? .55 : 1, child: child),
+          if (selected)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(color: colors.primary, width: 2),
+                  ),
+                ),
+              ),
+            ),
+          if (active && available)
+            PositionedDirectional(
+              top: 6,
+              start: 6,
+              child: IgnorePointer(child: WowSelectionMark(selected: selected)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A non-interactive indicator. The enclosing row owns the selection action.
+class WowSelectionMark extends StatelessWidget {
+  const WowSelectionMark({super.key, required this.selected});
+  final bool selected;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected
+              ? colors.primary
+              : Colors.black.withValues(alpha: .36),
+          border: Border.all(
+            color: selected
+                ? colors.onPrimary
+                : Colors.white.withValues(alpha: .9),
+            width: 1.5,
+          ),
+        ),
+        child: selected
+            ? Icon(Icons.check_rounded, size: 16, color: colors.onPrimary)
+            : null,
+      ),
+    );
+  }
+}
+
 /// A long-press sweep applies the anchor's value once to each crossed card.
 class WowCardSelectionSweep {
   final _touched = <String>{};

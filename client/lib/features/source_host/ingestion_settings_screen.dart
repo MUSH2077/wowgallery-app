@@ -255,7 +255,7 @@ class _IngestionSettingsScreenState
           )
         else
           for (final type in declared)
-            SwitchListTile(
+            settingsSwitchTile(
               key: ValueKey('ingestion-toggle:${instance.id}:${type.name}'),
               secondary: Icon(_mediaTypeIcon(type)),
               title: Text(_mediaTypeLabel(type, isZh)),

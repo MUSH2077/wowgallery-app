@@ -14,11 +14,11 @@ extension _ListeningPanels on _Listening {
     }
     if (owner == null) windows.showPanel(true);
     try {
-      await showModalBottomSheet<void>(
+      await showWowActionSheet<void>(
         context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
         showDragHandle: true,
+        bottomOnly: true,
+        maxWidth: 640,
         builder: (sheet) => SafeArea(
           top: false,
           child: ConstrainedBox(

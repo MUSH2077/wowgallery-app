@@ -154,13 +154,13 @@ class _SavedSearchEditorState extends State<SavedSearchEditor> {
               ),
             ),
           ),
-          GalleryFields(
+          GalleryScopedFields(
             fields: scoped.filters,
             values: values,
             hiddenKeys: {...SavedSearchSource.reserved, ...fixedKeys},
             onChanged: (key, value) => setState(() {
               // Preserve invalid old values until deliberately changed or reset.
-              _conditions[id] = {...config.conditions, key: value};
+              _conditions[id] = {...?_conditions[id], key: value};
             }),
           ),
           if (scoped.sorts.isNotEmpty)

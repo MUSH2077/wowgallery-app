@@ -397,10 +397,10 @@ class _ViewerControls {
   Future<void> _jumpPage(BuildContext context) async {
     var page = _layout.index + 1;
     final form = GlobalKey<FormState>();
-    final selected = await showDialog<int>(
+    final selected = await showWowFormSheet<int>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(ht('hBrowseReaderJump')),
+      builder: (dialog) => WowFormSheet.fields(
+        title: ht('hBrowseReaderJump'),
         content: Form(
           key: form,
           child: TextFormField(

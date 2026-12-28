@@ -825,80 +825,10 @@ class _WorkSelectionCardWrapperState extends State<WorkSelectionCardWrapper> {
     final controller = _controller;
     if (controller == null) return widget.child;
     final selected = controller.isSelected(widget.work.ref);
-    // Keep background selection chrome steady while stack preview opens/closes
-    // so 20+ grid cards never fire simultaneous AnimatedOpacity/Scale tickers.
-    final showChrome =
-        controller.shouldHideBottomNav || controller.isDragSelecting;
-    final scheme = Theme.of(context).colorScheme;
-
-    return AnimatedScale(
-      scale: selected ? 0.94 : 1.0,
-      duration: WowDesignTokens.standardMotion,
-      curve: WowDesignTokens.outQuintEnter,
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: selected ? 1.0 : 0.0,
-                duration: WowDesignTokens.fastMotion,
-                curve: WowDesignTokens.outQuintEnter,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(
-                      WowDesignTokens.controlRadius,
-                    ),
-                    border: Border.all(color: scheme.primary, width: 2.5),
-                    color: scheme.primary.withValues(alpha: 0.12),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            right: 6,
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: showChrome ? 1.0 : 0.0,
-                duration: WowDesignTokens.fastMotion,
-                curve: WowDesignTokens.outQuintEnter,
-                child: AnimatedScale(
-                  scale: showChrome ? 1.0 : 0.65,
-                  duration: WowDesignTokens.fastMotion,
-                  curve: WowDesignTokens.outQuintEnter,
-                  child: AnimatedContainer(
-                    duration: WowDesignTokens.fastMotion,
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected
-                          ? scheme.primary
-                          : Colors.black.withValues(alpha: 0.36),
-                      border: Border.all(
-                        color: selected
-                            ? scheme.onPrimary
-                            : Colors.white.withValues(alpha: 0.85),
-                        width: 1.8,
-                      ),
-                    ),
-                    child: selected
-                        ? Icon(
-                            Icons.check_rounded,
-                            size: 15,
-                            color: scheme.onPrimary,
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return WowSelectionFrame(
+      active: controller.active || controller.isDragSelecting,
+      selected: selected,
+      child: widget.child,
     );
   }
 }

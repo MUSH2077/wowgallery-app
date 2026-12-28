@@ -574,10 +574,11 @@ class _FlowWorkState extends State<_FlowWork> {
     final description = widget.description;
     final duration = media.durationMs;
     final id = media.id;
-    final target = await showModalBottomSheet<Duration>(
+    final target = await showWowActionSheet<Duration>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+      showDragHandle: false,
+      bottomOnly: true,
+      maxWidth: 640,
       builder: (sheet) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: .62,

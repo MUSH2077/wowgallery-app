@@ -14,6 +14,8 @@ dependencies:
   cached_network_image: ^3.4.1
   collection: ^1.19.1
   crypto: ^3.0.6
+  # Flutter's Cupertino back affordance needs this font in the release kernel.
+  cupertino_icons: 1.0.9
   dio: ^5.10.0
   dio_cache_interceptor: 4.0.7
   flutter:
@@ -45,12 +47,12 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_android_video: ^1.3.8
   ffmpeg_kit_flutter_new_min: 3.6.7
-  share_plus: ^11.1.0
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.5
   shared_preferences_platform_interface: ^2.4.1
   url_launcher: ^6.3.2
   webview_flutter: ^4.13.0
-  webview_flutter_android: ^4.12.0
+  webview_flutter_android: ^4.12.1
   d4rt: 0.2.4
   photo_manager: 3.12.0
   dart_smb2: 0.1.3
@@ -60,6 +62,7 @@ dependencies:
   pub_semver: ^2.2.0
   drift: 2.31.0
   sqlite3_flutter_libs: 0.5.42
+  flutter_markdown_plus: 1.1.0
 
 dev_dependencies:
   vm_service: 15.1.0

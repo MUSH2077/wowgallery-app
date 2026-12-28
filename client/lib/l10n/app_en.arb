@@ -294,6 +294,7 @@
   "hWallpaperQueueDiscardChanges": "Discard changes",
   "hDownloadGridView": "Gallery view",
   "hDownloadListView": "List view",
+  "hDownloadDeselectRecords": "Deselect all",
   "hDownloadSelectRecords": "Select all visible records",
   "hWallpaperQueueSubtitle": "Preview local media and rotate still wallpapers",
   "hWallpaperQueueAdd": "Add to wallpaper queue",
@@ -3572,5 +3573,123 @@
       }
     }
   },
-  "hDomainSlotRemoveTooltip": "Revoke this domain"
+  "hDomainSlotRemoveTooltip": "Revoke this domain",
+  "hHostUpdates": "App updates",
+  "hHostUpdatesHint": "Automatic checks, downloads and release notes",
+  "hHostUpdateInstalled": "Installed version",
+  "hHostUpdateLocal": "Local development build",
+  "hHostUpdatePublic": "Official build",
+  "hHostUpdateLocalHint": "This development build cannot be replaced by a public APK. Keep the installed app and your backups.",
+  "hHostUpdateAvailable": "New version available",
+  "hHostUpdateCurrent": "Up to date",
+  "hHostUpdateAhead": "Installed version is ahead of this channel",
+  "hHostUpdateNotes": "Release notes",
+  "hHostUpdateNoNotes": "No release notes were supplied",
+  "hHostUpdateChecking": "Checking for updates…",
+  "hHostUpdateChecked": "Last successful check",
+  "hHostUpdateCheck": "Check now",
+  "hHostUpdateChannel": "Update channel",
+  "hHostUpdateStable": "Stable",
+  "hHostUpdatePreview": "Stable and beta",
+  "hHostUpdatePreviewNote": "Beta builds may be unstable. Switching back will not downgrade this app.",
+  "hHostUpdateAuto": "Check automatically",
+  "hHostUpdateAutoHint": "Check at startup or on resume when the interval has elapsed",
+  "hHostUpdateHours": "Check interval",
+  "hHostUpdateSix": "Every 6 hours",
+  "hHostUpdateDaily": "Daily",
+  "hHostUpdateThree": "Every 3 days",
+  "hHostUpdateDownloadAuto": "Download on unmetered networks",
+  "hHostUpdateDownloadHint": "Prefetch compatible updates in the foreground after an automatic check. You confirm installation.",
+  "hHostUpdateDownload": "Download update",
+  "hHostUpdateReady": "Update verified",
+  "hHostUpdateExport": "Save to Downloads",
+  "hHostUpdateExportHint": "After saving, open the APK in Downloads and confirm installation.",
+  "hHostUpdateSaved": "Saved to Downloads. Confirm installation in Android.",
+  "hHostUpdateLater": "Remind me tomorrow",
+  "hHostUpdateSkip": "Skip this version",
+  "hHostUpdateSkipped": "This version is skipped",
+  "hHostUpdateSnoozed": "Snoozed until tomorrow",
+  "hHostUpdateUndo": "Restore reminders",
+  "hHostUpdateNotNow": "Got it",
+  "hHostUpdateReleasePage": "Open official release",
+  "hHostUpdateHistory": "Release history",
+  "hHostUpdateNetwork": "Cannot reach the update service. Check the network and retry.",
+  "hHostUpdateLimit": "Too many requests. Try again later.",
+  "hHostUpdateUnavailable": "No recognized release on this channel",
+  "hHostUpdateIntegrity": "Package verification failed. Download the update again.",
+  "hHostUpdateStorage": "Could not save the update. Check available storage.",
+  "hHostUpdateSettings": "Could not save update settings. Try again.",
+  "hHostUpdateNoAsset": "No compatible verified APK. Review the release notes.",
+  "hHostUpdateContact": "This page checks public releases on GitHub without sending account or library data.",
+  "hHostUpdateCancel": "Cancel download",
+  "hHostUpdateFailedOpen": "Cannot open the release page",
+  "hHostUpdateTransfer": "Downloading",
+  "hHostUpdateSource": "Update source",
+  "hHostUpdateUnknown": "Installation details unavailable",
+  "hRestoreReview": "Review restore",
+  "hRestoreSummary": "Restore summary",
+  "hRestoreSettingsCount": "Source configurations {p0} · Supported preferences {p1}",
+  "@hRestoreSettingsCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreDownloadCount": "New paused references {p0} · Existing downloads kept {p1}",
+  "@hRestoreDownloadCount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreIgnored": "Unsupported or nonportable preferences skipped · {p0}",
+  "@hRestoreIgnored": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreMissingPlugins": "Sources needing plugin installation or activation · {p0}",
+  "@hRestoreMissingPlugins": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      }
+    }
+  },
+  "hRestoreAccess": "Media files, credentials and folder access are not included. Check plugin trust, sign-in, folders and server settings on the new device.",
+  "hRestoreCounts": "New creators {p0} · New works {p1} · Covers to refresh {p2}",
+  "@hRestoreCounts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object"
+      },
+      "p1": {
+        "type": "Object"
+      },
+      "p2": {
+        "type": "Object"
+      }
+    }
+  },
+  "hPluginNoTrust": "Check publisher trust",
+  "hPluginDisabled": "Plugin disabled",
+  "hPluginActive": "Enabled",
+  "hPluginRestore": "Restore installation",
+  "hReviewConfirm": "Confirm action",
+  "hSurfaceLinkUnavailable": "External links are disabled on this page",
+  "hLocalConditions": "Filter loaded results only",
+  "hServerConditions": "Source query",
+  "hRestoreFailed": "Restore incomplete. Review imported items before retrying.",
+  "hReauthorizeFolder": "Choose or authorize a folder",
+  "hConfirmSave": "Save changes"
 }

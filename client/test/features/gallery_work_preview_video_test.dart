@@ -473,7 +473,16 @@ void main() {
     expect(platform.plays, 1);
     expect(find.byTooltip('重播预览'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('card-preview-media')));
+    // The deck paints the video under IgnorePointer. Its viewport handles taps.
+    final viewport = find
+        .descendant(
+          of: find.byKey(const Key('card-preview')),
+          matching: find.byType(PageView),
+        )
+        .hitTestable();
+    final media = tester.getRect(find.byKey(const Key('card-preview-media')));
+    expect(media.contains(tester.getCenter(viewport)), isTrue);
+    await tester.tap(viewport);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     await nativeTurn(tester);
