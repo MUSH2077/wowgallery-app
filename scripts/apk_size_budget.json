@@ -3,7 +3,7 @@
   "default_profile": "current_fat_baseline",
   "profiles": {
     "current_fat_baseline": {
-      "description": "Pre-T-02 baseline guard for the existing 3-ABI uncompressed fat APK (currently 181.85 MiB). Prevents silent bloat until T-02 switches CI to split-per-abi + compressed jniLibs.",
+      "description": "Size limits for the universal APK with three ABIs and uncompressed native libraries.",
       "max_total_bytes": 204472320,
       "max_dex_bytes": 3145728,
       "max_assets_bytes": 3145728,
@@ -13,7 +13,7 @@
       "require_compressed_jni_libs": false
     },
     "split_arm64_pre_mpv": {
-      "description": "Target hard gate for T-02 + T-03 (single arm64-v8a APK with compressed .so, R8 shrinking, and compressed assets, prior to T-14 trimmed libmpv).",
+      "description": "Size limits for the arm64-v8a release APK without libmpv.",
       "max_total_bytes": 33554432,
       "max_dex_bytes": 3145728,
       "max_assets_bytes": 1572864,
@@ -26,7 +26,7 @@
       "max_shaders_bytes": 81920
     },
     "split_arm64_with_mpv": {
-      "description": "Target hard gate after T-05 (QuickJS) and T-14 (trimmed libmpv fallback) for arm64-v8a release APK.",
+      "description": "Size limits for the arm64-v8a release APK with QuickJS and the libmpv fallback.",
       "max_total_bytes": 39845888,
       "max_dex_bytes": 3145728,
       "max_assets_bytes": 2097152,
@@ -39,7 +39,7 @@
       "max_shaders_bytes": 81920
     },
     "split_arm32_pre_mpv": {
-      "description": "Target hard gate for T-02 + T-03 armeabi-v7a release APK prior to T-14.",
+      "description": "Size limits for the armeabi-v7a release APK without libmpv.",
       "max_total_bytes": 37748736,
       "max_dex_bytes": 3145728,
       "max_assets_bytes": 1572864,
@@ -52,7 +52,7 @@
       "max_shaders_bytes": 81920
     },
     "split_arm32_with_mpv": {
-      "description": "Target hard gate after T-05 (QuickJS) and T-14 (trimmed libmpv fallback) for armeabi-v7a release APK.",
+      "description": "Size limits for the armeabi-v7a release APK with QuickJS and the libmpv fallback.",
       "max_total_bytes": 44040192,
       "max_dex_bytes": 3145728,
       "max_assets_bytes": 2097152,

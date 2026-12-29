@@ -52,6 +52,9 @@ __pycache__/
 *.claim.json
 *.draft-attempt
 .local-private/
+tickets/
+graphify/
+graphify-out/
 *.local.json
 local-markers.json
 devices.local.json

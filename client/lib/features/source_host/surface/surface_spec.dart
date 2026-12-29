@@ -1,4 +1,4 @@
-/// Declarative Independent Surface protocol parser & validator (T-08).
+/// Declarative Independent Surface protocol parser & validator.
 /// Mirrors `schemas/surface.schema.json` with strict node/depth ceilings
 /// and non-crashing graceful degradation for unknown node types.
 library;

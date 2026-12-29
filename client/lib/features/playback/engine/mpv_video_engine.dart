@@ -104,7 +104,7 @@ class MpvRuntimeProbe {
 }
 
 /// Fallback [VideoEngine] powered by `media_kit` + bundled `libmpv.so` for
-/// MKV/FLV/ASS subtitles or runtime decode failures (T-14 / T-19).
+/// MKV/FLV/ASS subtitles or runtime decode failures.
 class MpvVideoEngine extends ChangeNotifier
     implements VideoEngine, VideoEngineStartup {
   MpvVideoEngine(

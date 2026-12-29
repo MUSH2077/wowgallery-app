@@ -226,7 +226,7 @@ void main() {
     expect(policy.allowsOperation(raw, 'favorite'), isTrue);
   });
 
-  group('T-30 & T-31: Instance Capability Policy & Read-Only Enforcement', () {
+  group('Instance Capability Policy & Read-Only Enforcement', () {
     test(
       'read-only mode prunes writes while keeping reads & anonymous creator mapping',
       () {
@@ -399,7 +399,7 @@ void main() {
     );
   });
 
-  group('T-33: Declarative Per-Instance Source Bottom Bar Resolver', () {
+  group('Declarative Per-Instance Source Bottom Bar Resolver', () {
     test(
       'start destinations select their section unless pinned or overridden',
       () {
@@ -524,7 +524,7 @@ void main() {
     );
   });
 
-  group('T-32 & T-34: Capability Settings & Bottom Bar Studio Widgets', () {
+  group('Capability Settings & Bottom Bar Studio Widgets', () {
     testWidgets(
       'SourceCapabilitySettings toggles read-only mode and locks remote_write',
       (tester) async {

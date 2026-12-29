@@ -32,7 +32,7 @@ class PublicNotificationMetadata {
   final bool redacted;
 }
 
-/// Global audio session state with lock-screen / notification privacy mode (T-15).
+/// Global audio session state with lock-screen / notification privacy mode.
 class AudioSessionPrivacyController extends ChangeNotifier {
   AudioTrackMetadata? _currentTrack;
   bool _isPlaying = false;

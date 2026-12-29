@@ -6,7 +6,7 @@ import 'package:flutter/physics.dart';
 
 import '../../../core/design_tokens.dart';
 
-/// Interruptible 2D spring press feedback wrapper (T-13).
+/// Interruptible 2D spring press feedback wrapper.
 /// Preserves velocity on quick tap/release and respects reduced motion.
 class WowSpringPress extends StatefulWidget {
   const WowSpringPress({

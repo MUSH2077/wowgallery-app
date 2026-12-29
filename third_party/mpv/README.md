@@ -1,4 +1,4 @@
-# Trimmed libmpv fallback integration (T-14)
+# Trimmed libmpv fallback integration
 
 WowGallery keeps Android `Media3 / ExoPlayer` and iOS `AVPlayer` as the default
 low-power hardware playback engine. For MKV / FLV / styled ASS subtitles or

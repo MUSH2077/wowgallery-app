@@ -28,7 +28,7 @@ ThemeData buildLightTheme({Color accent = wowAccent}) {
   );
 }
 
-/// Warm archival paper light theme with high text contrast (T-11).
+/// Warm archival paper light theme with high text contrast.
 ThemeData buildPaperTheme({Color accent = const Color(0xFF9A3412)}) {
   final scheme = ColorScheme.fromSeed(seedColor: accent).copyWith(
     primary: accent,

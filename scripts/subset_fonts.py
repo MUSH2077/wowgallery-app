@@ -1,4 +1,4 @@
-"""Font subsetting and bundled font guard for WowGallery (T-03).
+"""Font subsetting and bundled font guard for WowGallery.
 
 Stdlib-only guard mode (`--check-dir`) verifies that no oversized full CJK
 font files are committed into bundled Flutter assets. Optional subsetting mode

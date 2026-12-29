@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_tokens.dart';
 import '../../../core/visual_quality_tier.dart';
 
-/// Lazy cache of compiled 2D GLSL FragmentPrograms (T-12, zero 3D).
+/// Lazy cache of compiled 2D GLSL FragmentPrograms (zero 3D).
 class WowShaderRegistry {
   WowShaderRegistry._();
 
@@ -72,7 +72,7 @@ Widget _shaderBackground({
   );
 }
 
-/// 2D optical frosted glass surface with automatic Tier 0 fallback (T-12).
+/// 2D optical frosted glass surface with automatic Tier 0 fallback.
 class WowGlassSurface extends StatelessWidget {
   const WowGlassSurface({
     super.key,
@@ -273,7 +273,7 @@ class _ScrollEdgePainter extends CustomPainter {
       oldDelegate.strength != strength;
 }
 
-/// Low-frequency 2D cover-color ambient mesh backdrop (T-12).
+/// Low-frequency 2D cover-color ambient mesh backdrop.
 class WowAmbientBackdrop extends StatelessWidget {
   const WowAmbientBackdrop({
     super.key,
@@ -362,7 +362,7 @@ class _AmbientMeshPainter extends CustomPainter {
       oldDelegate.phase != phase;
 }
 
-/// Pure 2D 45-degree halftone reveal overlay (T-12, zero 3D, zero offscreen toImage).
+/// Pure 2D 45-degree halftone reveal overlay (zero 3D, zero offscreen toImage).
 class WowRevealTransition extends StatelessWidget {
   const WowRevealTransition({
     super.key,

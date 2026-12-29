@@ -72,7 +72,7 @@ Map<String, dynamic> _sampleDiscoverView({String period = 'day'}) => {
 };
 
 void main() {
-  group('T-08 SurfaceSpecValidator ceilings and graceful fallback', () {
+  group('SurfaceSpecValidator ceilings and graceful fallback', () {
     test(
       'skips unknown node with warning and enforces depth/node ceilings',
       () {
@@ -121,7 +121,7 @@ void main() {
     );
   });
 
-  group('T-09 & T-10 SurfaceScreen end-to-end flows', () {
+  group('SurfaceScreen end-to-end flows', () {
     testWidgets(
       'supports filter dispatch, pagination, navigate_surface, open_detail, and web auth reload',
       (tester) async {

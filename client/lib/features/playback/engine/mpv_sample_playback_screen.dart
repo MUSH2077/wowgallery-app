@@ -35,7 +35,7 @@ class _LocalFileVideoTransport implements VideoTransportHandle {
 
 /// Real-sample MKV + ASS playback acceptance screen routed through the host's
 /// production [VideoPlaybackController] -> [DualVideoEngineRouter] ->
-/// [MpvVideoEngine] pipeline (T-19).
+/// [MpvVideoEngine] pipeline.
 class MpvSamplePlaybackScreen extends StatefulWidget {
   const MpvSamplePlaybackScreen({super.key, this.sampleFilePath});
 

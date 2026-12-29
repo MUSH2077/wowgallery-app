@@ -1,4 +1,4 @@
-# QuickJS native runtime inputs (T-05)
+# QuickJS native runtime inputs
 
 Android builds link QuickJS into `libwowgallery_js.so` via
 `client/native/plugin_js/CMakeLists.txt` using `-Os` + `--gc-sections` +

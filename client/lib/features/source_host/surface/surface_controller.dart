@@ -22,7 +22,7 @@ typedef SurfaceActionInvoker =
 
 enum SurfaceLoadPhase { initial, loading, ready, error }
 
-/// State machine for a declarative plugin surface (T-09).
+/// State machine for a declarative plugin surface.
 /// Handles initial load, pull-to-refresh, cursor pagination, partial state
 /// patches, and automatic cancellation when switching source or disposing.
 class SurfaceController extends ChangeNotifier {

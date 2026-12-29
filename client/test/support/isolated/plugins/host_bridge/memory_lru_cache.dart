@@ -12,7 +12,7 @@ class _LruEntry {
   bool isExpired(int nowMs) => expiresAtMs != null && nowMs >= expiresAtMs!;
 }
 
-/// Pure in-memory volatile LRU byte cache for `host.cache` (T-06).
+/// Pure in-memory volatile LRU byte cache for `host.cache`.
 /// Never persists to disk; supports zero-copy slice reads, concat, and TTL.
 class MemoryLruByteCache {
   MemoryLruByteCache({

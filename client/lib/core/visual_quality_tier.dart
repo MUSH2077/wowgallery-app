@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Device GPU rendering quality tier for 2D shaders & motion (T-11).
+/// Device GPU rendering quality tier for 2D shaders & motion.
 enum VisualQualityTier {
   /// Zero fragment shader sampling; uses crisp gradients & translucent fills.
   tier0Lite,

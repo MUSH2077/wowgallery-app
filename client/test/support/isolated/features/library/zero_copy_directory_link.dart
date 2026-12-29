@@ -43,7 +43,7 @@ class LinkedDirectoryRecord {
 typedef DirectoryPermissionChecker = Future<bool> Function(String uri);
 
 /// Zero-copy in-place local directory association manager (SAF / iOS Bookmark)
-/// with permission revocation detection and lossless relinking (T-15).
+/// with permission revocation detection and lossless relinking.
 class ZeroCopyDirectoryLinkManager extends ChangeNotifier {
   ZeroCopyDirectoryLinkManager({required this.permissionChecker});
 

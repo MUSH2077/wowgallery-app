@@ -40,7 +40,7 @@ class JsHostHttpReply {
   final String? finalUrl;
 }
 
-/// Seven-group `host.*` capability dispatcher for `js-0.1` plugins (T-06).
+/// Seven-group `host.*` capability dispatcher for `js-0.1` plugins.
 class JsHostBridge {
   JsHostBridge({
     required this.allowedOrigins,

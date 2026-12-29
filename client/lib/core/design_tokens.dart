@@ -58,7 +58,7 @@ class WowDesignTokens extends ThemeExtension<WowDesignTokens> {
   // Symmetric bidirectional route motion curves (forward & return matched).
   static const Curve symmetricEnterCurve = outQuintEnter;
   static const Curve symmetricExitCurve = outQuadExit;
-  // Interruptible 2D spring presets (T-13, zero 3D transforms).
+  // Interruptible 2D spring presets (zero 3D transforms).
   static const SpringDescription fastSpring = SpringDescription(
     mass: 1.0,
     stiffness: 520.0,

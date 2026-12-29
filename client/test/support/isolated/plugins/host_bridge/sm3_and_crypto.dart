@@ -123,7 +123,7 @@ class AesCtrSegment {
   final int skipBytes;
 }
 
-/// Host crypto helper suite backing `host.crypto.*` (T-06).
+/// Host crypto helper suite backing `host.crypto.*`.
 class HostCryptoSuite {
   const HostCryptoSuite();
 

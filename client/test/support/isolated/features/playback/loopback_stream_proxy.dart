@@ -54,7 +54,7 @@ class _ProxySession {
 }
 
 /// Localhost-only ephemeral HTTP stream proxy for dynamic M3U8, signed URL
-/// renewal, and decrypted byte-range seeking (T-07).
+/// renewal, and decrypted byte-range seeking.
 class LoopbackStreamProxy {
   LoopbackStreamProxy({Random? random}) : _random = random ?? Random.secure();
 

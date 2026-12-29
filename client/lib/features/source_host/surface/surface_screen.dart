@@ -16,7 +16,7 @@ typedef SurfaceWebAuthHandler =
     Future<bool> Function(Uri url, List<String> cookieOrigins, {String? title});
 
 /// Host screen shell that binds [SurfaceController], [SurfaceRenderer],
-/// action routing, isolated WebView auth handoff, and error containment (T-10).
+/// action routing, isolated WebView auth handoff, and error containment.
 class SurfaceScreen extends StatefulWidget {
   const SurfaceScreen({
     super.key,

@@ -1,6 +1,6 @@
 import '../plugin_runtime.dart';
 
-/// Supported plugin execution engines in the dual-track runtime (T-04).
+/// Supported plugin execution engines in the dual-track runtime.
 enum PluginRuntimeKind {
   d4rt('d4rt'),
   js01('js-0.1');

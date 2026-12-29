@@ -13,7 +13,7 @@ import 'surface_spec.dart';
 
 typedef SurfaceActionCallback = Future<void> Function(SurfaceActionSpec action);
 
-/// Virtualized Sliver renderer for plugin-declared 2D surfaces (T-09).
+/// Virtualized Sliver renderer for plugin-declared 2D surfaces.
 /// Applies host theme tokens, dynamic color, and tier-aware 2D glass shaders.
 class SurfaceRenderer extends StatelessWidget {
   const SurfaceRenderer({

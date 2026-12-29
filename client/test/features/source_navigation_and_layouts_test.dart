@@ -18,32 +18,29 @@ import 'package:wowgallery/shared/widgets/wow_motion_kit.dart';
 import 'source_host_test.dart' show FixtureRegistry;
 
 void main() {
-  group('T-20/T-21/T-22/T-23/T-24 Phase 2 UX & Declarative Frontend', () {
-    test(
-      'isMangaWork is strictly true only for explicit manga works (T-20)',
-      () {
-        final illust = SourceWork.fromJson('pixiv', {
-          'id': '1',
-          'type': 'illust',
-          'assets': [
-            {'id': 'p0', 'mediaKind': 'image'},
-            {'id': 'p1', 'mediaKind': 'image'},
-          ],
-        });
-        final manga = SourceWork.fromJson('pixiv', {
-          'id': '2',
-          'type': 'manga',
-          'assets': [
-            {'id': 'p0', 'mediaKind': 'image'},
-            {'id': 'p1', 'mediaKind': 'image'},
-          ],
-        });
-        expect(isMangaWork(illust), isFalse);
-        expect(isMangaWork(manga), isTrue);
-      },
-    );
+  group('Source navigation and declarative layouts', () {
+    test('isMangaWork is strictly true only for explicit manga works', () {
+      final illust = SourceWork.fromJson('pixiv', {
+        'id': '1',
+        'type': 'illust',
+        'assets': [
+          {'id': 'p0', 'mediaKind': 'image'},
+          {'id': 'p1', 'mediaKind': 'image'},
+        ],
+      });
+      final manga = SourceWork.fromJson('pixiv', {
+        'id': '2',
+        'type': 'manga',
+        'assets': [
+          {'id': 'p0', 'mediaKind': 'image'},
+          {'id': 'p1', 'mediaKind': 'image'},
+        ],
+      });
+      expect(isMangaWork(illust), isFalse);
+      expect(isMangaWork(manga), isTrue);
+    });
 
-    test('SourceSwitchOverlay reserves zero top-left dead space (T-21)', () {
+    test('SourceSwitchOverlay reserves zero top-left dead space', () {
       expect(SourceSwitchOverlay.inset, 0.0);
       expect(SourceSwitchOverlay.top, 0.0);
       expect(SourceSwitchOverlay.height, 0.0);
@@ -51,7 +48,7 @@ void main() {
       expect(SourceSwitchOverlay.widthFor('pixiv'), 0.0);
     });
 
-    testWidgets('FloatingSourceOrb expands anchored popover on tap (T-21)', (
+    testWidgets('FloatingSourceOrb expands anchored popover on tap', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -85,7 +82,7 @@ void main() {
     });
 
     testWidgets(
-      'WowPillSearchTrigger triggers search and embedded image search (T-22)',
+      'WowPillSearchTrigger triggers search and embedded image search',
       (tester) async {
         var tappedSearch = false;
         var tappedImageSearch = false;
@@ -120,7 +117,7 @@ void main() {
     );
 
     test(
-      'resolveDeclarativeDisplayOverrides applies preset & columns without clobbering user overrides (T-23)',
+      'resolveDeclarativeDisplayOverrides applies preset & columns without clobbering user overrides',
       () {
         final masonry = SourceEntryPresentation.fromJson({
           'layoutPreset': 'editorial_masonry',
@@ -145,7 +142,7 @@ void main() {
     );
 
     test(
-      'resolveDeclaredSurfaceId resolves entry and default surfaces only with renderSurface capability (T-24)',
+      'resolveDeclaredSurfaceId resolves entry and default surfaces only with renderSurface capability',
       () {
         final withSurface = SourceDescription.fromJson({
           'operations': ['browse', 'renderSurface', 'onAction'],

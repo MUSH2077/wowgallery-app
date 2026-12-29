@@ -282,7 +282,7 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
 }
 
 /// Isolated `js-0.1` plugin execution engine with strict memory limit,
-/// wall-clock timeout, cancellation propagation, and fault containment (T-05).
+/// wall-clock timeout, cancellation propagation, and fault containment.
 class JsPluginEngine implements PluginExecutionEngine {
   JsPluginEngine({
     JsRuntimeTransport? transport,

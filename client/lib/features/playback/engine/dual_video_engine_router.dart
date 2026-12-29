@@ -29,7 +29,7 @@ class VideoRoutingContext {
 
 /// Intelligent dual-engine video router: defaults to Media3/AVPlayer fast path
 /// for standard MP4/HLS/DASH and falls back to trimmed libmpv for MKV/FLV/ASS
-/// or runtime decode failures while preserving playback position (T-14).
+/// or runtime decode failures while preserving playback position.
 class DualVideoEngineRouter {
   const DualVideoEngineRouter({this.mpvAvailable = true});
 

@@ -7,7 +7,7 @@ import 'package:wowgallery/shared/widgets/motion/wow_motion.dart';
 import 'package:wowgallery/shared/widgets/shaders/wow_2d_shaders.dart';
 
 void main() {
-  group('T-11 VisualQualityTier & Paper Theme', () {
+  group('VisualQualityTier & Paper Theme', () {
     test('auto tier drops to tier0Lite when disableAnimations is true', () {
       expect(
         resolveVisualQualityTier(
@@ -41,7 +41,7 @@ void main() {
     });
   });
 
-  group('T-12 2D Shader Widgets & Tier Degradation', () {
+  group('2D Shader Widgets & Tier Degradation', () {
     testWidgets(
       'WowGlassSurface, WowScrollEdgeBlur, WowAmbientBackdrop, WowRevealTransition render safely across tiers',
       (tester) async {
@@ -80,7 +80,7 @@ void main() {
     );
   });
 
-  group('T-13 Interruptible Spring & FlipLayoutSwitcher', () {
+  group('Interruptible Spring & FlipLayoutSwitcher', () {
     testWidgets(
       'FlipLayoutSwitcher switches modes cleanly with and without reduced motion',
       (tester) async {

@@ -538,7 +538,7 @@ class WowSearchHero extends StatelessWidget {
 }
 
 /// Full-width top capsule search trigger with Hero morph support into the
-/// live search screen (T-22).
+/// live search screen.
 class WowPillSearchTrigger extends StatelessWidget {
   const WowPillSearchTrigger({
     required this.hintText,

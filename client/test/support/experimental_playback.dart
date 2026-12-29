@@ -8,7 +8,7 @@ typedef VideoEngineFactory =
     VideoEngine Function(Uri uri, VideoBackendKind backend);
 
 /// Manages active [VideoEngine] lifecycle with seamless fallback to trimmed
-/// `libmpv` if the primary native engine fails to initialize or decode (T-14).
+/// `libmpv` if the primary native engine fails to initialize or decode.
 class DualEnginePlaybackSession extends ChangeNotifier {
   DualEnginePlaybackSession({required this.router, required this.factory});
 

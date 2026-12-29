@@ -50,7 +50,7 @@ class _FakeJsTransport implements JsRuntimeTransport {
 }
 
 void main() {
-  group('T-04 Dual-track PluginRuntimeDispatcher', () {
+  group('Dual-track PluginRuntimeDispatcher', () {
     test('routes by manifest runtime and rejects unknown runtimes', () async {
       final dispatcher = PluginRuntimeDispatcher(
         d4rtEngine: D4rtPluginEngine(),
@@ -89,7 +89,7 @@ void main() {
     });
   });
 
-  group('T-05 JsPluginEngine timeout, cancellation, and fault isolation', () {
+  group('JsPluginEngine timeout, cancellation, and fault isolation', () {
     test('aborts runaway execution at deadline', () async {
       var cancelledCallbackInvoked = false;
       final engine = JsPluginEngine(
@@ -165,7 +165,7 @@ void main() {
     );
   });
 
-  group('T-06 MemoryLruByteCache, SM3/AES-CTR, and 7-group JsHostBridge', () {
+  group('MemoryLruByteCache, SM3/AES-CTR, and 7-group JsHostBridge', () {
     test('LRU cache enforces byte ceiling and TTL strictly in memory', () {
       var now = 1000;
       final cache = MemoryLruByteCache(maxBytes: 10, nowMs: () => now);
@@ -288,7 +288,7 @@ void main() {
     );
   });
 
-  group('T-07 LoopbackStreamProxy Range seek and releaseAfterSend', () {
+  group('LoopbackStreamProxy Range seek and releaseAfterSend', () {
     test(
       'rejects invalid tokens and serves 50 range seeks with zero cache leak',
       () async {

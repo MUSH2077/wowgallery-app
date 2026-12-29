@@ -66,6 +66,9 @@ FORBIDDEN_NAME_PATTERNS = (
 
 FORBIDDEN_DIR_SEGMENTS = frozenset({
     ".local-private",
+    "tickets",
+    "graphify",
+    "graphify-out",
 })
 
 SAFE_TEMPLATE_SUFFIXES = (".example", ".template", ".sample")

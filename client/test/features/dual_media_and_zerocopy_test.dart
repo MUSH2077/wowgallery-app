@@ -64,7 +64,7 @@ class _MockVideoEngine extends ChangeNotifier
 }
 
 void main() {
-  group('T-14 DualVideoEngineRouter & Runtime Fallback', () {
+  group('DualVideoEngineRouter & Runtime Fallback', () {
     test(
       'routes standard MP4/HLS to native and MKV/FLV/ASS to trimmed mpv',
       () {
@@ -158,7 +158,7 @@ void main() {
     );
   });
 
-  group('T-15 AudioSessionPrivacy & ZeroCopyDirectoryLinkManager', () {
+  group('AudioSessionPrivacy & ZeroCopyDirectoryLinkManager', () {
     test('redacts lock-screen metadata when privacy mode is enabled', () {
       final audio = AudioSessionPrivacyController();
       audio.setTrack(

@@ -76,7 +76,7 @@ String inferTimelineGroupBy(List<SourceWork> works) {
 
 /// Resolves declarative [SourceEntryPresentation] layout presets and
 /// `layoutConfig` parameters into host gallery display settings without
-/// clobbering explicit user overrides (T-23).
+/// clobbering explicit user overrides.
 Map<String, dynamic>? resolveDeclarativeDisplayOverrides(
   SourceEntryPresentation? presentation, {
   required Map<String, dynamic> currentDisplay,

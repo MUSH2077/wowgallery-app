@@ -48,7 +48,7 @@ class _EmbeddedEngineEntry {
       provider.delivery != 'web';
 }
 
-/// Shows a sleek 2D glass embedded-only image search quick sheet (T-20).
+/// Shows a sleek 2D glass embedded-only image search quick sheet.
 /// Never lists external browser website shortcuts.
 Future<QuickImageSearchChoice?> showQuickEmbeddedImageSearchSheet(
   BuildContext context, {

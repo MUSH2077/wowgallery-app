@@ -623,7 +623,7 @@ Future<void> _addSourceInstance(
 }
 
 /// Edge-docking, draggable floating source-switcher orb with half-tucked idle
-/// state and an inline anchored 2D glass switcher popover (T-21).
+/// state and an inline anchored 2D glass switcher popover.
 ///
 /// Replaces the legacy fixed top-left bar overlay so pages no longer need to
 /// reserve AppBar leading space or 56dp top bands.

@@ -10,7 +10,7 @@ import 'surface_controller.dart';
 import 'surface_screen.dart';
 
 /// Resolves whether a source's [description] declares an optional independent
-/// declarative surface for the given [entryId] (T-24).
+/// declarative surface for the given [entryId].
 String? resolveDeclaredSurfaceId(
   SourceDescription? description, {
   String? entryId,
@@ -42,7 +42,7 @@ String? resolveDeclaredSurfaceId(
 }
 
 /// Hosts a live plugin-declared [SurfaceScreen] connected to [SourceRegistry]
-/// operations `renderSurface` and `onAction` (T-24).
+/// operations `renderSurface` and `onAction`.
 class SourceDeclarativeSurfaceHost extends ConsumerStatefulWidget {
   const SourceDeclarativeSurfaceHost({
     required this.registry,
