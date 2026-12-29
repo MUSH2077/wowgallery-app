@@ -19,29 +19,26 @@ import 'source_host_test.dart' show FixtureRegistry;
 
 void main() {
   group('Source navigation and declarative layouts', () {
-    test(
-      'isMangaWork is strictly true only for explicit manga works',
-      () {
-        final illust = SourceWork.fromJson('pixiv', {
-          'id': '1',
-          'type': 'illust',
-          'assets': [
-            {'id': 'p0', 'mediaKind': 'image'},
-            {'id': 'p1', 'mediaKind': 'image'},
-          ],
-        });
-        final manga = SourceWork.fromJson('pixiv', {
-          'id': '2',
-          'type': 'manga',
-          'assets': [
-            {'id': 'p0', 'mediaKind': 'image'},
-            {'id': 'p1', 'mediaKind': 'image'},
-          ],
-        });
-        expect(isMangaWork(illust), isFalse);
-        expect(isMangaWork(manga), isTrue);
-      },
-    );
+    test('isMangaWork is strictly true only for explicit manga works', () {
+      final illust = SourceWork.fromJson('pixiv', {
+        'id': '1',
+        'type': 'illust',
+        'assets': [
+          {'id': 'p0', 'mediaKind': 'image'},
+          {'id': 'p1', 'mediaKind': 'image'},
+        ],
+      });
+      final manga = SourceWork.fromJson('pixiv', {
+        'id': '2',
+        'type': 'manga',
+        'assets': [
+          {'id': 'p0', 'mediaKind': 'image'},
+          {'id': 'p1', 'mediaKind': 'image'},
+        ],
+      });
+      expect(isMangaWork(illust), isFalse);
+      expect(isMangaWork(manga), isTrue);
+    });
 
     test('SourceSwitchOverlay reserves zero top-left dead space', () {
       expect(SourceSwitchOverlay.inset, 0.0);

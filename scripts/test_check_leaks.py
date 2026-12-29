@@ -29,6 +29,10 @@ class LeakGuardTests(unittest.TestCase):
             "certs/app.jks",
             "devices.local.json",
             ".local-private/notes.txt",
+            "tickets/notes.md",
+            "docs/Tickets/outline.json",
+            "graphify/workspace/index.html",
+            "docs/graphify-out/graph.json",
             "bugreport-device-2026.zip",
             "config/cookies.txt",
         ]
