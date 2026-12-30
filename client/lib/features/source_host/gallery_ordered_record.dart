@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'gallery_detail_preview.dart';
 import 'gallery_episode_picker.dart';
 import 'source_widgets.dart';
@@ -53,10 +54,9 @@ class GalleryOrderedRecord extends StatelessWidget {
     final data = registry.presentUi(instanceId, record);
     final header = data['kind'] != 'orderedEntry';
     final work = jsonMap(data['work']);
+    final entryWork = SourceWork.fromJson(instanceId, work);
     if (work.isNotEmpty &&
-        registry.hidden(
-          registry.gallery.present(SourceWork.fromJson(instanceId, work)),
-        )) {
+        registry.hidden(registry.gallery.present(entryWork))) {
       return Card(
         key: ValueKey('ordered/$instanceId/${data['id']}'),
         child: ListTile(
@@ -105,8 +105,7 @@ class GalleryOrderedRecord extends StatelessWidget {
         }
       };
     }
-    final assets = jsonMaps(work['assets']);
-    final preview = assets.isEmpty ? jsonMap(data['preview']) : assets.first;
+    final preview = entryWork.displayCover ?? jsonMap(data['preview']);
     final title = '${data['title'] ?? work['title'] ?? ''}';
     final body = '${data['text'] ?? data['description'] ?? ''}';
     final creatorName = '${creator['name'] ?? ''}';
@@ -157,7 +156,7 @@ class GalleryOrderedRecord extends StatelessWidget {
                     width: double.infinity,
                     child: GalleryRestrictedPreview(
                       registry,
-                      SourceWork.fromJson(instanceId, work),
+                      entryWork,
                       child: SourceImage(
                         registry: registry,
                         ref: AssetRef(

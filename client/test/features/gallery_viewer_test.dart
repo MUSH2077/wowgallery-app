@@ -18,6 +18,7 @@ import 'package:wowgallery/features/source_host/gallery_continuous_reader.dart';
 import 'package:wowgallery/features/source_host/gallery_reader_layout.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/gallery_viewer.dart';
+import 'package:wowgallery/features/source_host/gallery_fullscreen.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_downloads.dart';
@@ -153,6 +154,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
     WidgetTester tester, {
     int initial = 0,
     int height = 800,
+    int imageWidth = 400,
     double width = 400,
     double viewportHeight = 600,
     double textScale = 1,
@@ -182,7 +184,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
             'id': '$i',
             if (mixedMedia && i == pageCount - 1) 'mimeType': 'video/mp4',
             if (altTexts != null && i < altTexts.length) 'altText': altTexts[i],
-            if (dimensions) 'width': 400,
+            if (dimensions) 'width': imageWidth,
             if (dimensions) 'height': height,
           },
       ],
@@ -226,7 +228,7 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       ),
     );
     await tester.runAsync(() {
-      final pixels = img.Image(width: 800, height: height * 2);
+      final pixels = img.Image(width: imageWidth * 2, height: height * 2);
       if (whiteImage) {
         for (var y = 0; y < pixels.height; y++) {
           for (var x = 0; x < pixels.width; x++) {
@@ -257,6 +259,31 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
+
+  testWidgets('paged manga restores the visible page as well as the counter', (
+    tester,
+  ) async {
+    final progress = ReaderProgressStore(registry.store.preferences);
+    await progress.save(
+      'sample.one',
+      'anonymous',
+      'work',
+      const ReaderPosition('1', 1, 0),
+    );
+    await open(tester, workType: 'manga', resume: true);
+    final pager = tester.widget<PageView>(
+      find.descendant(
+        of: find.byType(PhotoViewGallery),
+        matching: find.byType(PageView),
+      ),
+    );
+    expect(pager.controller!.page, 1);
+    expect(find.text('2/3'), findsOneWidget);
+    pager.controller!.jumpToPage(2);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(progress.read('sample.one', 'anonymous', 'work')?.index, 2);
+  });
 
   for (final jpeg in [false, true]) {
     testWidgets(
@@ -1253,6 +1280,135 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'manga sheet applies conditional settings in place and restores inheritance',
+    (tester) async {
+      await open(tester, workType: 'manga', width: 360, viewportHeight: 720);
+      Finder byKey(String id) => find.byKey(ValueKey(id));
+      Future<void> choose(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await choose(byKey('viewer_manga_reading_settings'));
+      await choose(byKey('reader-mode-continuous'));
+      expect(byKey('manga-option:readerAnimateTurn'), findsNothing);
+      await choose(byKey('manga-option:readerPageGap-16'));
+      expect(
+        tester
+            .widget<GalleryContinuousReader>(
+              find.byType(GalleryContinuousReader),
+            )
+            .gap,
+        16,
+      );
+      await choose(byKey('reader-reset-readerPageGap'));
+      expect(
+        registry.gallery.displayOverrides('sample.one'),
+        isNot(contains('readerPageGap')),
+      );
+      await choose(byKey('reader-mode-rtl'));
+      await choose(byKey('manga-option:readerAnimateTurn'));
+      await choose(find.text(ht('hReaderInputTab')));
+      expect(byKey('manga-option:readerEdgeWidth-38'), findsNothing);
+      await choose(byKey('manga-option:readerTapZones'));
+      await choose(byKey('manga-option:readerEdgeWidth-38'));
+      await choose(byKey('manga-option:readerVolumeKeys'));
+      await choose(byKey('manga-option:readerInvertVolume'));
+      await choose(find.text(ht('hReaderDisplayTab')));
+      await choose(byKey('manga-option:readerPageNumber'));
+      await choose(find.byIcon(Icons.close).last);
+      final prefs = registry.gallery.display('sample.one');
+      expect(prefs['readerMode'], 'rtl');
+      expect(prefs['readerPageGap'], '0');
+      expect(prefs['readerEdgeWidth'], '38');
+      expect(prefs['readerAnimateTurn'], false);
+      expect(prefs['readerPageNumber'], false);
+      expect(prefs['readerInvertVolume'], true);
+      expect(find.byType(GalleryContinuousReader), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'wider edges and inverted keys turn pages without interpolation',
+    (tester) async {
+      for (final entry in const <String, dynamic>{
+        'readerTapZones': true,
+        'readerEdgeWidth': '38',
+        'readerVolumeKeys': true,
+        'readerInvertVolume': true,
+        'readerAnimateTurn': false,
+      }.entries) {
+        await registry.gallery.setDisplay('sample.one', entry.key, entry.value);
+      }
+      await open(tester, workType: 'manga', revealControls: false);
+      // 65% of the screen is outside the default edge zone.
+      await tester.tapAt(const Offset(260, 300));
+      await tester.pump(const Duration(milliseconds: 320));
+      await tester.pump();
+      double? page() =>
+          tester.widget<PageView>(find.byType(PageView)).controller!.page;
+      expect(page(), 1);
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        viewerPlatformChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('volumeKey', 'up'),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      expect(page(), 2);
+      await settleNativeImageFrames(tester, registry.file);
+    },
+  );
+
+  for (final vertical in [false, true]) {
+    testWidgets(
+      'every swipe pages on a fractional viewport (vertical $vertical)',
+      (tester) async {
+        // At Pixel resolution, the decoded image can be wider than the
+        // viewport by a rounding error even at its initial fit scale.
+        const short = 960 / 2.25;
+        const long = 2142 / 2.25;
+        expect(short / 1280 * 1280, greaterThan(short));
+        if (vertical) {
+          await registry.gallery.setDisplay(
+            'sample.one',
+            'readerMode',
+            'vertical',
+          );
+        }
+        await open(
+          tester,
+          workType: 'manga',
+          width: vertical ? long : short,
+          viewportHeight: vertical ? short : long,
+          imageWidth: vertical ? 480 : 640,
+          height: vertical ? 640 : 480,
+          revealControls: false,
+        );
+        for (final target in [1, 2, 1, 0]) {
+          final pages = tester
+              .widget<PageView>(find.byType(PageView))
+              .controller!;
+          final direction = target > pages.page! ? -1.0 : 1.0;
+          final start = direction < 0 ? 350.0 : 74.0;
+          await tester.timedDragFrom(
+            vertical ? Offset(450, start) : Offset(start, 450),
+            vertical ? Offset(0, direction * 280) : Offset(direction * 280, 0),
+            const Duration(milliseconds: 320),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 850));
+          await settleNativeImageFrames(tester, registry.file);
+          expect(pages.page, closeTo(target, 0.01));
+        }
+      },
+    );
+  }
+
   testWidgets('manga works support edge tap zones and respect RTL direction', (
     tester,
   ) async {

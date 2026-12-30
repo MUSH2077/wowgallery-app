@@ -97,6 +97,56 @@ class OrderedRegistry extends FixtureRegistry {
 
 void main() {
   testWidgets(
+    'ordered work previews respect manga covers without changing pages',
+    (tester) async {
+      final registry = OrderedRegistry((await fixture()).store);
+      for (final (type, cover, expected) in [
+        ('manga', 'jacket', 'jacket'),
+        ('manga', 'separate', 'separate'),
+        ('manga', null, 'page1'),
+        ('illustration', 'jacket', 'page1'),
+      ]) {
+        final work = {
+          'id': 'book',
+          'type': type,
+          'assets': [
+            {'id': 'page1'},
+            {'id': 'jacket'},
+          ],
+          'extensions': {
+            if (cover == 'jacket') 'coverAssetId': cover,
+            if (cover == 'separate') 'cover': {'id': cover},
+          },
+        };
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GalleryOrderedRecord(
+                registry,
+                'sample.one',
+                SourceDescription.fromJson({
+                  'operations': ['getWork'],
+                }),
+                {
+                  'id': 'entry',
+                  'kind': 'orderedEntry',
+                  'contentType': 'work',
+                  'work': work,
+                },
+              ),
+            ),
+          ),
+        );
+        final image = tester.widget<SourceImage>(find.byType(SourceImage));
+        expect(image.ref.id, expected, reason: '$type / $cover');
+        expect(image.asset?['id'], expected);
+        expect(jsonMaps(work['assets']).first['id'], 'page1');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'ordered actions require an offered operation and an owner callback',
     (tester) async {
       final registry = OrderedRegistry((await fixture()).store);

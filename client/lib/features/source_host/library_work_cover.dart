@@ -7,6 +7,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/local_favorites.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'primary_navigation.dart';
 import 'source_widgets.dart';
 
@@ -181,12 +182,12 @@ class _LibraryWorkCoverState extends State<LibraryWorkCover>
 
   Widget _freshCover() {
     if (_read == null && !_canRead) return _placeholder;
-    if (widget.item.snapshot['assets'] is! List ||
-        jsonMaps(widget.item.snapshot['assets']).isEmpty) {
-      return _placeholder;
-    }
+    final asset = SourceWork.fromJson(
+      widget.item.ref.instanceId,
+      widget.item.snapshot,
+    ).displayCover;
+    if (asset == null) return _placeholder;
     final token = _read ??= CancelToken();
-    final asset = jsonMaps(widget.item.snapshot['assets']).first;
     return Stack(
       fit: StackFit.expand,
       children: [

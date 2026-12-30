@@ -21,7 +21,7 @@
 | 某个文件夹 | 使用 Android 文件选择器，只授权要浏览的目录 |
 | 家庭服务器或 NAS | 从左上角切换来源，添加 WebDAV 或 SMB 实例 |
 
-**[下载最新 Android 正式版](https://github.com/MUSH2077/wowgallery-app/releases/latest)**。在发行页的 **Assets（附件）** 中选择一个 APK。大多数新设备选 `arm64-v8a`，仅支持 32 位 ARM 的设备选 `armeabi-v7a`。同名 `.sha256` 文件用于校验下载，`-source.tar.gz` 包含对应源码与 SBOM。
+**[下载最新 Android 正式版](https://github.com/MUSH2077/wowgallery-app/releases/latest)**。在发行页的 **Assets（附件）** 中选择一个 APK。大多数新设备选 `arm64-v8a`，仅支持 32 位 ARM 的设备选 `armeabi-v7a`。从 v0.6.0-beta.6 起，可下载 `checksums.txt`，在下载目录运行 `sha256sum --check --ignore-missing checksums.txt` 校验已下载的附件，也可继续使用同名 `.sha256` 文件，`-source.tar.gz` 包含对应源码与 SBOM。
 
 升级前请核对发行说明列出的兼容起点，并备份重要数据。不同签名的开发版无法直接覆盖升级，请保留原安装和数据。[预览版](https://github.com/MUSH2077/wowgallery-app/releases)标有 Pre-release，需主动选择，与正式版共享应用和数据。详见[升级说明](docs/release_channels.md)。
 

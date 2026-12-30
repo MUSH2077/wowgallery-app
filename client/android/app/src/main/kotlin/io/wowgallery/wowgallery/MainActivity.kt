@@ -24,6 +24,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.BinaryMessenger
 import io.wowgallery.wowgallery.wallpaper.WallpaperChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -222,7 +223,7 @@ class MainActivity : FlutterActivity() {
                         )
                     }
                 }
-                "importSettings" -> {
+                "importSettings", "importLocalPlugins" -> {
                     if (pendingImport != null) {
                         result.error("import_busy", "An import is already open", null)
                     } else {
@@ -236,7 +237,7 @@ class MainActivity : FlutterActivity() {
                                     arrayOf("application/json", "text/json", "text/plain"),
                                 )
                             },
-                            REQUEST_IMPORT,
+                            if (call.method == "importLocalPlugins") REQUEST_LOCAL_PLUGINS else REQUEST_IMPORT,
                         )
                     }
                 }
@@ -338,12 +339,37 @@ class MainActivity : FlutterActivity() {
             } catch (error: Exception) {
                 pending.second.error("export_failed", "Cannot export local settings", null)
             }
-        } else if (requestCode == REQUEST_IMPORT) {
+        } else if (requestCode == REQUEST_IMPORT || requestCode == REQUEST_LOCAL_PLUGINS) {
             val result = pendingImport
             pendingImport = null
             val uri = data?.data
             if (resultCode != Activity.RESULT_OK || uri == null || result == null) {
                 result?.success(null)
+                return
+            }
+            if (requestCode == REQUEST_LOCAL_PLUGINS) {
+                // Bound untrusted documents while reading, before crossing the platform channel.
+                Thread {
+                    val contents = runCatching {
+                        contentResolver.openInputStream(uri)!!.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(16384)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                require(count > 0 && output.size() + count <= 8 * 1024 * 1024)
+                                output.write(buffer, 0, count)
+                            }
+                            output.toString("UTF-8")
+                        }
+                    }
+                    runOnUiThread {
+                        contents.fold(
+                            onSuccess = { result.success(it) },
+                            onFailure = { result.error("plugin_file", "Cannot read local plugin file", null) },
+                        )
+                    }
+                }.start()
                 return
             }
             try {
@@ -494,6 +520,7 @@ class MainActivity : FlutterActivity() {
         private val activityBindings = WeakHashMap<BinaryMessenger, WeakReference<MainActivity>>()
         private const val REQUEST_EXPORT = 4101
         private const val REQUEST_IMPORT = 4102
+        private const val REQUEST_LOCAL_PLUGINS = 4198
         private const val REQUEST_PRIVACY_AUTH = 4103
     }
 }

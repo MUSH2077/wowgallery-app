@@ -98,7 +98,7 @@ class ChannelTest(unittest.TestCase):
             r.notes_text(v, doc)
             with self.assertRaises(ValueError):
                 r.notes_text(v, doc.split("## English")[0])
-            files = {str(i): (1, "sha256:abc") for i in range(6)}
+            files = {str(i): (1, "sha256:abc") for i in range(7)}
             rows = [dict(name=k, size=size, digest=h, state="uploaded") for k, (size,h) in files.items()]
             row = dict(name="WowGallery "+v.tag, tag_name=v.tag, draft=True,
                        prerelease=bool(v.beta), assets=rows, body=doc)
@@ -122,6 +122,37 @@ class ChannelTest(unittest.TestCase):
             side.write_text(r.digest(path)+"  wrong.apk\n")
             with self.assertRaises(ValueError):
                 r.checksum(path)
+
+    def test_aggregate_requires_exact_hashes_names_and_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            v = self.beta
+            kit = root/v.manifest()["source"]
+            apks = {abi: root/v.apk_name(abi) for abi in r.ABIS}
+            lines = []
+            for path in [*apks.values(), kit]:
+                path.write_bytes(path.name.encode())
+                line = f"{r.digest(path)}  {path.name}\n".encode("ascii")
+                Path(str(path)+".sha256").write_bytes(line)
+                lines.append(line)
+            manifest = root/"checksums.txt"
+            valid = b"".join(lines)
+            with self.assertRaises(ValueError):
+                r.release_paths(v, apks, kit)
+            for bad in (valid.replace(b"  ", b" "), valid.replace(b"\n", b"\r\n"),
+                        valid[1:], b"".join(reversed(lines)), valid+lines[0],
+                        valid.replace(b"arm64-v8a", b"arm64-v8b"), b"".join(lines[:2])):
+                manifest.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    r.release_paths(v, apks, kit)
+            manifest.write_bytes(valid)
+            paths = r.release_paths(v, dict(reversed(list(apks.items()))), kit)
+            self.assertEqual(len(paths), 7)
+            self.assertIn(manifest, paths)
+            kit.write_bytes(b"replacement")
+            Path(str(kit)+".sha256").write_bytes(f"{r.digest(kit)}  {kit.name}\n".encode())
+            with self.assertRaises(ValueError):
+                r.release_paths(v, apks, kit)
 
     def test_source_export_matches_committed_bytes(self):
         head = r.run("git", "rev-parse", "HEAD")
@@ -166,10 +197,9 @@ class ChannelTest(unittest.TestCase):
                                       review=root, upload=True, confirm=None, audit=False,
                                       publish_handoff=False, tag_handoff=False)
             head = r.clean()
-            all_paths = []
-            for a in apks:
-                all_paths.extend(r.checksum(a))
-            all_paths.extend(r.checksum(kit))
+            (root/"checksums.txt").write_bytes(b"".join(
+                Path(str(p)+".sha256").read_bytes() for p in [*apks, kit]))
+            all_paths = r.release_paths(v, r.match_apks(v, apks), kit)
             rows = r.assets(all_paths)
             draft = dict(id=123, tag_name=v.tag, draft=True, prerelease=False,
                          name="WowGallery "+v.tag, body=notes.read_text(encoding="utf-8"),

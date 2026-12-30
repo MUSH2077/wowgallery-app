@@ -504,32 +504,36 @@ class GalleryPreviewFlight extends CustomPainter {
     this.animation,
     this.origin,
     GalleryPreviewOrigin destination,
-    Offset Function() surfaceOrigin,
-  ) : _geometry = ((_) => _FlightGeometry(
-        origin.bounds.shift(-surfaceOrigin()),
-        destination.bounds.shift(-surfaceOrigin()),
-      )),
-      _endCrop = ((pixels) {
-        final image = destination.image!;
-        final crop =
-            destination.crop ??
-            Rect.fromLTWH(
-              0,
-              0,
-              image.width.toDouble(),
-              image.height.toDouble(),
-            );
-        return Rect.fromLTRB(
-          crop.left / image.width * pixels.width,
-          crop.top / image.height * pixels.height,
-          crop.right / image.width * pixels.width,
-          crop.bottom / image.height * pixels.height,
-        );
-      }),
-      interpolate = null,
-      super(repaint: animation);
+    Offset Function() surfaceOrigin, {
+    this.startRadius = 0,
+  }) : endRadius = 0,
+       _geometry = ((_) => _FlightGeometry(
+         origin.bounds.shift(-surfaceOrigin()),
+         destination.bounds.shift(-surfaceOrigin()),
+       )),
+       _endCrop = ((pixels) {
+         final image = destination.image!;
+         final crop =
+             destination.crop ??
+             Rect.fromLTWH(
+               0,
+               0,
+               image.width.toDouble(),
+               image.height.toDouble(),
+             );
+         return Rect.fromLTRB(
+           crop.left / image.width * pixels.width,
+           crop.top / image.height * pixels.height,
+           crop.right / image.width * pixels.width,
+           crop.bottom / image.height * pixels.height,
+         );
+       }),
+       interpolate = null,
+       super(repaint: animation);
   GalleryPreviewFlight._(this.animation, this.origin, this._geometry)
-    : _endCrop = null,
+    : startRadius = 0,
+      endRadius = 0,
+      _endCrop = null,
       interpolate = null,
       super(repaint: animation);
   GalleryPreviewFlight.toTarget(
@@ -538,22 +542,24 @@ class GalleryPreviewFlight extends CustomPainter {
     GalleryPreviewTarget target,
     Offset Function() surfaceOrigin, {
     this.interpolate,
-  }) : _endCrop = null,
+    this.endRadius = 0,
+  }) : startRadius = 0,
+       _endCrop = null,
        _geometry = ((_) {
          final bounds = target.globalBounds;
          final offset = -surfaceOrigin();
          final image = origin.image;
-         final end = bounds == null || bounds.isEmpty || image == null
-             ? origin.bounds
-             : Alignment.center.inscribe(
-                 applyBoxFit(
-                   BoxFit.contain,
-                   Size(image.width.toDouble(), image.height.toDouble()),
-                   bounds.size,
-                 ).destination,
-                 bounds,
-               );
-         return _FlightGeometry(origin.bounds.shift(offset), end.shift(offset));
+         final start = origin.bounds.shift(offset);
+         if (bounds == null || bounds.isEmpty || image == null) {
+           return _FlightGeometry(start, start, endCrop: origin.crop);
+         }
+         final pixels = Size(image.width.toDouble(), image.height.toDouble());
+         final fit = applyBoxFit(target._box!.fit, pixels, bounds.size);
+         return _FlightGeometry(
+           start,
+           Alignment.center.inscribe(fit.destination, bounds).shift(offset),
+           endCrop: Alignment.center.inscribe(fit.source, Offset.zero & pixels),
+         );
        }),
        super(repaint: animation);
   final Animation<double> animation;
@@ -561,6 +567,7 @@ class GalleryPreviewFlight extends CustomPainter {
   final _FlightGeometry? Function(Size) _geometry;
   final Rect Function(Size)? _endCrop;
   final Rect Function(Rect start, Rect target, double progress)? interpolate;
+  final double startRadius, endRadius;
   Rect? lastPaintedBounds;
   @override
   void paint(Canvas canvas, Size size) {
@@ -605,12 +612,20 @@ class GalleryPreviewFlight extends CustomPainter {
       cropSize.width,
       cropSize.height,
     );
+    final radius = startRadius * (1 - value) + endRadius * value;
+    if (radius > 0) {
+      canvas.save();
+      canvas.clipRRect(
+        RRect.fromRectAndRadius(destination, Radius.circular(radius)),
+      );
+    }
     canvas.drawImageRect(
       image,
       crop,
       destination,
       Paint()..filterQuality = origin.filterQuality,
     );
+    if (radius > 0) canvas.restore();
     lastPaintedBounds = destination;
   }
 

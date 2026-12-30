@@ -507,18 +507,15 @@ class PlatformSourceBridge {
     final client = await _davClient(instance);
     final files = await client.readDir(path, cancel);
     final query = '${args['query'] ?? ''}'.toLowerCase();
-    return _filePage(
-      files
-          .map(
-            (file) => {
-              'id': guardedDirectoryChild(decodedPath, file.name ?? ''),
-              'name': file.name ?? '',
-              'directory': file.isDir == true,
-              'size': file.size,
-              'mimeType': file.mimeType,
-            },
-          )
-          .toList(),
+    return directoryFilePage(
+      files.map((file) {
+        final name = file.name ?? '';
+        return DirectoryFileEntry(
+          id: guardedDirectoryChild(decodedPath, name),
+          name: name,
+          directory: file.isDir == true,
+        );
+      }),
       query,
       args['cursor'],
       sort: '${args['sort'] ?? 'name'}',
@@ -567,19 +564,16 @@ class PlatformSourceBridge {
         throw const PluginExecutionException('请求已取消', code: 'cancelled');
       }
       final entries = await pool.listDirectory(path.substring(1));
-      return _filePage(
+      return directoryFilePage(
         entries
             .where((entry) => !['.', '..'].contains(entry.name))
             .map(
-              (entry) => {
-                'id': '${path == '/' ? '' : path}/${entry.name}',
-                'name': entry.name,
-                'directory': entry.isDirectory,
-                'size': entry.size,
-                'mimeType': imageMime(entry.name),
-              },
-            )
-            .toList(),
+              (entry) => DirectoryFileEntry(
+                id: '${path == '/' ? '' : path}/${entry.name}',
+                name: entry.name,
+                directory: entry.isDirectory,
+              ),
+            ),
         '${args['query'] ?? ''}'.toLowerCase(),
         args['cursor'],
         sort: '${args['sort'] ?? 'name'}',
@@ -587,59 +581,6 @@ class PlatformSourceBridge {
     } finally {
       await pool.disconnect();
     }
-  }
-
-  Map<String, dynamic> _filePage(
-    List<Map<String, dynamic>> files,
-    String query,
-    dynamic cursor, {
-    String sort = 'name',
-  }) {
-    final directories = files
-        .where(
-          (file) =>
-              file['directory'] == true &&
-              '${file['name']}'.toLowerCase().contains(query),
-        )
-        .toList();
-    final images = files
-        .where(
-          (file) =>
-              file['directory'] != true &&
-              sourceMediaFileSupported('${file['name']}') &&
-              '${file['name']}'.toLowerCase().contains(query),
-        )
-        .toList();
-    images.sort(
-      (a, b) => compareDirectoryFiles(
-        '${a['name']}',
-        '${a['id']}',
-        '${b['name']}',
-        '${b['id']}',
-        sort,
-      ),
-    );
-    final offset = (cursor?['offset'] as num?)?.toInt() ?? 0;
-    return {
-      'collections': directories
-          .map((file) => {'id': file['id'], 'name': file['name']})
-          .toList(),
-      'items': images
-          .skip(offset)
-          .take(60)
-          .map(
-            (file) => {
-              'id': file['id'],
-              'title': file['name'],
-              'assets': [
-                sourceMediaFileAsset('${file['id']}', '${file['name']}'),
-              ],
-            },
-          )
-          .toList(),
-      'cursor': offset + 60 < images.length ? {'offset': offset + 60} : null,
-      if (query.isNotEmpty) 'warning': '仅当前目录的名称匹配，不包含子目录中的图片',
-    };
   }
 
   Future<File> readMedia(

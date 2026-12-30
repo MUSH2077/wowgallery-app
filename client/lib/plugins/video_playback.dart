@@ -724,7 +724,10 @@ class VideoPlaybackController extends ChangeNotifier {
 
         try {
           return await initEngine(preferredBackend);
-        } catch (primaryError) {
+        } catch (primaryError, primaryStack) {
+          final noPicture =
+              primaryError is PluginExecutionException &&
+              primaryError.code == 'decode';
           final canFallback =
               _engineFactory == null &&
               allowMpvFallback &&
@@ -732,9 +735,7 @@ class VideoPlaybackController extends ChangeNotifier {
               preferredBackend == VideoBackendKind.nativeMedia3OrAvPlayer &&
               enginePreference != VideoEnginePreference.forceNative &&
               !token.isCancelled &&
-              (primaryError is PlatformException ||
-                  (primaryError is PluginExecutionException &&
-                      primaryError.code == 'decode'));
+              (primaryError is PlatformException || noPicture);
           if (!canFallback) rethrow;
           final failed = engine;
           engine = null;
@@ -743,9 +744,30 @@ class VideoPlaybackController extends ChangeNotifier {
               await failed.release();
             } catch (_) {}
           }
+          // Stop or a newer selection can arrive while native disposal awaits.
+          token.check();
           _didFallbackToMpv = true;
           trace.mark('fallback_to_mpv');
-          return initEngine(VideoBackendKind.trimmedMpv);
+          try {
+            return await initEngine(VideoBackendKind.trimmedMpv);
+          } catch (fallbackError) {
+            // A missing fallback backend must not hide either kind of native
+            // decode failure. Once media open starts its own error wins.
+            final fallback = engine;
+            if (stage == 'initialize' &&
+                fallback is MpvVideoEngine &&
+                !fallback.openingAttempted &&
+                !token.isCancelled &&
+                _transport?.errorMessage == null &&
+                fallbackError is! PluginExecutionException &&
+                fallbackError is! TimeoutException &&
+                (noPicture ||
+                    (primaryError is PlatformException &&
+                        _isDecoderInitializationError(primaryError)))) {
+              Error.throwWithStackTrace(primaryError, primaryStack);
+            }
+            rethrow;
+          }
         }
       }
 

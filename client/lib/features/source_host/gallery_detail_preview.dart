@@ -4,6 +4,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'gallery_creator_display.dart';
 
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'gallery_sequence.dart';
 import 'video_orientation.dart';
 import '../../plugins/video_state.dart';
@@ -55,7 +56,7 @@ class GalleryDetailRouteData {
     GalleryVideoHandoff? videoHandoff,
   }) {
     final accepted = preview?.resolve(registry, work.ref);
-    final id = assetId ?? accepted?.assets.firstOrNull?['id']?.toString();
+    final id = assetId ?? accepted?.displayCover?['id']?.toString();
     final transition = accepted == null || id == null
         ? null
         : GalleryDetailTransition.capture(
@@ -168,6 +169,10 @@ class GalleryDetailPreview {
         'mediaComplete': work.mediaComplete,
         'rating': work.rating,
         'assets': work.assets,
+        if (work.declaredMangaCover case final cover?)
+          'extensions': work.assets.any((a) => a['id'] == cover['id'])
+              ? {'coverAssetId': cover['id']}
+              : {'cover': cover},
         if (work.initialPlaybackAssetId case final id?)
           'initialPlaybackAssetId': id,
         for (final key in [

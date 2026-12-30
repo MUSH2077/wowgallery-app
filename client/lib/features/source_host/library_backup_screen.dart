@@ -82,6 +82,11 @@ class _LibraryBackupScreenState extends ConsumerState<LibraryBackupScreen> {
   String _authorization(SourceRegistry registry, String id) {
     final source = registry.store.metadata(id);
     if (source == null) return ht('hOpsSourceMissing');
+    if (!registry.packages.pluginIds.contains(source.pluginId)) {
+      return HostStrings.locale.languageCode == 'zh'
+          ? '缺少插件'
+          : 'Plugin missing';
+    }
     if (!source.enabled || !registry.packages.isEnabled(source.pluginId)) {
       return ht('hOpsSourceDisabled');
     }

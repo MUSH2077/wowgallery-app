@@ -27,6 +27,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:share_plus/share_plus.dart';
 import '../../shared/widgets/wow_components.dart';
+import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/gallery_preferences.dart';
@@ -38,6 +39,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../plugins/source_bottom_bar_policy.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import '../../plugins/source_read_queue.dart';
 import 'source_branding.dart';
 import 'gallery_card_fields.dart';
@@ -318,6 +320,10 @@ class SourceScaffold extends ConsumerWidget {
               child: header,
             ),
           );
+    final floatingBack =
+        immersive &&
+        primary == null &&
+        (showBack || ModalRoute.canPopOf(context) == true);
     final contentBody = SafeArea(
       bottom: primary == null && !floatingNav,
       child: !immersive
@@ -325,13 +331,34 @@ class SourceScaffold extends ConsumerWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                if (immersiveHeaderInFlow && immersiveTrailing != null)
+                if (immersiveHeaderInFlow &&
+                    (floatingBack || immersiveTrailing != null))
                   Padding(
                     padding: const EdgeInsets.only(top: kToolbarHeight),
                     child: body,
                   )
                 else
                   body,
+                if (floatingBack)
+                  Positioned(
+                    left: 12,
+                    top: immersiveHeaderInFlow ? 4 : 8,
+                    child: RepaintBoundary(
+                      key: const ValueKey('detail-floating-back'),
+                      child: WowGlassSurface(
+                        borderRadius: BorderRadius.circular(
+                          WowDesignTokens.pillRadius,
+                        ),
+                        child: const Material(
+                          type: MaterialType.transparency,
+                          child: SizedBox.square(
+                            dimension: kMinInteractiveDimension,
+                            child: BackButton(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (immersiveBottomLeft != null)
                   Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
                 if (immersiveTrailing != null)
@@ -620,6 +647,7 @@ class SourceImage extends StatefulWidget {
     this.fadeSlowThumbnail = true,
     this.firstFrameOnly = false,
     this.loadingPlaceholder,
+    this.retainedThumbnail,
     super.key,
   });
   final SourceRegistry registry;
@@ -632,6 +660,11 @@ class SourceImage extends StatefulWidget {
   final Widget Function(Object error)? failureBuilder;
   final ValueChanged<Object?>? onImageResult;
   final Widget? loadingPlaceholder;
+
+  /// Already decoded pixels of this thumbnail, owned by the active route.
+  /// Resolve the resource as usual so access failures still revoke the preview.
+  /// A successful read does not replace these pixels with a different rendition.
+  final Widget? retainedThumbnail;
 
   /// A handoff already has visible pixels. Starting a reveal at zero opacity
   /// after removing them would expose the background for another frame.
@@ -881,7 +914,7 @@ class _SourceImageState extends State<SourceImage> {
         ? widget.registry.mediaForWork(
             widget.acceptedWork!,
             widget.ref,
-            cancellation: widget.cancellation,
+            cancellation: token,
           )
         : widget.registry.media(widget.ref, hint: hint, cancellation: token);
     // A sanitized snapshot has no media address. A live hint may arrive
@@ -997,6 +1030,11 @@ class _SourceImageState extends State<SourceImage> {
               ),
             ),
           );
+        }
+        if (widget.ref.quality == 'thumbnail' &&
+            widget.retainedThumbnail != null) {
+          if (state.hasData) _reportResult(null);
+          return widget.retainedThumbnail!;
         }
         if (!state.hasData) return _loading();
         if (widget.cancellation case final token?) {
@@ -2045,7 +2083,7 @@ class SourceWorkCard extends ConsumerWidget {
           key: ValueKey((
             current.instanceId,
             current.id,
-            current.assets.firstOrNull?['id'],
+            current.displayCover?['id'],
           )),
           media: image,
           builder: (media, capture, captureBounds) => WorkSelectionCardWrapper(
@@ -2069,7 +2107,7 @@ class SourceWorkCard extends ConsumerWidget {
                   pageIndex: pageIndex,
                   videoHandoff: videoHandoff,
                   returnCapture: (assetId) =>
-                      current.assets.firstOrNull?['id']?.toString() == assetId
+                      current.displayCover?['id']?.toString() == assetId
                       ? capture()
                       : null,
                 ),
@@ -2117,7 +2155,7 @@ class SourceWorkCard extends ConsumerWidget {
                 open(
                   origin: capture(),
                   returnCapture: (assetId) =>
-                      current.assets.firstOrNull?['id']?.toString() == assetId
+                      current.displayCover?['id']?.toString() == assetId
                       ? capture()
                       : null,
                 );
@@ -2216,10 +2254,14 @@ class _SourceArtworkState extends State<SourceArtwork> {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final work = widget.work;
-    final asset = work.assets.firstOrNull;
+    final asset = work.displayCover;
     final media = asset == null ? null : SourceMediaItem.fromJson(asset);
     final image = media?.previewSupported == true;
-    final quality = !image || !work.mediaComplete || widget.quality == 'medium'
+    final quality =
+        !image ||
+            !work.mediaComplete ||
+            widget.quality == 'medium' ||
+            work.declaredMangaCover != null
         ? 'thumbnail'
         : widget.quality;
     final assetId = asset?['id']?.toString();
@@ -2312,6 +2354,9 @@ class _SourceArtworkState extends State<SourceArtwork> {
                   onNaturalSize: onSize,
                   ref: AssetRef(work.ref, '$assetId', quality: quality),
                   asset: asset,
+                  acceptedWork: quality == 'thumbnail'
+                      ? null
+                      : widget.registry.acceptedCard(work),
                   cacheWidth: bucket(bounds.maxWidth),
                   cacheHeight: bucket(bounds.maxHeight),
                   retainFrameOnResize: true,

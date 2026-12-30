@@ -1329,14 +1329,9 @@ class CreatorLibraryStore extends ChangeNotifier {
     (_, settings) {
       final groups = _readGroups(settings);
       final parents = _readGroupParents(settings);
-      if (groups.containsKey(kRecycleBinGroupId)) return;
-      if (GroupTree(
-        groups,
-        parents,
-      ).hasDuplicateSiblingName(kRecycleBinGroupName, null)) {
-        return;
-      }
-      groups[kRecycleBinGroupId] = kRecycleBinGroupName;
+      final missing = missingDefaultGroups(groups, parents);
+      if (missing.isEmpty) return;
+      groups.addAll(missing);
       _writeGroupMaps(settings, groups, parents);
     },
     undoable: false,

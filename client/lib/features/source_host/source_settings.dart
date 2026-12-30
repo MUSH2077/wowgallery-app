@@ -32,6 +32,8 @@ import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/host_bridge.dart';
 import 'source_widgets.dart';
+import 'host_library_actions.dart';
+import 'web_manga.dart';
 import 'browsing_experience_editor.dart';
 import 'source_capability_settings.dart';
 import 'source_bottom_bar_editor.dart';
@@ -2003,8 +2005,9 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
 }
 
 class SourceLogin extends ConsumerStatefulWidget {
-  const SourceLogin(this.instanceId, this.flow, {super.key});
+  const SourceLogin(this.instanceId, this.flow, {this.workPage, super.key});
   final String instanceId;
+  final String? workPage;
   final Map<String, dynamic> flow;
   @override
   ConsumerState<SourceLogin> createState() => _SourceLoginState();
@@ -2024,6 +2027,10 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
   Object? _error;
   bool _finishing = false;
   bool _captureBusy = false;
+  bool _savingBook = false;
+  SourceDescription? _webBooks;
+  Uri? _bookPage;
+
   @override
   void initState() {
     super.initState();
@@ -2056,12 +2063,31 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
       _loginRegistry = registry;
       _automation = SourceLoginAutoComplete(_loginPolicy!);
       registry.bridge.checkUri(source.manifest, instance, initial);
+      var target = initial;
+      if (webMangaFlow(source.manifest, widget.flow)) {
+        _webBooks = await registry.descriptionFor(instance.id);
+        _checkLoginContext(registry);
+      }
+      if (widget.workPage != null) {
+        final book = _webBooks == null
+            ? null
+            : webMangaLink(_webBooks!, widget.workPage, origin: initial);
+        if (book == null) throw const FormatException('无效的漫画链接');
+        registry.bridge.checkUri(
+          source.manifest,
+          instance,
+          book,
+          requireCredentials: true,
+        );
+        target = book;
+      }
       await _lease.withJar(() => WebViewCookieManager().clearCookies());
       _checkLoginContext(registry);
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(
           NavigationDelegate(
+            onUrlChange: (change) => _locationChanged(change.url),
             onNavigationRequest: (request) async {
               final uri = Uri.parse(request.url);
               if (uri.scheme == widget.flow['callbackScheme'] &&
@@ -2109,7 +2135,7 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
             onPageFinished: (_) => unawaited(_tryAutoComplete()),
           ),
         );
-      await controller.loadRequest(initial);
+      await controller.loadRequest(target);
       _checkLoginContext(registry);
       if (mounted) {
         setState(() => _web = controller);
@@ -2125,6 +2151,122 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
       if (mounted) {
         setState(() => _error = error);
       }
+    }
+  }
+
+  void _locationChanged(String? url) {
+    final desc = _webBooks;
+    if (desc == null || !mounted || !_lease.isCurrent) return;
+    final next = webMangaLink(
+      desc,
+      url,
+      origin: Uri.parse('${widget.flow['url']}'),
+    );
+    if (next != _bookPage) setState(() => _bookPage = next);
+  }
+
+  Future<void> _returnToBook() async {
+    final target = widget.workPage;
+    if (_web == null || target == null || _webBooks == null) return;
+    try {
+      _checkLoginContext(_loginRegistry!);
+      await _web!.loadRequest(Uri.parse(target));
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _saveWebBook() async {
+    final page = _bookPage;
+    final web = _web;
+    final registry = _loginRegistry;
+    if (page == null || web == null || registry == null || _savingBook) return;
+    setState(() => _savingBook = true);
+    final zh = HostStrings.locale.languageCode == 'zh';
+    Future<void> check() async {
+      _checkLoginContext(registry);
+      final location = await web.currentUrl();
+      _checkLoginContext(registry);
+      if (!mounted ||
+          location != page.toString() ||
+          page != _bookPage ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        throw const PluginExecutionException('页面已变化，请重试');
+      }
+    }
+
+    try {
+      await check();
+      final instance = registry.store.find(widget.instanceId);
+      final description = await registry.descriptionFor(instance.id);
+      await check();
+      if (webMangaLink(
+            description,
+            page.toString(),
+            origin: Uri.parse('${widget.flow['url']}'),
+          ) ==
+          null) {
+        return;
+      }
+      registry.bridge.checkUri(_loginManifest!, instance, page);
+      final result = await registry.search(instance, {
+        'target': 'works',
+        'query': page.toString(),
+      });
+      await check();
+      final item = result.works.singleOrNull;
+      if (item == null ||
+          item.instanceId != instance.id ||
+          item.pageUrl != page.toString() ||
+          !isWebManga(description, item) ||
+          registry.hidden(item)) {
+        throw const PluginExecutionException('没有找到可入库的漫画');
+      }
+      final library = await registry.localFavorites;
+      final old = library.find(item.ref);
+      // Never pass page text to the source. The OS title is just an editable
+      // suggestion. Only the name explicitly confirmed is stored locally.
+      final suggestion = old?.title ?? (await web.getTitle())?.trim();
+      await check();
+      if (!mounted) return;
+      final title = await showWowNameSheet(
+        context: context,
+        title: ht('hAddWorkToLibrary691'),
+        label: zh ? '书名' : 'Book title',
+        initial:
+            suggestion == null ||
+                suggestion.isEmpty ||
+                suggestion.length > 160 ||
+                suggestion.contains('://')
+            ? item.title
+            : suggestion,
+        helper: zh
+            ? '只保存书目，阅读进度由网页管理。'
+            : 'Saves the book locally. The website manages reading progress.',
+        maxLength: 160,
+        confirmLabel: ht('hAddWorkToLibrary691'),
+        validator: (value) =>
+            value.trim().isEmpty ? (zh ? '请输入书名' : 'Enter a title') : null,
+      );
+      if (title == null || title.isEmpty || !mounted) return;
+      await check();
+      if (!mounted || registry.hidden(item)) return;
+      await importLibraryWorkInteractive(
+        context,
+        ref,
+        registry,
+        SourceWork.fromJson(instance.id, {...item.data, 'title': title}),
+        library: library,
+      );
+      if (mounted && library.find(item.ref) != null) {
+        showWowToast(context, ht('hInLibrary584'), tone: WowToastTone.success);
+      }
+    } catch (error) {
+      if (mounted) {
+        showWowToast(context, sourceError(error), tone: WowToastTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _savingBook = false);
     }
   }
 
@@ -2302,6 +2444,22 @@ class _SourceLoginState extends ConsumerState<SourceLogin> {
           '${ref.watch(sourceRegistryProvider).asData?.value.presentUi(widget.instanceId, widget.flow)['label'] ?? ht('hSignIn170')}',
         ),
         actions: [
+          if (_bookPage != null)
+            IconButton(
+              key: const ValueKey('web-save-book'),
+              tooltip: ht('hAddWorkToLibrary691'),
+              onPressed: _savingBook ? null : _saveWebBook,
+              icon: const Icon(Icons.inventory_2_outlined),
+            )
+          else if (widget.workPage != null && _webBooks != null)
+            IconButton(
+              key: const ValueKey('web-return-book'),
+              tooltip: HostStrings.locale.languageCode == 'zh'
+                  ? '登录后返回作品'
+                  : 'Return to book after sign-in',
+              onPressed: _returnToBook,
+              icon: const Icon(Icons.menu_book_outlined),
+            ),
           if (widget.flow['callbackScheme'] != null)
             IconButton(
               tooltip: ht('hSignInUsingExternalBrowser507'),

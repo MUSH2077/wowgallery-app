@@ -103,15 +103,20 @@ class EditorUnifiedShelf extends StatelessWidget {
                 children: [
                   for (var i = 0; i < items.length; i++) ...[
                     if (!expand && i > 0) const SizedBox(width: 4),
-                    _ShelfButton(
-                      item: items[i],
-                      optics: c,
-                      enabled: enabled,
-                      isMain: isMain,
-                      duration: duration,
-                      minWidth: expand
+                    SizedBox(
+                      // A long localized label must respect its share of a
+                      // fitted row. Scrolling rows can still grow to fit it.
+                      width: expand
                           ? (constraints.maxWidth - 16) / fitCount
-                          : minItemWidth,
+                          : null,
+                      child: _ShelfButton(
+                        item: items[i],
+                        optics: c,
+                        enabled: enabled,
+                        isMain: isMain,
+                        duration: duration,
+                        minWidth: minItemWidth,
+                      ),
                     ),
                   ],
                 ],
@@ -563,7 +568,7 @@ class _TickRulerPainter extends CustomPainter {
 /// Circular capsule icon button used in Flow/Proof headers.
 Widget editorHeaderCircleButton({
   required BuildContext context,
-  required String tooltip,
+  required String? tooltip,
   required IconData icon,
   required VoidCallback? onPressed,
   bool selected = false,

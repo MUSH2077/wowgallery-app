@@ -56,6 +56,17 @@ class _ViewerCanvas {
   final GalleryViewerHandoff? handoff;
   final ValueChanged<GalleryPreviewOrigin? Function()> captureMedia;
   final String? initialVariantAsset, initialVariantId;
+  ImageProvider _pageImage(File file, int index) {
+    final asset = _work.assets[index];
+    if (_work.type == 'manga' && asset['mimeType'] != 'image/gif') {
+      final bands = jsonMap(asset['extensions'])['verticalBands'];
+      if (bands is int && bands >= 2 && bands <= 20) {
+        return MangaPageImage(file, bands);
+      }
+    }
+    return handoff?.imageProvider(file, index) ?? FileImage(file);
+  }
+
   bool get _animation => jsonMap(_work.data['animation']).isNotEmpty;
   bool get _image =>
       _work.assets.isNotEmpty &&
@@ -106,12 +117,16 @@ class _ViewerCanvas {
         !_video &&
         !_animation) {
       final width = MediaQuery.sizeOf(context).width;
+      final edge =
+          (double.tryParse(_layout.preferences['readerEdgeWidth'] ?? '') ??
+              28) /
+          100;
       if (width > 0) {
-        if (globalPosition.dx < width * 0.28) {
+        if (globalPosition.dx < width * edge) {
           turnPage(_layout.mode == 'rtl' ? 1 : -1);
           return;
         }
-        if (globalPosition.dx > width * 0.72) {
+        if (globalPosition.dx > width * (1 - edge)) {
           turnPage(_layout.mode == 'rtl' ? -1 : 1);
           return;
         }
@@ -210,9 +225,9 @@ class _ViewerCanvas {
                     scrollPhysics: _video && _presentation.fullscreen
                         ? const NeverScrollableScrollPhysics()
                         : null,
-                    key: ValueKey(
-                      '${_layout.showAnnotations}/${_layout.mode}/${_layout.fit}',
-                    ),
+                    // PhotoViewGallery captures the controller on first build.
+                    // Restoring progress can replace it without changing mode.
+                    key: ObjectKey(_layout.pages),
                     scrollDirection: _layout.mode == 'vertical'
                         ? Axis.vertical
                         : Axis.horizontal,
@@ -363,7 +378,7 @@ class _ViewerCanvas {
                                 .where((n) => n.assetId == '${asset['id']}')
                                 .toList(),
                             displaySize: displaySize,
-                            imageProvider: handoff?.imageProvider(file, index),
+                            imageProvider: _pageImage(file, index),
                             loadingPlaceholder: handoff?.placeholder(index),
                             errorBuilder: (_, error, __) =>
                                 SourceFailure(error),
@@ -402,9 +417,7 @@ class _ViewerCanvas {
                             );
                       return PhotoViewGalleryPageOptions(
                         controller: pageController,
-                        imageProvider:
-                            handoff?.imageProvider(file, index) ??
-                            FileImage(file),
+                        imageProvider: _pageImage(file, index),
                         loadingBuilder: (_, __) =>
                             handoff?.placeholder(index) ??
                             const Center(child: CircularProgressIndicator()),
@@ -437,6 +450,7 @@ class _ViewerCanvas {
 
   Widget _buildContinuous() => GalleryContinuousReader(
     controller: _layout.continuousPages,
+    gap: double.tryParse(_layout.preferences['readerPageGap'] ?? '') ?? 0,
     fit: _layout.fit,
     sizes: [
       for (var index = 0; index < _work.assets.length; index++)
@@ -479,7 +493,7 @@ class _ViewerCanvas {
       final initial = readerImageScale(imageSize, viewport, _layout.fit);
       return GalleryContinuousImage(
         key: ValueKey('${_work.assets[index]['id']}/${_layout.fit}'),
-        image: handoff?.imageProvider(file, index) ?? FileImage(file),
+        image: _pageImage(file, index),
         loadingPlaceholder: handoff?.placeholder(index),
         errorBuilder: (_, error, __) => SourceFailure(error),
         background: _layout.background(context),

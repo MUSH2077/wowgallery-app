@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'source_identity_icon.dart';
 import 'source_switcher.dart';
 import 'settings_location.dart';
@@ -24,6 +25,8 @@ import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'source_widgets.dart';
 import 'source_branding.dart';
+
+part 'local_plugin_install.dart';
 
 // Activation can outlive the settings route. Clear persistent state even
 // when the route is gone, and refresh only the still-live provider scope.
@@ -643,6 +646,20 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                         tone: SettingsBannerTone.warning,
                         message: renderHostStatus(_message!),
                       ),
+                    SettingsGroup(
+                      isZh ? '本地插件' : 'Local plugins',
+                      children: [
+                        SettingsMenuTile(
+                          key: const ValueKey('install-local-plugins'),
+                          title: isZh ? '从文件安装插件' : 'Install plugins from file',
+                          subtitle: isZh
+                              ? '选择签名的插件 JSON 文件，无需添加仓库'
+                              : 'Select a signed plugin JSON file without subscribing',
+                          icon: Icons.file_open_outlined,
+                          onTap: _busy ? null : () => _run(_importLocal),
+                        ),
+                      ],
+                    ),
                     SettingAnchor(
                       'app.plugins',
                       child: SettingAnchor(
@@ -813,7 +830,13 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                               ),
                                               child: Switch(
                                                 value: pluginEnabled,
-                                                onChanged: _busy || blocked
+                                                onChanged:
+                                                    _busy ||
+                                                        blocked ||
+                                                        packages
+                                                            .needsPublisherTrust(
+                                                              id,
+                                                            )
                                                     ? null
                                                     : (value) => _run(
                                                         () =>
@@ -924,12 +947,32 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                     ),
                                                     title: Text(instance.name),
                                                     subtitle:
-                                                        !instance.enabled ||
-                                                            !pluginEnabled
+                                                        manifest != null &&
+                                                            manifest.role !=
+                                                                instance.role
                                                         ? Text(
-                                                            ht(
-                                                              'hOpsSourceDisabled',
-                                                            ),
+                                                            isZh
+                                                                ? '旧实例类型不匹配，已保留设置'
+                                                                : 'Incompatible instance type. Settings retained.',
+                                                          )
+                                                        : !instance.enabled ||
+                                                              !pluginEnabled
+                                                        ? Text(
+                                                            !pluginEnabled
+                                                                ? ht(
+                                                                    packages.needsPublisherTrust(
+                                                                          id,
+                                                                        )
+                                                                        ? 'hPluginNoTrust'
+                                                                        : packages.needsRestore(
+                                                                            id,
+                                                                          )
+                                                                        ? 'hPluginRestore'
+                                                                        : 'hPluginDisabled',
+                                                                  )
+                                                                : (isZh
+                                                                      ? '来源已停用'
+                                                                      : 'Source disabled'),
                                                             style: TextStyle(
                                                               color:
                                                                   tokens.danger,
@@ -955,7 +998,12 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                       color: tokens.muted,
                                                       size: 18,
                                                     ),
-                                                    onTap: blocked
+                                                    onTap:
+                                                        blocked ||
+                                                            manifest != null &&
+                                                                manifest.role !=
+                                                                    instance
+                                                                        .role
                                                         ? null
                                                         : () => context.push(
                                                             '${sourcePath(instance.id)}/settings',
@@ -984,10 +1032,17 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                 leading: SourceIdentityIcon(instance.id),
                                 title: Text(instance.name),
                                 subtitle: Text(
-                                  ht('hOpsSourceDisabled'),
-                                  style: TextStyle(color: tokens.danger),
+                                  _registry!.packages.wasDeleted(
+                                        instance.pluginId,
+                                      )
+                                      ? ht('rExtraUninstalled28')
+                                      : (isZh
+                                            ? '缺少插件，已保留来源和入库数据'
+                                            : 'Plugin missing. Source and library retained.'),
+                                  style: TextStyle(color: tokens.muted),
                                 ),
                                 trailing: Text(instance.pluginId),
+                                onTap: _busy ? null : () => _run(_importLocal),
                               ),
                           ],
                         ),

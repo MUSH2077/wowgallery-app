@@ -122,8 +122,13 @@ class MpvVideoEngine extends ChangeNotifier
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Duration _initialPosition = Duration.zero;
   bool _released = false;
+  bool _openingAttempted = false;
   int _subtitleTrackCount = 0;
   String? _activeSubtitleLabel;
+
+  /// Once open begins, failures describe this media or transport, not just
+  /// whether the fallback backend could be created.
+  bool get openingAttempted => _openingAttempted;
 
   VideoPlayerValue _value = const VideoPlayerValue.uninitialized();
 
@@ -283,6 +288,7 @@ class MpvVideoEngine extends ChangeNotifier
     _controller = VideoController(player);
     _bindStreams(player);
 
+    _openingAttempted = true;
     await player.open(Media(_uri.toString()), play: false);
     if (_released) return;
 

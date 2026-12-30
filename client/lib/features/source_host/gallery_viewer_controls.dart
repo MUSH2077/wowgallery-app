@@ -375,21 +375,13 @@ class _ViewerControls {
         context: context,
         builder: (_) => WowFormSheet(
           title: ht('hBrowseReaderSettings'),
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                if (!staticImageWork(_work))
-                  ListTile(subtitle: Text(ht('hBrowseReaderImageOnly'))),
-                GalleryDisplayControls(
-                  _registry,
-                  _work.instanceId,
-                  grid: false,
-                  fullscreen: true,
-                  showMangaReading: isMangaWork(_work),
-                  section: GalleryDisplaySection.reading,
-                ),
-              ],
-            ),
+          body: GalleryDisplayControls(
+            _registry,
+            _work.instanceId,
+            grid: false,
+            fullscreen: true,
+            mangaSheet: true,
+            section: GalleryDisplaySection.reading,
           ),
         ),
       );

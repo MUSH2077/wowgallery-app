@@ -21,6 +21,8 @@ typedef _CachedMediaResource = ({
 /// Existing operations used by authorized media reads and cache revalidation.
 abstract interface class _SourceMediaAccess {
   HostDiagnostics get diagnostics;
+  SourceDescription? cachedDescription(String id);
+  Future<SourceWork> getWork(WorkRef ref, {PluginCancellation? cancellation});
   DiagnosticOutcome diagnosticOutcome(Object error);
   String diagnosticErrorCode(Object error);
   _SourceExecutionContexts get _contexts;
@@ -45,6 +47,7 @@ class _SourceMediaCache {
   _SourceMediaCache(this._source) {
     _source.store.addListener(_acceptedSourceChanged);
   }
+  static const _maxAcceptedResources = 128;
   final _acceptedStates = <String, ({String metadata, Object token})>{};
   String _acceptedMetadata(String id) {
     final value = _source.store.metadata(id);
@@ -70,9 +73,11 @@ class _SourceMediaCache {
         _fingerprintBindings[entry.key] = binding;
       }
     }
-    _acceptedStates.removeWhere(
-      (id, state) => _acceptedMetadata(id) != state.metadata,
-    );
+    _acceptedStates.removeWhere((id, state) {
+      if (_acceptedMetadata(id) == state.metadata) return false;
+      _cards.clear(id);
+      return true;
+    });
   }
 
   final _SourceMediaAccess _source;
@@ -96,6 +101,14 @@ class _SourceMediaCache {
   void acceptWork(SourceWork work, String context) {
     try {
       _acceptWork(work, context);
+      final assets = work.data['assets'];
+      if (work is! _PreviewCover &&
+          assets is List &&
+          hasAcceptedWork(work) &&
+          _source.cachedDescription(work.instanceId)?.reuseImagePreviews ==
+              true) {
+        _viewerDetails[assets] = work;
+      }
     } on TypeError {
       // Optional malformed metadata must not turn a successful detail read
       // into a new error. Live resolution remains responsible for its result.
@@ -138,7 +151,9 @@ class _SourceMediaCache {
         if (resources.containsKey(key)) return;
         final encoded = jsonEncode(raw);
         bytes += utf8.encode(encoded).length;
-        if (resources.length >= 128 || bytes > 64 * 1024) return;
+        if (resources.length >= _maxAcceptedResources || bytes > 64 * 1024) {
+          return;
+        }
         resources[key] = encoded;
       }
     }
@@ -347,7 +362,27 @@ class _SourceMediaCache {
   HostCacheManager? _cache;
   final _usedCaches = <HostCacheManager>{};
   final _loads = <Future<File>>{};
-  final _thumbnails = SourceReadQueue<File>(limit: 4, perInstance: 2);
+  late final _cards = _PreviewCards(this);
+  // Gallery presentation patches create a new work but retain the exact
+  // live asset list. Bind only that list, never a deserialized copy or ID.
+  final _viewerDetails = Expando<SourceWork>();
+  SourceWork viewerDetail(SourceWork presented) {
+    final assets = presented.data['assets'];
+    final detail = assets is List ? _viewerDetails[assets] : null;
+    return detail != null &&
+            detail.instanceId == presented.instanceId &&
+            detail.id == presented.id &&
+            identical(detail.data['assets'], assets)
+        ? detail
+        : presented;
+  }
+
+  final _renewed = Expando<SourceWork>();
+  late final _thumbnails = SourceReadQueue<File>(
+    limit: 4,
+    perInstance: 2,
+    visibleLimit: (id) => _source.cachedDescription(id)?.visibleThumbnails,
+  );
   final _loadSettlements = <Future<File>, Future<void>>{};
   final _loadTokens = <CancelToken, int>{};
   bool _closed = false;
@@ -435,6 +470,7 @@ class _SourceMediaCache {
       token.cancel(PluginCancellationReason.disposed);
     }
     _source.store.removeListener(_acceptedSourceChanged);
+    _cards.clear();
     _acceptedStates.clear();
     _acceptedWorks = Expando<_AcceptedWorkResources>();
     _cache?.onDeleted.remove(_cacheDeleted);
@@ -455,6 +491,7 @@ class _SourceMediaCache {
   void invalidateMedia() {
     _thumbnails.cancel();
     _fingerprintManifests.clear();
+    _cards.clear();
     _acceptedStates.clear();
     _acceptedWorks = Expando<_AcceptedWorkResources>();
     _media.clear();
@@ -466,6 +503,7 @@ class _SourceMediaCache {
 
   void invalidate(String instanceId) {
     _thumbnails.cancel(instanceId);
+    _cards.clear(instanceId);
     _acceptedStates.remove(instanceId);
     _media.removeWhere((key, _) => key.startsWith('$instanceId/'));
     _cachedMedia.removeWhere((key, _) => key.startsWith('$instanceId/'));
@@ -481,7 +519,8 @@ class _SourceMediaCache {
   }
 
   ({File file, String kind})? _coverCandidate(SourceWork work) {
-    for (final asset in work.assets) {
+    final declared = work.declaredMangaCover;
+    for (final asset in declared == null ? work.assets : [declared]) {
       for (final quality in ['thumbnail', 'medium', 'large', 'original']) {
         final key = '${work.instanceId}/${work.id}/${asset['id']}/$quality';
         final file = _cachedMedia[key], resource = _cachedMediaResources[key];
@@ -513,6 +552,7 @@ class _SourceMediaCache {
     AssetRef ref, {
     Map<String, dynamic>? hint,
     SourceWork? acceptedWork,
+    bool viewer = false,
     CancelToken? cancellation,
     void Function(int, int)? onProgress,
     bool fresh = false,
@@ -584,6 +624,7 @@ class _SourceMediaCache {
         recover: recover,
         hint: hint,
         acceptedWork: acceptedWork,
+        viewer: viewer,
         cancellation: cancellation,
         onProgress: onProgress,
         fresh: fresh,
@@ -620,6 +661,7 @@ class _SourceMediaCache {
     AssetRef ref, {
     Map<String, dynamic>? hint,
     SourceWork? acceptedWork,
+    bool viewer = false,
     CancelToken? cancellation,
     void Function(int, int)? onProgress,
     bool fresh = false,
@@ -687,6 +729,9 @@ class _SourceMediaCache {
         acceptedWork != null &&
         hint == null) {
       hint = _acceptedResource(acceptedWork, ref, source);
+      if (viewer && hint == null && _renewed[acceptedWork] != null) {
+        hint = _acceptedResource(_renewed[acceptedWork]!, ref, source);
+      }
       if (exactQuality && hint?['quality'] != ref.quality) {
         // An accepted detail may carry legacy, unlabelled resources or a
         // differently labelled fallback. Give live resolution a chance to prove
@@ -811,6 +856,28 @@ class _SourceMediaCache {
         waiting.check();
         checkCurrent();
       }
+      // Wait until after local cache checks. The operation executor shares
+      // a cold detail across pages, with independent subscriber cancellation.
+      // Skip speculative hydration when three quality variants per page
+      // would exceed the receipt's bounded resource count.
+      if (viewer &&
+          acceptedWork != null &&
+          hint == null &&
+          acceptedWork.assets.length * 3 <= _maxAcceptedResources) {
+        final read = PluginCancellation();
+        unawaited(token.whenCancel.then((_) => read.cancel()));
+        if (token.isCancelled) read.cancel();
+        final detail = await _source.getWork(ref.work, cancellation: read);
+        waiting.check();
+        acceptResolvedCredentials();
+        hint = _acceptedResource(detail, ref, source);
+        if (hint != null) _renewed[acceptedWork] = detail;
+      }
+      final reusePackage =
+          !fresh &&
+          expectedMimeType == null &&
+          (ref.quality == 'thumbnail' || viewer || acceptedWork != null) &&
+          _source.cachedDescription(instance.id)?.reuseImagePreviews == true;
       Future<File> fetch(Map<String, dynamic>? candidate) => _loadMedia(
         ref,
         candidate,
@@ -842,6 +909,12 @@ class _SourceMediaCache {
         (quality) => resolvedQuality = quality,
         reuse,
         preroll,
+        reusePackage &&
+                candidate != null &&
+                activationEpoch ==
+                    _source.packages.activationEpoch(instance.pluginId)
+            ? source
+            : null,
       );
       late final File file;
       try {
@@ -893,6 +966,7 @@ class _SourceMediaCache {
     void Function(String?) resolvedQuality,
     Future<File?> Function(MediaResource) reuse,
     AnimationPreroll? preroll,
+    SourcePackage? prepared,
   ) async {
     final instance = _source._contexts.requireInstance(ref.work.instanceId);
     final execution = PluginCancellation();
@@ -903,7 +977,7 @@ class _SourceMediaCache {
 
     unawaited(cancel.whenCancel.then((_) => execution.cancel()));
     if (cancel.isCancelled) execution.cancel();
-    final source = await _source.package(instance.pluginId);
+    final source = prepared ?? await _source.package(instance.pluginId);
     checkCurrent();
     final raw =
         hint ??
@@ -1251,7 +1325,7 @@ class _SourceMediaCache {
   }
 }
 
-/// Weakly attached only to the exact work accepted by getWork. Resources are
+/// Weakly attached only to an accepted detail or list cover. Resources are
 /// detached JSON, bounded to 64 KiB, and expire without extending on reads.
 class _AcceptedWorkResources {
   _AcceptedWorkResources(

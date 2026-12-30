@@ -10,6 +10,33 @@ const String kRecycleBinGroupName = '回收站';
 const String kStarredGroupId = 'builtin_starred';
 const String kStarredGroupName = '星标';
 
+/// An ordinary membership with a stable, protected root in each library.
+/// Loading an older library must never appropriate a user-defined group.
+const String kWatchLaterGroupId = 'builtin_watch_later';
+const String kWatchLaterGroupName = '稍后再看';
+
+Map<String, String> missingDefaultGroups(
+  Map<String, String> groups,
+  Map<String, String> parents,
+) {
+  if (groups.containsKey(kRecycleBinGroupId) &&
+      groups.containsKey(kWatchLaterGroupId)) {
+    return const {};
+  }
+  final tree = GroupTree(groups, parents);
+  return {
+    for (final entry in const {
+      kWatchLaterGroupId: kWatchLaterGroupName,
+      kRecycleBinGroupId: kRecycleBinGroupName,
+    }.entries)
+      if (!groups.containsKey(entry.key) &&
+          !tree.hasDuplicateSiblingName(entry.value, null) &&
+          !(entry.key == kWatchLaterGroupId &&
+              tree.hasDuplicateSiblingName('Watch later', null)))
+        entry.key: entry.value,
+  };
+}
+
 /// Whether [id] identifies the built-in Recycle Bin group.
 bool isRecycleBinGroupId(String id) => id == kRecycleBinGroupId;
 
@@ -19,7 +46,7 @@ bool isStarredGroupId(String id) => id == kStarredGroupId;
 /// Whether [id] is any built-in system group (cannot be renamed, deleted,
 /// moved, or assigned as the user's default intake group).
 bool isBuiltInSystemGroupId(String id) =>
-    isRecycleBinGroupId(id) || isStarredGroupId(id);
+    isRecycleBinGroupId(id) || isStarredGroupId(id) || id == kWatchLaterGroupId;
 
 /// Default number of days items remain in the Recycle Bin before automatic purge.
 const int kDefaultRecycleBinRetentionDays = 30;

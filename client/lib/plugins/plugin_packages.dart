@@ -14,6 +14,7 @@ import 'video_playback_trace.dart';
 import 'distribution_policy.dart';
 
 part 'plugin_removal.dart';
+part 'local_plugin_file.dart';
 
 class SourcePackage {
   const SourcePackage(this.manifest, this.source, {this.runtime = 'd4rt'});
@@ -299,6 +300,15 @@ class PluginPackages {
         _trusted[_owner(info)] == info['publisherKey'];
   }
 
+  /// For switcher display only. An old instance may predate service roles.
+  /// Actual operations still require a verified package and role binding.
+  bool matchesInstalledRole(SourceInstance source) {
+    final id = source.pluginId;
+    final role =
+        jsonMap(_activePackages[id])['role'] ?? bundled[id]?.manifest.role.name;
+    return role == null || role == source.role.name;
+  }
+
   String? installedPublisher(String id) => _owner(jsonMap(_activePackages[id]));
   bool hasInstalled(String id) =>
       !blocked(id) && jsonMap(_activePackages[id])['path'] != null;
@@ -558,7 +568,9 @@ class PluginPackages {
     _publishActivation(before, jsonMap(jsonDecode(encoded)));
   }
 
-  Future<SourcePackage> _verified(SignedPluginPackage signed) async {
+  static Future<SourcePackage> _verifySignature(
+    SignedPluginPackage signed,
+  ) async {
     final valid = await Ed25519().verify(
       signed.bytes,
       signature: Signature(
@@ -569,7 +581,11 @@ class PluginPackages {
     if (!valid) {
       throw const FormatException('插件签名校验失败');
     }
-    final package = SourcePackage.decode(signed.bytes);
+    return SourcePackage.decode(signed.bytes);
+  }
+
+  Future<SourcePackage> _verified(SignedPluginPackage signed) async {
+    final package = await _verifySignature(signed);
     final manifest = package.manifest;
     if (!trusts(manifest.publisher, signed.publicKey)) {
       throw PluginTrustRequired(

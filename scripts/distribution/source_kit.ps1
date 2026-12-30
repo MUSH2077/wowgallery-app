@@ -13,6 +13,8 @@ $identity=& python -I "$PSScriptRoot/release.py"
 if($LASTEXITCODE){throw 'Invalid release version'}
 $v=$identity|ConvertFrom-Json
 if([IO.Path]::GetFileName($Output) -cne $v.source -or (Test-Path -LiteralPath "$Output.sha256")){throw 'Use canonical fresh file names'}
+$manifest=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Output))) 'checksums.txt'
+if(Test-Path -LiteralPath $manifest){throw 'Use a fresh directory for checksums.txt'}
 $expectedApks=@{}
 foreach($prop in $v.apks.PSObject.Properties){$expectedApks[$prop.Value]=$prop.Name}
 if($Apk.Count -ne $expectedApks.Count){throw 'Provide one signed APK per supported ABI'}
@@ -78,5 +80,11 @@ $record|ConvertTo-Json -Depth 10|Set-Content "$Stage/BUILD.json" -Encoding utf8N
 $roots=Get-ChildItem -LiteralPath $Stage -Force -Name
 tar.exe -czf $Output -C $Stage @roots
 if($LASTEXITCODE){throw 'Packaging failed'}
-"$((Get-FileHash $Output).Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($Output))"|Set-Content "$Output.sha256" -Encoding ascii
+$sourceLine="$((Get-FileHash -LiteralPath $Output).Hash.ToLowerInvariant())  $($v.source)"
+$sourceLine|Set-Content "$Output.sha256" -Encoding ascii
+# sha256sum format, canonical ABI order, ASCII with LF even on Windows.
+$lines=foreach($abi in $apkHashes.Keys){"$($apkHashes[$abi])  $($v.apks.$abi)"}
+$contents=[Text.Encoding]::ASCII.GetBytes(($lines + $sourceLine -join "`n")+"`n")
+$stream=[IO.File]::Open($manifest,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+try { $stream.Write($contents,0,$contents.Length) } finally { $stream.Dispose() }
 Write-Output "Packaged $head with $($components.Count) dependency records"

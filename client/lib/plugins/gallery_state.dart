@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'source_store.dart';
+import 'work_cover.dart';
 import '../library/host_database.dart';
 import '../core/preference_store.dart';
 import '../core/preferences.dart';
@@ -766,7 +767,7 @@ class GalleryState extends ChangeNotifier {
               'pageCount': work.pageCount,
               'rating': work.rating,
               'assets': [
-                for (final asset in work.assets.take(1))
+                if (work.displayCover case final asset?)
                   {
                     'id': asset['id'],
                     'width': asset['width'],

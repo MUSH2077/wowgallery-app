@@ -72,6 +72,7 @@ import 'asset_fingerprints.dart';
 import 'asset_fingerprint_cache.dart';
 import 'animation_preroll.dart';
 import 'source_disposal.dart';
+import 'work_cover.dart';
 import '../library/host_database.dart';
 import 'saved_download_files.dart';
 import '../library/mixed_feed_cache.dart';
@@ -83,6 +84,7 @@ part 'playback_resources.dart';
 part 'source_description_coordinator.dart';
 part 'source_capability_state.dart';
 part 'source_media_cache.dart';
+part 'source_image_previews.dart';
 part 'source_media_work_session.dart';
 part 'selected_image_search_input.dart';
 part 'source_asset_fingerprints.dart';
@@ -523,7 +525,20 @@ class SourceRegistry
     SourcePackage source,
     String operation,
     Map<String, dynamic> result,
-  ) => _playback.resources.accept(id, source, operation, result);
+  ) {
+    _playback.resources.accept(id, source, operation, result);
+    if (_previewListOperations.contains(operation) &&
+        cachedDescription(id)?.reuseImagePreviews == true &&
+        SourceMediaPolicy(
+          cachedDescription(id),
+        ).allows('image', SourceMediaUse.preview) &&
+        const {
+          'large',
+          'original',
+        }.contains(gallery.display(id)['previewQuality'])) {
+      _mediaCache._cards.accept(id, source, result);
+    }
+  }
 
   Future<void> closePlayback([String? instanceId]) =>
       _playback.closePlayback(instanceId);
@@ -1803,7 +1818,34 @@ class SourceRegistry
     Map<String, dynamic> request,
   ) => call(instance.id, operation, request);
 
-  /// Read media belonging to an accepted live detail result.
+  /// Only returns a detached, host-admitted cover. Never trust a card,
+  /// a restored snapshot or a caller-provided URL as a media capability.
+  SourceWork? acceptedCard(SourceWork work) =>
+      cachedDescription(work.instanceId)?.reuseImagePreviews == true
+      ? _mediaCache._cards.lookup(work)
+      : null;
+
+  Future<File> viewerImage(
+    SourceWork work,
+    AssetRef ref,
+    CancelToken token,
+  ) async {
+    if (cachedDescription(work.instanceId)?.reuseImagePreviews != true ||
+        ref.variantId != null ||
+        !const {'medium', 'large', 'original'}.contains(ref.quality)) {
+      return media(ref, cancellation: token);
+    }
+    final local = await _readOfflineLocalMedia(ref);
+    if (local != null) return local;
+    return _mediaCache.media(
+      ref,
+      acceptedWork: _mediaCache.viewerDetail(work),
+      cancellation: token,
+      viewer: true,
+    );
+  }
+
+  /// Read media belonging to an accepted live detail or list cover.
   Future<File> mediaForWork(
     SourceWork work,
     AssetRef ref, {
@@ -1811,6 +1853,14 @@ class SourceRegistry
     bool fresh = false,
   }) async {
     try {
+      // SourceArtwork only creates a thumbnail token for low-res cards.
+      // Keep the local-first behavior of media() at every cover quality.
+      if (!fresh &&
+          work is _PreviewCover &&
+          _mediaCache.hasAcceptedWork(work)) {
+        final local = await _readOfflineLocalMedia(ref);
+        if (local != null) return local;
+      }
       return await (_mediaCache.hasAcceptedWork(work)
           ? _mediaCache.media(
               ref,

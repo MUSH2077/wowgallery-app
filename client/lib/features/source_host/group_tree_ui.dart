@@ -10,6 +10,17 @@ import '../../shared/widgets/wow_toast.dart';
 /// Special selection sentinel representing items not assigned to any group.
 const String kUncategorizedGroupSentinel = '';
 
+String groupDisplayName(String id, String name) => id == kWatchLaterGroupId
+    ? (HostStrings.locale.languageCode == 'zh'
+          ? kWatchLaterGroupName
+          : 'Watch later')
+    : name;
+
+String groupDisplayPath(GroupTree tree, String id) => tree
+    .ancestorsOf(id)
+    .map((key) => groupDisplayName(key, tree.names[key] ?? key))
+    .join(' / ');
+
 Future<void> _runGroupAction(
   BuildContext context,
   Future<void> Function() action,
@@ -108,7 +119,10 @@ class GroupBreadcrumbBar extends StatelessWidget {
     final rawChildren = tree.childrenOf(childParent);
     // Keep normal groups first and place the red Recycle Bin cleanly at the end.
     final children = [
-      ...rawChildren.where((id) => !isRecycleBinGroupId(id)),
+      if (rawChildren.contains(kWatchLaterGroupId)) kWatchLaterGroupId,
+      ...rawChildren.where(
+        (id) => !isRecycleBinGroupId(id) && id != kWatchLaterGroupId,
+      ),
       ...rawChildren.where(isRecycleBinGroupId),
     ];
     final scheme = Theme.of(context).colorScheme;
@@ -137,7 +151,10 @@ class GroupBreadcrumbBar extends StatelessWidget {
                   ),
                 ),
                 _BreadcrumbAncestorChip(
-                  label: tree.names[ancestors[i]] ?? ancestors[i],
+                  label: groupDisplayName(
+                    ancestors[i],
+                    tree.names[ancestors[i]] ?? ancestors[i],
+                  ),
                   selected: i == ancestors.length - 1,
                   count: i == ancestors.length - 1 ? activeCount : null,
                   isRecycleBin: tree.isInRecycleBinSubtree(ancestors[i]),
@@ -201,13 +218,17 @@ class GroupBreadcrumbBar extends StatelessWidget {
                 key: isRecycleBinGroupId(children[i])
                     ? const Key('group_bar_recycle_bin_chip')
                     : null,
-                label: tree.names[children[i]] ?? children[i],
+                label: groupDisplayName(
+                  children[i],
+                  tree.names[children[i]] ?? children[i],
+                ),
                 // Do not mix inactive subgroup counts with the selected creator total.
                 childCount: activeCount == null
                     ? tree.childrenOf(children[i]).length
                     : 0,
                 selected: activeGroupId == children[i],
                 isRecycleBin: tree.isInRecycleBinSubtree(children[i]),
+                watchLater: children[i] == kWatchLaterGroupId,
                 isDefaultGroup:
                     defaultGroupId != null && children[i] == defaultGroupId,
                 dangerColor: tokens.danger,
@@ -358,6 +379,7 @@ class _GroupChip extends StatelessWidget {
     required this.onTap,
     required this.dangerColor,
     this.onLongPress,
+    this.watchLater = false,
     this.isRecycleBin = false,
     this.isDefaultGroup = false,
     super.key,
@@ -365,6 +387,7 @@ class _GroupChip extends StatelessWidget {
 
   final String label;
   final int childCount;
+  final bool watchLater;
   final bool selected;
   final bool isRecycleBin;
   final bool isDefaultGroup;
@@ -400,6 +423,8 @@ class _GroupChip extends StatelessWidget {
             Icon(
               isRecycleBin
                   ? Icons.delete_outline_rounded
+                  : watchLater
+                  ? Icons.watch_later_outlined
                   : childCount > 0
                   ? Icons.folder_outlined
                   : Icons.label_outline,
@@ -506,8 +531,9 @@ Future<void> showGroupChipContextMenu({
 }) async {
   if (!tree.names.containsKey(groupId)) return;
   final isZh = HostStrings.locale.languageCode == 'zh';
-  final name = tree.names[groupId] ?? groupId;
+  final name = groupDisplayName(groupId, tree.names[groupId] ?? groupId);
   final isRecycleBin = isRecycleBinGroupId(groupId);
+  final protected = isBuiltInSystemGroupId(groupId);
   final inRecycleTree = tree.isInRecycleBinSubtree(groupId);
   final isDefault = defaultGroupId != null && groupId == defaultGroupId;
   final hasChildren = tree.childrenOf(groupId).isNotEmpty;
@@ -520,7 +546,7 @@ Future<void> showGroupChipContextMenu({
       sections: [
         WowActionSection(
           children: [
-            if (!inRecycleTree)
+            if (!inRecycleTree && !protected)
               ListTile(
                 leading: Icon(
                   isDefault ? Icons.push_pin_rounded : Icons.push_pin_outlined,
@@ -546,7 +572,7 @@ Future<void> showGroupChipContextMenu({
                     : Text(recycleBinRetentionLabel(retentionDays, isZh: isZh)),
                 onTap: () => Navigator.pop(sheet, 'retention'),
               ),
-            if (!isRecycleBin) ...[
+            if (!protected) ...[
               ListTile(
                 leading: const Icon(Icons.drive_file_move_outlined),
                 title: Text(isZh ? '移动分组' : 'Move group'),
@@ -560,7 +586,7 @@ Future<void> showGroupChipContextMenu({
             ],
           ],
         ),
-        if (!isRecycleBin || onEmptyRecycleBin != null)
+        if (!protected || isRecycleBin && onEmptyRecycleBin != null)
           WowActionSection(
             destructive: true,
             children: [
@@ -576,7 +602,7 @@ Future<void> showGroupChipContextMenu({
                   ),
                   onTap: () => Navigator.pop(sheet, 'empty'),
                 ),
-              if (!isRecycleBin)
+              if (!protected)
                 ListTile(
                   leading: Icon(Icons.delete_outline, color: tokens.danger),
                   title: Text(
@@ -601,7 +627,7 @@ Future<void> showGroupChipContextMenu({
       final nextName = await showGroupNameDialog(
         context,
         title: isZh ? '新建子分组' : 'New subgroup',
-        parentPath: tree.pathOf(groupId),
+        parentPath: groupDisplayPath(tree, groupId),
       );
       if (nextName != null && context.mounted) {
         await _runGroupAction(context, () => onCreate(nextName, groupId));
@@ -817,7 +843,9 @@ Future<String?> showGroupPickerDialog(
                 left: (node.depth * 16.0).clamp(0.0, 96.0),
               ),
               child: Text(
-                node.depth == 0 ? node.name : '↳ ${node.name}',
+                node.depth == 0
+                    ? groupDisplayName(node.id, node.name)
+                    : '↳ ${node.name}',
                 style: tree.isInRecycleBinSubtree(node.id)
                     ? TextStyle(color: danger, fontWeight: FontWeight.w600)
                     : null,
@@ -915,7 +943,9 @@ Future<void> showGroupMultiSelectSheet({
                             ),
                             value: selected.contains(node.id),
                             title: Text(
-                              node.depth == 0 ? node.name : '↳ ${node.name}',
+                              node.depth == 0
+                                  ? groupDisplayName(node.id, node.name)
+                                  : '↳ ${node.name}',
                             ),
                             onChanged: (value) => _runGroupAction(
                               context,

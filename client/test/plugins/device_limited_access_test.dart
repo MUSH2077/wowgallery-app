@@ -294,6 +294,15 @@ Future<_Fixture> _fixture({Duration? deadline}) async {
     ),
     await File('../plugins/device/main.dart').readAsString(),
   );
+  if (deadline != null) {
+    // The short deadline exercises a pending platform permission, not cold
+    // parsing of the device plugin. Load its declaration without any host I/O.
+    await const PluginRuntime().execute(
+      source: package.source,
+      request: const {'operation': 'describe'},
+      host: (method, _) async => native.reject('unexpected setup call $method'),
+    );
+  }
   final platform = PlatformSourceBridge(sourceStore);
   final created = _Fixture(
     SourceRegistry(

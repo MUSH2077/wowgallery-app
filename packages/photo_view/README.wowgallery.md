@@ -12,4 +12,6 @@ In `lib/src/photo_view_wrappers.dart`, the size-only image-stream listener dispo
 
 The host regression `closing viewer releases every decoded image handle` exercises the public `SourceMediaViewer`, then unmounts and evicts the ordinary cache without forcing GC. It failed with the hosted package and passes with this patch. Device allocation/recovery evidence is recorded in `docs/graphics_resource_lifecycle.md`.
 
-When upgrading, compare upstream with these two runtime patches, rerun the host viewer/animation tests and device graphics recovery checks, and remove the local copy once upstream supplies equivalent behavior. Do not edit the shared Pub cache or carry these patches into unrelated package changes.
+In `lib/src/core/photo_view_hit_corners.dart`, a scaled image matching the viewport within Flutter's floating-point tolerance yields its single-finger drag to the parent pager. This handles fractional logical display sizes on both axes. The viewer's fractional viewport regression checks successive forward and backward swipes.
+
+When upgrading, compare upstream with these runtime patches, rerun the host viewer/animation tests and device graphics recovery checks, and remove the local copy once upstream supplies equivalent behavior. Do not edit the shared Pub cache or carry these patches into unrelated package changes.
