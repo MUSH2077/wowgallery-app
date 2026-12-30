@@ -146,20 +146,21 @@ def checksum(path):
     side = Path(str(path)+".sha256")
     require(not side.is_symlink() and side.read_text(encoding="ascii") ==
             f"{digest(path)}  {path.name}\n", "Invalid checksum or filename")
-    return path, side
 
 
 def release_paths(v, apk_map, kit):
     """Validate the aggregate against the payloads, independently of sidecars."""
     require(kit.name == v.manifest()["source"], "Noncanonical source file name")
     payloads = [apk_map[abi] for abi in ABIS] + [kit]
-    paths = [entry for path in payloads for entry in checksum(path)]
+    # Sidecars are local build evidence. Publish only the aggregate manifest.
+    for path in payloads:
+        checksum(path)
     manifest = kit.with_name("checksums.txt")
     expected = "".join(f"{digest(p)}  {p.name}\n" for p in payloads).encode("ascii")
     require(manifest.is_file() and not manifest.is_symlink()
             and manifest.stat().st_size == len(expected)
             and manifest.read_bytes() == expected, "Missing or invalid checksums.txt")
-    return [*paths, manifest]
+    return [*payloads, manifest]
 
 
 def source(v, kit, head, apk_hashes):
@@ -225,8 +226,9 @@ def readback(v, remote, files, notes, *, draft):
             and (remote.get("body") or "").replace("\r\n", "\n").strip() == notes,
             "Unexpected draft, channel, title or notes")
     rows = remote["assets"]
-    expected_count = (len(ABIS) + 1) * 2 + 1
-    require(len(rows) == len(files) == expected_count and all(r["state"] == "uploaded" for r in rows)
+    expected = {v.apk_name(abi) for abi in ABIS} | {v.manifest()["source"], "checksums.txt"}
+    require(files.keys() == expected and len(rows) == len(expected)
+            and all(r["state"] == "uploaded" for r in rows)
             and {r["name"]: (r["size"], r["digest"]) for r in rows} == files,
             "Remote assets incomplete or changed")
 
@@ -251,7 +253,7 @@ def check_latest(v, latest):
 
 def download_check(v, expected):
     # No GitHub credentials. Re-read every publicly served byte against the
-    # local, signed and source-verified originals, including the two sidecars.
+    # local, signed and source-verified originals, including checksums.txt.
     import urllib.request
     for name, (size, digest_value) in expected.items():
         url = f"https://github.com/{REPO}/releases/download/{v.tag}/{name}"

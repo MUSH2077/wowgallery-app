@@ -98,11 +98,18 @@ class ChannelTest(unittest.TestCase):
             r.notes_text(v, doc)
             with self.assertRaises(ValueError):
                 r.notes_text(v, doc.split("## English")[0])
-            files = {str(i): (1, "sha256:abc") for i in range(7)}
+            names = [v.apk_name(abi) for abi in r.ABIS] + [v.manifest()["source"], "checksums.txt"]
+            files = {name: (1, "sha256:abc") for name in names}
             rows = [dict(name=k, size=size, digest=h, state="uploaded") for k, (size,h) in files.items()]
             row = dict(name="WowGallery "+v.tag, tag_name=v.tag, draft=True,
                        prerelease=bool(v.beta), assets=rows, body=doc)
             r.readback(v, row, files, doc, draft=True)
+            # A stale seven-file plan must fail even if the remote exactly matches it.
+            sidecars = {k+".sha256": files[k] for k in names[:-1]}
+            stale = rows + [dict(name=k, size=s, digest=h, state="uploaded")
+                            for k, (s, h) in sidecars.items()]
+            with self.assertRaises(ValueError):
+                r.readback(v, row | dict(assets=stale), files | sidecars, doc, draft=True)
             for change in [dict(draft=False), dict(prerelease=not v.beta), dict(body="other"),
                            dict(tag_name="v0.0.0"), dict(assets=rows[:-1]),
                            dict(assets=rows+[rows[0]]), dict(assets=rows[1:]+[dict(rows[0], digest="bad")])]:
@@ -147,8 +154,11 @@ class ChannelTest(unittest.TestCase):
                     r.release_paths(v, apks, kit)
             manifest.write_bytes(valid)
             paths = r.release_paths(v, dict(reversed(list(apks.items()))), kit)
-            self.assertEqual(len(paths), 7)
-            self.assertIn(manifest, paths)
+            self.assertEqual(paths, [*apks.values(), kit, manifest])
+            side = Path(str(kit)+".sha256")
+            side.write_bytes(b"stale")
+            with self.assertRaisesRegex(ValueError, "Invalid checksum"):
+                r.release_paths(v, apks, kit)
             kit.write_bytes(b"replacement")
             Path(str(kit)+".sha256").write_bytes(f"{r.digest(kit)}  {kit.name}\n".encode())
             with self.assertRaises(ValueError):
@@ -248,7 +258,11 @@ class ChannelTest(unittest.TestCase):
                 receipt = delivery.load(root/".wowgallery/delivery-v3"/(opts.confirm+".result.json"))
                 self.assertEqual(receipt["observed"], dict(handoff=True, published=False, tag=v.tag))
                 upload.assert_called_once()
-                self.assertIn("--draft", upload.call_args.args[0])
+                args = upload.call_args.args[0]
+                self.assertIn("--draft", args)
+                self.assertEqual([Path(arg).name for arg in args[-4:]],
+                                 [p.name for p in apks] + [kit.name, "checksums.txt"])
+                self.assertFalse(any(str(arg).endswith(".sha256") for arg in args))
 
     def test_draft_freezes_and_rechecks_after_lookup(self):
         from types import SimpleNamespace
