@@ -1,3 +1,23 @@
+# 0.6.0-beta.6+13
+
+## 中文
+
+- 漫画有独立的详情、章节和续读入口。优先显示来源声明的封面。图库和搜索卡片进出详情时延续同一张封面，宽图和长图保持原比例。
+- 详情页使用左上角悬浮返回键。漫画与图片共用创作者条目和左下角分享、复制链接、打开原网页操作。
+- 阅读选项分为排版、显示和操作，支持连续阅读页间距、点击翻页区域、翻页动画、反转音量键方向。修复部分屏幕上滑动一次未能翻页的问题。
+- 图库新增“稍后再看”。可从本地文件安装签名插件，安装前请核对发布者指纹、权限和来源绑定。站点插件与应用独立分发，部分站点需要另行授权。
+
+这是预览版。请先备份图库与重要资料，再从同一正式证书的 0.5.1 或 0.6.0-beta.5 选择相同架构的 APK 覆盖安装。退出预览请切回正式渠道并等待更高版本，切勿降级、清除数据或卸载。出现问题请在 GitHub Issues 提供系统版本、复现步骤和脱敏日志。
+
+## English
+
+- Manga now has a dedicated detail page, chapter list and resume action. Library and search transitions keep the selected cover and respect its aspect ratio. Declared covers take priority over the first page.
+- Detail pages share a floating back button. Manga uses the same creator row and floating share, copy and open actions as image details.
+- Reader options group layout, display and controls. Adjust page gaps, tap zones, page-turn animation and volume key direction. Fixed missed swipes on some displays.
+- Save works for later and install signed plugins from local files. Check the publisher fingerprint, permissions and source bindings first. Site plugins are distributed separately and some sites require additional authorization.
+
+This is a prerelease. Back up your library and important files before updating a matching official 0.5.1 or 0.6.0-beta.5 installation with the same ABI. To leave the preview, select the stable channel and wait for a newer version. Do not downgrade, clear storage or uninstall. Report issues on GitHub with the OS version, reproduction steps and redacted logs.
+
 # 0.5.1+7
 
 [正式版](https://github.com/MUSH2077/wowgallery-app/releases/tag/v0.5.1)修复了 v0.5.0 正式包在真机上执行 Bilibili 与 Pixiv 登录报错的问题：移除了会破坏 `d4rt 0.2.4` 内部类桥接（`_SimpleUri` / `_AllMatchesIterable` / `_Uint8ArrayView` 等）的 `--obfuscate` 标志，补齐了 R8 ProGuard 对 `webview_flutter_android`、`flutter_secure_storage` / Google Tink、`app_links` 与 `androidx.webkit` 等插件的保留规则，并新增了真机隔离 QA（`d4rt` 桥接 + 安全存储 + WebView 初始化）与离线签名门禁强制校验。支持从 v0.4.0 / v0.5.0 原地覆盖升级（仍保持分 ABI 轻量包体）。
