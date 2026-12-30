@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/widgets.dart';
 
 import 'package:photo_view/src/controller/photo_view_controller_delegate.dart'
@@ -7,7 +8,9 @@ mixin HitCornersDetector on PhotoViewControllerDelegate {
   HitCorners _hitCornersX() {
     final double childWidth = scaleBoundaries.childSize.width * scale;
     final double screenWidth = scaleBoundaries.outerSize.width;
-    if (screenWidth >= childWidth) {
+    // Multiplying a contained image by its fit scale can overshoot the
+    // viewport by a rounding error. A phantom pan would eat the first swipe.
+    if (childWidth - screenWidth <= precisionErrorTolerance) {
       return const HitCorners(true, true);
     }
     final x = -position.dx;
@@ -18,7 +21,7 @@ mixin HitCornersDetector on PhotoViewControllerDelegate {
   HitCorners _hitCornersY() {
     final double childHeight = scaleBoundaries.childSize.height * scale;
     final double screenHeight = scaleBoundaries.outerSize.height;
-    if (screenHeight >= childHeight) {
+    if (childHeight - screenHeight <= precisionErrorTolerance) {
       return const HitCorners(true, true);
     }
     final y = -position.dy;

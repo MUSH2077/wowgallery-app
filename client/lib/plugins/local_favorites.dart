@@ -848,22 +848,9 @@ class LocalFavoriteStore extends ChangeNotifier {
 
   Future<void> ensureDefaultGroups() async {
     _syncDatabaseCache();
-    if (_categories.containsKey(kRecycleBinGroupId)) return;
-    if (GroupTree(
-      _categories,
-      _categoryParents,
-    ).hasDuplicateSiblingName(kRecycleBinGroupName, null)) {
-      return;
-    }
+    if (missingDefaultGroups(_categories, _categoryParents).isEmpty) return;
     await _changeWithParents<void>((_, categories, parents) {
-      if (categories.containsKey(kRecycleBinGroupId)) return;
-      if (GroupTree(
-        categories,
-        parents,
-      ).hasDuplicateSiblingName(kRecycleBinGroupName, null)) {
-        return;
-      }
-      categories[kRecycleBinGroupId] = kRecycleBinGroupName;
+      categories.addAll(missingDefaultGroups(categories, parents));
     });
   }
 

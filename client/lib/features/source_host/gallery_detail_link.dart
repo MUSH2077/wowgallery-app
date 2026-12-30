@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'gallery_detail_preview.dart';
 import 'gallery_sequence.dart';
 import 'gallery_preview_origin.dart';
@@ -69,7 +70,7 @@ class _GalleryDetailLinkState extends State<GalleryDetailLink> {
     key: ValueKey((
       widget.work.instanceId,
       widget.work.id,
-      widget.work.assets.firstOrNull?['id'],
+      widget.work.displayCover?['id'],
     )),
     media: widget.media,
     builder: (media, capture, captureBounds) {
@@ -127,7 +128,7 @@ class _GalleryDetailLinkState extends State<GalleryDetailLink> {
           assetId: assetId,
           videoHandoff: videoHandoff,
           returnCapture: (id) =>
-              widget.work.assets.firstOrNull?['id']?.toString() == id
+              widget.work.displayCover?['id']?.toString() == id
               ? capture()
               : null,
         );

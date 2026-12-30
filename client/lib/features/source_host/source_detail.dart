@@ -17,9 +17,13 @@ import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/video_playback_trace.dart';
 import 'source_widgets.dart';
+import 'web_manga.dart';
+import 'source_settings.dart' show SourceLogin;
+import '../../plugins/source_auth.dart';
 import 'source_session.dart';
 import 'gallery_animation.dart';
 import 'gallery_viewer.dart';
@@ -73,11 +77,15 @@ import 'video_player_controls.dart'
         DetailDanmakuScope,
         DetailDanmakuController;
 import '../../plugins/gallery_continuation.dart';
+import '../../plugins/reader_progress.dart';
+import '../../core/preferences.dart' show isGlobalIncognitoEnabled;
+import 'gallery_reader_layout.dart';
 
 part 'gallery_video_flow.dart';
 part 'source_detail_content.dart';
 part 'source_detail_actions.dart';
 part 'source_detail_presentation.dart';
+part 'manga_detail.dart';
 
 class SourceWorkDetail extends ConsumerStatefulWidget {
   const SourceWorkDetail(
@@ -670,14 +678,56 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         body: SourceFailure(_error!, retry: _load),
       );
     }
+    final descriptor = _description;
+    final stream = descriptor?.parallelCreatorWorks == true
+        ? descriptor!.creatorStreams
+              .where((s) => s.operation == 'creatorWorks')
+              .firstOrNull
+        : null;
+    // Mount the normal browser once, including its session, cursor, policy
+    // and cancellation. Keep it hidden until the profile read succeeds.
+    Widget page({required String title, required Widget body}) =>
+        SourceScaffold(
+          instanceId: widget.creatorRef.instanceId,
+          immersive: true,
+          immersiveHeaderInFlow: true,
+          description: descriptor,
+          resolveDescription: false,
+          title: title,
+          body: stream == null
+              ? body
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Offstage(offstage: _creator == null, child: body),
+                    if (_creator == null)
+                      const Center(child: CircularProgressIndicator()),
+                  ],
+                ),
+        );
     if (_creator == null) {
-      return SourceScaffold(
-        instanceId: widget.creatorRef.instanceId,
-        immersive: true,
-        description: _description,
-        resolveDescription: false,
+      return page(
         title: ht('hCreator124'),
-        body: Center(child: CircularProgressIndicator()),
+        body: stream == null
+            ? const Center(child: CircularProgressIndicator())
+            : GalleryCreatorPages(
+                widget.creatorRef,
+                pages: descriptor!.creatorPages(
+                  {
+                    'pages': [
+                      {
+                        'operation': 'creatorWorks',
+                        'label': stream.label,
+                        'parameters': stream.parameters,
+                      },
+                    ],
+                  },
+                  works: ht('hWork686'),
+                  bookmarks: ht('hFavorite449'),
+                ),
+                header: const SizedBox.shrink(),
+                profile: const SizedBox.shrink(),
+              ),
       );
     }
     final value = _registry!.presentUi(
@@ -712,11 +762,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       works: ht('hWork686'),
       bookmarks: ht('hFavorite449'),
     );
-    return SourceScaffold(
-      instanceId: widget.creatorRef.instanceId,
-      immersive: true,
-      description: _description,
-      resolveDescription: false,
+    return page(
       title: '${value['displayName'] ?? value['name']}',
       body: GalleryCreatorPages(
         widget.creatorRef,

@@ -1,5 +1,7 @@
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+import '../plugins/work_cover.dart';
+
 /// Public metadata only. Media must always be resolved again through the registry.
 Map<String, dynamic> workSnapshot(SourceWork work) => {
   for (final key in [
@@ -69,7 +71,14 @@ Map<String, dynamic> workSnapshot(SourceWork work) => {
           ],
       },
   ],
-  'extensions': publicData(work.extensions),
+  'extensions': {
+    ...jsonMap(publicData(work.extensions)),
+    // Only a stable, opaque identifier survives. Media addresses and request
+    // headers are excluded even for separate jacket art.
+    if (work.declaredMangaCover?['id'] case final String id
+        when RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$').hasMatch(id))
+      'coverAssetId': id,
+  },
   if (publicUrl(work.pageUrl) case final String url) 'pageUrl': url,
 };
 

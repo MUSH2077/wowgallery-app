@@ -334,7 +334,9 @@ class _ContentSourceInstancesState extends State<_ContentSourceInstances> {
         final sources = registry.store.switcherOrder([
           ...directory.content,
           ...directory.unavailable.where(
-            (s) => s.role == SourcePluginRole.content,
+            (s) =>
+                s.role == SourcePluginRole.content &&
+                directory.failures[s.id] != SourceDirectoryFailure.roleMismatch,
           ),
         ]);
         final padH = widget.compact ? 10.0 : WowDesignTokens.space16;
@@ -1382,7 +1384,8 @@ class _RadialSourceOrbitLayerState extends State<_RadialSourceOrbitLayer>
                           s.role == SourcePluginRole.content &&
                           s.enabled &&
                           !_shatteringIds.contains(s.id) &&
-                          widget.registry!.packages.isEnabled(s.pluginId),
+                          widget.registry!.packages.isEnabled(s.pluginId) &&
+                          widget.registry!.packages.matchesInstalledRole(s),
                     )
                     .toList(),
               );

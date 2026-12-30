@@ -1,4 +1,5 @@
 import 'settings_location.dart';
+import 'manga_reader_options.dart';
 import 'settings_search_catalog.dart';
 import '../../shared/widgets/gallery_setting_row.dart';
 import '../../core/host_strings.dart';
@@ -628,6 +629,10 @@ const galleryDisplaySectionKeys = {
     'readerDoubleTapScale',
     'readerPageNumber',
     'readerBackground',
+    'readerPageGap',
+    'readerAnimateTurn',
+    'readerInvertVolume',
+    'readerEdgeWidth',
     'readerVolumeKeys',
     'readerTapZones',
     'readerKeepScreenOn',
@@ -643,6 +648,10 @@ const galleryDisplaySectionKeys = {
     'detailLayout',
     'readerMode',
     'readerFit',
+    'readerPageGap',
+    'readerAnimateTurn',
+    'readerInvertVolume',
+    'readerEdgeWidth',
     'readerVolumeKeys',
     'readerTapZones',
     'readerKeepScreenOn',
@@ -670,6 +679,7 @@ class GalleryDisplayControls extends StatelessWidget {
     this.sliderEnabled = true,
     this.showSensitiveContentControl = true,
     this.showMangaReading = true,
+    this.mangaSheet = false,
     super.key,
   });
   final SourceRegistry registry;
@@ -680,7 +690,8 @@ class GalleryDisplayControls extends StatelessWidget {
       compact,
       sliderEnabled,
       showSensitiveContentControl,
-      showMangaReading;
+      showMangaReading,
+      mangaSheet;
   final void Function(String, dynamic)? onPreviewChanged;
   final GalleryDisplaySection? section;
   final List<String>? qualities;
@@ -779,6 +790,15 @@ class GalleryDisplayControls extends StatelessWidget {
               );
             }
           }
+        }
+
+        if (mangaSheet) {
+          return MangaReaderOptions(
+            values: values,
+            overridden: overrides.keys.toSet(),
+            change: change,
+            reset: reset,
+          );
         }
 
         Widget setting(String key, Widget child) => SettingAnchor(
@@ -1152,10 +1172,28 @@ class GalleryDisplayControls extends StatelessWidget {
                   'width': ht('hBrowseReaderWidth'),
                   'height': ht('hBrowseReaderHeight'),
                 }),
+                textChoice(
+                  'readerPageGap',
+                  gallerySettingTitle('readerPageGap'),
+                  mangaGapChoices(),
+                ),
+                toggle(
+                  'readerAnimateTurn',
+                  gallerySettingTitle('readerAnimateTurn'),
+                ),
                 toggle(
                   'readerVolumeKeys',
                   gallerySettingTitle('readerVolumeKeys'),
                   subtitle: gallerySettingHint('readerVolumeKeys'),
+                ),
+                toggle(
+                  'readerInvertVolume',
+                  gallerySettingTitle('readerInvertVolume'),
+                ),
+                textChoice(
+                  'readerEdgeWidth',
+                  gallerySettingTitle('readerEdgeWidth'),
+                  mangaEdgeChoices,
                 ),
                 toggle(
                   'readerTapZones',

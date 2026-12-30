@@ -18,6 +18,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../plugins/local_favorites.dart';
 import '../../plugins/saved_download_files.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'source_widgets.dart';
 import 'library_work_cover.dart';
 import 'gallery_grid.dart';
@@ -240,7 +241,9 @@ Future<void> editLocalFavorite(
                               right: 16,
                             ),
                             title: Text(
-                              node.depth == 0 ? node.name : '↳ ${node.name}',
+                              node.depth == 0
+                                  ? groupDisplayName(node.id, node.name)
+                                  : '↳ ${node.name}',
                             ),
                             value: selected.contains(node.id),
                             secondary: HostActionIcon(
@@ -714,7 +717,10 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
         'options': [
           {'value': '', 'label': ht('hUncategorized514')},
           for (final node in store.categoryTree.flatten())
-            {'value': node.id, 'label': store.categoryTree.pathOf(node.id)},
+            {
+              'value': node.id,
+              'label': groupDisplayPath(store.categoryTree, node.id),
+            },
         ],
       },
       {
@@ -776,7 +782,9 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
     LocalFavorite item,
     bool fixed,
   ) {
-    final media = jsonMaps(item.snapshot['assets']).firstOrNull ?? {};
+    final media =
+        SourceWork.fromJson(item.ref.instanceId, item.snapshot).displayCover ??
+        {};
     final width = (media['width'] as num? ?? 0).toDouble();
     final height = (media['height'] as num? ?? 0).toDouble();
     final ratio = fixed || width <= 0 || height <= 0

@@ -28,6 +28,7 @@ import '../../plugins/plugin_runtime.dart';
 import 'gallery_animation.dart';
 import 'gallery_image_dimensions.dart';
 import 'gallery_reader_layout.dart';
+import 'manga_page_image.dart';
 import 'gallery_controls.dart';
 import 'gallery_download_actions.dart';
 import 'source_widgets.dart';
@@ -199,10 +200,17 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
   Future<dynamic> _handleViewerChannelCall(MethodCall call) async {
     if (call.method == 'volumeKey') {
       final direction = call.arguments;
+      if (!_layout.volumeKeysEnabled ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final forward = _layout.preferences['readerInvertVolume'] == true
+          ? -1
+          : 1;
       if (direction == 'up') {
-        _turnMangaPage(-1);
+        _turnMangaPage(-forward);
       } else if (direction == 'down') {
-        _turnMangaPage(1);
+        _turnMangaPage(forward);
       }
     }
   }
@@ -226,7 +234,8 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       return;
     }
     if (!_layout.pages.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_layout.preferences['readerAnimateTurn'] == false ||
+        MediaQuery.disableAnimationsOf(context)) {
       _layout.pages.jumpToPage(target);
     } else {
       unawaited(

@@ -89,7 +89,8 @@ class _GalleryContinuousImageState extends State<GalleryContinuousImage> {
 
 /// Exact extents let long works jump without constructing the preceding pages.
 class ReaderGeometry {
-  ReaderGeometry(List<Size?> sizes, this.viewport, String fit) {
+  ReaderGeometry(List<Size?> sizes, this.viewport, String fit, {this.gap = 0})
+    : assert(gap >= 0) {
     offsets.add(0);
     for (final candidate in sizes) {
       final size =
@@ -103,10 +104,15 @@ class ReaderGeometry {
       final height = (size.height * readerImageScale(size, viewport, fit))
           .clamp(1.0, 10000000.0);
       heights.add(height);
-      offsets.add(offsets.last + height);
+      // Progress is relative to the image, never to the optional gutter.
+      offsets.add(
+        offsets.last + height + gapAfter(heights.length - 1, sizes.length),
+      );
     }
   }
   final Size viewport;
+  final double gap;
+  double gapAfter(int index, int count) => index + 1 == count ? 0 : gap;
   final heights = <double>[], offsets = <double>[];
   int indexAt(double offset) {
     var low = 0, high = heights.length - 1;
@@ -155,6 +161,7 @@ class ContinuousReaderController extends ChangeNotifier {
 class GalleryContinuousReader extends StatefulWidget {
   const GalleryContinuousReader({
     required this.sizes,
+    this.gap = 0,
     required this.fit,
     required this.controller,
     required this.pageBuilder,
@@ -163,6 +170,7 @@ class GalleryContinuousReader extends StatefulWidget {
     super.key,
   });
   final List<Size?> sizes;
+  final double gap;
   final String fit;
   final ContinuousReaderController controller;
   final Widget Function(BuildContext, int, Size, Size) pageBuilder;
@@ -229,10 +237,12 @@ class _GalleryContinuousReaderState extends State<GalleryContinuousReader> {
         widget.sizes,
         constraints.biggest,
         widget.fit,
+        gap: widget.gap,
       );
       final previous = _geometry;
       if (previous == null ||
           previous.viewport != next.viewport ||
+          previous.gap != next.gap ||
           previous.heights.length != next.heights.length ||
           !List.generate(
             next.heights.length,
@@ -252,12 +262,18 @@ class _GalleryContinuousReaderState extends State<GalleryContinuousReader> {
             bottom: math.max(0, next.viewport.height - next.heights.last),
           ),
           itemCount: next.heights.length,
-          itemExtentBuilder: (index, _) => next.heights[index],
-          itemBuilder: (context, index) => widget.pageBuilder(
-            context,
-            index,
-            Size(next.viewport.width, next.heights[index]),
-            next.viewport,
+          itemExtentBuilder: (index, _) =>
+              next.offsets[index + 1] - next.offsets[index],
+          itemBuilder: (context, index) => Padding(
+            padding: EdgeInsets.only(
+              bottom: next.gapAfter(index, next.heights.length),
+            ),
+            child: widget.pageBuilder(
+              context,
+              index,
+              Size(next.viewport.width, next.heights[index]),
+              next.viewport,
+            ),
           ),
         ),
       );

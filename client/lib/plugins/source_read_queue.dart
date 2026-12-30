@@ -25,8 +25,10 @@ class SourceReadQueue<T> {
     required this.limit,
     required this.perInstance,
     this.maxWaiting = 128,
+    this.visibleLimit,
   });
   final int limit, perInstance, maxWaiting;
+  final int? Function(String instance)? visibleLimit;
   final _waiting = <_Read<T>>[];
   final _running = <_Read<T>>{};
   final _byKey = <(String, Object), _Read<T>>{};
@@ -83,18 +85,27 @@ class SourceReadQueue<T> {
 
   void _pump() {
     while (!_closed && _running.length < limit) {
-      _Read<T>? candidate;
+      _Read<T>? candidate, extra, background;
       for (final read in _waiting) {
-        if (_running.where((r) => r.key.$1 == read.key.$1).length >=
-            perInstance) {
+        final running = _running.where((r) => r.key.$1 == read.key.$1).length;
+        if (running >= perInstance) {
+          // Borrow idle capacity only after all instances have had their
+          // normal visible slots. Background reads never receive a boost.
+          if (extra == null &&
+              !read.prefetch &&
+              visibleLimit != null &&
+              running < (visibleLimit!(read.key.$1) ?? perInstance)) {
+            extra = read;
+          }
           continue;
         }
         if (!read.prefetch) {
           candidate = read;
           break;
         }
-        if (!_running.any((r) => r.prefetch)) candidate ??= read;
+        if (!_running.any((r) => r.prefetch)) background ??= read;
       }
+      candidate ??= extra ?? background;
       if (candidate == null) return;
       _waiting.remove(candidate);
       _running.add(candidate);

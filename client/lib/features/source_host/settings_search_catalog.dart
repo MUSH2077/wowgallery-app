@@ -316,6 +316,10 @@ const gallerySettingLabels = <String, String>{
   'readerDoubleTapScale': 'hViewerDoubleTapScale',
   'readerPageNumber': 'hBrowseReaderPageNumber',
   'longPressSaveDirect': 'hHoldToSaveCurrentPageDirectly630',
+  'readerPageGap': 'hReaderPageGap',
+  'readerAnimateTurn': 'hReaderAnimateTurn',
+  'readerInvertVolume': 'hReaderInvertVolume',
+  'readerEdgeWidth': 'hReaderEdgeWidth',
   'readerVolumeKeys': 'hMangaVolumeKeys',
   'readerTapZones': 'hMangaTapZones',
   'readerKeepScreenOn': 'hMangaKeepScreenOn',
@@ -358,6 +362,10 @@ String gallerySettingPage(String key) => switch (key) {
   'detailLayout' ||
   'readerMode' ||
   'readerFit' ||
+  'readerPageGap' ||
+  'readerAnimateTurn' ||
+  'readerInvertVolume' ||
+  'readerEdgeWidth' ||
   'readerVolumeKeys' ||
   'readerTapZones' ||
   'readerKeepScreenOn' ||

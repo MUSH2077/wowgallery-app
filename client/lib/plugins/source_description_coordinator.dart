@@ -92,6 +92,7 @@ class _SourceDescriptionCoordinator {
       description,
       manifest: manifest,
     );
+    _registerImageOptions(description, value);
     return description;
   }
 

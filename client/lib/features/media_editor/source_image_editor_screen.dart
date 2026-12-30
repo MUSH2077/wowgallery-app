@@ -637,7 +637,9 @@ class _SourceImageEditorScreenState extends State<SourceImageEditorScreen>
                   child: editorHeaderCircleButton(
                     key: const ValueKey('editor-split-compare'),
                     context: context,
-                    tooltip: ht('hImageEditorSplitCompare'),
+                    // The manual Tooltip above supplies the accessible label.
+                    // An IconButton tooltip would consume this long press.
+                    tooltip: null,
                     icon: _showOriginal
                         ? Icons.compare_rounded
                         : Icons.compare_outlined,

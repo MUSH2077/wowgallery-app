@@ -5,6 +5,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/network/system_proxy.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/work_cover.dart';
 import 'gallery_detail_preview.dart';
 import 'gallery_preview_origin.dart';
 
@@ -21,6 +22,7 @@ class GalleryDetailTransition extends ChangeNotifier
     this._returnSupported,
     this.videoPoster,
     this._incompleteVideoCover,
+    this.detailRadius,
   ) : _decodedAspectRatio = origin.image!.width / origin.image!.height,
       _proxy = SystemProxyManager.instance.contextKey,
       _mask =
@@ -50,15 +52,16 @@ class GalleryDetailTransition extends ChangeNotifier
       registry.browseSessionContext(work.instanceId),
     );
     final rating = work.rating?.toLowerCase();
-    final asset = work.assets
-        .where((asset) => '${asset['id']}' == assetId)
-        .firstOrNull;
+    final asset = work.type == 'manga'
+        ? work.displayCover
+        : work.assets.where((asset) => '${asset['id']}' == assetId).firstOrNull;
     final masked =
         registry.gallery.display(work.instanceId)['restrictedMask'] == true &&
         rating != null &&
         !{'safe', 'general', 'g', 's', 'all'}.contains(rating);
     if (preview == null ||
         asset == null ||
+        '${asset['id']}' != assetId ||
         origin?.image == null ||
         !origin!.canPaint ||
         masked) {
@@ -78,6 +81,7 @@ class GalleryDetailTransition extends ChangeNotifier
       kind == SourceMediaKind.video &&
           !work.mediaComplete &&
           '${work.assets.firstOrNull?['id']}' == assetId,
+      work.type == 'manga' ? mangaCoverRadius : 0,
     );
   }
 
@@ -86,6 +90,8 @@ class GalleryDetailTransition extends ChangeNotifier
   final WorkRef workRef;
   final String assetId, _proxy;
   final bool _mask;
+  static const mangaCoverRadius = 14.0;
+  final double detailRadius;
   final double _decodedAspectRatio;
   final GalleryPreviewOrigin origin;
   final GalleryPreviewOrigin? Function(String assetId)? returnCapture;
@@ -140,6 +146,9 @@ class GalleryDetailTransition extends ChangeNotifier
     _arrived = true;
     origin.endFlight();
     if (_ready) origin.dispose();
+    // A decoded destination may have reported success before the route
+    // finished. Reveal it now, even when no subsequent frame is decoded.
+    notifyListeners();
   }
 
   void imageResult(Object? result) {
@@ -195,6 +204,15 @@ class GalleryDetailTransition extends ChangeNotifier
       retire();
       return;
     }
+    if (work.type == 'manga') {
+      final jacket = work.detailCover(preview.resolve(registry, work.ref));
+      if (jacket == null ||
+          jacket['id'] != assetId ||
+          !SourceMediaItem.fromJson(jacket).imageSupported) {
+        retire();
+      }
+      return;
+    }
     final index = indexIn(work);
     final asset = index < 0 ? null : work.assets[index];
     if (videoPoster) {
@@ -217,6 +235,8 @@ class GalleryDetailTransition extends ChangeNotifier
     }
     retire();
   }
+
+  double get capturedAspectRatio => _decodedAspectRatio;
 
   double aspectRatio(Map<String, dynamic> asset) {
     final width = (asset['width'] as num? ?? 0).toDouble();
@@ -249,13 +269,17 @@ class GalleryDetailTransition extends ChangeNotifier
     super.dispose();
   }
 
-  Widget? placeholder(SourceWork work, Map<String, dynamic> asset) {
+  Widget? placeholder(
+    SourceWork work,
+    Map<String, dynamic> asset, {
+    BoxFit fit = BoxFit.contain,
+  }) {
     if (!current || origin.image == null || !isAsset(work, asset)) return null;
     return RawImage(
       key: const Key('detail-held-pixels'),
       image: origin.image,
       scale: origin.scale,
-      fit: BoxFit.contain,
+      fit: fit,
       filterQuality: origin.filterQuality,
     );
   }
@@ -424,6 +448,7 @@ class _GalleryDetailTransitionSurfaceState
                                     as RenderBox?)
                                 ?.localToGlobal(Offset.zero) ??
                             Offset.zero,
+                        startRadius: visual.detailRadius,
                       )
                     : GalleryPreviewFlight.toTarget(
                         widget.animation,
@@ -435,6 +460,7 @@ class _GalleryDetailTransitionSurfaceState
                                 ?.localToGlobal(Offset.zero) ??
                             Offset.zero,
                         interpolate: _position,
+                        endRadius: widget.transition!.detailRadius,
                       ),
               ),
             ),

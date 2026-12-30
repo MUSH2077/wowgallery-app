@@ -5,6 +5,56 @@ import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_read_queue.dart';
 
 void main() {
+  test('a waiting source gets the next borrowed visible slot', () async {
+    final queue = SourceReadQueue<int>(
+      limit: 4,
+      perInstance: 2,
+      visibleLimit: (id) => id == 'enabled' ? 4 : null,
+    );
+    final first = Completer<int>();
+    final remaining = Completer<int>();
+    final started = <String>[];
+    Future<int> read(String id, int key) =>
+        queue.run(id, key, ThumbnailReadToken(prefetch: false), (_) {
+          started.add(id);
+          return key == 0 ? first.future : remaining.future;
+        });
+    final reads = [
+      for (var i = 0; i < 6; i++) read('enabled', i),
+      read('other', 7),
+    ];
+    expect(started, List.filled(4, 'enabled'));
+    first.complete(0);
+    await reads.first;
+    expect(started.last, 'other');
+    remaining.complete(1);
+    await Future.wait(reads);
+  });
+
+  test('only declared visible reads can borrow remaining slots', () async {
+    final queue = SourceReadQueue<int>(
+      limit: 4,
+      perInstance: 2,
+      visibleLimit: (id) => id == 'enabled' ? 4 : null,
+    );
+    final pending = Completer<int>();
+    final started = <String>[];
+    Future<int> start(String id, int i) => queue.run(id, i, CancelToken(), (_) {
+      started.add(id);
+      return pending.future;
+    });
+    final reads = [
+      for (var i = 0; i < 3; i++) start('other', i),
+      for (var i = 0; i < 5; i++) start('enabled', i),
+    ];
+    expect(started, ['other', 'other', 'enabled', 'enabled']);
+    pending.complete(1);
+    await Future.wait(reads);
+    started.clear();
+    final visible = [for (var i = 0; i < 5; i++) start('enabled', i)];
+    expect(started, hasLength(4));
+    await Future.wait(visible);
+  });
   final cancelled = throwsA(
     isA<PluginExecutionException>().having((e) => e.code, 'code', 'cancelled'),
   );

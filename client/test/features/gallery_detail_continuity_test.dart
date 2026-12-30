@@ -1,8 +1,10 @@
 import 'package:wowgallery/features/source_host/gallery_video.dart';
+import 'package:wowgallery/features/source_host/host_library_actions.dart';
 import 'package:wowgallery/features/source_host/cancellable_source_image.dart';
 import 'package:wowgallery/core/design_tokens.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:wowgallery/features/source_host/wow_creator_tile.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -267,6 +269,11 @@ Future<(ContinuityRegistry, GoRouter)> enterDetails(
       ),
       isNull,
     );
+    // A slow thumbnail can be decoded but still fully transparent.
+    // Tap the visible cover, as required by the capture contract.
+    if (work?.type == 'manga') {
+      await tester.pump(WowDesignTokens.imageMotion);
+    }
     registry.holdDescription = holdDescription;
     await tester.tap(
       catalog
@@ -609,6 +616,9 @@ void main() {
     );
     expect(find.byIcon(Icons.more_horiz), findsNothing);
     final links = find.byKey(const ValueKey('detail-link-dock'));
+    final back = find.byKey(const ValueKey('detail-floating-back'));
+    expect(back.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(back), const Offset(12, 8));
     final initialLinks = tester.getRect(links);
     expect(initialLinks.left, lessThan(24));
     expect(initialLinks.bottom, inInclusiveRange(1068, 1100));
@@ -1016,29 +1026,33 @@ void main() {
       expect(detail.transition!.origin.image, isNull);
     },
   );
+  Future<File> makeCover(WidgetTester tester, int width, int height) async {
+    return (await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp(
+        'detail-continuity-ratio-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Paint()..color = Colors.blue,
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(width, height);
+      final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      final file = await File(
+        '${directory.path}/landscape.png',
+      ).writeAsBytes(bytes.buffer.asUint8List());
+      image.dispose();
+      picture.dispose();
+      return file;
+    }))!;
+  }
+
   testWidgets(
     'unknown fresh dimensions keep the decoded landscape ratio through loading and failure',
     (tester) async {
-      final file = (await tester.runAsync(() async {
-        final directory = await Directory.systemTemp.createTemp(
-          'detail-continuity-ratio-',
-        );
-        addTearDown(() => directory.delete(recursive: true));
-        final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawRect(
-          const Rect.fromLTWH(0, 0, 640, 320),
-          Paint()..color = Colors.blue,
-        );
-        final picture = recorder.endRecording();
-        final image = await picture.toImage(640, 320);
-        final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        final file = await File(
-          '${directory.path}/landscape.png',
-        ).writeAsBytes(bytes.buffer.asUint8List());
-        image.dispose();
-        picture.dispose();
-        return file;
-      }))!;
+      final file = await makeCover(tester, 640, 320);
       final work = pictureWork(count: 1);
       final unknown = SourceWork.fromJson(work.instanceId, {
         ...work.data,
@@ -1091,6 +1105,290 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('manga revokes the retained cover on late denial', (
+    tester,
+  ) async {
+    final base = pictureWork(count: 1);
+    final book = SourceWork.fromJson(base.instanceId, {
+      ...base.data,
+      'type': 'manga',
+      'mediaComplete': false,
+      'assets': [
+        {...base.assets.single, 'id': 'cover'},
+      ],
+    });
+    final (registry, _) = await enterDetails(
+      tester,
+      work: book,
+      fromCard: true,
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    final visual = tester
+        .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
+        .transition!;
+    final held = find.byKey(const Key('detail-held-pixels'));
+    expect(held, findsOneWidget);
+    registry.details.single.completeError(
+      const PluginExecutionException('denied', code: 'forbidden'),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(visual.origin.image, isNull);
+    expect(held, findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final wide in [true, false]) {
+    testWidgets(
+      'manga keeps every cover pixel across the chapter swap (wide $wide)',
+      (tester) async {
+        final file = await makeCover(
+          tester,
+          wide ? 600 : 150,
+          wide ? 150 : 600,
+        );
+        final base = pictureWork(count: 1);
+        final book = SourceWork.fromJson(base.instanceId, {
+          ...base.data,
+          'type': 'manga',
+          'mediaComplete': false,
+          'assets': [
+            {...base.assets.single, 'id': 'cover'},
+          ],
+        });
+        final (registry, _) = await enterDetails(
+          tester,
+          work: book,
+          suppliedRegistry: ContinuityRegistry(
+            (await fixture()).store,
+            imageFile: file,
+          ),
+          fromCard: true,
+        );
+        final visual = tester
+            .widget<SourceWorkDetail>(find.byType(SourceWorkDetail))
+            .transition!;
+        final captured = visual.origin.image!;
+        final slot = find.byKey(const ValueKey('manga-cover-slot'));
+        final aspect = captured.width / captured.height;
+        expect(aspect, closeTo(wide ? 4 : 0.25, .01));
+        final frame = find.descendant(
+          of: slot,
+          matching: find.byType(GalleryPreviewFrame),
+        );
+        final bounds = tester.getRect(frame);
+        expect(bounds.size.aspectRatio, closeTo(aspect, .01));
+        expect(
+          bounds.height,
+          lessThanOrEqualTo(tester.getSize(slot).width / .55 + .01),
+        );
+        void unchanged() {
+          expect(tester.getRect(frame), bounds);
+          final painted = tester.widget<RawImage>(
+            find.descendant(of: slot, matching: find.byType(RawImage)),
+          );
+          expect(painted.image, same(captured));
+          expect(painted.fit, BoxFit.contain);
+        }
+
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pump();
+        unchanged();
+        registry.details.single.complete(
+          SourceWork.fromJson(base.instanceId, {
+            ...book.data,
+            'creator': {'name': 'Studio'},
+            'pageUrl': 'https://example.invalid/book',
+            'extensions': {
+              'chapters': [
+                {'id': 'next', 'title': 'Next'},
+              ],
+            },
+            'assets': [
+              {...base.assets.single, 'id': 'p1'},
+              ...book.assets,
+            ],
+          }),
+        );
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 8));
+          unchanged();
+        }
+        expect(find.byKey(const ValueKey('manga-detail')), findsOneWidget);
+        expect(registry.reads.every((r) => r.id == 'cover'), isTrue);
+        expect(find.byType(AppBar), findsNothing);
+        final back = find.byKey(const ValueKey('detail-floating-back'));
+        final dock = find.byKey(const ValueKey('detail-link-dock'));
+        expect(tester.getRect(back).bottom, lessThan(bounds.top));
+        expect(tester.getRect(back).left, 12);
+        expect(tester.getRect(dock).left, 12);
+        expect(
+          tester.widget<WowCreatorTile>(find.byType(WowCreatorTile)).variant,
+          WowCreatorTileVariant.detailRow,
+        );
+        await tester.tap(back);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 18));
+        expect(visual.returning!.bounds, bounds);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpWidget(const SizedBox());
+        expect(visual.origin.image, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  for (final early in [false, true]) {
+    testWidgets('manga declared cover survives handoff (early $early)', (
+      tester,
+    ) async {
+      final base = pictureWork(count: 2);
+      final book = SourceWork.fromJson(base.instanceId, {
+        ...base.data,
+        'type': 'manga',
+        'mediaComplete': false,
+        'extensions': {
+          'coverAssetId': 'jacket',
+          'chapters': [
+            {'id': 'one', 'title': 'Chapter'},
+          ],
+        },
+        'assets': [
+          {...base.assets.first, 'id': 'page1'},
+          {...base.assets.last, 'id': 'jacket'},
+        ],
+      });
+      final (registry, router) = await enterDetails(
+        tester,
+        work: book,
+        fromCard: true,
+      );
+      expect(registry.reads.first.id, 'jacket');
+      final slot = find.byKey(const ValueKey('manga-cover-slot'));
+      final target = tester.getRect(slot);
+      if (early) registry.details.single.complete(book);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 210));
+      final flight = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<GalleryPreviewFlight>()
+          .single;
+      expect(flight.endRadius, 14);
+      expect(flight.lastPaintedBounds, isNotNull);
+      expect(
+        (flight.lastPaintedBounds!.center - target.center).distance,
+        lessThan(30),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      if (!early) {
+        registry.details.single.complete(
+          SourceWork.fromJson(book.instanceId, {
+            ...book.data,
+            'mediaComplete': true,
+            'extensions': {},
+            'assets': [book.assets.first],
+          }),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(tester.getRect(slot), target);
+      final image = find.descendant(
+        of: slot,
+        matching: find.byType(SourceImage),
+      );
+      expect(tester.widget<SourceImage>(image).ref.id, 'jacket');
+      expect(tester.widget<SourceImage>(image).fadeSlowThumbnail, isFalse);
+      final saved = tester
+          .widget<WorkLibraryActions>(find.byType(WorkLibraryActions))
+          .work;
+      expect(saved.extensions['coverAssetId'], 'jacket');
+      if (!early) expect(saved.assets.single['id'], 'page1');
+      expect(
+        tester
+            .widgetList<Opacity>(
+              find.descendant(of: slot, matching: find.byType(Opacity)),
+            )
+            .where((o) => o.opacity == 0),
+        isEmpty,
+      );
+      expect(
+        await waitForDecodedImage(
+          tester,
+          until: () => tester
+              .widgetList<RawImage>(
+                find.descendant(of: slot, matching: find.byType(RawImage)),
+              )
+              .any((i) => i.image != null),
+        ),
+        isNull,
+      );
+      router.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 28));
+      final back = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .whereType<GalleryPreviewFlight>()
+          .single;
+      expect(back.startRadius, 14);
+      expect(
+        (back.lastPaintedBounds!.center - target.center).distance,
+        lessThan(45),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+  for (final width in [340.0, 390.0, 840.0]) {
+    testWidgets('manga cover keeps the same landing position at $width dp', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final sample = pictureWork(count: 1);
+      final book = SourceWork.fromJson(sample.instanceId, {
+        ...sample.data,
+        'type': 'manga',
+        'mediaComplete': false,
+        'extensions': {
+          'chapters': [
+            {'id': 'one', 'title': 'Chapter'},
+          ],
+        },
+      });
+      final (registry, router) = await enterDetails(
+        tester,
+        work: book,
+        fromCard: true,
+      );
+      final slot = find.byKey(const ValueKey('manga-cover-slot'));
+      final preview = tester.getRect(slot);
+      expect(preview.top, lessThan(160));
+      expect(preview.width, width >= 800 ? 174 : 116);
+      final flight = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<GalleryPreviewFlight>()
+          .single;
+      expect(flight.lastPaintedBounds, isNotNull);
+      await tester.pump(const Duration(milliseconds: 350));
+      registry.details.single.complete(book);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('manga-detail')), findsOneWidget);
+      expect(tester.getRect(slot), preview);
+      router.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   testWidgets('reversing a partial entry retraces the painted rectangle', (
     tester,
   ) async {

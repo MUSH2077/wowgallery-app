@@ -956,7 +956,9 @@ class _PluginCapabilityCardState extends ConsumerState<_PluginCapabilityCard> {
     final policy = source == null
         ? null
         : registry.capabilityPolicies.policyFor(source.id);
-    final statusText = disabled
+    final statusText = !registry.packages.pluginIds.contains(pluginId)
+        ? (isZh ? '缺少插件' : 'Plugin missing')
+        : disabled
         ? ht('hOpsSourceDisabled')
         : failed
         ? (isZh ? '本地声明不可用' : 'Local declaration unavailable')

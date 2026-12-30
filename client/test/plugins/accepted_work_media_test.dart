@@ -73,7 +73,7 @@ class AcceptedRegistry extends SourceRegistry {
 }
 
 Future<(AcceptedRegistry, AcceptedPlatform, Map<String, SourcePackage>)>
-fixture() async {
+fixture({bool previews = false}) async {
   SharedPreferences.setMockInitialValues({});
   final secrets = <String, String>{};
   final store = SourceStore(
@@ -132,7 +132,12 @@ fixture() async {
       }),
       '''
 Future<dynamic> sourcePlugin(Map r) async {
- if(r['operation']=='describe') return {'operations':['getWork','resolveMedia','refreshAuth']};
+ if(r['operation']=='describe') return {'operations':['getWork','resolveMedia','refreshAuth','browse'],
+   'performance':{'reuseImagePreviews':$previews,'visibleThumbnails':${previews ? 4 : 2}}};
+ if(r['operation']=='browse') return {'items':[{'id':'work','assets':[
+   {'id':'asset','kind':'image','originalUrl':'https://example.com/full.png',
+     'largeUrl':'https://unrelated.example/large.png',
+     'thumbnailResource':{'kind':'http','locator':'https://example.com/small.png','mimeType':'image/png'}}]}]};
  if(r['operation']=='getWork') return r['config']['work'];
  if(r['operation']=='refreshAuth') {await hostCall('secretWrite',{'field':'accessToken','value':'synthetic-renewal'});return {};}
  return {'kind':'document','locator':'live','mimeType':'image/png'};
@@ -158,6 +163,40 @@ Future<dynamic> sourcePlugin(Map r) async {
 
 const asset = AssetRef(WorkRef('one', 'work'), 'asset', quality: 'original');
 void main() {
+  for (final enabled in [false, true]) {
+    test('viewer and list preview reuse requires opt-in ($enabled)', () async {
+      final (r, _, _) = await fixture(previews: enabled);
+      final d = await r.describe(r.store.find('one'));
+      expect(d.reuseImagePreviews, enabled);
+      await r.gallery.setDisplay('one', 'previewQuality', 'original');
+      final items = await r.call('one', 'browse', {});
+      final card = SourceWork.fromJson('one', jsonMaps(items['items']).single);
+      final receipt = r.acceptedCard(card);
+      expect(receipt != null, enabled);
+      if (enabled) {
+        expect(
+          jsonMaps(receipt!.assets.single['variants']).single['quality'],
+          'original',
+        );
+        (card.data['assets'] as List).first['originalUrl'] =
+            'https://example.com/edited.png';
+        expect(r.acceptedCard(card), isNull);
+      }
+      final work = await r.getWork(asset.work);
+      r.calls.clear();
+      await r.viewerImage(r.gallery.present(work), asset, CancelToken());
+      expect(r.calls, enabled ? isEmpty : contains('resolveMedia'));
+    });
+  }
+  test('expired preview rechecks a live detail once', () async {
+    final (r, _, _) = await fixture(previews: true);
+    await r.describe(r.store.find('one'));
+    final work = await r.getWork(asset.work);
+    r.elapsed = const Duration(seconds: 31);
+    r.calls.clear();
+    await r.viewerImage(work, asset, CancelToken());
+    expect(r.calls, ['getWork']);
+  });
   test('accepted getWork image avoids resolveMedia', () async {
     final (r, p, _) = await fixture();
     final w = await r.getWork(asset.work);

@@ -1,6 +1,7 @@
 part of 'source_detail.dart';
 
 bool _usesImageDetailLayout(SourceWork work) =>
+    work.type != 'manga' &&
     (work.assets.isNotEmpty || jsonMap(work.data['animation']).isNotEmpty) &&
     work.assets.every((asset) {
       final kind = SourceMediaItem.fromJson(asset).kind;
@@ -823,7 +824,10 @@ class _WorkDetailContent {
         if (!currentRead()) return;
       }
       try {
-        await registry.gallery.record(resolvedWork, current: currentRead);
+        await registry.gallery.record(
+          resolvedWork.forLibrary(transitionPreview),
+          current: currentRead,
+        );
       } catch (error) {
         if (active()) {
           reportError(error);

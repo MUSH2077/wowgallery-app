@@ -100,15 +100,14 @@ class _ViewerMediaLoader {
           code: 'unsupported',
         );
       }
-      final file = await registry.media(
-        AssetRef(
-          work.ref,
-          '${work.assets[index]['id']}',
-          quality: selectedQuality,
-        ),
-        hint: hint,
-        cancellation: token,
+      final ref = AssetRef(
+        work.ref,
+        '${work.assets[index]['id']}',
+        quality: selectedQuality,
       );
+      final file = commentImages
+          ? await registry.media(ref, hint: hint, cancellation: token)
+          : await registry.viewerImage(work, ref, token);
       if (_disposed || generation != _generation || token.isCancelled) return;
       final lease = registry.retainMedia(file);
       late final Size imageSize;

@@ -140,6 +140,9 @@ class _WorkDetailPresentation {
     TabController? tabs,
   }) {
     final visible = work ?? _content.visiblePreview;
+    if (visible != null && registry != null && visible.type == 'manga') {
+      return _mangaScaffold(registry, visible, work != null, tabs);
+    }
     final imageDetail = visible != null && _usesImageDetailLayout(visible);
     return SourceScaffold(
       instanceId: _content.workRef.instanceId,
