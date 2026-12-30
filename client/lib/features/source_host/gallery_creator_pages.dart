@@ -13,7 +13,6 @@ class GalleryCreatorPages extends StatelessWidget {
     required this.profile,
     this.pageBodies,
     this.onVisiblePageChanged,
-    this.collapsedLeadingInset,
     super.key,
   });
   final CreatorRef creator;
@@ -23,9 +22,6 @@ class GalleryCreatorPages extends StatelessWidget {
 
   /// Empty when the route/app is hidden. IDs are independent of display labels.
   final ValueChanged<String>? onVisiblePageChanged;
-
-  /// Space for the host control while collapsed; null preserves source layout.
-  final double? collapsedLeadingInset;
 
   @override
   Widget build(BuildContext context) {
@@ -72,12 +68,9 @@ class GalleryCreatorPages extends StatelessWidget {
                         delegate: _CreatorTabHeader(
                           Theme.of(context).colorScheme.surface,
                           innerScrolled ||
-                              (collapsedLeadingInset != null &&
-                                  constraints.remainingPaintExtent >=
-                                      constraints.viewportMainAxisExtent -
-                                          extent),
+                              constraints.remainingPaintExtent >=
+                                  constraints.viewportMainAxisExtent - extent,
                           extent,
-                          collapsedLeadingInset,
                           tabs,
                         ),
                       ),
@@ -258,17 +251,10 @@ class _CreatorBrowserState extends State<_CreatorBrowser>
 }
 
 class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
-  _CreatorTabHeader(
-    this.color,
-    this.reserveLeading,
-    this.extent,
-    this.collapsedLeadingInset,
-    this.tabs,
-  );
+  _CreatorTabHeader(this.color, this.reserveCorners, this.extent, this.tabs);
   final Color color;
-  final bool reserveLeading;
+  final bool reserveCorners;
   final double extent;
-  final double? collapsedLeadingInset;
   final TabBar tabs;
   @override
   double get minExtent => extent;
@@ -284,10 +270,8 @@ class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
     return ColoredBox(
       color: color,
       child: Padding(
-        padding: EdgeInsets.only(
-          left: overlapsContent || reserveLeading
-              ? collapsedLeadingInset ?? 112
-              : 0,
+        padding: EdgeInsets.symmetric(
+          horizontal: overlapsContent || reserveCorners ? 64 : 0,
         ),
         child: Align(alignment: Alignment.center, child: tabs),
       ),
@@ -299,6 +283,5 @@ class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
       old.color != color ||
       old.tabs != tabs ||
       old.extent != extent ||
-      old.collapsedLeadingInset != collapsedLeadingInset ||
-      old.reserveLeading != reserveLeading;
+      old.reserveCorners != reserveCorners;
 }

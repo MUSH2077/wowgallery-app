@@ -34,7 +34,7 @@ List<_Chapter> _chapters(SourceWork work) {
 // The preview and resolved chapter list must lay out the cover in the
 // same slot. The route measures this box before getWork has finished.
 // The back button stays over the scroll view. With comments, the tab
-// strip already has clearance for it in SourceScaffold.
+// strip shares the row with the floating button.
 EdgeInsets _mangaInsets(bool hasTabs) =>
     EdgeInsets.fromLTRB(18, hasTabs ? 12 : 64, 18, 104);
 const _mangaConstraints = BoxConstraints(maxWidth: 760);
@@ -136,7 +136,10 @@ extension _MangaPresentation on _WorkDetailPresentation {
           showComments: () => tabs.animateTo(1),
           child: Column(
             children: [
-              _swipeableDetailTabs(tabs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 64),
+                child: _swipeableDetailTabs(tabs),
+              ),
               Expanded(
                 child: TabBarView(
                   controller: tabs,
@@ -168,7 +171,6 @@ extension _MangaPresentation on _WorkDetailPresentation {
       resolveDescription: false,
       title: null,
       immersive: true,
-      immersiveHeaderInFlow: tabs != null,
       immersiveBottomLeft:
           loaded &&
               !hidden &&

@@ -18,6 +18,7 @@ class CreatorRegistry extends DetailRegistry {
   bool failBookmarks = false;
   bool failIllust = false;
   bool minimal = false;
+  bool textOnly = false;
   List<Map<String, dynamic>> accounts = [];
   @override
   Future<Map<String, dynamic>> call(
@@ -32,6 +33,7 @@ class CreatorRegistry extends DetailRegistry {
         'profileUrl': 'https://example.com/users/author',
         'totalFollowing': 9,
         'accounts': accounts,
+        if (textOnly) ...{'avatarUrl': null, 'backgroundUrl': null},
         'profileFields': [
           {'label': '作者 ID', 'value': 'author'},
         ],
@@ -151,11 +153,54 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('text only creator keeps actions below the floating controls', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    registry
+      ..textOnly = true
+      ..accounts = [
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'sample',
+          'id': 'second',
+          'name': 'Mapped',
+        },
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'sample',
+          'id': 'second',
+          'name': 'Duplicate',
+        },
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'other',
+          'id': 'third',
+          'name': 'Mismatch',
+        },
+      ];
+    await open(tester, scale: 2);
+    final orb = find.byKey(const ValueKey('creator-site-orb'));
+    expect(
+      tester.getRect(orb).overlaps(tester.getRect(find.text('作者').first)),
+      isFalse,
+    );
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    expect(find.text('Mapped'), findsOneWidget);
+    expect(find.text('Duplicate'), findsNothing);
+    expect(find.text('Mismatch'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('creator tabs retain cover and place deposit beside follow', (
     tester,
   ) async {
     await open(tester);
     expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(const ValueKey('creator-site-orb')), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.bySemanticsLabel('作者头图'), findsOneWidget);
     expect(find.byTooltip('切换来源'), findsOneWidget);
@@ -197,6 +242,19 @@ void main() {
     ];
     await open(tester);
     await tester.tap(find.text('资料'));
+    await tester.pumpAndSettle();
+    final orb = find.byKey(const ValueKey('creator-site-orb'));
+    expect(tester.getSize(orb), const Size.square(48));
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    Finder choice(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    expect(choice('同站其他账号'), findsOneWidget);
+    expect(choice('另一实例账号'), findsOneWidget);
+    expect(choice('重复账号'), findsNothing);
+    expect(choice('异站同ID账号'), findsNothing);
+    Navigator.pop(tester.element(sheet));
     await tester.pumpAndSettle();
     expect(find.text('重复账号'), findsNothing);
     expect(find.text('同站其他账号'), findsOneWidget);

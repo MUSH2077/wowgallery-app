@@ -124,6 +124,7 @@ class GalleryInlineVideo extends StatefulWidget {
     this.videoDetail = false,
     this.onOpenFeed,
     this.onPlayingChanged,
+    this.onControlsChanged,
     this.onAspectRatio,
     this.deferThumbnailUntilVisible = false,
     this.onSelected,
@@ -152,7 +153,7 @@ class GalleryInlineVideo extends StatefulWidget {
   final bool pinnedDetail;
   final bool videoDetail;
   final VoidCallback? onOpenFeed;
-  final ValueChanged<bool>? onPlayingChanged;
+  final ValueChanged<bool>? onPlayingChanged, onControlsChanged;
   final ValueChanged<double>? onAspectRatio;
   final bool deferThumbnailUntilVisible;
   final VoidCallback? onSelected;
@@ -617,6 +618,7 @@ class _GalleryInlineVideoState extends State<GalleryInlineVideo>
                   episodeDirectory: widget.episodeDirectory,
                   onOpenFeed: widget.onOpenFeed,
                   onPlayingChanged: widget.onPlayingChanged,
+                  onControlsChanged: widget.onControlsChanged,
                   onAspectRatio: widget.onAspectRatio,
                   detailSaveTargets: widget.detailSaveTargets,
                   playRequest: _playRequest,

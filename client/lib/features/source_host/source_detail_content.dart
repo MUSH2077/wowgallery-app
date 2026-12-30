@@ -34,6 +34,7 @@ class _WorkDetailContent {
   final bool Function() active;
   final VoidCallback changed;
   final ValueChanged<Object> reportError;
+  final videoBackVisible = ValueNotifier(true);
   final videoRatios = <String, double>{};
   double videoRatio(Map<String, dynamic> asset) {
     final media = SourceMediaItem.fromJson(asset);
@@ -424,6 +425,7 @@ class _WorkDetailContent {
       workId: fresh.id,
       assetId: assetId,
     );
+    videoBackVisible.value = true;
     work = fresh;
     _requestedPart = startPlayback ? (assetId: assetId, preview: null) : null;
     _videoContinuation = continuation == null
@@ -564,6 +566,7 @@ class _WorkDetailContent {
   }
 
   void invalidate() {
+    videoBackVisible.value = true;
     videoRatios.clear();
     _transfer?.dispose();
     _transfer = null;
@@ -874,6 +877,7 @@ class _WorkDetailContent {
     videoHeaderScroll.dispose();
     danmakuControls.dispose();
     videoHeaderPlaying.dispose();
+    videoBackVisible.dispose();
     registry?.gallery.presentation.removeListener(changed);
   }
 }

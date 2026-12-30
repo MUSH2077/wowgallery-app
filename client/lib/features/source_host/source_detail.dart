@@ -63,6 +63,9 @@ import 'work_multipage_prefetcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'creator_library_actions.dart';
+import 'creator_account_picker.dart';
+import '../../library/library_providers.dart' show creatorLibraryProvider;
+import '../../plugins/creator_library.dart' show CreatorAccount;
 import 'creator_source_profile.dart';
 import '../../shared/widgets/wow_toast.dart';
 
@@ -686,25 +689,28 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         : null;
     // Mount the normal browser once, including its session, cursor, policy
     // and cancellation. Keep it hidden until the profile read succeeds.
-    Widget page({required String title, required Widget body}) =>
-        SourceScaffold(
-          instanceId: widget.creatorRef.instanceId,
-          immersive: true,
-          immersiveHeaderInFlow: true,
-          description: descriptor,
-          resolveDescription: false,
-          title: title,
-          body: stream == null
-              ? body
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Offstage(offstage: _creator == null, child: body),
-                    if (_creator == null)
-                      const Center(child: CircularProgressIndicator()),
-                  ],
-                ),
-        );
+    Widget page({
+      required String title,
+      required Widget body,
+      Widget? switcher,
+    }) => SourceScaffold(
+      instanceId: widget.creatorRef.instanceId,
+      immersive: true,
+      immersiveTrailing: switcher,
+      description: descriptor,
+      resolveDescription: false,
+      title: title,
+      body: stream == null
+          ? body
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                Offstage(offstage: _creator == null, child: body),
+                if (_creator == null)
+                  const Center(child: CircularProgressIndicator()),
+              ],
+            ),
+    );
     if (_creator == null) {
       return page(
         title: ht('hCreator124'),
@@ -757,6 +763,34 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       ].where((id) => id != null).any((id) => currentIds.contains('$id'));
       return !sameSource || !sameCreator;
     });
+    final profileImage = GalleryCreatorImage(widget.creatorRef, value);
+    final hasImage =
+        profileImage.hasMedia('background') || profileImage.hasMedia('avatar');
+    final library = ref.watch(creatorLibraryProvider).asData?.value;
+    final generation = _generation;
+    Iterable<CreatorAccount> siteAccounts() sync* {
+      if (!mounted || generation != _generation) return;
+      if (library != null) {
+        final saved = _registry!
+            .creatorMapping(library)
+            .imported(widget.creatorRef, value);
+        if (saved != null && !library.isInRecycleBin(saved)) {
+          for (final account in saved.accounts) {
+            if (account.instanceId == origin.id &&
+                (currentIds.contains(account.creatorId) ||
+                    account.previousCreatorIds.any(currentIds.contains))) {
+              continue;
+            }
+            yield account;
+          }
+        }
+      }
+      for (final raw in accounts) {
+        final account = declaredCreatorAccount(_registry!, origin, raw);
+        if (account != null) yield account;
+      }
+    }
+
     final pages = _description!.creatorPages(
       value,
       works: ht('hWork686'),
@@ -764,6 +798,12 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
     );
     return page(
       title: '${value['displayName'] ?? value['name']}',
+      switcher: CreatorSiteSwitcher(
+        registry: _registry!,
+        library: library,
+        accounts: siteAccounts,
+        instanceId: origin.id,
+      ),
       body: GalleryCreatorPages(
         widget.creatorRef,
         pages: pages,
@@ -778,49 +818,70 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
                   final compact =
                       constraints.maxWidth < 360 ||
                       MediaQuery.textScalerOf(context).scale(14) > 18;
-                  return Row(
+                  final name = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${value['displayName'] ?? value['name']}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            if (value['totalFollowing'] != null)
-                              Text(
-                                ht('hFollowing24', [value['totalFollowing']]),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                          ],
-                        ),
+                      Text(
+                        '${value['displayName'] ?? value['name']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
+                      if (value['totalFollowing'] != null)
+                        Text(
+                          ht('hFollowing24', [value['totalFollowing']]),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  );
+                  final actions = [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: AuthorLibraryButton(
+                        _registry!,
+                        widget.creatorRef,
+                        value,
+                        compact: compact,
+                      ),
+                    ),
+                    if (_description!.canFollowCreator(value))
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: AuthorLibraryButton(
+                        child: GalleryFollowButton(
                           _registry!,
-                          widget.creatorRef,
+                          widget.creatorRef.instanceId,
                           value,
                           compact: compact,
-                        ),
-                      ),
-                      if (_description!.canFollowCreator(value))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: GalleryFollowButton(
-                            _registry!,
-                            widget.creatorRef.instanceId,
-                            value,
-                            compact: compact,
-                            settings: galleryLongPressAction(
-                              _description,
-                              'follow',
-                            ),
+                          settings: galleryLongPressAction(
+                            _description,
+                            'follow',
                           ),
                         ),
+                      ),
+                  ];
+                  if (!hasImage) {
+                    // A text-only profile shares its first line with the
+                    // floating controls. Let long actions wrap below it.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 48),
+                          child: name,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          runSpacing: 8,
+                          children: actions,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: name),
+                      ...actions,
                     ],
                   );
                 },
@@ -989,15 +1050,44 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
                 'accounts': Column(
                   children: [
                     for (final account in accounts)
-                      ListTile(
-                        title: Text('${account['name']}'),
-                        subtitle: Text('${account['sourceId']}'),
-                        onTap: () => context.push(
-                          creatorPath(
-                            widget.creatorRef.instanceId,
-                            '${account['lookupKey'] ?? account['id']}',
-                          ),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final target = declaredCreatorAccount(
+                            _registry!,
+                            origin,
+                            account,
+                          );
+                          final enabled =
+                              target != null &&
+                              creatorAccountUnavailableReason(
+                                    target,
+                                    _registry!,
+                                  ) ==
+                                  null;
+                          return ListTile(
+                            title: Text('${account['name']}'),
+                            subtitle: Text('${account['sourceId']}'),
+                            enabled: enabled,
+                            onTap: !enabled
+                                ? null
+                                : () {
+                                    if (generation != _generation ||
+                                        creatorAccountUnavailableReason(
+                                              target,
+                                              _registry!,
+                                            ) !=
+                                            null) {
+                                      return;
+                                    }
+                                    context.push(
+                                      creatorPath(
+                                        target.instanceId,
+                                        target.creatorId,
+                                      ),
+                                    );
+                                  },
+                          );
+                        },
                       ),
                   ],
                 ),

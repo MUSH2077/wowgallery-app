@@ -162,7 +162,9 @@ class _WorkDetailPresentation {
           _content.visiblePreview?.title ??
           ht('hWorkDetails692'),
       immersive: true,
-      immersiveHeaderInFlow: tabs != null && !imageDetail,
+      immersiveBackVisible: work?.type == 'video'
+          ? _content.videoBackVisible
+          : null,
       immersiveTrailing: registry == null || work == null
           ? null
           : _headerActions(registry, work),
@@ -1025,7 +1027,16 @@ class _WorkDetailPresentation {
                     }
                   },
             compact: true,
-            onAspectRatio: !videoDetail || readonly
+            onControlsChanged: !videoDetail
+                ? null
+                : (visible) {
+                    if (_content.active() &&
+                        identical(accepted, _content.work) &&
+                        _content.videoPartActive(work, index)) {
+                      _content.videoBackVisible.value = visible;
+                    }
+                  },
+            onAspectRatio: readonly
                 ? null
                 : (ratio) {
                     if (_content.active() &&
@@ -1267,13 +1278,14 @@ class _WorkDetailPresentation {
   ) {
     final visual = _content.transition();
     if (visual == null || !visual.videoPoster || !visual.isAsset(work, asset)) {
-      return _fitVideoInMediaViewport(video);
+      return _fitVideoInMediaViewport(asset, video);
     }
     visual.captureVideoDetail = (poster) => context.mounted
         ? visual.target.capturePoster(poster, MediaQuery.sizeOf(context))
         : null;
     final animation = ModalRoute.of(context)?.animation;
     return _fitVideoInMediaViewport(
+      asset,
       GalleryPreviewFrame(
         target: visual.target,
         child: animation == null
@@ -1419,16 +1431,24 @@ class _WorkDetailPresentation {
     child: child,
   );
 
-  Widget _fitVideoInMediaViewport(Widget video) => Builder(
-    builder: (context) {
-      final height = GalleryDetailLayout.mediaViewportHeightOf(context);
-      if (height == null) return video;
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: height),
-        child: video,
+  Widget _fitVideoInMediaViewport(Map<String, dynamic> asset, Widget video) =>
+      Builder(
+        builder: (context) {
+          // The region is a start-aligned Column. A loose width lets the
+          // poster ratio shrink the player a second time after decoding.
+          final height = GalleryDetailLayout.mediaViewportHeightOf(context);
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: double.infinity,
+              maxHeight: height ?? double.infinity,
+            ),
+            child: AspectRatio(
+              aspectRatio: _content.videoRatio(asset),
+              child: video,
+            ),
+          );
+        },
       );
-    },
-  );
 
   List<Widget> _info(
     SourceRegistry registry,

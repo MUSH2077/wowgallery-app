@@ -31,6 +31,7 @@ import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/gallery_preferences.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,7 +151,7 @@ class SourceScaffold extends ConsumerWidget {
     this.immersive = false,
     this.immersiveTrailing,
     this.immersiveBottomLeft,
-    this.immersiveHeaderInFlow = false,
+    this.immersiveBackVisible,
     super.key,
   });
   final String? title;
@@ -161,7 +162,7 @@ class SourceScaffold extends ConsumerWidget {
   final Widget? immersiveTrailing, immersiveBottomLeft;
   final PreferredSizeWidget? appBarBottom;
   final bool showNavigation, showBack, immersive;
-  final bool immersiveHeaderInFlow;
+  final ValueListenable<bool>? immersiveBackVisible;
   final int index;
   final List<Widget>? actions;
   final Widget? floatingActionButton;
@@ -331,42 +332,17 @@ class SourceScaffold extends ConsumerWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                if (immersiveHeaderInFlow &&
-                    (floatingBack || immersiveTrailing != null))
-                  Padding(
-                    padding: const EdgeInsets.only(top: kToolbarHeight),
-                    child: body,
-                  )
-                else
-                  body,
+                body,
                 if (floatingBack)
                   Positioned(
                     left: 12,
-                    top: immersiveHeaderInFlow ? 4 : 8,
-                    child: RepaintBoundary(
-                      key: const ValueKey('detail-floating-back'),
-                      child: WowGlassSurface(
-                        borderRadius: BorderRadius.circular(
-                          WowDesignTokens.pillRadius,
-                        ),
-                        child: const Material(
-                          type: MaterialType.transparency,
-                          child: SizedBox.square(
-                            dimension: kMinInteractiveDimension,
-                            child: BackButton(),
-                          ),
-                        ),
-                      ),
-                    ),
+                    top: 8,
+                    child: _FloatingBack(visible: immersiveBackVisible),
                   ),
                 if (immersiveBottomLeft != null)
                   Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
                 if (immersiveTrailing != null)
-                  Positioned(
-                    top: immersiveHeaderInFlow ? 4 : 8,
-                    right: 12,
-                    child: immersiveTrailing!,
-                  ),
+                  Positioned(top: 8, right: 12, child: immersiveTrailing!),
               ],
             ),
     );
@@ -438,6 +414,50 @@ class SourceScaffold extends ConsumerWidget {
     return primary == null
         ? SourceSwitchOverlay(instanceId: id, child: scaffold)
         : scaffold;
+  }
+}
+
+class _FloatingBack extends StatelessWidget {
+  const _FloatingBack({this.visible});
+
+  final ValueListenable<bool>? visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = RepaintBoundary(
+      key: const ValueKey('detail-floating-back'),
+      child: WowGlassSurface(
+        borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+        child: const Material(
+          type: MaterialType.transparency,
+          child: SizedBox.square(
+            dimension: kMinInteractiveDimension,
+            child: BackButton(),
+          ),
+        ),
+      ),
+    );
+    final controls = visible;
+    if (controls == null || MediaQuery.accessibleNavigationOf(context)) {
+      return button;
+    }
+    return ValueListenableBuilder<bool>(
+      valueListenable: controls,
+      child: button,
+      builder: (context, show, child) => IgnorePointer(
+        ignoring: !show,
+        child: ExcludeFocus(
+          excluding: !show,
+          child: AnimatedOpacity(
+            opacity: show ? 1 : 0,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : WowDesignTokens.fastMotion,
+            child: child,
+          ),
+        ),
+      ),
+    );
   }
 }
 
