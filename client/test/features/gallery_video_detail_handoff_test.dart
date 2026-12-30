@@ -527,7 +527,14 @@ void main() {
     }
   });
 
-  for (final mode in ['playing', 'paused', 'unrelated', 'contextChanged']) {
+  for (final mode in [
+    'playing',
+    'paused',
+    'unrelated',
+    'contextChanged',
+    'background',
+    'evicted',
+  ]) {
     testWidgets('creator route return $mode', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(426, 900);
@@ -565,13 +572,43 @@ void main() {
           findsOneWidget,
         );
         expect(h.platform.playing, isEmpty);
+        if (mode == 'playing' || mode == 'paused') {
+          // A fresh resolution can return only unusable redirects for the
+          // audio track. The original player must still own the paused stream.
+          h.oneLivePlayer();
+        }
         if (mode == 'contextChanged') {
           h.registry.epoch++;
         }
+        if (mode == 'background') {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await settleVideo(tester);
+          expect(h.platform.released, {1});
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await settleVideo(tester);
+        }
+        if (mode == 'evicted') {
+          unawaited(p.stop());
+          await settleVideo(tester);
+          expect(h.platform.released, {1});
+        }
         await h.back(tester);
         await settleVideo(tester);
-        expect(h.platform.playing.length, mode == 'playing' ? 1 : 0);
-        if (mode == 'playing') {
+        expect(
+          h.platform.playing.length,
+          mode == 'playing' || mode == 'evicted' ? 1 : 0,
+        );
+        if (mode == 'evicted') {
+          expect(h.registry.opened, hasLength(2));
+          expect(controls(tester).value?.position, const Duration(seconds: 7));
+        }
+        if (mode == 'playing' || mode == 'paused') {
+          h.oneLivePlayer();
+          expect(controls(tester), same(p));
           expect(controls(tester).value?.position, const Duration(seconds: 7));
         }
       } finally {

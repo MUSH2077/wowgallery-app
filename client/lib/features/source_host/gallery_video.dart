@@ -1422,7 +1422,12 @@ class _GalleryVideoState extends State<GalleryVideo>
             true) {
       widget.handle?._commentSeek = null;
       _cancelFormatPreparation(PluginCancellationReason.offscreen);
-      unawaited(_player?.stop(reason: VideoStopReason.inactive));
+      final player = _player;
+      if (player != null && widget.handle?._creatorVisit == player) {
+        unawaited(player.pause(reason: VideoStopReason.routeHidden));
+      } else {
+        unawaited(player?.stop(reason: VideoStopReason.inactive));
+      }
     }
     if (!old.active && _activePreview && _initialError == null) {
       if (_player == null && !_formatDismissed) {
@@ -1440,7 +1445,12 @@ class _GalleryVideoState extends State<GalleryVideo>
       widget.handle?._commentSeek = null;
       _cancelFormatPreparation(PluginCancellationReason.background);
       if (_ownsPlayback) {
-        unawaited(_player?.pause(reason: VideoStopReason.background));
+        final player = _player;
+        if (player != null && widget.handle?._creatorVisit == player) {
+          unawaited(player.stop(reason: VideoStopReason.background));
+        } else {
+          unawaited(player?.pause(reason: VideoStopReason.background));
+        }
       }
     } else if (_activePreview && _initialError == null) {
       // Returning to the app prepares the frame without restoring sound.

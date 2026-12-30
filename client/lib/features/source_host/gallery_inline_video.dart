@@ -38,8 +38,15 @@ class GalleryInlineVideo extends StatefulWidget {
           item.widget.work.id == work.id) {
         return item._handle.visitCreator(
           navigate,
-          reselect: () {
-            if (item._current && item.measure() != null) item._play();
+          reselect: (play) {
+            if (!item._current || item.measure() == null) return;
+            if (play) {
+              item._play();
+            } else {
+              // Restore controls without issuing a new play command.
+              item._videos.manual = item;
+              item._videos.update();
+            }
           },
         );
       }

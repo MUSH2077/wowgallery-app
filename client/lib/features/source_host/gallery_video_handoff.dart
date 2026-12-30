@@ -6,6 +6,7 @@ class GalleryVideoHandle {
   GalleryVideoHandle({required this.restore});
   final bool Function() restore;
   _GalleryVideoState? _state;
+  VideoPlaybackController? _creatorVisit;
 
   /// A visible frame or a terminal startup outcome ends the queued handoff.
   bool get handoffStartupSettled =>
@@ -42,7 +43,7 @@ class GalleryVideoHandle {
   /// normal viewport selection (inline) or the same controller (video feed).
   Future<void> visitCreator(
     Future<void> Function() navigate, {
-    VoidCallback? reselect,
+    ValueChanged<bool>? reselect,
   }) async {
     final state = _state;
     final player = state?._player;
@@ -50,10 +51,15 @@ class GalleryVideoHandle {
         player == null ||
         !state._activePreview ||
         inSystemWindow ||
-        state._userPaused ||
-        !player.playbackRequested ||
-        player.value?.isPlaying != true ||
         player.completed) {
+      await navigate();
+      return;
+    }
+    final wasPlaying =
+        !state._userPaused &&
+        player.playbackRequested &&
+        player.value?.isPlaying == true;
+    if (!wasPlaying && (reselect == null || !player.firstFrameReady)) {
       await navigate();
       return;
     }
@@ -66,6 +72,10 @@ class GalleryVideoHandle {
     final lifecycle = AppLifecycleListener(
       onInactive: () => interrupted = true,
     );
+    // An inline detail loses viewport selection when the author covers it.
+    // Keep its authorized stream paused instead of resolving a new pair of
+    // DASH URLs on return. The pool may still evict it for another player.
+    if (reselect != null) _creatorVisit = player;
     try {
       await navigate();
       // Router pop completes before the detail's ticker becomes active.
@@ -75,7 +85,7 @@ class GalleryVideoHandle {
           state != _state ||
           state._player != player ||
           !state._ownsPlayback ||
-          state._userPaused ||
+          wasPlaying && state._userPaused ||
           player.error != null ||
           state.widget.registry != registry ||
           state.widget.work.instanceId != work.instanceId ||
@@ -88,11 +98,15 @@ class GalleryVideoHandle {
         return;
       }
       if (reselect != null) {
-        reselect();
+        // Reselecting a muted inline video normally allows autoplay.
+        // A manual pause must survive the visit as well.
+        if (!wasPlaying) state._preserveOnActivation = true;
+        reselect(wasPlaying);
       } else if (state._activePreview) {
         await player.start();
       }
     } finally {
+      if (_creatorVisit == player) _creatorVisit = null;
       lifecycle.dispose();
     }
   }
