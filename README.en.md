@@ -21,7 +21,7 @@
 | A specific folder | Select that directory with the Android system picker. |
 | Home server or NAS | Open the source switcher at the top left and add a WebDAV or SMB connection. |
 
-**[Get the latest stable Android release](https://github.com/MUSH2077/wowgallery-app/releases/latest).** Under **Assets**, choose the `arm64-v8a` APK for most recent devices or `armeabi-v7a` for 32-bit-only ARM devices. Verify the download with its matching `.sha256` file. The `-source.tar.gz` archive includes the corresponding source and SBOM.
+**[Get the latest stable Android release](https://github.com/MUSH2077/wowgallery-app/releases/latest).** Under **Assets**, choose the `arm64-v8a` APK for most recent devices or `armeabi-v7a` for 32-bit-only ARM devices. Starting with v0.6.0-beta.6, download `checksums.txt` and run `sha256sum --check --ignore-missing checksums.txt` in the download directory, or use the matching `.sha256` file. The `-source.tar.gz` archive includes the corresponding source and SBOM.
 
 Check the supported upgrade paths in the release notes and back up important data. Keep your installation and data if a development build uses a different certificate. [Beta releases](https://github.com/MUSH2077/wowgallery-app/releases) are marked Pre-release and share the app and data with stable. See [upgrade guidance](docs/release_channels.md).
 

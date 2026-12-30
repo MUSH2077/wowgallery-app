@@ -76,7 +76,7 @@ Record the actual remote result separately and run the read-only audit.
    Verify the signed output and exercise upgrades on a designated blank
    environment. Retain the exact signed bytes. A synthetic certificate pair
    cannot satisfy a final production upgrade gate.
-5. Generate the six assets using the canonical names below (`arm64-v8a` and
+5. Generate the seven assets using the canonical names below (`arm64-v8a` and
    `armeabi-v7a` APKs, corresponding source archive, and checksums). Supply matching
    notes beginning with `# WowGallery vX.Y.Z-beta.N (+C) [beta]` or
    `# WowGallery vX.Y.Z (+C) [stable]` and the two headings `## 中文` and
@@ -122,7 +122,10 @@ if ($LASTEXITCODE) { throw 'Unsupported upgrade' }
 
 Use one trusted checkout and canonical filenames returned by the parser.
 The attachments are the `arm64-v8a` and `armeabi-v7a` APKs, corresponding
-source archive, and all three checksum files. Keep signing claims, isolation reports and recovery material private.
+source archive, three individual `.sha256` files and `checksums.txt`. The source
+kit command creates the manifest beside the archive. Each LF-terminated line
+contains a lowercase SHA-256 digest, two spaces and the exact asset basename.
+Only the two signed APKs and the archive are listed, in that order. Keep signing claims, isolation reports and recovery material private.
 The Windows account vault is only a working copy. Maintain an independently
 encrypted, authenticated backup and keep its recovery material on separately
 controlled media. Restore in isolation, verify all three pinned identities

@@ -149,6 +149,19 @@ def checksum(path):
     return path, side
 
 
+def release_paths(v, apk_map, kit):
+    """Validate the aggregate against the payloads, independently of sidecars."""
+    require(kit.name == v.manifest()["source"], "Noncanonical source file name")
+    payloads = [apk_map[abi] for abi in ABIS] + [kit]
+    paths = [entry for path in payloads for entry in checksum(path)]
+    manifest = kit.with_name("checksums.txt")
+    expected = "".join(f"{digest(p)}  {p.name}\n" for p in payloads).encode("ascii")
+    require(manifest.is_file() and not manifest.is_symlink()
+            and manifest.stat().st_size == len(expected)
+            and manifest.read_bytes() == expected, "Missing or invalid checksums.txt")
+    return [*paths, manifest]
+
+
 def source(v, kit, head, apk_hashes):
     tracked = {}
     for row in run("git", "ls-tree", "-r", "-z", head).split("\0"):
@@ -212,7 +225,7 @@ def readback(v, remote, files, notes, *, draft):
             and (remote.get("body") or "").replace("\r\n", "\n").strip() == notes,
             "Unexpected draft, channel, title or notes")
     rows = remote["assets"]
-    expected_count = len(ABIS) * 2 + 2
+    expected_count = (len(ABIS) + 1) * 2 + 1
     require(len(rows) == len(files) == expected_count and all(r["state"] == "uploaded" for r in rows)
             and {r["name"]: (r["size"], r["digest"]) for r in rows} == files,
             "Remote assets incomplete or changed")
@@ -289,11 +302,7 @@ def draft(v, args):
     head = clean()
     apk_map = match_apks(v, args.apk)
     kit = args.source.resolve()
-    require(kit.name == v.manifest()["source"], "Noncanonical source file name")
-    paths = []
-    for abi in ABIS:
-        paths.extend(checksum(apk_map[abi]))
-    paths.extend(checksum(kit))
+    paths = release_paths(v, apk_map, kit)
     files = assets(paths)
     for abi in ABIS:
         inspect(v, apk_map[abi], args.tools, abi=abi)
