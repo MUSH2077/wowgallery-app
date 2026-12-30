@@ -745,6 +745,34 @@ class GalleryState extends ChangeNotifier {
     }
   }
 
+  // History already keeps the cover ID. Only use it as a playback hint for
+  // one complete, validated video part. The new detail must still match it.
+  String? _historyPlaybackPart(SourceWork work) {
+    if (work.type != 'video' ||
+        !work.mediaComplete ||
+        work.pageCount != 1 ||
+        work.assets.length != 1) {
+      return null;
+    }
+    try {
+      final id = work.playbackSequence?.assetIds.singleOrNull;
+      if (id == null ||
+          id != work.displayCover?['id'] ||
+          work.data.containsKey('initialPlaybackAssetId') &&
+              work.initialPlaybackAssetId != id) {
+        return null;
+      }
+      // A route hint has stricter syntax than a general asset ID.
+      return SourceWork.fromJson(work.instanceId, {
+        'id': work.id,
+        'type': 'video',
+        'initialPlaybackAssetId': id,
+      }).initialPlaybackAssetId;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> record(SourceWork work, {bool Function()? current}) async {
     if (isGlobalIncognitoEnabled(store.preferences)) return;
     var accepted = false;
@@ -764,6 +792,8 @@ class GalleryState extends ChangeNotifier {
                 'name': work.creator['name'],
               },
               'type': work.type,
+              if (_historyPlaybackPart(work) case final id?)
+                'initialPlaybackAssetId': id,
               'pageCount': work.pageCount,
               'rating': work.rating,
               'assets': [
