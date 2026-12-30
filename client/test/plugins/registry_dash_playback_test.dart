@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,7 +14,10 @@ import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 
+import 'package:wowgallery/plugins/video_playback.dart';
+
 import 'dash_media_description_test.dart' as fixture;
+import 'video_playback_test.dart' show Engine;
 
 Future<SourceRegistry> registry(
   Map<String, dynamic> media, {
@@ -78,7 +82,33 @@ dynamic sourcePlugin(Map request) {
   );
 }
 
+class _BlockedAudioEngine extends Engine {
+  _BlockedAudioEngine(this.uri, this.client) : super([]);
+  final Uri uri;
+  final HttpClient client;
+  final released = Completer<void>();
+
+  @override
+  Future<void> initialize() async {
+    final request = await client.getUrl(uri.resolve('audio'));
+    request.headers.set('range', 'bytes=0-1');
+    final response = await request.close();
+    await response.drain<void>();
+    if (response.statusCode == 206) return super.initialize();
+    // A decoder waiting on a rejected audio track cannot produce a frame.
+    await released.future;
+  }
+
+  @override
+  Future<void> release() async {
+    released.complete();
+    await super.release();
+  }
+}
+
 class _AudioRedirects implements HttpClientAdapter {
+  _AudioRedirects({this.denyAll = false});
+  final bool denyAll;
   final requests = <Uri>[];
   @override
   Future<ResponseBody> fetch(
@@ -87,7 +117,7 @@ class _AudioRedirects implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options.uri);
-    if (requests.length <= 2) {
+    if (denyAll || requests.length <= 2) {
       return ResponseBody.fromBytes(
         [],
         302,
@@ -170,11 +200,17 @@ void main() {
       );
     },
   );
-  for (final revoke in [false, true]) {
+  for (final scenario in ['refresh', 'revoked', 'blocked', 'automatic']) {
+    final revoke = scenario == 'revoked';
     test(
-      'denied audio redirects refresh the exact selection once, revoke=$revoke',
+      'denied audio redirects refresh the exact selection once: $scenario',
       () async {
+        final automatic = scenario == 'automatic';
         final raw = fixture.description();
+        (raw['video'] as Map<String, dynamic>).addAll({
+          'width': 768,
+          'height': 480,
+        });
         (raw['audio'] as Map)['backupResources'] = [
           {
             ...fixture.track('audio')['resource'] as Map,
@@ -196,15 +232,18 @@ void main() {
 dynamic sourcePlugin(Map request) {
   if (request['operation']=='describe') return {
     'operations':['resolveMedia','mediaFormats'],
-    'playback':{'formatsOperation':'mediaFormats','containers':['application/dash+xml']}
+    'playback':{'formatsOperation':'mediaFormats','containers':['application/dash+xml','video/mp4'],
+        'automaticMp4Fallback':true,'dashRedirectRecovery':true}
   };
   if (request['operation']=='mediaFormats') return {
     'workId':'video:BVfixture','assetId':'cid:100','durationMs':120000,'hasAudio':true,
-    'videoFormats':[{'id':'80-avc','kind':'video'}],
+    'saving':{'downloadAllowed':false,'previewExcluded':true},
+    'videoFormats':[{'id':'80-avc','kind':'video','width':768,'height':480}],
     'audioFormats':[{'id':'30280-aac','kind':'audio'}]
   };
   final p=request['parameters'];
-  if(p['dashRedirectsExhausted']!=null || p['automaticMp4MaxHeight']!=null) return {};
+  if(p['dashRedirectsExhausted']!=null) return {};
+  if(p['automaticMp4MaxHeight']!=null && (!$automatic || p['automaticMp4MaxHeight']!=480)) return {};
   final result=${jsonEncode(raw)};
   result['variantId']=p['variantId'];
   return result;
@@ -213,14 +252,44 @@ dynamic sourcePlugin(Map request) {
         );
         final source = await registry(raw, sourcePackage: package);
         addTearDown(source.disposeCache);
-        final adapter = _AudioRedirects();
+        final adapter = _AudioRedirects(denyAll: scenario == 'blocked');
         source.bridge.http.httpClientAdapter = adapter;
         final selection = SourceMediaSelection.choose(
           await source.mediaCatalog(ref),
           videoId: '80-avc',
           audioId: '30280-aac',
         );
-        final session = await source.openSelectedPlayback(selection);
+        if (scenario == 'blocked') {
+          final client = HttpClient();
+          addTearDown(() => client.close(force: true));
+          final player = VideoPlaybackController(
+            pool: VideoPlaybackPool(),
+            reference: ref,
+            open: (_, cancel) =>
+                source.openSelectedPlayback(selection, cancellation: cancel),
+            engine: (uri) => _BlockedAudioEngine(uri, client),
+          );
+          addTearDown(player.dispose);
+          await player.start().timeout(const Duration(seconds: 3));
+          expect(player.didFallbackToMpv, isFalse);
+          expect(
+            player.errorObject,
+            isA<PluginExecutionException>().having(
+              (e) => e.code,
+              'code',
+              'permission',
+            ),
+          );
+          expect(adapter.requests, hasLength(4));
+          expect(adapter.requests.map((uri) => uri.host).toSet(), {
+            'media.example',
+          });
+          return;
+        }
+        final session = await source.openSelectedPlayback(
+          selection,
+          automatic: automatic,
+        );
         addTearDown(session.close);
         final client = HttpClient();
         addTearDown(() => client.close(force: true));
@@ -251,7 +320,7 @@ dynamic sourcePlugin(Map request) {
         } else {
           final fresh = await recover();
           addTearDown(fresh.close);
-          expect(fresh.blockedDashStartup, isNull);
+          expect(fresh.automaticMp4Height, isNull);
           expect(await read(fresh.uri), 206);
           expect(adapter.requests.last.host, 'media.example');
         }

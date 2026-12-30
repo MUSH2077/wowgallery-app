@@ -1201,13 +1201,15 @@ class _SourcePlaybackSessions {
         onFailure: rejectCached,
         recoverRedirects: selection == null || dashRedirectsExhausted
             ? null
-            : () {
+            : ({required bool audio}) {
+                // A blocked audio CDN says nothing about the video resolution.
+                // Refresh the same DASH selection without negotiating lower MP4.
                 // The original account, grant and catalog must still be current.
                 checkCurrent();
                 return openPlayback(
                   ref,
                   selection: selection,
-                  automatic: canRecoverRedirects,
+                  automatic: !audio && canRecoverRedirects,
                   dashRedirectsExhausted: true,
                   cancellation: cancellation,
                 );
