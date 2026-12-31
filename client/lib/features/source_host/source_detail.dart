@@ -1014,7 +1014,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
                               ),
                             ),
                           for (final page in jsonMaps(value['pages']))
-                            if (page['placement'] == 'profile' &&
+                            if (isProfileCreatorPage(page) &&
                                 page['enabled'] != false &&
                                 _description!.canOpenPage(page['operation']))
                               WowPressScale(

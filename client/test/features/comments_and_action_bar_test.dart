@@ -362,6 +362,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Standalone triple button is hidden; combo remains reachable via long-press Like.
+      expect(find.text('一键三连'), findsNothing);
+      expect(
+        find.byKey(const ValueKey(('detail-action-bar-item', 'videoTriple'))),
+        findsNothing,
+      );
+
       // Long-press Like past 1.05s charge duration to trigger triple combo.
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('点赞')),
@@ -375,17 +382,12 @@ void main() {
         registry.callsLog.any((entry) => entry.$1 == 'videoTriple'),
         isTrue,
       );
-      for (final id in [
-        'videoLike',
-        'videoCoin',
-        'videoFavorite',
-        'videoTriple',
-      ]) {
+      for (final id in ['videoLike', 'videoCoin', 'videoFavorite']) {
         final item = find.byKey(ValueKey(('detail-action-bar-item', id)));
         expect(tester.widget<Semantics>(item).properties.selected, isTrue);
       }
 
-      // Now test rollback on failure in disableAnimations mode.
+      // Now test rollback on failure in disableAnimations mode via long-press Like.
       final failRegistry = _PhaseARegistry((await fixture()).store)
         ..failTriple = true;
       await tester.pumpWidget(
@@ -404,14 +406,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('一键三连'));
+      final failGesture = await tester.startGesture(
+        tester.getCenter(find.text('点赞')),
+      );
+      await tester.pump(const Duration(milliseconds: 1200));
+      await failGesture.up();
       await tester.pumpAndSettle();
-      for (final id in [
-        'videoLike',
-        'videoCoin',
-        'videoFavorite',
-        'videoTriple',
-      ]) {
+      for (final id in ['videoLike', 'videoCoin', 'videoFavorite']) {
         final item = find.byKey(ValueKey(('detail-action-bar-item', id)));
         expect(tester.widget<Semantics>(item).properties.selected, isFalse);
       }

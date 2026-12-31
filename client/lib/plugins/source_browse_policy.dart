@@ -42,6 +42,17 @@ const _reserved = {
   'operation',
 };
 
+const _profileCreatorOperations = {
+  'creatorFollowing',
+  'creatorFans',
+  'followingCreators',
+  'creatorFollowers',
+};
+
+bool isProfileCreatorPage(Map<String, dynamic> page) =>
+    page['placement'] == 'profile' ||
+    _profileCreatorOperations.contains(page['operation']);
+
 extension SourceBrowsePolicy on SourceDescription {
   Map<String, dynamic>? _entry(String? id) =>
       capabilities.entries.where((e) => e['id'] == id).firstOrNull;
@@ -204,7 +215,7 @@ extension SourceBrowsePolicy on SourceDescription {
   }) {
     final pages = [
       for (final p in jsonMaps(creator['pages']))
-        if (p['placement'] != 'profile' &&
+        if (!isProfileCreatorPage(p) &&
             p['enabled'] != false &&
             canOpenPage(p['operation']))
           {...p},

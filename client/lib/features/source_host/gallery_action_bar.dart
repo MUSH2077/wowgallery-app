@@ -618,6 +618,20 @@ class GalleryActionBarState extends State<GalleryActionBar>
       );
     }
 
+    final longPressComboIds = <String>{
+      for (final action in widget.actions)
+        if (action['longPressAction'] is String &&
+            (action['longPressAction'] as String).isNotEmpty)
+          action['longPressAction'] as String,
+    };
+    final visibleActions = [
+      for (final action in widget.actions)
+        if (action['hidden'] != true &&
+            !longPressComboIds.contains('${action['id']}'))
+          action,
+    ];
+    if (visibleActions.isEmpty) return const SizedBox.shrink();
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: WowDesignTokens.space8),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -633,7 +647,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
         ]),
         builder: (context, _) => Row(
           children: [
-            for (final action in widget.actions)
+            for (final action in visibleActions)
               Expanded(
                 child: _buildItem(
                   context,

@@ -19,6 +19,7 @@ class CreatorRegistry extends DetailRegistry {
   bool failIllust = false;
   bool minimal = false;
   bool textOnly = false;
+  bool unplacedRelations = false;
   List<Map<String, dynamic>> accounts = [];
   @override
   Future<Map<String, dynamic>> call(
@@ -63,6 +64,10 @@ class CreatorRegistry extends DetailRegistry {
               'label': '关注用户',
               'placement': 'profile',
             },
+            if (unplacedRelations) ...[
+              {'operation': 'creatorFollowing', 'label': 'TA的关注'},
+              {'operation': 'creatorFans', 'label': 'TA的粉丝'},
+            ],
             {'operation': 'unsupported', 'label': '不支持的栏目'},
           ],
       };
@@ -95,6 +100,7 @@ class CreatorRegistry extends DetailRegistry {
         ...result['operations'],
         'creatorBookmarks',
         'followingCreators',
+        if (unplacedRelations) ...['creatorFollowing', 'creatorFans'],
       ];
       result['browseSpecs'] = [
         {
@@ -488,5 +494,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('列表与卡片'), findsOneWidget);
     expect(find.byTooltip('切换来源'), findsOneWidget);
+  });
+
+  testWidgets('unplaced creator following and fans move to the profile tab', (
+    tester,
+  ) async {
+    registry.unplacedRelations = true;
+    await open(tester);
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('TA的关注')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('TA的粉丝')),
+      findsNothing,
+    );
+    await tester.tap(find.text('资料'));
+    await tester.pumpAndSettle();
+    expect(find.text('TA的关注'), findsOneWidget);
+    expect(find.text('TA的粉丝'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
