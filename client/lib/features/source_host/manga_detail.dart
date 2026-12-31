@@ -310,6 +310,10 @@ class _MangaBookState extends State<_MangaBook> {
   String? _loading;
   String? _libraryTitle;
   PluginCancellation? _pending;
+  PluginCancellation? _prefetchCancel;
+  String? _prefetchedChapterId;
+  SourceWork? _prefetchedChapter;
+  String? _prefetchSession;
   Map<String, int> _positions = {};
   bool get _zh => HostStrings.locale.languageCode == 'zh';
 
@@ -317,6 +321,73 @@ class _MangaBookState extends State<_MangaBook> {
   void initState() {
     super.initState();
     unawaited(_refreshProgress());
+  }
+
+  void _cancelPrefetch() {
+    _prefetchCancel?.cancel();
+    _prefetchCancel = null;
+    _prefetchedChapterId = null;
+    _prefetchedChapter = null;
+    _prefetchSession = null;
+  }
+
+  void _scheduleChapterPrefetch(Map<String, int> positions) {
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        _loading != null ||
+        _readerSetup != null ||
+        isWebManga(widget.description, widget.work)) {
+      return;
+    }
+    final registry = widget.registry;
+    final work = widget.work;
+    final id = work.instanceId;
+    if (isGlobalIncognitoEnabled(registry.store.preferences) ||
+        registry.hidden(work) ||
+        !widget.description.capabilities.supports('getWork') ||
+        !SourceMediaPolicy(
+          widget.description,
+        ).allows('image', SourceMediaUse.preview)) {
+      return;
+    }
+    final chapters = _chapters(work);
+    final byId = {for (final chapter in chapters) chapter.id: chapter};
+    final recent = positions.keys.where(byId.containsKey).firstOrNull;
+    final target = byId[recent] ?? chapters.firstOrNull;
+    if (target == null || target.id == work.id) return;
+    final session = registry.browseSessionContext(id);
+    if (_prefetchSession == session && _prefetchedChapterId == target.id) {
+      return;
+    }
+    _cancelPrefetch();
+    final cancel = _prefetchCancel = PluginCancellation();
+    _prefetchSession = session;
+    _prefetchedChapterId = target.id;
+    unawaited(() async {
+      try {
+        final resolved = await registry.getWork(
+          WorkRef(id, target.id),
+          cancellation: cancel,
+        );
+        if (!mounted ||
+            cancel.isCancelled ||
+            !identical(_prefetchCancel, cancel) ||
+            registry.browseSessionContext(id) != session ||
+            registry.hidden(work) ||
+            registry.hidden(resolved) ||
+            resolved.instanceId != id ||
+            resolved.id != target.id ||
+            !resolved.mediaComplete ||
+            !isMangaWork(resolved)) {
+          if (identical(_prefetchCancel, cancel)) _cancelPrefetch();
+          return;
+        }
+        _prefetchedChapter = resolved;
+        _prefetchCancel = null;
+      } catch (_) {
+        if (identical(_prefetchCancel, cancel)) _cancelPrefetch();
+      }
+    }());
   }
 
   Future<void> _refreshProgress() async {
@@ -350,12 +421,24 @@ class _MangaBookState extends State<_MangaBook> {
         _positions = positions;
         _libraryTitle = title;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && session == registry.browseSessionContext(id)) {
+          _scheduleChapterPrefetch(positions);
+        }
+      });
     }
+  }
+
+  @override
+  void deactivate() {
+    _prefetchCancel?.cancel();
+    super.deactivate();
   }
 
   @override
   void dispose() {
     _pending?.cancel();
+    _cancelPrefetch();
     super.dispose();
   }
 
@@ -412,13 +495,34 @@ class _MangaBookState extends State<_MangaBook> {
         registry.browseSessionContext(id) == session &&
         !registry.hidden(work);
     setState(() => _loading = chapter.id);
+    MangaPerformanceTrace.record('manga_chapter_tap', sourceId: id);
+    final chapterWatch = MangaPerformanceTrace.enabled
+        ? (Stopwatch()..start())
+        : null;
     try {
-      final resolved = chapter.id == work.id
-          ? work
-          : await registry.getWork(
-              WorkRef(id, chapter.id),
-              cancellation: cancel,
-            );
+      final SourceWork resolved;
+      final cached = _prefetchedChapter;
+      if (chapter.id == work.id) {
+        resolved = work;
+      } else if (cached != null &&
+          _prefetchedChapterId == chapter.id &&
+          _prefetchSession == session) {
+        resolved = cached;
+        _prefetchedChapter = null;
+        _prefetchedChapterId = null;
+        _prefetchSession = null;
+        MangaPerformanceTrace.record(
+          'manga_chapter_prefetch_hit',
+          sourceId: id,
+          cacheHit: true,
+        );
+      } else {
+        _cancelPrefetch();
+        resolved = await registry.getWork(
+          WorkRef(id, chapter.id),
+          cancellation: cancel,
+        );
+      }
       if (!mounted || !current()) return;
       if (resolved.instanceId != id ||
           resolved.id != chapter.id ||
@@ -432,6 +536,14 @@ class _MangaBookState extends State<_MangaBook> {
             ).forItem(item, SourceMediaUse.preview),
           )) {
         throw FormatException(_zh ? '该章节暂不可读' : 'Chapter unavailable');
+      }
+      if (chapterWatch != null) {
+        MangaPerformanceTrace.record(
+          'manga_chapter_ready',
+          sourceId: id,
+          count: resolved.assets.length,
+          extraMs: chapterWatch.elapsedMilliseconds,
+        );
       }
       await openGalleryViewer(context, registry, resolved, 0, resume: true);
       if (current()) await _refreshProgress();

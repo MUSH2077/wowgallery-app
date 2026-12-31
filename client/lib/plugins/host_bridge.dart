@@ -955,12 +955,56 @@ class SourceHostBridge {
         return {
           'value': md5.convert(utf8.encode('${arguments['text']}')).toString(),
         };
+      case 'md5Batch':
+        final rawTexts = arguments['texts'];
+        if (rawTexts is! List || rawTexts.length > 1000) {
+          throw const PluginExecutionException('批量摘要输入超过数量限制');
+        }
+        final values = <String>[];
+        for (final entry in rawTexts) {
+          if (entry is! String) {
+            throw const PluginExecutionException('批量摘要输入必须是字符串');
+          }
+          final encoded = utf8.encode(entry);
+          if (encoded.length > 4096) {
+            throw const PluginExecutionException('批量摘要单项超过大小限制');
+          }
+          values.add(md5.convert(encoded).toString());
+        }
+        return {'values': values};
       case 'sha256':
         final text = '${arguments['text'] ?? ''}';
         if (utf8.encode(text).length > 16384) {
           throw const PluginExecutionException('摘要输入超过大小限制');
         }
         return {'value': sha256.convert(utf8.encode(text)).toString()};
+      case 'hmacSha256':
+        final rawKey = arguments['key'];
+        final rawMessage = arguments['message'];
+        if (rawKey is! String || rawMessage is! String) {
+          throw const PluginExecutionException('HMAC 参数类型无效');
+        }
+        final keyBytes = utf8.encode(rawKey);
+        final msgBytes = utf8.encode(rawMessage);
+        if (keyBytes.isEmpty || keyBytes.length > 4096) {
+          throw const PluginExecutionException('HMAC 密钥长度超出限制');
+        }
+        if (msgBytes.length > 16384) {
+          throw const PluginExecutionException('HMAC 消息长度超出限制');
+        }
+        return {'value': Hmac(sha256, keyBytes).convert(msgBytes).toString()};
+      case 'randomHex':
+        final rawBytes = arguments['bytes'];
+        final count = rawBytes is int ? rawBytes : 16;
+        if (count < 8 || count > 64) {
+          throw const PluginExecutionException('随机字节数超出范围');
+        }
+        final random = Random.secure();
+        final buf = StringBuffer();
+        for (var i = 0; i < count; i++) {
+          buf.write(random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+        }
+        return {'value': buf.toString()};
       default:
         throw const PluginExecutionException('未知加密辅助操作');
     }

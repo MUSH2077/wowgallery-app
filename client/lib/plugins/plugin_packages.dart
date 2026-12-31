@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:pub_semver/pub_semver.dart';
 
+import 'plugin_runtime.dart';
 import 'video_playback_trace.dart';
 import 'distribution_policy.dart';
 
@@ -438,23 +439,41 @@ class PluginPackages {
     return value;
   }
 
+  final Map<String, ({int epoch, SourcePackage package})> _activeCache = {};
+
   Future<SourcePackage?> active(String id) async {
     if (blocked(id) ||
         retiredImageSearchIds.contains(id) ||
         !_isAuthorized(id)) {
+      _activeCache.remove(id);
       return null;
+    }
+    final epoch = activationEpoch(id);
+    final cached = _activeCache[id];
+    if (cached != null && cached.epoch == epoch) {
+      VideoPlaybackTrace.currentPackageRead?.mark('active_cached');
+      return cached.package;
     }
     final info = jsonMap(_installed[id]);
     VideoPlaybackTrace.currentPackageRead?.mark('active_found');
     if (info['path'] == null) {
-      return _fallback(id);
+      final fallback = await _fallback(id);
+      if (fallback != null && activationEpoch(id) == epoch) {
+        _activeCache[id] = (epoch: epoch, package: fallback);
+      }
+      return fallback;
     }
     try {
-      return await _read(
+      final loaded = await _read(
         info['path'] as String,
         digest: info['digest'] as String?,
       );
+      if (activationEpoch(id) == epoch) {
+        _activeCache[id] = (epoch: epoch, package: loaded);
+      }
+      return loaded;
     } on Object {
+      _activeCache.remove(id);
       try {
         await rollback(id);
       } catch (_) {
@@ -534,10 +553,16 @@ class PluginPackages {
   ) {
     _activation = current;
     _snapshotRevision = ++_state.revision;
+    var changed = false;
     for (final id in {...before.keys, ...current.keys}) {
       if (jsonEncode(before[id]) != jsonEncode(current[id])) {
         _state.epochs[id] = activationEpoch(id) + 1;
+        _activeCache.remove(id);
+        changed = true;
       }
+    }
+    if (changed) {
+      PluginRuntime.clearSyntaxCache();
     }
     _state.changes.add(activationRevision);
   }

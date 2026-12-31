@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 import 'dart:convert';
+import 'package:wowgallery/plugins/manga_performance_trace.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 
 void main() {
@@ -274,4 +275,69 @@ Future<dynamic> sourcePlugin(Map request) async {
     );
     expect(cancelled, isTrue);
   });
+
+  test(
+    'multi-slot LRU syntax cache retains alternating sources and records trace',
+    () async {
+      PluginRuntime.clearSyntaxCache();
+      PluginRuntime.resetSyntaxCacheStats();
+      MangaPerformanceTrace.setEnabledForTest(true);
+      addTearDown(() {
+        MangaPerformanceTrace.setEnabledForTest(false);
+        PluginRuntime.clearSyntaxCache();
+      });
+
+      final srcA = "dynamic sourcePlugin(Map r) => {'id': 'A', 'v': r['v']};";
+      final srcB = "dynamic sourcePlugin(Map r) => {'id': 'B', 'v': r['v']};";
+
+      expect(
+        await const PluginRuntime().execute(
+          source: srcA,
+          request: {'v': 1},
+          host: (_, __) async => null,
+        ),
+        {'id': 'A', 'v': 1},
+      );
+      expect(
+        await const PluginRuntime().execute(
+          source: srcB,
+          request: {'v': 2},
+          host: (_, __) async => null,
+        ),
+        {'id': 'B', 'v': 2},
+      );
+      // Alternating back to A must hit the multi-slot LRU cache.
+      expect(
+        await const PluginRuntime().execute(
+          source: srcA,
+          request: {'v': 3},
+          host: (_, __) async => null,
+        ),
+        {'id': 'A', 'v': 3},
+      );
+      expect(PluginRuntime.syntaxCacheHits, 1);
+      expect(PluginRuntime.syntaxCacheMisses, 2);
+      expect(PluginRuntime.syntaxCacheLength, 2);
+
+      // Exceed max 6 entries and verify bounded eviction.
+      for (var i = 0; i < 8; i++) {
+        await const PluginRuntime().execute(
+          source: "dynamic sourcePlugin(Map r) => {'n': $i};",
+          request: {},
+          host: (_, __) async => null,
+        );
+      }
+      expect(PluginRuntime.syntaxCacheLength, 6);
+
+      final events = MangaPerformanceTrace.snapshotAndClear();
+      expect(events.any((e) => e.stage == 'plugin_exec'), isTrue);
+      expect(
+        events.any((e) => e.stage == 'plugin_exec' && e.cacheHit == true),
+        isTrue,
+      );
+
+      PluginRuntime.clearSyntaxCache();
+      expect(PluginRuntime.syntaxCacheLength, 0);
+    },
+  );
 }

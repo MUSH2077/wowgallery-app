@@ -1,7 +1,7 @@
 # WowGallery Host Capability Catalog, Declarative Spec & Plugin Development Workflow
 
 > **Audience**: Contributors and AI agents extending the WowGallery host (`wowgallery-app`) or authoring plugins (`wowgallery-plugins`).
-> **SDK Compatibility**: `packages/source_plugin_sdk` (`1.24.0`) is frozen for backward compatibility. All host-side policies and editors extend the host layer without breaking existing plugins.
+> **SDK Compatibility**: `packages/source_plugin_sdk` (`1.25.0`) is backward-compatible with `1.24.0` plugins. All host-side policies and editors extend the host layer without breaking existing plugins.
 
 ---
 
@@ -69,3 +69,14 @@ When authoring or updating a plugin (preferred runtime: **`js-0.1`** in `wowgall
    - Never mutate `packages/source_plugin_sdk` without an explicit SDK version bump; verify via `python -I scripts/check_sdk_snapshot.py --peer ../wowgallery-plugins`.
    - Ensure all UI changes reuse canonical widgets from `HOST_UI_COMPONENT_CATALOG.md`.
    - Run `dart format`, `flutter analyze --no-pub`, unit/widget tests, `python -I scripts/check_leaks.py --staged`, and split-ABI `arm64-v8a` QA APK size gate (`<= 38 MiB`) + live QA verification (never modifying production `io.wowgallery.wowgallery`).
+
+---
+
+## 5. Declarative Actions & Creator Page Placement Contract (`DECL-03`)
+
+- **Hidden Combo Targets (`actions[].hidden` + `longPressAction`)**:
+  - When an action bar item declares `longPressAction: "<targetId>"` (for example, holding Like to trigger a multi-action combo), the referenced `<targetId>` action MUST explicitly declare `hidden: true` so it does not render as a duplicate standalone button.
+  - Enforced by `scripts/catalog_contract.dart` in `wowgallery-plugins`.
+- **Creator Page Placement (`creator.pages[].placement`)**:
+  - Creator relation/list pages (`creatorFollowing`, `creatorFans`, `followingCreators`, `creatorFollowers`) MUST explicitly declare `placement: "profile"` so they render inside the Profile sub-tab instead of adding top-level creator tabs.
+  - Note: `_profileCreatorOperations` in `client/lib/plugins/source_browse_policy.dart` exists strictly as a backward-compatibility fallback for previously installed older plugins; all source plugins in `wowgallery-plugins` MUST declare `placement: "profile"` explicitly (enforced by `scripts/catalog_contract.dart`).

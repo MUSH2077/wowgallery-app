@@ -221,7 +221,8 @@ void main() {
         'book',
       );
       expect(find.text('Duplicate'), findsNothing);
-      expect(registry.reads, ['book']);
+      // PERF-06: detail prefetches the resume chapter (two) once after progress loads.
+      expect(registry.reads, ['book', 'two']);
       final sort = find.byKey(const ValueKey('manga-sort'));
       await tester.ensureVisible(sort);
       await tester.pumpAndSettle();
@@ -237,6 +238,7 @@ void main() {
       await tester.tap(start);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      // Tapping Read reuses the prefetched chapter with zero duplicate getWork.
       expect(registry.reads, ['book', 'two']);
       expect(find.byType(SourceMediaViewer), findsOneWidget);
       await tester.binding.handlePopRoute();
@@ -244,6 +246,21 @@ void main() {
       expect(find.byKey(const ValueKey('manga-detail')), findsOneWidget);
     },
   );
+  testWidgets('incognito mode skips chapter prefetch on manga detail', (
+    tester,
+  ) async {
+    await registry.store.preferences.setString(
+      'wowgallery_preferences_local_v1',
+      jsonEncode({'incognitoMode': true}),
+    );
+    addTearDown(
+      () =>
+          registry.store.preferences.remove('wowgallery_preferences_local_v1'),
+    );
+    await tester.pumpWidget(app(registry, SourceWorkDetail(registry.work.ref)));
+    await tester.pumpAndSettle();
+    expect(registry.reads, ['book']);
+  });
   testWidgets('a stale chapter reference never opens the reader', (
     tester,
   ) async {
@@ -252,7 +269,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('manga-read')));
     await tester.pumpAndSettle();
-    expect(registry.reads, ['book', 'one']);
+    // Prefetch discards the mismatched chapter response, so explicit tap re-checks and refuses.
+    expect(registry.reads, ['book', 'one', 'one']);
     expect(find.byType(SourceMediaViewer), findsNothing);
   });
   for (final type in ['manga', 'illustration']) {

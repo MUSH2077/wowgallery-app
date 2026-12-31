@@ -163,7 +163,7 @@ class HostDatabase extends _$HostDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -171,6 +171,7 @@ class HostDatabase extends _$HostDatabase {
       await m.createAll();
       await _createMixedFeedCache();
       await _createWorkLocalMedia();
+      await _createMangaDetailCache();
     },
     onUpgrade: (m, from, to) async {
       if (_updatesOnly) throw StateError('Host migration required');
@@ -180,12 +181,14 @@ class HostDatabase extends _$HostDatabase {
       }
       if (from < 3) await _createMixedFeedCache();
       if (from < 4) await _createWorkLocalMedia();
+      if (from < 5) await _createMangaDetailCache();
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
       if (_updatesOnly) return;
       await _createLibraryProjection();
       await _createWorkLocalMedia();
+      await _createMangaDetailCache();
     },
   );
   // Disposable rows are outside the library documents and exports.
@@ -235,6 +238,23 @@ class HostDatabase extends _$HostDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS work_local_media_instance ON work_local_media (instance_id)',
+    );
+  }
+
+  Future<void> _createMangaDetailCache() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS manga_detail_cache (
+        cache_key TEXT PRIMARY KEY,
+        instance_id TEXT NOT NULL,
+        account_scope TEXT NOT NULL,
+        work_id TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        bytes INTEGER NOT NULL,
+        payload TEXT NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS manga_detail_cache_instance ON manga_detail_cache (instance_id)',
     );
   }
 

@@ -11,8 +11,12 @@ void main() {
       MangaPageImage(File('page'), 2),
       isNot(MangaPageImage(File('page'), 4)),
     );
+    expect(
+      MangaPageImage(File('page'), 4, targetWidth: 400),
+      isNot(MangaPageImage(File('page'), 4, targetWidth: 800)),
+    );
   });
-  for (final n in [2, 10, 16, 20]) {
+  for (final n in [2, 4, 6, 8, 10, 16, 20]) {
     test(
       'reader reorders $n bands without gaps, preserving remainder rows',
       () async {

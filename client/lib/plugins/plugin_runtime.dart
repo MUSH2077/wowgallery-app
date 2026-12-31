@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:d4rt/d4rt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import 'engine/js_plugin_engine.dart';
 import 'engine/plugin_execution_engine.dart';
+import 'manga_performance_trace.dart';
 
 typedef PluginHostCall =
     Future<Object?> Function(String operation, Map<String, dynamic> arguments);
@@ -94,12 +98,71 @@ class PluginExecutionException implements Exception {
 
 /// The host owns I/O and state; each interpreted request has a fresh worker.
 class PluginRuntime {
-  // Keep only one small, source-only parse. Mutable execution environments and
-  // host callbacks are created in a fresh isolate for every request.
+  // Keep a bounded LRU of immutable, source-only AST parses keyed by content
+  // digest and length. Mutable execution environments and host callbacks are
+  // always created in a fresh isolate for every request.
   static const _syntaxSourceLimit = 192 * 1024;
-  static PrecompiledScript? _previousSyntax;
-  static String? _measuredSource;
-  static int _measuredBytes = 0;
+  static const _maxSyntaxEntries = 6;
+  static const _maxSyntaxTotalBytes = 768 * 1024;
+  static final LinkedHashMap<String, ({PrecompiledScript script, int bytes})>
+  _syntaxCache =
+      LinkedHashMap<String, ({PrecompiledScript script, int bytes})>();
+  static int _syntaxCacheTotalBytes = 0;
+  static int _syntaxCacheHits = 0;
+  static int _syntaxCacheMisses = 0;
+
+  @visibleForTesting
+  static int get syntaxCacheLength => _syntaxCache.length;
+
+  @visibleForTesting
+  static int get syntaxCacheHits => _syntaxCacheHits;
+
+  @visibleForTesting
+  static int get syntaxCacheMisses => _syntaxCacheMisses;
+
+  @visibleForTesting
+  static void resetSyntaxCacheStats() {
+    _syntaxCacheHits = 0;
+    _syntaxCacheMisses = 0;
+  }
+
+  /// Drops all cached AST parses (called on package install/upgrade/remove).
+  static void clearSyntaxCache() {
+    _syntaxCache.clear();
+    _syntaxCacheTotalBytes = 0;
+  }
+
+  /// Drops cached AST parse entries matching [source], or all when omitted.
+  static void evictSyntaxCache({String? source}) {
+    if (source == null) {
+      clearSyntaxCache();
+      return;
+    }
+    final bytes = utf8.encode(source);
+    final key = _syntaxKey(bytes);
+    final removed = _syntaxCache.remove(key);
+    if (removed != null) {
+      _syntaxCacheTotalBytes -= removed.bytes;
+    }
+  }
+
+  static String _syntaxKey(List<int> sourceBytes) =>
+      '${sha256.convert(sourceBytes)}:${sourceBytes.length}';
+
+  static void _storeSyntax(String key, PrecompiledScript script, int bytes) {
+    final existing = _syntaxCache.remove(key);
+    if (existing != null) {
+      _syntaxCacheTotalBytes -= existing.bytes;
+    }
+    _syntaxCache[key] = (script: script, bytes: bytes);
+    _syntaxCacheTotalBytes += bytes;
+    while (_syntaxCache.length > _maxSyntaxEntries ||
+        _syntaxCacheTotalBytes > _maxSyntaxTotalBytes) {
+      final oldestKey = _syntaxCache.keys.first;
+      final oldest = _syntaxCache.remove(oldestKey)!;
+      _syntaxCacheTotalBytes -= oldest.bytes;
+    }
+  }
 
   const PluginRuntime({
     Duration? deadline,
@@ -150,21 +213,36 @@ class PluginRuntime {
                 request['_hostScopedCommentUpload'] == true)
         ? const Duration(seconds: 105)
         : deadline;
-    // Packaged source is immutable. Keep only the last accepted source,
-    // never a request, credentials, or a rejected oversized string.
-    final sourceBytes = identical(source, _measuredSource)
-        ? _measuredBytes
-        : utf8.encode(source).length;
+    // Packaged source is immutable. Key the bounded LRU AST cache by SHA-256
+    // digest and byte length, never storing requests or credentials.
+    final encodedSource = utf8.encode(source);
+    final sourceBytes = encodedSource.length;
     if (sourceBytes > 2 * 1024 * 1024) {
       throw const PluginExecutionException('插件代码超过大小限制');
     }
-    _measuredSource = source;
-    _measuredBytes = sourceBytes;
     final cacheSyntax = sourceBytes <= _syntaxSourceLimit;
-    final previousSyntax = _previousSyntax;
-    final syntax = cacheSyntax && previousSyntax?.source == source
-        ? previousSyntax
+    final syntaxKey = cacheSyntax ? _syntaxKey(encodedSource) : null;
+    PrecompiledScript? syntax;
+    if (syntaxKey != null) {
+      final cached = _syntaxCache.remove(syntaxKey);
+      if (cached != null && cached.script.source == source) {
+        _syntaxCache[syntaxKey] = cached;
+        syntax = cached.script;
+        _syntaxCacheHits++;
+      } else {
+        if (cached != null) {
+          _syntaxCacheTotalBytes -= cached.bytes;
+        }
+        _syntaxCacheMisses++;
+      }
+    }
+    final totalWatch = MangaPerformanceTrace.enabled
+        ? (Stopwatch()..start())
         : null;
+    var isolateSpawnMs = 0;
+    var astCompileMs = 0;
+    var hostRpcCount = 0;
+    var hostRpcMs = 0;
     final messages = ReceivePort();
     final workerExit = ReceivePort();
     final exited = Completer<void>();
@@ -180,13 +258,15 @@ class PluginRuntime {
       if (finished || message is! Map) {
         return;
       }
-      if (message['type'] == 'syntax' && cacheSyntax) {
+      if (message['type'] == 'syntax' && cacheSyntax && syntaxKey != null) {
         final parsed = message['script'];
+        final compileMs = message['compileMs'];
+        if (compileMs is int) astCompileMs = compileMs;
         if (parsed is PrecompiledScript &&
             parsed.source == source &&
             parsed.uri == null &&
             parsed.basePath == null) {
-          _previousSyntax = parsed;
+          _storeSyntax(syntaxKey, parsed, sourceBytes);
         }
       } else if (message['type'] == 'trace') {
         if (traces.length < 100) {
@@ -194,10 +274,15 @@ class PluginRuntime {
         }
       } else if (message['type'] == 'ready') {
         replies = message['port'] as SendPort;
+        if (totalWatch != null && isolateSpawnMs == 0) {
+          isolateSpawnMs = totalWatch.elapsedMilliseconds;
+        }
       } else if (message['type'] == 'host') {
         if (diagnostics) {
           traces.add('host:${message['operation']}');
         }
+        final rpcWatch = totalWatch != null ? (Stopwatch()..start()) : null;
+        if (totalWatch != null) hostRpcCount++;
         final id = message['id'];
         late final Map<String, dynamic> arguments;
         Future<Object?>.sync(() {
@@ -207,6 +292,9 @@ class PluginRuntime {
               return host(message['operation'] as String, arguments);
             })
             .then<void>((value) {
+              if (rpcWatch != null) {
+                hostRpcMs += rpcWatch.elapsedMilliseconds;
+              }
               if (!finished) {
                 // d4rt 0.2.4 may re-enter a catch that rethrows an interpreted
                 // exception; terminate network failures in the native parent.
@@ -242,6 +330,9 @@ class PluginRuntime {
               }
             })
             .catchError((Object error, StackTrace stack) {
+              if (rpcWatch != null) {
+                hostRpcMs += rpcWatch.elapsedMilliseconds;
+              }
               if (!finished) {
                 if (!completion.isCompleted) {
                   completion.completeError(
@@ -299,6 +390,30 @@ class PluginRuntime {
       );
     } finally {
       finished = true;
+      if (totalWatch != null) {
+        MangaPerformanceTrace.record(
+          'plugin_exec',
+          runtime: 'd4rt',
+          cacheHit: syntax != null,
+          count: hostRpcCount,
+          extraMs: totalWatch.elapsedMilliseconds,
+        );
+        MangaPerformanceTrace.record(
+          'plugin_breakdown',
+          runtime: 'd4rt',
+          cacheHit: syntax != null,
+          count: isolateSpawnMs,
+          extraMs: astCompileMs,
+        );
+        if (hostRpcCount > 0) {
+          MangaPerformanceTrace.record(
+            'plugin_host_rpc',
+            runtime: 'd4rt',
+            count: hostRpcCount,
+            extraMs: hostRpcMs,
+          );
+        }
+      }
       try {
         onCancel?.call();
       } finally {
@@ -404,10 +519,15 @@ Future<void> _pluginWorker(Map<String, dynamic> args) async {
         script = cached;
       } else {
         script = interpreter.compile(source: args['source'] as String);
+        final compileMs = parsing.elapsedMilliseconds;
         // Send before evaluation. Isolate messaging copies the AST, so later
         // script execution cannot mutate the parent's syntax or another call.
         try {
-          parent.send({'type': 'syntax', 'script': script});
+          parent.send({
+            'type': 'syntax',
+            'script': script,
+            'compileMs': compileMs,
+          });
         } on ArgumentError {
           if (args['diagnostics'] == true) {
             parent.send({
