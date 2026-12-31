@@ -167,7 +167,7 @@ mixin _SlidingRailThumbState<T extends StatefulWidget>
 
   List<WowScopeItem> get railItems;
   String? get railSelectedId;
-  bool get railAllowStretch => true;
+  bool get railAllowStretch => false;
 
   void syncItemKeys() {
     final activeIds = {for (final item in railItems) item.id};
@@ -228,24 +228,14 @@ mixin _SlidingRailThumbState<T extends StatefulWidget>
     } else {
       const spring = SpringDescription(
         mass: 1.0,
-        stiffness: 420.0,
-        damping: 41.0,
+        stiffness: 500.0,
+        damping: 48.0,
       );
       thumbLeft.animateWith(
-        SpringSimulation(
-          spring,
-          thumbLeft.value,
-          target.left,
-          thumbLeft.velocity,
-        ),
+        SpringSimulation(spring, thumbLeft.value, target.left, 0.0),
       );
       thumbWidth.animateWith(
-        SpringSimulation(
-          spring,
-          thumbWidth.value,
-          target.width,
-          thumbWidth.velocity,
-        ),
+        SpringSimulation(spring, thumbWidth.value, target.width, 0.0),
       );
     }
 
@@ -396,10 +386,13 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
     final oldIds = oldWidget.items.map((e) => '${e.id}:${e.label}').join('|');
     final newIds = widget.items.map((e) => '${e.id}:${e.label}').join('|');
     syncItemKeys();
-    if (oldIds != newIds ||
-        oldWidget.compact != widget.compact ||
-        oldWidget.inline != widget.inline ||
-        oldWidget.editing != widget.editing) {
+    if (oldWidget.compact != widget.compact ||
+        oldWidget.inline != widget.inline) {
+      scheduleThumbMeasure(
+        snap: true,
+        scrollToSelected: oldWidget.selectedId != widget.selectedId,
+      );
+    } else if (oldIds != newIds || oldWidget.editing != widget.editing) {
       scheduleThumbMeasure(
         snap: oldWidget.selectedId == null || widget.selectedId == null,
         scrollToSelected: oldWidget.selectedId != widget.selectedId,
@@ -1062,6 +1055,7 @@ class WowIntegratedScopeHeader extends StatelessWidget {
             if (hasPrimary || !hasSecondary)
               WowEditorialTabStrip(
                 key: primaryKey,
+                compact: primaryItems.length <= 3 && textScale <= 1.35,
                 items: primaryItems,
                 selectedId: selectedPrimaryId,
                 onSelected: onPrimarySelected,

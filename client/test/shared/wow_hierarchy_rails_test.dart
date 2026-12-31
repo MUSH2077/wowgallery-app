@@ -317,10 +317,10 @@ void main() {
     );
 
     testWidgets(
-      'WowResultsTransition applies directional slide when direction is non-zero',
+      'WowResultsTransition uses calm fade-only transition with no horizontal SlideTransition',
       (tester) async {
         var revision = 0;
-        var direction = 1;
+        var direction = -1;
         await tester.pumpWidget(
           MaterialApp(
             home: StatefulBuilder(
@@ -330,9 +330,9 @@ void main() {
                     TextButton(
                       onPressed: () => setState(() {
                         revision++;
-                        direction = 1;
+                        direction = -1;
                       }),
-                      child: const Text('next'),
+                      child: const Text('prev'),
                     ),
                     Expanded(
                       child: WowResultsTransition(
@@ -348,18 +348,77 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('next'));
+        await tester.tap(find.text('prev'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        final slide = tester.widget<SlideTransition>(
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(
           find.descendant(
             of: find.byType(WowResultsTransition),
             matching: find.byType(SlideTransition),
           ),
+          findsNothing,
         );
-        expect(slide.position.value.dx, greaterThan(0));
+        expect(
+          find.descendant(
+            of: find.byType(WowResultsTransition),
+            matching: find.byType(FadeTransition),
+          ),
+          findsOneWidget,
+        );
         await tester.pumpAndSettle();
-        expect(slide.position.value, Offset.zero);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WowIntegratedScopeHeader keeps primary strip compact when switching to destination without sub-entries',
+      (tester) async {
+        var hasSecondary = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                body: Column(
+                  children: [
+                    WowIntegratedScopeHeader(
+                      primaryItems: const [
+                        WowScopeItem(id: 'home', label: '推荐'),
+                        WowScopeItem(id: 'discover', label: '发现'),
+                      ],
+                      selectedPrimaryId: hasSecondary ? 'home' : 'discover',
+                      onPrimarySelected: (id) =>
+                          setState(() => hasSecondary = id == 'home'),
+                      secondaryItems: hasSecondary
+                          ? const [
+                              WowScopeItem(id: 'illust', label: '插画推荐'),
+                              WowScopeItem(id: 'manga', label: '漫画推荐'),
+                            ]
+                          : const [],
+                      selectedSecondaryId: hasSecondary ? 'illust' : null,
+                      onSecondarySelected: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<WowEditorialTabStrip>(find.byType(WowEditorialTabStrip))
+              .compact,
+          isTrue,
+        );
+        await tester.tap(find.text('发现'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<WowEditorialTabStrip>(find.byType(WowEditorialTabStrip))
+              .compact,
+          isTrue,
+        );
         expect(tester.takeException(), isNull);
       },
     );

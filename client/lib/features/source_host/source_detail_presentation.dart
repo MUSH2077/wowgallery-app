@@ -382,10 +382,7 @@ class _WorkDetailPresentation {
   }
 
   TabBar _detailTabs(TabController tabs, {SourceWork? work}) {
-    final rawReplies = jsonMap(work?.data['stats'])['replies'];
-    final replies = rawReplies is num && rawReplies > 0
-        ? rawReplies.toInt()
-        : null;
+    final replies = _resolveWorkCommentCount(work);
     final commentsLabel = replies == null
         ? hostLabel('评论')
         : '${hostLabel('评论')} ${HostStrings.value(replies)}';
@@ -595,8 +592,7 @@ class _WorkDetailPresentation {
             nested: pinned || _stackedImageDetail(work),
           )
         : _detailLayout(work, media, information);
-    final readOnlyComments =
-        bodyCommentsAction(description)?['readOnly'] == true;
+    final readOnlyComments = SourceComments(description, work.id).readOnly;
     SourceMediaItem? commentAsset;
     if (description.playback.commentTimeLinks) {
       final index = assetIndex;
@@ -1647,10 +1643,10 @@ class _WorkDetailPresentation {
                   action,
                   entity: work.data,
                 )) {
-                  await _content.load(preserveImage: true);
+                  await _content.refreshInPlace();
                 }
               }),
-              onActionCompleted: () => _content.load(preserveImage: true),
+              onActionCompleted: () => unawaited(_content.refreshInPlace()),
             ),
           ),
           if (unavailableComments?['disabledReason'] case final String reason

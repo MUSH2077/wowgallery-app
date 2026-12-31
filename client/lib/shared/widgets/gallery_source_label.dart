@@ -23,24 +23,51 @@ class GallerySourceLabel extends StatelessWidget {
   final String label;
   final Color foreground, background;
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: ht('hSource301', [label]),
-    child: Container(
-      constraints: const BoxConstraints(maxWidth: 96),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: sourceContrast(background, preferred: foreground),
-          fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final resolvedForeground = sourceContrast(
+      background,
+      preferred: foreground,
+    );
+    return Semantics(
+      label: ht('hSource301', [label]),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 96),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.3),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: foreground.withValues(alpha: 0.34),
+            width: 0.7,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 4.5,
+              height: 4.5,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: resolvedForeground,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: resolvedForeground,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }

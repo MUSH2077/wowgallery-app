@@ -210,6 +210,16 @@ Set<String> operationsForDomain(
       if (feedOp is String && ops.contains(feedOp)) matched.add(feedOp);
       final replyOp = raw.commentFeed['repliesOperation'];
       if (replyOp is String && ops.contains(replyOp)) matched.add(replyOp);
+      for (final action in raw.boundActions) {
+        if (action.page &&
+            (action.id == 'comments' ||
+                action.id == 'comicComments' ||
+                action.data['intent'] == 'comments') &&
+            action.operation != null &&
+            ops.contains(action.operation!)) {
+          matched.add(action.operation!);
+        }
+      }
     case CapabilityDomain.creatorProfile:
       for (final op in ops) {
         if (_kCreatorProfileOps.contains(op)) matched.add(op);

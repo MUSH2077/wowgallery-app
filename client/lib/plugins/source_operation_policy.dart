@@ -212,6 +212,7 @@ class SourceComments {
         (a) =>
             a.page &&
             (a.id == 'comments' ||
+                a.id == 'comicComments' ||
                 a.operation == 'comments' ||
                 a.operation != null &&
                     a.operation == source.commentFeed['operation'] ||

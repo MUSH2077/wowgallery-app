@@ -158,6 +158,69 @@ Color resolveReadableBadgeAccent(
   return best;
 }
 
+class WowCoverTag extends StatelessWidget {
+  const WowCoverTag({
+    required this.label,
+    this.icon,
+    this.accentColor,
+    this.tabular = true,
+    super.key,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Color? accentColor;
+  final bool tabular;
+
+  static const _scrim = Color(0xC212151C);
+
+  @override
+  Widget build(BuildContext context) {
+    final iconColor = accentColor != null
+        ? resolveReadableBadgeAccent(accentColor!, const Color(0xFF12151C))
+        : Colors.white.withValues(alpha: 0.92);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _scrim,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.16),
+          width: 0.6,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 11.5, color: iconColor),
+              const SizedBox(width: 3),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.15,
+                  letterSpacing: 0.15,
+                  fontFeatures: tabular
+                      ? const [FontFeature.tabularFigures()]
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class WowStatusBadge extends StatelessWidget {
   const WowStatusBadge({
     required this.label,
@@ -213,12 +276,14 @@ class WowStatusBadge extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: resolvedBackground,
-          border: Border.all(color: resolvedOutline),
-          borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+          border: Border.all(color: resolvedOutline, width: 0.75),
+          borderRadius: BorderRadius.circular(
+            compact ? 999 : WowDesignTokens.controlRadius,
+          ),
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 6 : 8,
+            horizontal: compact ? 7 : 9,
             vertical: compact ? 2 : 4,
           ),
           child: Row(
@@ -239,6 +304,7 @@ class WowStatusBadge extends StatelessWidget {
                               : Theme.of(context).textTheme.labelMedium)
                           ?.copyWith(
                             color: resolved,
+                            fontSize: compact ? 10.5 : null,
                             fontWeight: FontWeight.w600,
                           ),
                 ),
@@ -271,23 +337,21 @@ class WowCardStatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final inherited = WowBadgeColorScope.maybeOf(context);
     final rawAccent = color ?? inherited?.color ?? theme.colorScheme.primary;
-    final surface = theme.colorScheme.surface;
-    final iconColor = resolveReadableBadgeAccent(rawAccent, surface);
-    final pillFill = Color.alphaBlend(
-      iconColor.withValues(alpha: isDark ? 0.16 : 0.10),
-      surface.withValues(alpha: isDark ? 0.88 : 0.94),
+    const darkGlass = Color(0xC212151C);
+    final iconColor = resolveReadableBadgeAccent(
+      rawAccent,
+      const Color(0xFF12151C),
     );
     final badge = DecoratedBox(
       decoration: BoxDecoration(
-        color: pillFill,
+        color: darkGlass,
         border: Border.all(
-          color: iconColor.withValues(alpha: isDark ? 0.76 : 0.64),
-          width: 1.1,
+          color: iconColor.withValues(alpha: 0.45),
+          width: 0.75,
         ),
-        borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+        borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -298,7 +362,7 @@ class WowCardStatusIcon extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(3.5),
-        child: Icon(icon, size: size, color: iconColor),
+        child: Icon(icon, size: size <= 16 ? 14.5 : size, color: iconColor),
       ),
     );
     if (tooltip == null || tooltip!.isEmpty) return badge;

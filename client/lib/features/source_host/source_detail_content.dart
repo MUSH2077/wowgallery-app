@@ -939,6 +939,33 @@ class _WorkDetailContent {
     changed();
   }
 
+  Future<void> refreshInPlace() async {
+    final currentRegistry = registry;
+    final currentWork = work;
+    if (currentRegistry == null || currentWork == null || !active()) return;
+    final currentGeneration = _generation;
+    final session = currentRegistry.browseSessionContext(workRef.instanceId);
+    try {
+      final fresh = await currentRegistry.getWork(workRef);
+      if (!active() ||
+          _generation != currentGeneration ||
+          !identical(registry, currentRegistry) ||
+          work?.id != currentWork.id ||
+          session != currentRegistry.browseSessionContext(workRef.instanceId)) {
+        return;
+      }
+      work = fresh;
+      changed();
+    } catch (error) {
+      if (active() &&
+          _generation == currentGeneration &&
+          identical(registry, currentRegistry) &&
+          accessFailure(error)) {
+        invalidate();
+      }
+    }
+  }
+
   void dispose() {
     _transfer?.dispose();
     _detailRead?.cancel();

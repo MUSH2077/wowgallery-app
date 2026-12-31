@@ -20,7 +20,6 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
 import 'creator_library_actions.dart';
 import 'creator_library_order.dart';
-import '../../shared/widgets/wow_alphabet_index_bar.dart';
 import '../../shared/widgets/host_action_theme.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
@@ -417,8 +416,6 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                       }).toList()
                     : group;
                 final items = order.arrange(matches);
-                final reserveIndex = order.byName && items.length >= 20;
-                final showIndex = reserveIndex && !_selectionController.active;
                 final selectable = [
                   for (final c in items) _toSelectable(c, library),
                 ];
@@ -681,46 +678,21 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                                           : ht('hNoMatchingCreators340'),
                                     ),
                                   )
-                                : Stack(
-                                    children: [
-                                      ListView.builder(
-                                        controller: _scroll,
-                                        padding: wowScrollPadding(
-                                          context,
-                                          EdgeInsets.only(
-                                            bottom: 88,
-                                            right: reserveIndex ? 24 : 0,
-                                          ),
+                                : ListView.builder(
+                                    controller: _scroll,
+                                    padding: wowScrollPadding(
+                                      context,
+                                      const EdgeInsets.only(bottom: 88),
+                                    ),
+                                    itemCount: items.length,
+                                    itemBuilder: (context, index) =>
+                                        _CreatorLibraryTile(
+                                          key: ValueKey(items[index].id),
+                                          registry: registry,
+                                          service: service,
+                                          creator: items[index],
+                                          selectable: selectable[index],
                                         ),
-                                        itemCount: items.length,
-                                        itemBuilder: (context, index) =>
-                                            _CreatorLibraryTile(
-                                              key: ValueKey(items[index].id),
-                                              registry: registry,
-                                              service: service,
-                                              creator: items[index],
-                                              selectable: selectable[index],
-                                            ),
-                                      ),
-                                      if (showIndex)
-                                        WowAlphabetIndexBar(
-                                          letterToIndex: buildAlphabetIndexMap(
-                                            items,
-                                            (c) => c.name,
-                                          ),
-                                          onSelectIndex: (i) {
-                                            if (_scroll.hasClients) {
-                                              _scroll.jumpTo(
-                                                _scroll
-                                                        .position
-                                                        .maxScrollExtent *
-                                                    i /
-                                                    (items.length - 1),
-                                              );
-                                            }
-                                          },
-                                        ),
-                                    ],
                                   ),
                           ),
                         ],

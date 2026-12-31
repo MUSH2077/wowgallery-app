@@ -16,6 +16,11 @@ class _PhaseARegistry extends FixtureRegistry {
   Completer<void>? commentLikeGate;
   bool failTriple = false;
   bool commentLiked = false, videoLiked = false;
+  bool watchLater = false;
+  bool tripleLiked = false;
+  int tripleCoins = 0;
+  bool tripleFavoured = false;
+  bool watchLaterNotNeeded = false;
   int commentLikes = 10;
   final callsLog = <(String, Map<String, dynamic>)>[];
 
@@ -51,6 +56,8 @@ class _PhaseARegistry extends FixtureRegistry {
           'videoLike',
           'videoTripleInfo',
           'videoTriple',
+          'videoWatchLaterInfo',
+          'videoWatchLater',
         ],
         'commentFeed': {
           'sorts': ['hot', 'latest'],
@@ -169,17 +176,34 @@ class _PhaseARegistry extends FixtureRegistry {
     if (op == 'videoTripleInfo') {
       return {
         'confirm': true,
-        'tripled': false,
-        '_readLiked': false,
-        '_readCoins': 0,
-        '_readFavoured': false,
+        'tripled': tripleLiked && tripleCoins >= 1 && tripleFavoured,
+        '_readLiked': tripleLiked,
+        '_readCoins': tripleCoins,
+        '_readFavoured': tripleFavoured,
       };
     }
     if (op == 'videoTriple') {
       if (failTriple) {
         throw const PluginExecutionException('三连失败', code: 'network');
       }
+      tripleLiked = true;
+      tripleCoins = 2;
+      tripleFavoured = true;
       return {'confirmed': true, 'tripled': true};
+    }
+    if (op == 'videoWatchLaterInfo') {
+      return {'value': watchLater, 'isWatchLater': watchLater};
+    }
+    if (op == 'videoWatchLater') {
+      if (watchLaterNotNeeded) {
+        return {
+          'confirmed': true,
+          'writeStatus': 'notNeeded',
+          'isWatchLater': watchLater,
+        };
+      }
+      watchLater = p['value'] == true;
+      return {'confirmed': true, 'isWatchLater': watchLater};
     }
     return {};
   }
@@ -417,6 +441,232 @@ void main() {
         expect(tester.widget<Semantics>(item).properties.selected, isFalse);
       }
       expect(find.textContaining('三连失败'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'triple combo persists active state across empty-field rebuilds and patches gallery',
+    (tester) async {
+      final registry = _PhaseARegistry((await fixture()).store);
+      const ref = WorkRef('sample.one', 'video:BV1xx411c7mD');
+      const actions = <Map<String, dynamic>>[
+        {
+          'id': 'videoLike',
+          'operation': 'videoLike',
+          'read': 'videoLikeInfo',
+          'icon': 'thumbUp',
+          'mode': 'toggle',
+          'stateKey': 'isLiked',
+          'countKey': 'likes',
+          'longPressAction': 'videoTriple',
+          'comboActionIds': ['videoLike', 'videoCoin', 'videoFavorite'],
+          'label': '点赞',
+        },
+        {
+          'id': 'videoCoin',
+          'operation': 'videoCoin',
+          'read': 'videoCoinInfo',
+          'icon': 'coin',
+          'stateKey': 'coins',
+          'countKey': 'coins',
+          'label': '投币',
+        },
+        {
+          'id': 'videoFavorite',
+          'operation': 'videoFavorite',
+          'read': 'videoFavoriteInfo',
+          'icon': 'star',
+          'stateKey': 'folderIds',
+          'countKey': 'bookmarks',
+          'label': '视频收藏夹',
+        },
+        {
+          'id': 'videoTriple',
+          'operation': 'videoTriple',
+          'read': 'videoTripleInfo',
+          'confirmedWrite': true,
+          'icon': 'triple',
+          'mode': 'combo',
+          'stateKey': 'tripled',
+          'comboActionIds': ['videoLike', 'videoCoin', 'videoFavorite'],
+          'label': '一键三连',
+        },
+      ];
+
+      Widget buildBar(Map<String, dynamic> entity) => app(
+        registry,
+        Scaffold(
+          body: GalleryActionBar(
+            registry: registry,
+            reference: ref,
+            actions: actions,
+            entity: entity,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildBar(const {
+          'stats': {'likes': 10, 'coins': 2, 'bookmarks': 5},
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      // Long-press Like past 500ms timeout + 1.05s charge duration to trigger triple combo.
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('点赞')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 1200));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // Rebuild with a fresh entity lacking isLiked/coins/folderIds.
+      await tester.pumpWidget(
+        buildBar(const {
+          'stats': {'likes': 11, 'coins': 3, 'bookmarks': 6},
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      for (final id in ['videoLike', 'videoCoin', 'videoFavorite']) {
+        final item = find.byKey(ValueKey(('detail-action-bar-item', id)));
+        expect(
+          tester.widget<Semantics>(item).properties.selected,
+          isTrue,
+          reason: id,
+        );
+      }
+      final patched = registry.gallery.present(
+        SourceWork.fromJson(ref.instanceId, {'id': ref.id}),
+      );
+      expect(patched.data['isLiked'], isTrue);
+      expect(patched.data['coins'], 1);
+      expect(patched.data['folderIds'], isNotEmpty);
+      expect(patched.data['tripled'], isTrue);
+      // Updated stats reconciled without double-counting.
+      expect(find.text('11'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('6'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'non-bool stateKey values resolve active state and watchLater hydrates and toggles cleanly',
+    (tester) async {
+      final registry = _PhaseARegistry((await fixture()).store)
+        ..watchLater = true;
+      expect(galleryActionValueActive(true), isTrue);
+      expect(galleryActionValueActive(false), isFalse);
+      expect(galleryActionValueActive(2), isTrue);
+      expect(galleryActionValueActive(0), isFalse);
+      expect(galleryActionValueActive(const ['f1']), isTrue);
+      expect(galleryActionValueActive(const <String>[]), isFalse);
+      expect(galleryActionValueActive(null), isFalse);
+
+      const ref = WorkRef('sample.one', 'video:BV1xx411c7mD');
+      const actions = <Map<String, dynamic>>[
+        {
+          'id': 'videoCoin',
+          'operation': 'videoCoin',
+          'read': 'videoCoinInfo',
+          'icon': 'coin',
+          'stateKey': 'coins',
+          'label': '投币',
+        },
+        {
+          'id': 'videoFavorite',
+          'operation': 'videoFavorite',
+          'read': 'videoFavoriteInfo',
+          'icon': 'star',
+          'stateKey': 'folderIds',
+          'label': '收藏',
+        },
+        {
+          'id': 'videoWatchLater',
+          'operation': 'videoWatchLater',
+          'read': 'videoWatchLaterInfo',
+          'confirmedWrite': true,
+          'icon': 'watchLater',
+          'mode': 'toggle',
+          'stateKey': 'isWatchLater',
+          'label': '稍后再看',
+        },
+      ];
+
+      await tester.pumpWidget(
+        app(
+          registry,
+          Scaffold(
+            body: GalleryActionBar(
+              registry: registry,
+              reference: ref,
+              actions: actions,
+              entity: const {
+                'coins': 2,
+                'folderIds': ['folder-1'],
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Semantics>(
+              find.byKey(
+                const ValueKey(('detail-action-bar-item', 'videoCoin')),
+              ),
+            )
+            .properties
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<Semantics>(
+              find.byKey(
+                const ValueKey(('detail-action-bar-item', 'videoFavorite')),
+              ),
+            )
+            .properties
+            .selected,
+        isTrue,
+      );
+      // Hydrated watchLater state on mount.
+      final watchLaterItem = find.byKey(
+        const ValueKey(('detail-action-bar-item', 'videoWatchLater')),
+      );
+      expect(
+        tester.widget<Semantics>(watchLaterItem).properties.selected,
+        isTrue,
+      );
+      expect(
+        registry.gallery
+            .present(SourceWork.fromJson(ref.instanceId, {'id': ref.id}))
+            .data['isWatchLater'],
+        isTrue,
+      );
+
+      // Toggle watchLater OFF.
+      await tester.tap(find.text('稍后再看'));
+      await tester.pumpAndSettle();
+      expect(registry.watchLater, isFalse);
+      expect(
+        tester.widget<Semantics>(watchLaterItem).properties.selected,
+        isFalse,
+      );
+
+      // Toggle watchLater ON with notNeeded keeps confirmed state.
+      registry.watchLater = true;
+      registry.watchLaterNotNeeded = true;
+      await tester.tap(find.text('稍后再看'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Semantics>(watchLaterItem).properties.selected,
+        isTrue,
+      );
     },
   );
 }

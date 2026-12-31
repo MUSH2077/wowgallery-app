@@ -15,6 +15,14 @@ import 'gallery_actions.dart';
 import 'source_branding.dart';
 import 'source_widgets.dart';
 
+/// Returns whether a plugin action's state value represents an active state.
+bool galleryActionValueActive(dynamic value) => switch (value) {
+  final bool flag => flag,
+  final num count => count > 0,
+  final Iterable items => items.isNotEmpty,
+  _ => false,
+};
+
 /// Capability-driven horizontal icon action bar with optimistic confirmed-write
 /// feedback, rollback on failure/unconfirmed state, and optional long-press
 /// combo charging animation (e.g. hold Like to trigger a multi-action combo).
@@ -47,6 +55,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
   final _confirmedActive = <String, bool>{};
   final _optimisticActive = <String, bool>{};
   final _optimisticCountDelta = <String, int>{};
+  final _deltaBaseCount = <String, int>{};
   final _inFlight = <String>{};
   final _bouncingIds = <String>{};
 
@@ -95,6 +104,9 @@ class GalleryActionBarState extends State<GalleryActionBar>
           }
         });
     widget.registry.gallery.addListener(_onGalleryChanged);
+    if (!widget.vertical) {
+      unawaited(_hydrateInitialStates());
+    }
   }
 
   void _syncContext() {
@@ -118,6 +130,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
     _confirmedActive.clear();
     _optimisticActive.clear();
     _optimisticCountDelta.clear();
+    _deltaBaseCount.clear();
     _inFlight.clear();
     _bouncingIds.clear();
     _chargingComboActionId = null;
@@ -133,6 +146,20 @@ class GalleryActionBarState extends State<GalleryActionBar>
     if (oldWidget.reference != widget.reference) {
       _resetState();
       _syncContext();
+      if (!widget.vertical) {
+        unawaited(_hydrateInitialStates());
+      }
+      return;
+    }
+    for (final entry in _deltaBaseCount.entries.toList()) {
+      final action = _findAction(entry.key);
+      final countKey = action?['countKey'];
+      if (countKey is! String) continue;
+      final raw = jsonMap(widget.entity['stats'])[countKey];
+      if (raw is num && raw.toInt() != entry.value) {
+        _optimisticCountDelta.remove(entry.key);
+        _deltaBaseCount.remove(entry.key);
+      }
     }
   }
 
@@ -157,10 +184,192 @@ class GalleryActionBarState extends State<GalleryActionBar>
     if (_optimisticActive.containsKey(id)) return _optimisticActive[id]!;
     if (_confirmedActive.containsKey(id)) return _confirmedActive[id]!;
     final stateKey = action['stateKey'];
-    if (stateKey is String && widget.entity[stateKey] is bool) {
-      return widget.entity[stateKey] == true;
+    if (stateKey is String) {
+      return galleryActionValueActive(widget.entity[stateKey]);
     }
     return false;
+  }
+
+  void _recordOptimisticDelta(Map<String, dynamic> action, int change) {
+    final id = '${action['id']}';
+    final countKey = action['countKey'];
+    if (countKey is String) {
+      final raw = jsonMap(widget.entity['stats'])[countKey];
+      if (raw is num) {
+        _deltaBaseCount.putIfAbsent(id, () => raw.toInt());
+      }
+    }
+    _optimisticCountDelta[id] = (_optimisticCountDelta[id] ?? 0) + change;
+  }
+
+  void _patchGalleryStates(Map<String, dynamic> patch) {
+    if (patch.isEmpty) return;
+    widget.registry.gallery.patch(widget.reference, patch);
+  }
+
+  Map<String, dynamic> _statePatchFor(
+    Map<String, dynamic> action, {
+    required bool active,
+    dynamic explicitValue,
+  }) {
+    final stateKey = action['stateKey'];
+    if (stateKey is! String || stateKey.isEmpty) return const {};
+    if (explicitValue != null) return {stateKey: explicitValue};
+    if (stateKey == 'coins' || action['icon'] == 'coin') {
+      return {stateKey: active ? 1 : 0};
+    }
+    if (stateKey == 'folderIds' || action['icon'] == 'star') {
+      return {
+        stateKey: active ? const ['_confirmed'] : const <String>[],
+      };
+    }
+    return {stateKey: active};
+  }
+
+  Future<void> _hydrateInitialStates() async {
+    final account = _account;
+    final session = _session;
+    final proxy = _proxy;
+    final reference = widget.reference;
+    final registry = widget.registry;
+    bool stillCurrent() =>
+        mounted &&
+        identical(registry, widget.registry) &&
+        reference.id == widget.reference.id &&
+        reference.instanceId == widget.reference.instanceId &&
+        account ==
+            widget.registry.accountVersion(widget.reference.instanceId) &&
+        session ==
+            widget.registry.browseSessionContext(widget.reference.instanceId) &&
+        proxy == SystemProxyManager.instance.contextKey;
+
+    final hydratedIds = <String>{};
+    final patch = <String, dynamic>{};
+    var changed = false;
+
+    for (final combo in widget.actions) {
+      if (combo['mode'] != 'combo') continue;
+      final readOp = combo['read'];
+      final comboIds = combo['comboActionIds'];
+      if (readOp is! String || comboIds is! List) continue;
+      final comboId = '${combo['id']}';
+      final targetIds = <String>{
+        for (final raw in comboIds)
+          if (raw is String) raw,
+        comboId,
+      };
+      final needsRead = targetIds.any((id) {
+        if (_confirmedActive.containsKey(id) || _inFlight.contains(id)) {
+          return false;
+        }
+        final action = _findAction(id);
+        final stateKey = action?['stateKey'];
+        return stateKey is String && !widget.entity.containsKey(stateKey);
+      });
+      if (!needsRead) continue;
+      try {
+        final res = await registry.call(reference.instanceId, readOp, {
+          ...jsonMap(combo['parameters']),
+          'id': reference.id,
+        });
+        if (!stillCurrent()) return;
+        for (final rawId in comboIds) {
+          if (rawId is! String) continue;
+          if (_inFlight.contains(rawId) ||
+              _confirmedActive.containsKey(rawId)) {
+            continue;
+          }
+          final target = _findAction(rawId);
+          if (target == null) continue;
+          final icon = target['icon'];
+          final stateKey = target['stateKey'];
+          if ((icon == 'thumbUp' || stateKey == 'isLiked') &&
+              res['_readLiked'] is bool) {
+            final liked = res['_readLiked'] as bool;
+            _confirmedActive[rawId] = liked;
+            patch.addAll(
+              _statePatchFor(target, active: liked, explicitValue: liked),
+            );
+            hydratedIds.add(rawId);
+            changed = true;
+          } else if ((icon == 'coin' || stateKey == 'coins') &&
+              res['_readCoins'] is num) {
+            final coins = res['_readCoins'] as num;
+            _confirmedActive[rawId] = coins > 0;
+            patch.addAll(
+              _statePatchFor(target, active: coins > 0, explicitValue: coins),
+            );
+            hydratedIds.add(rawId);
+            changed = true;
+          } else if ((icon == 'star' ||
+                  icon == 'favorite' ||
+                  stateKey == 'folderIds') &&
+              res['_readFavoured'] is bool) {
+            final favoured = res['_readFavoured'] as bool;
+            _confirmedActive[rawId] = favoured;
+            patch.addAll(_statePatchFor(target, active: favoured));
+            hydratedIds.add(rawId);
+            changed = true;
+          }
+        }
+        if (res['tripled'] is bool &&
+            !_inFlight.contains(comboId) &&
+            !_confirmedActive.containsKey(comboId)) {
+          final tripled = res['tripled'] as bool;
+          _confirmedActive[comboId] = tripled;
+          patch.addAll(
+            _statePatchFor(combo, active: tripled, explicitValue: tripled),
+          );
+          hydratedIds.add(comboId);
+          changed = true;
+        }
+      } catch (_) {
+        // Silent best-effort hydration; user actions still read live state.
+      }
+    }
+
+    for (final action in widget.actions) {
+      if (action['mode'] != 'toggle') continue;
+      final id = '${action['id']}';
+      final readOp = action['read'];
+      final stateKey = action['stateKey'];
+      if (readOp is! String ||
+          hydratedIds.contains(id) ||
+          _inFlight.contains(id) ||
+          _confirmedActive.containsKey(id)) {
+        continue;
+      }
+      if (stateKey is String && widget.entity.containsKey(stateKey)) continue;
+      try {
+        final res = await registry.call(reference.instanceId, readOp, {
+          ...jsonMap(action['parameters']),
+          'id': reference.id,
+        });
+        if (!stillCurrent() ||
+            _inFlight.contains(id) ||
+            _confirmedActive.containsKey(id)) {
+          continue;
+        }
+        final raw = stateKey is String && res.containsKey(stateKey)
+            ? res[stateKey]
+            : res['value'];
+        if (raw != null) {
+          final active = galleryActionValueActive(raw);
+          _confirmedActive[id] = active;
+          patch.addAll(
+            _statePatchFor(action, active: active, explicitValue: raw),
+          );
+          changed = true;
+        }
+      } catch (_) {
+        // Silent best-effort hydration.
+      }
+    }
+
+    if (changed && stillCurrent()) {
+      _patchGalleryStates(patch);
+      setState(() {});
+    }
   }
 
   int? _statCount(Map<String, dynamic> action) {
@@ -260,6 +469,51 @@ class GalleryActionBarState extends State<GalleryActionBar>
             widget.registry.browseSessionContext(widget.reference.instanceId) &&
         proxy == SystemProxyManager.instance.contextKey;
 
+    final previousOptimistic = <String, bool?>{
+      for (final id in targetIds) id: _optimisticActive[id],
+    };
+    final previousDeltas = <String, int?>{
+      for (final id in targetIds) id: _optimisticCountDelta[id],
+    };
+    final previousBases = <String, int?>{
+      for (final id in targetIds) id: _deltaBaseCount[id],
+    };
+
+    void rollbackOptimistic() {
+      for (final id in targetIds) {
+        final prevOpt = previousOptimistic[id];
+        if (prevOpt == null) {
+          _optimisticActive.remove(id);
+        } else {
+          _optimisticActive[id] = prevOpt;
+        }
+        final prevDelta = previousDeltas[id];
+        if (prevDelta == null) {
+          _optimisticCountDelta.remove(id);
+        } else {
+          _optimisticCountDelta[id] = prevDelta;
+        }
+        final prevBase = previousBases[id];
+        if (prevBase == null) {
+          _deltaBaseCount.remove(id);
+        } else {
+          _deltaBaseCount[id] = prevBase;
+        }
+      }
+    }
+
+    setState(() {
+      for (final id in targetIds) {
+        final action = _findAction(id);
+        final wasActive = action != null && _isActive(action);
+        _optimisticActive[id] = true;
+        if (!wasActive && action != null) {
+          _recordOptimisticDelta(action, 1);
+        }
+      }
+    });
+    _triggerComboBurst(targetIds);
+
     if (comboAction['confirmedWrite'] == true) {
       final pending = await widget.registry.pendingForm(
         widget.reference.instanceId,
@@ -271,30 +525,14 @@ class GalleryActionBarState extends State<GalleryActionBar>
         return;
       }
       if (pending != null) {
-        _inFlight.remove(comboId);
+        setState(() {
+          rollbackOptimistic();
+          _inFlight.remove(comboId);
+        });
         await _openFormSheet(comboAction);
         return;
       }
     }
-
-    final previousOptimistic = <String, bool?>{
-      for (final id in targetIds) id: _optimisticActive[id],
-    };
-    final previousDeltas = <String, int?>{
-      for (final id in targetIds) id: _optimisticCountDelta[id],
-    };
-
-    setState(() {
-      for (final id in targetIds) {
-        final action = _findAction(id);
-        final wasActive = action != null && _isActive(action);
-        _optimisticActive[id] = true;
-        if (!wasActive) {
-          _optimisticCountDelta[id] = (_optimisticCountDelta[id] ?? 0) + 1;
-        }
-      }
-    });
-    _triggerComboBurst(targetIds);
 
     try {
       final readOp = comboAction['read'];
@@ -326,31 +564,31 @@ class GalleryActionBarState extends State<GalleryActionBar>
           code: 'pending_write',
         );
       }
+      final patch = <String, dynamic>{};
       setState(() {
         for (final id in targetIds) {
           _optimisticActive.remove(id);
           _confirmedActive[id] = true;
+          final action = _findAction(id);
+          if (action != null) {
+            final stateKey = action['stateKey'];
+            final hasExplicit =
+                stateKey is String && result.containsKey(stateKey);
+            patch.addAll(
+              _statePatchFor(
+                action,
+                active: true,
+                explicitValue: hasExplicit ? result[stateKey] : null,
+              ),
+            );
+          }
         }
       });
+      _patchGalleryStates(patch);
       widget.onActionCompleted?.call();
     } catch (error) {
       if (!stillCurrent()) return;
-      setState(() {
-        for (final id in targetIds) {
-          final prevOpt = previousOptimistic[id];
-          if (prevOpt == null) {
-            _optimisticActive.remove(id);
-          } else {
-            _optimisticActive[id] = prevOpt;
-          }
-          final prevDelta = previousDeltas[id];
-          if (prevDelta == null) {
-            _optimisticCountDelta.remove(id);
-          } else {
-            _optimisticCountDelta[id] = prevDelta;
-          }
-        }
-      });
+      setState(rollbackOptimistic);
       await _showFailureToast(comboAction, error);
     } finally {
       if (mounted && account == _account) {
@@ -386,11 +624,25 @@ class GalleryActionBarState extends State<GalleryActionBar>
     final currentActive = _isActive(action);
     final desired = !currentActive;
     final previousDelta = _optimisticCountDelta[id];
+    final previousBase = _deltaBaseCount[id];
+
+    void restoreDelta() {
+      if (previousDelta == null) {
+        _optimisticCountDelta.remove(id);
+      } else {
+        _optimisticCountDelta[id] = previousDelta;
+      }
+      if (previousBase == null) {
+        _deltaBaseCount.remove(id);
+      } else {
+        _deltaBaseCount[id] = previousBase;
+      }
+    }
 
     unawaited(WowHaptics.lightImpact());
     setState(() {
       _optimisticActive[id] = desired;
-      _optimisticCountDelta[id] = (previousDelta ?? 0) + (desired ? 1 : -1);
+      _recordOptimisticDelta(action, desired ? 1 : -1);
     });
     _triggerTapBounce(id);
 
@@ -407,11 +659,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
       if (pending != null) {
         setState(() {
           _optimisticActive.remove(id);
-          if (previousDelta == null) {
-            _optimisticCountDelta.remove(id);
-          } else {
-            _optimisticCountDelta[id] = previousDelta;
-          }
+          restoreDelta();
           _inFlight.remove(id);
         });
         await _openFormSheet(action);
@@ -433,12 +681,11 @@ class GalleryActionBarState extends State<GalleryActionBar>
         setState(() {
           _confirmedActive[id] = true;
           _optimisticActive.remove(id);
-          if (previousDelta == null) {
-            _optimisticCountDelta.remove(id);
-          } else {
-            _optimisticCountDelta[id] = previousDelta;
-          }
+          restoreDelta();
         });
+        _patchGalleryStates(
+          _statePatchFor(action, active: true, explicitValue: true),
+        );
         return;
       }
       if (positiveOnly &&
@@ -467,20 +714,31 @@ class GalleryActionBarState extends State<GalleryActionBar>
           code: 'pending_write',
         );
       }
+      final stateKey = action['stateKey'];
+      final hasExplicit = stateKey is String && result.containsKey(stateKey);
+      final confirmedActive = hasExplicit
+          ? galleryActionValueActive(result[stateKey])
+          : desired;
       setState(() {
         _optimisticActive.remove(id);
-        _confirmedActive[id] = desired;
+        _confirmedActive[id] = confirmedActive;
+        if (result['writeStatus'] == 'notNeeded') {
+          restoreDelta();
+        }
       });
+      _patchGalleryStates(
+        _statePatchFor(
+          action,
+          active: confirmedActive,
+          explicitValue: hasExplicit ? result[stateKey] : null,
+        ),
+      );
       widget.onActionCompleted?.call();
     } catch (error) {
       if (!stillCurrent()) return;
       setState(() {
         _optimisticActive.remove(id);
-        if (previousDelta == null) {
-          _optimisticCountDelta.remove(id);
-        } else {
-          _optimisticCountDelta[id] = previousDelta;
-        }
+        restoreDelta();
       });
       await _showFailureToast(action, error);
     } finally {
@@ -494,16 +752,53 @@ class GalleryActionBarState extends State<GalleryActionBar>
 
   Future<void> _openFormSheet(Map<String, dynamic> action) async {
     final id = '${action['id']}';
+    Map<String, dynamic>? receipt;
     final saved = await showGalleryAction(
       context,
       widget.registry,
       widget.reference,
       action,
       entity: widget.entity,
+      onReceipt: (r) => receipt = r,
     );
     if (saved && mounted && _isCurrent) {
-      setState(() => _confirmedActive[id] = true);
-      _triggerTapBounce(id);
+      if (action['mode'] == 'combo') {
+        final targets = <String>{
+          for (final raw in (action['comboActionIds'] as List? ?? const []))
+            if (raw is String) raw,
+          id,
+        };
+        final patch = <String, dynamic>{};
+        setState(() {
+          for (final targetId in targets) {
+            _confirmedActive[targetId] = true;
+            final target = _findAction(targetId);
+            if (target != null) {
+              patch.addAll(_statePatchFor(target, active: true));
+            }
+          }
+        });
+        _patchGalleryStates(patch);
+        _triggerComboBurst(targets);
+      } else {
+        final stateKey = action['stateKey'];
+        final hasExplicit =
+            receipt != null &&
+            stateKey is String &&
+            receipt!.containsKey(stateKey);
+        final active = hasExplicit
+            ? galleryActionValueActive(receipt![stateKey])
+            : true;
+        setState(() => _confirmedActive[id] = active);
+        _patchGalleryStates(
+          _statePatchFor(
+            action,
+            active: active,
+            explicitValue: hasExplicit ? receipt![stateKey] : null,
+          ),
+        );
+        _triggerTapBounce(id);
+      }
       widget.onActionCompleted?.call();
     }
   }
@@ -756,6 +1051,8 @@ class GalleryActionBarState extends State<GalleryActionBar>
         scale = t < 0.4
             ? 1.0 + 0.16 * (t / 0.4)
             : 1.16 - 0.16 * ((t - 0.4) / 0.6);
+      } else if (isChargingTarget) {
+        scale = 1.0 + 0.07 * Curves.easeOut.transform(_chargeController.value);
       } else if (isTapBouncing) {
         final t = _tapBounceController.value;
         scale = t < 0.5
@@ -807,10 +1104,11 @@ class GalleryActionBarState extends State<GalleryActionBar>
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  width: 44,
-                  height: 44,
+                  width: 52,
+                  height: 52,
                   child: Stack(
                     alignment: Alignment.center,
+                    clipBehavior: Clip.none,
                     children: [
                       if (isChargingTarget)
                         Positioned.fill(
@@ -836,16 +1134,6 @@ class GalleryActionBarState extends State<GalleryActionBar>
                             ),
                           ),
                         ),
-                      if (isBurstTarget && !disableAnim)
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: WowParticleBurstPainter(
-                              progress: _burstController.value,
-                              color: brand,
-                              ring: true,
-                            ),
-                          ),
-                        ),
                       Transform.translate(
                         offset: Offset(shakeX, 0),
                         child: Transform.scale(
@@ -855,12 +1143,12 @@ class GalleryActionBarState extends State<GalleryActionBar>
                                 ? Duration.zero
                                 : WowDesignTokens.fastMotion,
                             curve: WowDesignTokens.outQuintEnter,
-                            width: 42,
-                            height: 42,
+                            width: 40,
+                            height: 40,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: active ? brand : idleBg,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(13),
                               border: Border.all(
                                 color: active
                                     ? brand
@@ -892,6 +1180,18 @@ class GalleryActionBarState extends State<GalleryActionBar>
                           ),
                         ),
                       ),
+                      if (isBurstTarget && !disableAnim)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: WowParticleBurstPainter(
+                                progress: _burstController.value,
+                                color: brand,
+                                ring: true,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -994,21 +1294,35 @@ class _ChargeRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (math.min(size.width, size.height) - 4) / 2;
+    final clamped = progress.clamp(0.0, 1.0);
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5;
+      ..strokeWidth = 2.6;
     canvas.drawCircle(center, radius, trackPaint);
 
-    final arcPaint = Paint()
-      ..color = color
+    final glowPaint = Paint()
+      ..color = color.withValues(alpha: 0.18)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 5.0
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
-      math.pi * 2 * progress.clamp(0.0, 1.0),
+      math.pi * 2 * clamped,
+      false,
+      glowPaint,
+    );
+
+    final arcPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      math.pi * 2 * clamped,
       false,
       arcPaint,
     );

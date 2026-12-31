@@ -13,10 +13,11 @@ import '../../shared/widgets/wow_interactive_button.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 String galleryDate(dynamic value) {
-  final date = DateTime.tryParse('$value');
-  return date == null
-      ? (value == null ? '' : '$value')
-      : HostStrings.date(date);
+  if (value == null) return '';
+  final raw = '$value'.trim();
+  if (raw.isEmpty) return '';
+  final date = DateTime.tryParse(raw);
+  return date == null ? raw : HostStrings.date(date);
 }
 
 class GalleryFollowButton extends StatefulWidget {

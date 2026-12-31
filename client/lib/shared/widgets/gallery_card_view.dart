@@ -121,18 +121,40 @@ class GalleryCardView extends StatelessWidget {
 
   static Widget withOverlays(
     Widget media,
-    Map<CardSnapSlot, List<Widget>> slots,
-  ) {
+    Map<CardSnapSlot, List<Widget>> slots, {
+    Map<CardSnapSlot, CardSlotDirection> directions = const {},
+  }) {
     if (!slots.keys.any((key) => key != CardSnapSlot.footer)) return media;
-    Widget corner(CardSnapSlot slot, bool trailing) => Flexible(
-      child: Wrap(
-        key: ValueKey('card-slot:${slot.name}'),
-        spacing: 3,
-        runSpacing: 3,
-        alignment: trailing ? WrapAlignment.end : WrapAlignment.start,
-        children: slots[slot]!,
-      ),
-    );
+    Widget corner(CardSnapSlot slot, bool trailing) {
+      final vertical =
+          (directions[slot] ?? CardSlotDirection.horizontal) ==
+          CardSlotDirection.vertical;
+      final children = slots[slot]!;
+      return Flexible(
+        child: vertical
+            ? Column(
+                key: ValueKey('card-slot:${slot.name}'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: trailing
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 3),
+                    children[i],
+                  ],
+                ],
+              )
+            : Wrap(
+                key: ValueKey('card-slot:${slot.name}'),
+                spacing: 3,
+                runSpacing: 3,
+                alignment: trailing ? WrapAlignment.end : WrapAlignment.start,
+                children: children,
+              ),
+      );
+    }
+
     return Stack(
       children: [
         media,
@@ -181,21 +203,7 @@ class GalleryCardView extends StatelessWidget {
       return true;
     }
 
-    Widget chip(String text) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, color: Colors.white),
-        ),
-      ),
-    );
+    Widget chip(String text) => WowCoverTag(label: text, tabular: false);
     final showTitle =
         settings['showTitle'] != false &&
         title.trim().isNotEmpty &&
@@ -234,10 +242,17 @@ class GalleryCardView extends StatelessWidget {
     ];
     final localStates = this.localStates;
     final pages = settings['showMediaBadges'] != false && pageCount > 1
-        ? WowStatusBadge(
-            label: '${pageCount}P',
-            icon: Icons.layers_outlined,
-            color: effectiveBadgeColor,
+        ? (
+            cover: WowCoverTag(
+              label: '${pageCount}P',
+              icon: Icons.layers_outlined,
+              accentColor: effectiveBadgeColor,
+            ),
+            footer: WowStatusBadge(
+              label: '${pageCount}P',
+              icon: Icons.layers_outlined,
+              color: effectiveBadgeColor,
+            ),
           )
         : null;
     if (!compact && mode != 'image') {
@@ -260,9 +275,9 @@ class GalleryCardView extends StatelessWidget {
           CardSnapSlot.topRight,
         );
         if (target == CardSnapSlot.footer) {
-          timestamps.add(pages);
+          timestamps.add(pages.footer);
         } else {
-          (slots[target] ??= []).add(pages);
+          (slots[target] ??= []).add(pages.cover);
         }
       }
     }
@@ -279,11 +294,21 @@ class GalleryCardView extends StatelessWidget {
         slots.remove(CardSnapSlot.topLeft);
       }
     }
+    final slotDirections = <CardSnapSlot, CardSlotDirection>{
+      for (final slot in const [
+        CardSnapSlot.topLeft,
+        CardSnapSlot.topRight,
+        CardSnapSlot.bottomLeft,
+        CardSnapSlot.bottomRight,
+      ])
+        slot: cardSlotDirection(settings, slot),
+    };
     // An overlay Stack loosens its non-positioned child. Keep the list
     // frame tight so fixed artwork cannot fall back to its square ratio.
     final media = withOverlays(
       mode == 'list' ? SizedBox.expand(child: this.media) : this.media,
       slots,
+      directions: slotDirections,
     );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);

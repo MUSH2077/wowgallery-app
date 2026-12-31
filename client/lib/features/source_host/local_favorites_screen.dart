@@ -8,7 +8,6 @@ import 'primary_navigation.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/group_tree.dart';
-import '../../shared/widgets/wow_alphabet_index_bar.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'package:flutter/material.dart';
@@ -1058,91 +1057,52 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
                         baseColumns: _timelineColumns,
                         onColumnsChanged: (next) =>
                             setState(() => _timelineColumns = next),
-                        child: Builder(
-                          builder: (context) {
-                            final layout = registry.gallery.hostDisplay(
-                              'library',
-                            )['layout'];
-                            final showIndexBar =
-                                works.length >= 4 &&
-                                (layout == 'list' || _sort == 'title');
-                            final indexMap = showIndexBar
-                                ? buildAlphabetIndexMap(
-                                    works,
-                                    (w) => w.title.isNotEmpty ? w.title : w.id,
-                                  )
-                                : const <String, int>{};
-                            return Stack(
-                              children: [
-                                CustomScrollView(
-                                  controller: _scroll,
-                                  slivers: [
-                                    SourceWorkSliver.mixed(
-                                      registry,
-                                      works,
-                                      previewContextForWork: (ref) => registry
-                                          .browseSessionContext(ref.instanceId),
-                                      displayOverride: registry.gallery
-                                          .hostDisplay('library'),
-                                      workNavigate: open,
-                                      imageBuilder: (work, fixed) => _cover(
-                                        registry,
-                                        store,
-                                        byRef[LocalFavorite.fromJson({
-                                          'ref': work.ref.toJson(),
-                                        }).key]!,
-                                        fixed,
+                        child: CustomScrollView(
+                          controller: _scroll,
+                          slivers: [
+                            SourceWorkSliver.mixed(
+                              registry,
+                              works,
+                              previewContextForWork: (ref) =>
+                                  registry.browseSessionContext(ref.instanceId),
+                              displayOverride: registry.gallery.hostDisplay(
+                                'library',
+                              ),
+                              workNavigate: open,
+                              imageBuilder: (work, fixed) => _cover(
+                                registry,
+                                store,
+                                byRef[LocalFavorite.fromJson({
+                                  'ref': work.ref.toJson(),
+                                }).key]!,
+                                fixed,
+                              ),
+                            ),
+                            SliverToBoxAdapter(
+                              child: session.loadingMore
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(16),
+                                      child: Center(
+                                        child: CircularProgressIndicator(),
                                       ),
-                                    ),
-                                    SliverToBoxAdapter(
-                                      child: session.loadingMore
-                                          ? const Padding(
-                                              padding: EdgeInsets.all(16),
-                                              child: Center(
-                                                child:
-                                                    CircularProgressIndicator(),
-                                              ),
-                                            )
-                                          : session.moreError
-                                          ? SourceFailure(
-                                              session.error!,
-                                              retry: () =>
-                                                  unawaited(session.loadMore()),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-                                    SliverToBoxAdapter(
-                                      child: SizedBox(
-                                        height: math.max(
-                                          MediaQuery.paddingOf(context).bottom +
-                                              24,
-                                          MediaQuery.viewPaddingOf(
-                                                context,
-                                              ).bottom +
-                                              88,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                    )
+                                  : session.moreError
+                                  ? SourceFailure(
+                                      session.error!,
+                                      retry: () =>
+                                          unawaited(session.loadMore()),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: math.max(
+                                  MediaQuery.paddingOf(context).bottom + 24,
+                                  MediaQuery.viewPaddingOf(context).bottom + 88,
                                 ),
-                                if (showIndexBar)
-                                  WowAlphabetIndexBar(
-                                    letterToIndex: indexMap,
-                                    onSelectIndex: (index) {
-                                      if (!_scroll.hasClients) return;
-                                      final max =
-                                          _scroll.position.maxScrollExtent;
-                                      final ratio = works.length <= 1
-                                          ? 0.0
-                                          : index / (works.length - 1);
-                                      _scroll.jumpTo(
-                                        (ratio * max).clamp(0.0, max),
-                                      );
-                                    },
-                                  ),
-                              ],
-                            );
-                          },
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

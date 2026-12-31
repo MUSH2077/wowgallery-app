@@ -66,6 +66,20 @@ Widget _mangaHeader(Widget image, Widget info) => LayoutBuilder(
   },
 );
 
+int? _resolveWorkCommentCount(SourceWork? work) {
+  if (work == null) return null;
+  final stats = jsonMap(work.data['stats']);
+  for (final raw in [
+    stats['replies'],
+    stats['comments'],
+    work.data['commentsCount'],
+    work.data['commentCount'],
+  ]) {
+    if (raw is num && raw > 0) return raw.toInt();
+  }
+  return null;
+}
+
 extension _MangaPresentation on _WorkDetailPresentation {
   Widget _mangaScaffold(
     SourceRegistry registry,
@@ -75,13 +89,9 @@ extension _MangaPresentation on _WorkDetailPresentation {
   ) {
     final hidden = registry.hidden(work);
     final description = _content.description;
-    final rawReplies = jsonMap(work.data['stats'])['replies'];
-    final commentCount = rawReplies is num && rawReplies > 0
-        ? rawReplies.toInt()
-        : null;
+    final commentCount = _resolveWorkCommentCount(work);
     final readOnlyComments =
-        description != null &&
-        bodyCommentsAction(description)?['readOnly'] == true;
+        description != null && SourceComments(description, work.id).readOnly;
     final commentsPane = tabs == null
         ? null
         : _RetainedWorkDetailPane(

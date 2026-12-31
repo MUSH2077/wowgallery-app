@@ -278,12 +278,6 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
           _ => null,
         };
     final initial = sections.indexWhere((s) => s.id == initialId);
-    final closeButton = IconButton(
-      tooltip: ht('rCloseBrowsingOptions206'),
-      visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.close_rounded, size: 20),
-      onPressed: () => Navigator.of(context).maybePop(),
-    );
     return DefaultTabController(
       length: sections.length,
       initialIndex: initial < 0 ? 0 : initial,
@@ -323,7 +317,7 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
                           padding: EdgeInsets.fromLTRB(
                             12,
                             12,
-                            sections.length == 1 ? 48 : 12,
+                            12,
                             16 + MediaQuery.paddingOf(context).bottom,
                           ),
                           child: current.builder(context, _refresh),
@@ -334,11 +328,9 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
                 ),
               );
               if (sections.length <= 1) {
-                return Stack(
-                  children: [
-                    Column(mainAxisSize: MainAxisSize.min, children: [content]),
-                    Positioned(top: 4, right: 4, child: closeButton),
-                  ],
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [content],
                 );
               }
               return Column(
@@ -355,61 +347,51 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
                         ),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: buildWowDetailTabBar(
-                            context,
-                            tabs: [
-                              for (final section in sections)
-                                Tab(
-                                  height: 44,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (section.icon != null) ...[
-                                        Icon(section.icon, size: 16),
-                                        const SizedBox(width: 5),
-                                      ],
-                                      Text(section.label),
-                                      if (section.badgeCount > 0) ...[
-                                        const SizedBox(width: 5),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 5,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                                .withValues(alpha: 0.16),
-                                            borderRadius: BorderRadius.circular(
-                                              WowDesignTokens.pillRadius,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            '${section.badgeCount}',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
+                    child: buildWowDetailTabBar(
+                      context,
+                      tabs: [
+                        for (final section in sections)
+                          Tab(
+                            height: 44,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (section.icon != null) ...[
+                                  Icon(section.icon, size: 16),
+                                  const SizedBox(width: 5),
+                                ],
+                                Text(section.label),
+                                if (section.badgeCount > 0) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(
+                                        WowDesignTokens.pillRadius,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${section.badgeCount}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: closeButton,
-                        ),
                       ],
                     ),
                   ),

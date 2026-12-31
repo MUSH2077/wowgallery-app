@@ -295,6 +295,8 @@ class GalleryState extends ChangeNotifier {
       if (values['cardFields'] case final Map fields)
         'cardFields': jsonMap(fields),
       if (values['cardSlots'] case final Map slots) 'cardSlots': jsonMap(slots),
+      if (values['cardSlotDirections'] case final Map dirs)
+        'cardSlotDirections': jsonMap(dirs),
     };
   }
 
@@ -358,6 +360,11 @@ class GalleryState extends ChangeNotifier {
         'cardSlots': {
           ...jsonMap(defaults['cardSlots']),
           ...jsonMap(overrides['cardSlots']),
+        },
+      if (overrides.containsKey('cardSlotDirections'))
+        'cardSlotDirections': {
+          ...jsonMap(defaults['cardSlotDirections']),
+          ...jsonMap(overrides['cardSlotDirections']),
         },
       ..._preview(instanceId),
     };
@@ -443,6 +450,38 @@ class GalleryState extends ChangeNotifier {
   /// Updates a single card field without discarding other field selections.
   Future<void> setCardField(String id, String key, bool value) =>
       editCardComponent(id, 'field.$key', value);
+
+  Future<void> setCardSlotDirection(
+    String? id,
+    CardSnapSlot slot,
+    CardSlotDirection direction,
+  ) => _serialize(() async {
+    final values = id == null
+        ? _readDisplay(_defaultsKey)
+        : displayOverrides(id);
+    final updated = GalleryPreferences.validate({
+      ...values,
+      'cardSlotDirections': {
+        ...jsonMap(values['cardSlotDirections']),
+        slot.name: direction.name,
+      },
+    });
+    if (id == null) {
+      await _writeDisplay(_defaultsKey, updated);
+    } else {
+      final instance = store.find(id);
+      await _saveDisplay(
+        instance.copyWith(
+          navigation: {
+            ...instance.navigation,
+            'galleryVersion': 2,
+            'gallery': updated,
+          },
+        ),
+      );
+    }
+    notifyListeners();
+  });
 
   /// Restore exactly the fields on one settings page with one durable write.
   Future<void> resetDisplayKeys(String id, Iterable<String> keys) =>

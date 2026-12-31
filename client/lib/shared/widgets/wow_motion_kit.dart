@@ -101,15 +101,13 @@ class _WowResultsTransitionState extends State<WowResultsTransition>
   late final _animation = AnimationController(
     vsync: this,
     value: 1,
-    duration: const Duration(milliseconds: 170),
+    duration: const Duration(milliseconds: 120),
   );
-  int _activeDirection = 0;
   @override
   void didUpdateWidget(WowResultsTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.revision != widget.revision &&
         !MediaQuery.disableAnimationsOf(context)) {
-      _activeDirection = widget.direction.clamp(-1, 1);
       _animation.forward(from: 0);
     }
   }
@@ -129,22 +127,9 @@ class _WowResultsTransitionState extends State<WowResultsTransition>
       parent: _animation,
       curve: Curves.easeOutCubic,
     );
-    if (_activeDirection == 0) {
-      return FadeTransition(
-        opacity: Tween<double>(begin: 0.72, end: 1.0).animate(curved),
-        child: widget.child,
-      );
-    }
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.55, end: 1.0).animate(curved),
-      child: SlideTransition(
-        textDirection: Directionality.of(context),
-        position: Tween<Offset>(
-          begin: Offset(0.025 * _activeDirection, 0),
-          end: Offset.zero,
-        ).animate(curved),
-        child: widget.child,
-      ),
+      opacity: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+      child: widget.child,
     );
   }
 }

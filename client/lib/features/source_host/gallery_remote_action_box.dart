@@ -142,7 +142,8 @@ class GalleryRemoteActionBox extends StatelessWidget {
             }) ||
             validIconBar.any((a) {
               final stateKey = a['stateKey'];
-              return stateKey is String && currentData[stateKey] == true;
+              return stateKey is String &&
+                  galleryActionValueActive(currentData[stateKey]);
             });
 
         return SourceActionTheme(

@@ -34,7 +34,6 @@ import 'creator_selection_overlay.dart';
 import 'gallery_controls.dart';
 import 'gallery_grid.dart';
 import 'gallery_catalog.dart';
-import 'gallery_creator_display.dart';
 import 'gallery_actions.dart';
 import 'gallery_article.dart';
 import 'gallery_ordered_record.dart';
@@ -49,7 +48,6 @@ import 'primary_navigation.dart';
 import 'source_personal_hub.dart';
 import 'video_save_sheet.dart';
 import 'record_selection_preview.dart';
-import '../../shared/widgets/wow_alphabet_index_bar.dart';
 import '../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../shared/widgets/wow_selection_bar.dart';
 import '../../shared/widgets/wow_toast.dart';
@@ -3402,33 +3400,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                     },
                                     child: Builder(
                                       builder: (context) {
-                                        final creatorIndexList =
-                                            !widget.nested &&
-                                            _visibleCreators.length >= 4 &&
-                                            _visibleItems.isEmpty;
-                                        final collectionIndexList =
-                                            !widget.nested &&
-                                            !creatorIndexList &&
-                                            !_useAlbumGrid &&
-                                            _collections.length >= 4 &&
-                                            _visibleItems.isEmpty &&
-                                            _visibleCreators.isEmpty;
-                                        final indexMap = creatorIndexList
-                                            ? buildAlphabetIndexMap(
-                                                _visibleCreators,
-                                                galleryCreatorDisplayName,
-                                              )
-                                            : collectionIndexList
-                                            ? buildAlphabetIndexMap(
-                                                _collections,
-                                                (c) => '${c['name'] ?? ''}',
-                                              )
-                                            : const <String, int>{};
-                                        final listCount = creatorIndexList
-                                            ? _visibleCreators.length
-                                            : collectionIndexList
-                                            ? _collections.length
-                                            : 0;
                                         final results = RefreshIndicator(
                                           onRefresh: _load,
                                           child: CustomScrollView(
@@ -3974,40 +3945,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                 ],
                                               ),
                                             );
-                                        if (indexMap.isEmpty) {
-                                          return scrollChild;
-                                        }
-                                        return Stack(
-                                          children: [
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                right: 20,
-                                              ),
-                                              child: scrollChild,
-                                            ),
-                                            WowAlphabetIndexBar(
-                                              letterToIndex: indexMap,
-                                              onSelectIndex: (index) {
-                                                if (!_scroll.hasClients ||
-                                                    listCount <= 0) {
-                                                  return;
-                                                }
-                                                final maxOffset = _scroll
-                                                    .position
-                                                    .maxScrollExtent;
-                                                final ratio = listCount <= 1
-                                                    ? 0.0
-                                                    : index / (listCount - 1);
-                                                _scroll.jumpTo(
-                                                  (ratio * maxOffset).clamp(
-                                                    0.0,
-                                                    maxOffset,
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        );
+                                        return scrollChild;
                                       },
                                     ),
                                   ),

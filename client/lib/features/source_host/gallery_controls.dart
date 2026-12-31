@@ -622,6 +622,7 @@ const galleryDisplaySectionKeys = {
     'showVideoViews',
     'showVideoDanmaku',
     'cardSlots',
+    'cardSlotDirections',
     'restrictedMask',
   },
   GalleryDisplaySection.preview: {'videoPreviewMode'},

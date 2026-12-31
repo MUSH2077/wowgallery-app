@@ -37,6 +37,7 @@ import 'privacy_settings.dart';
 import 'cache_settings.dart';
 import 'gallery_defaults_settings.dart';
 import 'diagnostics_settings.dart';
+import 'feedback_screen.dart';
 import 'ingestion_settings_screen.dart';
 import 'storage_ledger_settings.dart';
 import 'library_statistics_settings.dart';
@@ -61,6 +62,7 @@ enum HostSettingsSection {
   creators,
   backup,
   updates,
+  feedback,
   about,
   storage,
   statistics,
@@ -121,12 +123,24 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.diagnostics: 'hOpsDiagnosticsHint',
     HostSettingsSection.capabilities: 'hOpsCapabilitiesHint',
   };
-  static Map<HostSettingsSection, String> get labels => {
-    for (final entry in labelKeys.entries) entry.key: ht(entry.value),
-  };
-  static Map<HostSettingsSection, String> get descriptions => {
-    for (final entry in descriptionKeys.entries) entry.key: ht(entry.value),
-  };
+  static Map<HostSettingsSection, String> get labels {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return {
+      for (final entry in labelKeys.entries) entry.key: ht(entry.value),
+      HostSettingsSection.feedback: isZh ? '问题反馈' : 'Feedback',
+    };
+  }
+
+  static Map<HostSettingsSection, String> get descriptions {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    return {
+      for (final entry in descriptionKeys.entries) entry.key: ht(entry.value),
+      HostSettingsSection.feedback: isZh
+          ? '应用内反馈、日志录制、开发进度与联系我们'
+          : 'In-app feedback, log recording, roadmap & contact',
+    };
+  }
+
   static const icons = {
     HostSettingsSection.appearance: Icons.palette_outlined,
     HostSettingsSection.sources: Icons.extension_outlined,
@@ -142,6 +156,7 @@ class HostSettings extends ConsumerStatefulWidget {
     HostSettingsSection.creators: Icons.people_outline,
     HostSettingsSection.backup: Icons.settings_backup_restore_outlined,
     HostSettingsSection.updates: Icons.system_update_rounded,
+    HostSettingsSection.feedback: Icons.feedback_outlined,
     HostSettingsSection.about: Icons.info_outline,
     HostSettingsSection.storage: Icons.storage_outlined,
     HostSettingsSection.statistics: Icons.bar_chart_outlined,
@@ -180,6 +195,7 @@ class HostSettings extends ConsumerStatefulWidget {
       ],
       ht('hAbout227'): [
         HostSettingsSection.updates,
+        HostSettingsSection.feedback,
         HostSettingsSection.about,
         HostSettingsSection.diagnostics,
       ],
@@ -284,6 +300,19 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
               'proxy',
               'network',
             ],
+            if (s == HostSettingsSection.feedback) ...[
+              '问题反馈',
+              '反馈',
+              '日志录制',
+              '开发进度',
+              'github',
+              'issue',
+              '联系我们',
+              '邮箱',
+              '作者主页',
+              'feedback',
+              'bug',
+            ],
           ],
         ),
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
@@ -380,6 +409,8 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
         return const PersonalStatisticsSettings();
       case HostSettingsSection.diagnostics:
         return const DiagnosticsSettings();
+      case HostSettingsSection.feedback:
+        return const FeedbackScreen();
       case HostSettingsSection.capabilities:
         return const PluginCapabilityIndex();
       case HostSettingsSection.privacy:

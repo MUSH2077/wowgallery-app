@@ -6,12 +6,14 @@ import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+import 'package:wowgallery/features/source_host/gallery_catalog.dart';
 import 'package:wowgallery/features/source_host/gallery_detail_layout.dart';
 import 'package:wowgallery/features/source_host/gallery_viewer.dart';
 import 'package:wowgallery/features/source_host/host_library_actions.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/reader_progress.dart';
+import 'package:wowgallery/plugins/source_operation_policy.dart';
 import 'gallery_preview_settings_test.dart' show PreviewRegistry, app;
 import 'source_host_test.dart' show fixture;
 
@@ -20,8 +22,13 @@ class _Registry extends PreviewRegistry {
   final reads = <String>[];
   bool wrongId = false;
   bool nativeSetup = false;
+  Map<String, dynamic>? customDescriptionJson;
+  Map<String, dynamic>? customCommentsResponse;
   @override
   Future<SourceDescription> describe(SourceInstance instance) {
+    if (customDescriptionJson != null) {
+      return Future.value(SourceDescription.fromJson(customDescriptionJson!));
+    }
     if (!nativeSetup) return super.describe(instance);
     return Future.value(
       SourceDescription.fromJson({
@@ -37,6 +44,19 @@ class _Registry extends PreviewRegistry {
         ],
       }),
     );
+  }
+
+  @override
+  Future<Map<String, dynamic>> call(
+    String id,
+    String op,
+    Map<String, dynamic> p, {
+    PluginCancellation? cancellation,
+  }) async {
+    if (op == 'comments' && customCommentsResponse != null) {
+      return customCommentsResponse!;
+    }
+    return super.call(id, op, p, cancellation: cancellation);
   }
 
   @override
@@ -304,4 +324,81 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('SourceComments and galleryDate support JMComic-style declarations', () {
+    final minimalDesc = SourceDescription.fromJson({
+      'operations': ['browse', 'getWork', 'comments'],
+      'commentFeed': {'readOnly': true},
+    });
+    final comments = SourceComments(minimalDesc, '127');
+    expect(comments.read, 'comments');
+    expect(comments.readOnly, isTrue);
+
+    final comicActionDesc = SourceDescription.fromJson({
+      'operations': ['browse', 'getWork', 'comicComments'],
+      'actions': [
+        {
+          'id': 'comicComments',
+          'operation': 'comicComments',
+          'page': true,
+          'readOnly': true,
+        },
+      ],
+    });
+    final actionComments = SourceComments(comicActionDesc, '127');
+    expect(actionComments.read, 'comicComments');
+    expect(actionComments.readOnly, isTrue);
+
+    expect(galleryDate(' 2026-12-30 14:20 '), '2026/12/30 14:20');
+    expect(galleryDate('3 天前'), '3 天前');
+    expect(galleryDate('  '), '');
+    expect(galleryDate(null), '');
+  });
+
+  testWidgets(
+    'manga detail mounts read-only inline comments tab without body action and resolves commentsCount',
+    (tester) async {
+      registry.customDescriptionJson = {
+        'operations': ['browse', 'getWork', 'resolveMedia', 'comments'],
+        'commentFeed': {'readOnly': true},
+      };
+      registry.customCommentsResponse = {
+        'comments': [
+          {
+            'id': 'comment_11',
+            'text': 'Nice linework',
+            'postedAt': '3 天前',
+            'author': {'id': 'r2', 'name': 'ReaderTwo'},
+          },
+        ],
+      };
+      registry.customWork = SourceWork.fromJson('sample.one', {
+        'id': 'book',
+        'type': 'manga',
+        'title': 'JM Sample',
+        'commentsCount': 7,
+        'assets': [
+          {'id': 'cover'},
+        ],
+        'extensions': {
+          'chapters': [
+            {'id': 'one', 'title': 'Chapter 1'},
+          ],
+        },
+      });
+      await tester.pumpWidget(
+        app(registry, SourceWorkDetail(registry.work.ref)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('manga-section-tabs')), findsOneWidget);
+      expect(find.textContaining('7'), findsWidgets);
+
+      await tester.tap(find.textContaining('7').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Nice linework'), findsOneWidget);
+      expect(find.textContaining('3 天前'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

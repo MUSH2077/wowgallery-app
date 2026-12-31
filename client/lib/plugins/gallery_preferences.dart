@@ -2,6 +2,8 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 enum CardSnapSlot { topLeft, topRight, bottomLeft, bottomRight, footer }
 
+enum CardSlotDirection { horizontal, vertical }
+
 CardSnapSlot cardSlot(
   Map<String, dynamic> settings,
   String key,
@@ -10,6 +12,19 @@ CardSnapSlot cardSlot(
   final slots = settings['cardSlots'];
   final saved = slots is Map ? slots[key] : null;
   return CardSnapSlot.values.where((item) => item.name == saved).firstOrNull ??
+      fallback;
+}
+
+CardSlotDirection cardSlotDirection(
+  Map<String, dynamic> settings,
+  CardSnapSlot slot, {
+  CardSlotDirection fallback = CardSlotDirection.horizontal,
+}) {
+  final directions = settings['cardSlotDirections'];
+  final saved = directions is Map ? directions[slot.name] : null;
+  return CardSlotDirection.values
+          .where((item) => item.name == saved)
+          .firstOrNull ??
       fallback;
 }
 
@@ -45,6 +60,7 @@ class GalleryPreferences {
     'showTime': false,
     'cardFields': <String, bool>{},
     'cardSlots': <String, String>{},
+    'cardSlotDirections': <String, String>{},
     'showVideoDuration': true,
     'showVideoViews': true,
     'showVideoDanmaku': true,
@@ -115,6 +131,20 @@ class GalleryPreferences {
                   !CardSnapSlot.values.any((slot) => slot.name == field.value),
             )) {
           throw const FormatException('卡片位置无效');
+        }
+        continue;
+      }
+      if (entry.key == 'cardSlotDirections') {
+        if (value is! Map ||
+            value.length > CardSnapSlot.values.length ||
+            value.entries.any(
+              (field) =>
+                  !CardSnapSlot.values.any((slot) => slot.name == field.key) ||
+                  !CardSlotDirection.values.any(
+                    (dir) => dir.name == field.value,
+                  ),
+            )) {
+          throw const FormatException('卡片堆叠方向无效');
         }
         continue;
       }

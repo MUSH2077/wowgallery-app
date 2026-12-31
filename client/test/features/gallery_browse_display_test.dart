@@ -136,7 +136,8 @@ void main() {
         registry.gallery.displayOverrides('sample.one')['columnWidth'],
         300,
       );
-      await tester.tap(find.byTooltip(ht('rCloseBrowsingOptions206')));
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+      await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(registry.gallery.display('sample.one')['columnWidth'], 300);
       expect(registry.calls, calls);
@@ -188,7 +189,8 @@ void main() {
               await tester.pumpAndSettle();
               await tester.tap(find.text(ht('hGrid236')).last);
               await tester.pumpAndSettle();
-              await tester.tap(find.byTooltip(ht('rCloseBrowsingOptions206')));
+              expect(find.byIcon(Icons.close_rounded), findsNothing);
+              await tester.tapAt(const Offset(4, 4));
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);
               await tester.pumpWidget(const SizedBox());
@@ -307,7 +309,8 @@ void main() {
         await tester.pump();
         expect(effective()['columnWidth'], 180);
         final writes = platform.writes;
-        await tester.tap(find.byTooltip(ht('rCloseBrowsingOptions206')));
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
+        await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
         expect(effective()['columnWidth'], 0);
         expect(platform.writes, writes);
