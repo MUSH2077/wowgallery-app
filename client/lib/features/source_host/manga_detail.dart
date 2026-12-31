@@ -83,7 +83,14 @@ extension _MangaPresentation on _WorkDetailPresentation {
       page = _content.error == null
           ? Column(
               children: [
-                if (tabs != null) _swipeableDetailTabs(tabs),
+                if (tabs != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(64, 8, 64, 0),
+                    child: SizedBox(
+                      height: 48,
+                      child: _swipeableDetailTabs(tabs, work: work),
+                    ),
+                  ),
                 Expanded(
                   child: Center(
                     child: ConstrainedBox(
@@ -113,7 +120,6 @@ extension _MangaPresentation on _WorkDetailPresentation {
         registry: registry,
         work: work,
         description: description,
-        libraryWork: work.forLibrary(_content.transitionPreview),
         cover: _bookCover(registry, work),
         creator: _hasCreatorLabel(work) ? _creator(registry, work) : null,
         tags: Wrap(
@@ -129,16 +135,30 @@ extension _MangaPresentation on _WorkDetailPresentation {
           ],
         ),
         hasTabs: tabs != null,
+        busy: _actions.busy,
+        onFavoriteTap: _actions.busy
+            ? null
+            : () => _actions.run(_actions.favorite),
+        onFavoriteLongPress:
+            _actions.busy ||
+                galleryLongPressAction(description, 'favorite') == null
+            ? null
+            : _actions.editFavorite,
       );
       if (tabs != null) {
+        final readOnlyComments =
+            bodyCommentsAction(description)?['readOnly'] == true;
         page = GalleryCommentTabScope(
           work: work.ref,
           showComments: () => tabs.animateTo(1),
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 64),
-                child: _swipeableDetailTabs(tabs),
+                padding: const EdgeInsets.fromLTRB(64, 8, 64, 0),
+                child: SizedBox(
+                  height: 48,
+                  child: _swipeableDetailTabs(tabs, work: work),
+                ),
               ),
               Expanded(
                 child: TabBarView(
@@ -147,14 +167,20 @@ extension _MangaPresentation on _WorkDetailPresentation {
                     _RetainedWorkDetailPane(child: page),
                     _RetainedWorkDetailPane(
                       active: tabs.index == 1,
-                      child: GalleryComments(
-                        registry,
-                        work.ref,
-                        embedded: true,
-                        readOnly:
-                            bodyCommentsAction(description)?['readOnly'] ==
-                            true,
-                        creatorId: '${work.creator['id'] ?? ''}',
+                      child: ExcludeFocus(
+                        excluding: tabs.index != 1,
+                        child: GalleryComments(
+                          registry,
+                          work.ref,
+                          key: ValueKey((
+                            work.ref.instanceId,
+                            work.ref.id,
+                            readOnlyComments,
+                          )),
+                          embedded: true,
+                          readOnly: readOnlyComments,
+                          creatorId: '${work.creator['id'] ?? ''}',
+                        ),
                       ),
                     ),
                   ],
@@ -178,11 +204,16 @@ extension _MangaPresentation on _WorkDetailPresentation {
               galleryLink(work.pageUrl ?? '') != null
           ? _linkDock(registry, work)
           : null,
+      immersiveBottomRight: loaded && !hidden && tabs?.index != 1
+          ? _libraryDock(
+              registry,
+              work.forLibrary(_content.transitionPreview),
+              showStar: true,
+            )
+          : null,
       showNavigation: false,
       showBack: true,
-      floatingActionButton: loaded && !hidden && tabs?.index != 1
-          ? _workControls(registry, work)
-          : null,
+      floatingActionButton: null,
       body: page,
     );
   }
@@ -265,18 +296,23 @@ class _MangaBook extends StatefulWidget {
     required this.registry,
     required this.work,
     required this.description,
-    required this.libraryWork,
     required this.cover,
     required this.creator,
     required this.tags,
     required this.hasTabs,
+    this.busy = false,
+    this.onFavoriteTap,
+    this.onFavoriteLongPress,
   });
   final SourceRegistry registry;
-  final SourceWork work, libraryWork;
+  final SourceWork work;
   final SourceDescription description;
   final Widget cover, tags;
   final Widget? creator;
   final bool hasTabs;
+  final bool busy;
+  final VoidCallback? onFavoriteTap;
+  final VoidCallback? onFavoriteLongPress;
   @override
   State<_MangaBook> createState() => _MangaBookState();
 }
@@ -618,21 +654,17 @@ class _MangaBookState extends State<_MangaBook> {
                     const SizedBox(height: 12),
                     author,
                   ],
-                  const SizedBox(height: 16),
-                  WorkLibraryActions(
-                    registry,
-                    widget.libraryWork,
-                    showTray: true,
-                    trailing: [SeenWorkActionButton(registry, work.ref)],
+                  const SizedBox(height: 12),
+                  GalleryRemoteActionBox(
+                    registry: registry,
+                    work: work,
+                    description: widget.description,
+                    busy: widget.busy,
+                    onFavoriteTap: widget.onFavoriteTap,
+                    onFavoriteLongPress: widget.onFavoriteLongPress,
+                    onActionCompleted: () => unawaited(_refreshProgress()),
                   ),
-                  if (widget.description.interactions.any(
-                    (a) =>
-                        a.scope == 'work' &&
-                        a.placement == 'inline' &&
-                        a.appliesTo(work.data),
-                  ))
-                    GalleryInteractionRow(registry, work, widget.description),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   if (setup != null)
                     FilledButton.icon(
                       key: const ValueKey('manga-reader-setup'),

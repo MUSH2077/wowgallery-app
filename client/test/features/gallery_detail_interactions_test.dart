@@ -30,8 +30,10 @@ Finder get _verticalScroll => find.byWidgetPredicate(
       axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
 );
 
-Finder get _detailFavorite =>
-    find.widgetWithIcon(IconButton, Icons.favorite_border);
+Finder get _detailFavorite => find.descendant(
+  of: find.byKey(const ValueKey('detail-remote-action-box')),
+  matching: find.byIcon(Icons.favorite_border),
+);
 
 Finder get _detailInfoScroll =>
     find.descendant(of: find.byType(TabBarView), matching: _verticalScroll);
@@ -921,7 +923,11 @@ void main() {
         expect(authorButton.creatorRef.instanceId, 'sample.one');
         expect(authorButton.creatorRef.id, 'author');
         expect(authorButton.creatorRef.id, isNot(registry.work.id));
-        expect(find.text('作品入库'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('detail-library-dock')),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('作品入库'), findsOneWidget);
         expect(find.byType(GalleryEntityMenuItems), findsNothing);
         expect(find.text('复制作品 ID'), findsNothing);
         for (final tooltip in ['分享作品', '复制链接', '打开原网页']) {

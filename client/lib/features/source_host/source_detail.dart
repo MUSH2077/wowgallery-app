@@ -71,6 +71,7 @@ import 'creator_source_profile.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 import 'gallery_action_bar.dart';
+import 'gallery_remote_action_box.dart';
 import 'video_orientation.dart';
 import 'video_player_controls.dart'
     show
@@ -694,10 +695,12 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       required String title,
       required Widget body,
       Widget? switcher,
+      Widget? bottomRight,
     }) => SourceScaffold(
       instanceId: widget.creatorRef.instanceId,
       immersive: true,
       immersiveTrailing: switcher,
+      immersiveBottomRight: bottomRight,
       description: descriptor,
       resolveDescription: false,
       title: title,
@@ -805,6 +808,12 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         accounts: siteAccounts,
         instanceId: origin.id,
       ),
+      bottomRight: AuthorLibraryButton(
+        _registry!,
+        widget.creatorRef,
+        value,
+        floatingDock: true,
+      ),
       body: GalleryCreatorPages(
         widget.creatorRef,
         pages: pages,
@@ -836,15 +845,6 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
                     ],
                   );
                   final actions = [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: AuthorLibraryButton(
-                        _registry!,
-                        widget.creatorRef,
-                        value,
-                        compact: compact,
-                      ),
-                    ),
                     if (_description!.canFollowCreator(value))
                       Padding(
                         padding: const EdgeInsets.only(left: 8),

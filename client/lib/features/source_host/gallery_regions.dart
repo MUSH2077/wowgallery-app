@@ -45,15 +45,24 @@ class GalleryRegion extends StatelessWidget {
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final region = description.presentation.region(name);
+    final hasUnifiedRemoteBox = defaults.containsKey('remoteActions');
     // The host library controls are part of the skeleton, never plugin blocks.
+    // When the detail view supplies a unified `remoteActions` box, plugin
+    // `actions` blocks in `work.information` are consolidated into it rather
+    // than rendered a second time.
+    final hasIconBarBlock = region.blocks.any(
+      (b) => b.type == 'actions' && b.data['layout'] == 'iconBar',
+    );
     final blocks = {
       for (final block in region.blocks)
         if (!{
-          'library',
-          'hostActions',
-          'creator',
-          'workControls',
-        }.contains(block.id))
+              'library',
+              'hostActions',
+              'creator',
+              'workControls',
+              'remoteActions',
+            }.contains(block.id) &&
+            !(hasUnifiedRemoteBox && block.type == 'actions'))
           block.id: block,
     };
     final order = region
@@ -64,7 +73,7 @@ class GalleryRegion extends StatelessWidget {
     bool isPrimaryRemoteControl(String id) =>
         (blocks[id]?.type == 'actions' &&
             blocks[id]?.data['layout'] == 'iconBar') ||
-        const {'interactions', 'workControls'}.contains(id);
+        const {'interactions', 'workControls', 'remoteActions'}.contains(id);
     bool isControl(String id) =>
         isPrimaryRemoteControl(id) ||
         const {'library', 'actions', 'hostActions'}.contains(id) ||
@@ -92,11 +101,13 @@ class GalleryRegion extends StatelessWidget {
         (id) => action(id) && !isControl(id) && !isRelated(id),
       );
       final tail = order.where(isRelated);
-      final hasIconBar = primaryControls.any(
-        (id) =>
-            blocks[id]?.type == 'actions' &&
-            blocks[id]?.data['layout'] == 'iconBar',
-      );
+      final hasIconBar =
+          hasIconBarBlock ||
+          primaryControls.any(
+            (id) =>
+                blocks[id]?.type == 'actions' &&
+                blocks[id]?.data['layout'] == 'iconBar',
+          );
       bool isDeferredBody(String id) =>
           hasIconBar && (id == 'body' || blocks[id]?.type == 'body');
       if (actionsBeforeTags && order.contains('tags')) {

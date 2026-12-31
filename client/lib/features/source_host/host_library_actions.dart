@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/local_favorites.dart';
 import '../../library/library_activity.dart';
 import '../../shared/widgets/host_action_theme.dart';
+import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import 'local_favorites_screen.dart';
 import 'offline_ingest_sheet.dart';
@@ -85,6 +87,8 @@ Future<void> importLibraryWorkInteractive(
   );
 }
 
+enum WorkLibraryActionsVariant { inline, floatingDock }
+
 class WorkLibraryActions extends ConsumerWidget {
   const WorkLibraryActions(
     this.registry,
@@ -92,6 +96,7 @@ class WorkLibraryActions extends ConsumerWidget {
     this.trailing = const [],
     this.showTray = false,
     this.showStar = true,
+    this.variant = WorkLibraryActionsVariant.inline,
     super.key,
   });
   final SourceRegistry registry;
@@ -99,6 +104,7 @@ class WorkLibraryActions extends ConsumerWidget {
   final List<Widget> trailing;
   final bool showTray;
   final bool showStar;
+  final WorkLibraryActionsVariant variant;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,6 +137,131 @@ class WorkLibraryActions extends ConsumerWidget {
       final item = store?.find(work.ref);
       final imported = item != null;
       final starred = item?.starred == true;
+      if (variant == WorkLibraryActionsVariant.floatingDock) {
+        final onSurface = Theme.of(context).colorScheme.onSurface;
+        final importLabel = imported
+            ? ht('hInLibrary584')
+            : ht('hAddWorkToLibrary691');
+        final starLabel = starred ? ht('hUnstar398') : ht('hStar68');
+        final dockStyle = IconButton.styleFrom(
+          minimumSize: const Size.square(48),
+          iconSize: 22,
+          foregroundColor: onSurface,
+        );
+        return RepaintBoundary(
+          key: const ValueKey('detail-library-dock'),
+          child: WowGlassSurface(
+            borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  WowPressScale(
+                    enabled: !busy && store != null,
+                    child: Tooltip(
+                      message: importLabel,
+                      child: GestureDetector(
+                        onLongPress: busy || store == null
+                            ? null
+                            : () => editLocalFavorite(
+                                context,
+                                ref,
+                                registry,
+                                work,
+                              ),
+                        child: IconButton(
+                          style: dockStyle.copyWith(
+                            foregroundColor: WidgetStatePropertyAll(
+                              imported ? hostAccent : onSurface,
+                            ),
+                          ),
+                          icon: activity.action(key) == 'import'
+                              ? HostActionProgress(color: hostAccent)
+                              : WowActivationBurst(
+                                  active: imported,
+                                  color: hostAccent,
+                                  particles: false,
+                                  liftDy: -2.5,
+                                  child: Icon(
+                                    imported
+                                        ? Icons.inventory_2_rounded
+                                        : Icons.inventory_2_outlined,
+                                    size: 22,
+                                  ),
+                                ),
+                          onPressed: busy || store == null
+                              ? null
+                              : () => imported
+                                    ? editLocalFavorite(
+                                        context,
+                                        ref,
+                                        registry,
+                                        work,
+                                      )
+                                    : perform(
+                                        'import',
+                                        () => importLibraryWorkInteractive(
+                                          context,
+                                          ref,
+                                          registry,
+                                          work,
+                                          library: store,
+                                        ),
+                                      ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (showStar)
+                    WowPressScale(
+                      enabled: !busy && store != null,
+                      child: Tooltip(
+                        message: starLabel,
+                        child: IconButton(
+                          style: dockStyle.copyWith(
+                            foregroundColor: WidgetStatePropertyAll(
+                              starred ? starAccent : onSurface,
+                            ),
+                          ),
+                          icon: activity.action(key) == 'star'
+                              ? HostActionProgress(color: starAccent)
+                              : WowActivationBurst(
+                                  active: starred,
+                                  color: starAccent,
+                                  rotateRadians: 72 * math.pi / 180,
+                                  particles: true,
+                                  child: Icon(
+                                    starred
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline,
+                                    size: 22,
+                                  ),
+                                ),
+                          onPressed: busy || store == null
+                              ? null
+                              : () => perform(
+                                  'star',
+                                  () => importLibraryWorkInteractive(
+                                    context,
+                                    ref,
+                                    registry,
+                                    work,
+                                    toggleStar: true,
+                                    library: store,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ...trailing,
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       final actionsWrap = Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,

@@ -22,10 +22,16 @@ Future<void> showSeenWorkDialog(
 /// Reactive local "Seen" capsule button that mirrors committed local seen
 /// state using L1+L3 HostActionTheme styling and subtle activation motion.
 class SeenWorkActionButton extends StatefulWidget {
-  const SeenWorkActionButton(this.registry, this.workRef, {super.key});
+  const SeenWorkActionButton(
+    this.registry,
+    this.workRef, {
+    this.compact = false,
+    super.key,
+  });
 
   final SourceRegistry registry;
   final WorkRef workRef;
+  final bool compact;
 
   @override
   State<SeenWorkActionButton> createState() => _SeenWorkActionButtonState();
@@ -79,6 +85,53 @@ class _SeenWorkActionButtonState extends State<SeenWorkActionButton> {
     HostStrings.bind(context);
     final hostAccent = hostActionAccentColor(HostTheme.of(context));
     final label = _seen ? ht('hSeen') : ht('hSeenMenu');
+    Future<void> open() async {
+      final session = widget.registry.browseSessionContext(
+        widget.workRef.instanceId,
+      );
+      await showSeenWorkDialog(
+        context,
+        widget.registry,
+        widget.workRef,
+        current: () =>
+            context.mounted &&
+            session ==
+                widget.registry.browseSessionContext(widget.workRef.instanceId),
+      );
+    }
+
+    final icon = WowActivationBurst(
+      active: _seen,
+      color: hostAccent,
+      particles: false,
+      liftDy: -2.0,
+      child: Icon(
+        _seen ? Icons.visibility_rounded : Icons.visibility_outlined,
+        size: widget.compact ? 22 : 19,
+      ),
+    );
+    if (widget.compact) {
+      return WowPressScale(
+        child: Tooltip(
+          message: label,
+          child: Semantics(
+            label: label,
+            button: true,
+            child: IconButton(
+              onPressed: open,
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                iconSize: 22,
+                foregroundColor: _seen
+                    ? hostAccent
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
+              icon: icon,
+            ),
+          ),
+        ),
+      );
+    }
     return WowPressScale(
       child: HostActionTheme(
         instanceId: widget.workRef.instanceId,
@@ -87,32 +140,8 @@ class _SeenWorkActionButtonState extends State<SeenWorkActionButton> {
         child: Tooltip(
           message: ht('hSeenMenu'),
           child: TextButton.icon(
-            onPressed: () async {
-              final session = widget.registry.browseSessionContext(
-                widget.workRef.instanceId,
-              );
-              await showSeenWorkDialog(
-                context,
-                widget.registry,
-                widget.workRef,
-                current: () =>
-                    context.mounted &&
-                    session ==
-                        widget.registry.browseSessionContext(
-                          widget.workRef.instanceId,
-                        ),
-              );
-            },
-            icon: WowActivationBurst(
-              active: _seen,
-              color: hostAccent,
-              particles: false,
-              liftDy: -2.0,
-              child: Icon(
-                _seen ? Icons.visibility_rounded : Icons.visibility_outlined,
-                size: 19,
-              ),
-            ),
+            onPressed: open,
+            icon: icon,
             label: Text(label),
           ),
         ),

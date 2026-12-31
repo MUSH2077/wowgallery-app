@@ -143,7 +143,18 @@ class _WorkDetailPresentation {
     if (visible != null && registry != null && visible.type == 'manga') {
       return _mangaScaffold(registry, visible, work != null, tabs);
     }
-    final imageDetail = visible != null && _usesImageDetailLayout(visible);
+    final isPhotoInspector =
+        visible != null &&
+        work?.type != 'video' &&
+        tabs == null &&
+        _content.description?.presentation.workDetailPreset ==
+            'photo_inspector';
+    final showFloatingDocks =
+        !isPhotoInspector &&
+        tabs?.index != 1 &&
+        registry != null &&
+        work != null &&
+        !registry.hidden(work);
     return SourceScaffold(
       instanceId: _content.workRef.instanceId,
       description: _content.description,
@@ -169,16 +180,13 @@ class _WorkDetailPresentation {
           ? null
           : _headerActions(registry, work),
       immersiveBottomLeft:
-          (imageDetail || work?.type == 'video') &&
-              tabs?.index != 1 &&
-              registry != null &&
-              work != null &&
-              galleryLink(work.pageUrl ?? '') != null
+          showFloatingDocks && galleryLink(work.pageUrl ?? '') != null
           ? _linkDock(registry, work)
           : null,
-      floatingActionButton: imageDetail || tabs?.index == 1
-          ? null
-          : _workControls(registry, work),
+      immersiveBottomRight: showFloatingDocks
+          ? _libraryDock(registry, work)
+          : null,
+      floatingActionButton: null,
       body: _content.error != null && _content.visiblePreview == null
           ? SourceFailure(_content.error!, retry: _content.load)
           : work == null || registry == null
@@ -220,88 +228,11 @@ class _WorkDetailPresentation {
         : Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: actions);
   }
 
-  Widget? _workControls(
-    SourceRegistry? registry,
-    SourceWork? work, {
-    bool inline = false,
-  }) {
-    if (registry == null || work == null) return null;
-    final description = _content.description!;
-    if (description.interactions.any(
-      (action) =>
-          action.scope == 'work' &&
-          action.placement == 'floating' &&
-          action.appliesTo(work.data),
-    )) {
-      return GalleryFloatingInteractions(registry, work, description);
-    }
-    if (!description.capabilities.supports('favorite') ||
-        galleryTargetInteractions(description, 'favorite').isNotEmpty) {
-      return null;
-    }
-    final source = registry.store.metadata(work.instanceId)?.name ?? '';
-    final favorite = ht(work.isFavorite ? 'rExtraFavorited27' : 'hFavorite449');
-    final hasSettings = galleryLongPressAction(description, 'favorite') != null;
-    final tooltip =
-        '$source $favorite${hasSettings ? ht('rExtraHoldForSettings2') : ''}';
-    final scheme = Theme.of(context).colorScheme;
-    final icon = WowActivationBurst(
-      active: work.isFavorite,
-      color: scheme.primary,
-      particles: true,
-      child: Icon(work.isFavorite ? Icons.favorite : Icons.favorite_border),
-    );
-    final onPressed = _actions.busy
-        ? null
-        : () => _actions.run(_actions.favorite);
-    return GestureDetector(
-      onLongPress: _actions.busy || !hasSettings ? null : _actions.editFavorite,
-      child: TooltipTheme(
-        data: const TooltipThemeData(triggerMode: TooltipTriggerMode.manual),
-        child: WowPressScale(
-          enabled: onPressed != null,
-          child: inline
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 2),
-                  child: IconButton(
-                    tooltip: tooltip,
-                    onPressed: onPressed,
-                    style: IconButton.styleFrom(
-                      backgroundColor: work.isFavorite
-                          ? scheme.primary
-                          : scheme.primaryContainer,
-                      foregroundColor: work.isFavorite
-                          ? scheme.onPrimary
-                          : scheme.onPrimaryContainer,
-                      side: work.isFavorite
-                          ? BorderSide.none
-                          : BorderSide(
-                              color: scheme.primary.withValues(alpha: 0.28),
-                              width: 1,
-                            ),
-                      minimumSize: const Size(48, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: icon,
-                  ),
-                )
-              : FloatingActionButton(
-                  tooltip: tooltip,
-                  onPressed: onPressed,
-                  child: icon,
-                ),
-        ),
-      ),
-    );
-  }
-
   Widget _linkDock(SourceRegistry registry, SourceWork work) => RepaintBoundary(
     key: const ValueKey('detail-link-dock'),
     child: WowGlassSurface(
       borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Material(
         type: MaterialType.transparency,
         child: Row(
@@ -310,8 +241,8 @@ class _WorkDetailPresentation {
             registry,
             work,
             IconButton.styleFrom(
-              minimumSize: const Size.square(56),
-              iconSize: 26,
+              minimumSize: const Size.square(48),
+              iconSize: 22,
               foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -319,6 +250,72 @@ class _WorkDetailPresentation {
       ),
     ),
   );
+
+  Widget _libraryDock(
+    SourceRegistry registry,
+    SourceWork work, {
+    bool showStar = false,
+  }) => WorkLibraryActions(
+    registry,
+    work,
+    variant: WorkLibraryActionsVariant.floatingDock,
+    showStar: showStar,
+    trailing: [
+      SeenWorkActionButton(registry, work.ref, compact: true),
+      if (registry.loadedDatabase != null) _offlineDockButton(registry, work),
+    ],
+  );
+
+  Widget _offlineDockButton(SourceRegistry registry, SourceWork work) =>
+      StreamBuilder<int>(
+        stream: registry.loadedDatabase!.localMediaChanges,
+        initialData: registry.loadedDatabase!.localMediaGeneration,
+        builder: (context, _) {
+          final offlineItems = registry.loadedDatabase!
+              .readWorkLocalMedia(work.ref)
+              .where((b) => b.isAvailable)
+              .toList();
+          if (offlineItems.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          final first = offlineItems.first;
+          final isZh = HostStrings.locale.languageCode == 'zh';
+          final tokens = WowDesignTokens.of(context);
+          final tooltip = isZh
+              ? '本机已离线 ${offlineItems.length} 项'
+              : '${offlineItems.length} saved offline';
+          return Tooltip(
+            message: tooltip,
+            child: IconButton(
+              key: const ValueKey('detail-local-offline-chip'),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                iconSize: 22,
+                foregroundColor: tokens.success,
+              ),
+              icon: offlineItems.length > 1
+                  ? Badge.count(
+                      count: offlineItems.length,
+                      backgroundColor: tokens.success,
+                      child: const Icon(Icons.offline_pin_rounded),
+                    )
+                  : const Icon(Icons.offline_pin_rounded),
+              onPressed: () {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => LocalSavedMediaViewer(
+                      localUri: first.localUri,
+                      title: first.displayName,
+                      mimeType: first.mimeType,
+                      workRef: work.ref,
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      );
 
   List<Widget> _linkButtons(
     SourceRegistry registry,
@@ -384,15 +381,24 @@ class _WorkDetailPresentation {
     }
   }
 
-  TabBar _detailTabs(TabController tabs) => TabBar(
-    controller: tabs,
-    tabs: [
-      Tab(text: ht('hWork686')),
-      Tab(text: hostLabel('评论')),
-    ],
-  );
+  TabBar _detailTabs(TabController tabs, {SourceWork? work}) {
+    final rawReplies = jsonMap(work?.data['stats'])['replies'];
+    final replies = rawReplies is num && rawReplies > 0
+        ? rawReplies.toInt()
+        : null;
+    final commentsLabel = replies == null
+        ? hostLabel('评论')
+        : '${hostLabel('评论')} ${HostStrings.value(replies)}';
+    return TabBar(
+      controller: tabs,
+      tabs: [
+        Tab(text: ht('hWork686')),
+        Tab(text: commentsLabel),
+      ],
+    );
+  }
 
-  Widget _swipeableDetailTabs(TabController tabs) {
+  Widget _swipeableDetailTabs(TabController tabs, {SourceWork? work}) {
     var displacement = 0.0;
     final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     return GestureDetector(
@@ -405,7 +411,7 @@ class _WorkDetailPresentation {
         if (displacement.abs() < 32 && velocity.abs() < 240) return;
         tabs.animateTo(travel * direction < 0 ? 1 : 0);
       },
-      child: _detailTabs(tabs),
+      child: _detailTabs(tabs, work: work),
     );
   }
 
@@ -602,7 +608,7 @@ class _WorkDetailPresentation {
     final commentAssetId = commentAsset?.id;
     final commentDuration = commentAsset?.durationMs;
     final controls = pinned ? _content.danmakuControls : null;
-    final strip = _swipeableDetailTabs(tabs);
+    final strip = _swipeableDetailTabs(tabs, work: work);
     final header = controls?.beside(strip) ?? strip;
     final pages = GalleryDetailPanel(
       header: choices.isEmpty ? header : Column(children: [...choices, header]),
@@ -1456,6 +1462,30 @@ class _WorkDetailPresentation {
     Map<String, dynamic>? unavailableComments,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final presentedWork = registry.presentUi(work.instanceId, work.data);
+    final infoRegion = _content.description!.presentation.region(
+      'work.information',
+    );
+    final iconBarActions = <Map<String, dynamic>>[];
+    final extraRegionActions = <Map<String, dynamic>>[];
+    for (final block in infoRegion.blocks) {
+      if (block.type != 'actions' ||
+          {
+            'library',
+            'hostActions',
+            'creator',
+            'workControls',
+            'remoteActions',
+          }.contains(block.id)) {
+        continue;
+      }
+      final raw = jsonMaps(block.value(presentedWork) ?? block.data['actions']);
+      if (block.data['layout'] == 'iconBar') {
+        iconBarActions.addAll(raw);
+      } else {
+        extraRegionActions.addAll(raw);
+      }
+    }
     final pluginFormActions = _content.description!.actions
         .where(
           (a) =>
@@ -1498,17 +1528,6 @@ class _WorkDetailPresentation {
       side: BorderSide(color: scheme.outlineVariant, width: 1),
       minimumSize: const Size(44, 42),
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    );
-    final linkIconStyle = IconButton.styleFrom(
-      iconSize: 20,
-      backgroundColor: scheme.surfaceContainerHigh,
-      foregroundColor: scheme.onSurfaceVariant,
-      side: BorderSide(
-        color: scheme.outlineVariant.withValues(alpha: 0.7),
-        width: 1,
-      ),
-      minimumSize: const Size(48, 48),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
 
@@ -1603,122 +1622,41 @@ class _WorkDetailPresentation {
                 );
               },
             ),
-          if (_content.description!.interactions.any(
-            (v) =>
-                v.scope == 'work' &&
-                v.placement == 'inline' &&
-                v.appliesTo(work.data),
-          ))
-            'interactions': GalleryInteractionRow(
-              registry,
-              work,
-              _content.description!,
-            ),
-          if ((_usesImageDetailLayout(work)
-                  ? _workControls(registry, work, inline: true)
-                  : null)
-              case final controls?)
-            'workControls': controls,
-          'library': _reveal(
-            Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: WorkLibraryActions(
-                registry,
-                work,
-                showTray: true,
-                showStar: false,
-                trailing: [
-                  SeenWorkActionButton(registry, work.ref),
-                  if (registry.loadedDatabase != null)
-                    StreamBuilder<int>(
-                      stream: registry.loadedDatabase!.localMediaChanges,
-                      initialData:
-                          registry.loadedDatabase!.localMediaGeneration,
-                      builder: (context, _) {
-                        final offlineItems = registry.loadedDatabase!
-                            .readWorkLocalMedia(work.ref)
-                            .where((b) => b.isAvailable)
-                            .toList();
-                        if (offlineItems.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        final first = offlineItems.first;
-                        final isZh = HostStrings.locale.languageCode == 'zh';
-                        final tokens = WowDesignTokens.of(context);
-                        return ActionChip(
-                          key: const ValueKey('detail-local-offline-chip'),
-                          avatar: Icon(
-                            Icons.offline_pin_rounded,
-                            size: 16,
-                            color: tokens.success,
-                          ),
-                          label: Text(
-                            isZh
-                                ? '本机已离线 ${offlineItems.length} 项'
-                                : '${offlineItems.length} saved offline',
-                          ),
-                          onPressed: () {
-                            Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) => LocalSavedMediaViewer(
-                                  localUri: first.localUri,
-                                  title: first.displayName,
-                                  mimeType: first.mimeType,
-                                  workRef: work.ref,
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                ],
-              ),
+          'remoteActions': _reveal(
+            GalleryRemoteActionBox(
+              registry: registry,
+              work: work,
+              description: _content.description!,
+              iconBarActions: iconBarActions,
+              formActions: pluginFormActions,
+              extraActions: extraRegionActions,
+              busy: _actions.busy,
+              onFavoriteTap: _actions.busy
+                  ? null
+                  : () => _actions.run(_actions.favorite),
+              onFavoriteLongPress:
+                  _actions.busy ||
+                      galleryLongPressAction(
+                            _content.description,
+                            'favorite',
+                          ) ==
+                          null
+                  ? null
+                  : _actions.editFavorite,
+              onFormActionTap: (action) => _actions.run(() async {
+                if (await showGalleryAction(
+                  context,
+                  registry,
+                  work.ref,
+                  action,
+                  entity: work.data,
+                )) {
+                  await _content.load(preserveImage: true);
+                }
+              }),
+              onActionCompleted: () => _content.load(preserveImage: true),
             ),
           ),
-          if (pluginFormActions.isNotEmpty)
-            'actions': Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final action in pluginFormActions)
-                    WowPressScale(
-                      enabled: !_actions.busy,
-                      child: TextButton(
-                        style: subtlePillStyle,
-                        onPressed: _actions.busy
-                            ? null
-                            : () => _actions.run(() async {
-                                if (await showGalleryAction(
-                                  context,
-                                  registry,
-                                  work.ref,
-                                  action,
-                                  entity: work.data,
-                                )) {
-                                  await _content.load(preserveImage: true);
-                                }
-                              }),
-                        child: Text('${action['label']}'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (!_usesImageDetailLayout(work) &&
-              work.type != 'video' &&
-              work.pageUrl != null)
-            'hostActions': Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: _linkButtons(registry, work, linkIconStyle),
-              ),
-            ),
           if (unavailableComments?['disabledReason'] case final String reason
               when reason.isNotEmpty)
             'comments': Center(

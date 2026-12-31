@@ -25,6 +25,7 @@ class GalleryActionBar extends StatefulWidget {
     this.entity = const {},
     this.onActionCompleted,
     this.vertical = false,
+    this.embedded = false,
     super.key,
   });
 
@@ -34,6 +35,7 @@ class GalleryActionBar extends StatefulWidget {
   final Map<String, dynamic> entity;
   final VoidCallback? onActionCompleted;
   final bool vertical;
+  final bool embedded;
 
   @override
   State<GalleryActionBar> createState() => GalleryActionBarState();
@@ -632,6 +634,53 @@ class GalleryActionBarState extends State<GalleryActionBar>
     ];
     if (visibleActions.isEmpty) return const SizedBox.shrink();
 
+    final useRow =
+        visibleActions.length <= 5 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 19;
+    final bar = AnimatedBuilder(
+      animation: Listenable.merge([
+        _chargeController,
+        _burstController,
+        _tapBounceController,
+      ]),
+      builder: (context, _) => useRow
+          ? Row(
+              children: [
+                for (final action in visibleActions)
+                  Expanded(
+                    child: _buildItem(
+                      context,
+                      action,
+                      scheme: scheme,
+                      tokens: tokens,
+                      disableAnim: disableAnim,
+                    ),
+                  ),
+              ],
+            )
+          : Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final action in visibleActions)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 68,
+                      maxWidth: 112,
+                    ),
+                    child: _buildItem(
+                      context,
+                      action,
+                      scheme: scheme,
+                      tokens: tokens,
+                      disableAnim: disableAnim,
+                    ),
+                  ),
+              ],
+            ),
+    );
+    if (widget.embedded) return bar;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: WowDesignTokens.space8),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -639,27 +688,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
       ),
-      child: AnimatedBuilder(
-        animation: Listenable.merge([
-          _chargeController,
-          _burstController,
-          _tapBounceController,
-        ]),
-        builder: (context, _) => Row(
-          children: [
-            for (final action in visibleActions)
-              Expanded(
-                child: _buildItem(
-                  context,
-                  action,
-                  scheme: scheme,
-                  tokens: tokens,
-                  disableAnim: disableAnim,
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: bar,
     );
   }
 

@@ -23,7 +23,8 @@
 | **作品网格/瀑布流卡片** | `GalleryCardView` & `GalleryCardSliver` | `client/lib/shared/widgets/gallery_card_view.dart` | `layout`: `masonry` / `grid` / `image` / `list` / `post` / `timeline` | 首页混排、来源浏览、本地图库、搜索结果、浏览体验编辑页 | 禁止另建自定义作品网格或重复卡片角标布局 |
 | **来源主题头像** | `SourceIdentityIcon` / `SourceIdentityIcon.branding` | `client/lib/features/source_host/source_identity_icon.dart` | `size`, `circular`, `enabled`（基于 `wowgallery_avatar.png` 256px 动态着色） | 悬浮球轨道、插件与仓库、设置页、来源标签 | 禁止硬编码静态图标替代来源身份头像 |
 | **来源身份/品牌标签** | `SourceIdentityTag`, `GallerySourceLabel` | `client/lib/features/source_host/source_branding.dart`, `client/lib/shared/widgets/gallery_source_label.dart` | `maxWidth`, `foreground`, `background` | `WowCreatorTile`、作品卡片、搜索结果 | 禁止手写无对比度校验的彩色 Chip |
-| **入库与关注按钮** | `AuthorLibraryButton`, `GalleryFollowButton` | `client/lib/features/source_host/creator_library_actions.dart`, `client/lib/features/source_host/gallery_catalog.dart` | `compact`, `enabled`, `settings` | `WowCreatorTile`、`GalleryCreatorHeader` | 禁止手写关注/收藏 RPC 按钮绕过 `InteractionJournal` |
+| **入库与关注按钮** | `AuthorLibraryButton`, `WorkLibraryActions`, `GalleryFollowButton` | `client/lib/features/source_host/creator_library_actions.dart`, `host_library_actions.dart`, `gallery_catalog.dart` | `compact`, `enabled`, `settings`, `WorkLibraryActionsVariant.floatingDock`, `AuthorLibraryButton(floatingDock: true)` | `WowCreatorTile`、`GalleryCreatorHeader`、各类详情页右下角悬浮本机图库栏 | 禁止手写关注/收藏 RPC 按钮绕过 `InteractionJournal`，禁止在详情页重复放置内联本机图库条 |
+| **声明式远端操作框** | `GalleryRemoteActionBox`（复用 `GalleryActionBar`） | `client/lib/features/source_host/gallery_remote_action_box.dart`, `gallery_action_bar.dart` | `iconBarActions`, `formActions`, `extraActions`, `busy`, `onFavoriteTap`, `onFavoriteLongPress`, `onFormActionTap` | 作品详情页、视频详情页、漫画详情页（只读模式自动折叠） | 禁止另建独立远端操作条或右下角远端悬浮按钮与本机悬浮栏冲突 |
 
 ---
 
@@ -32,7 +33,7 @@
 | Role | Canonical Component | File Path | Notes |
 | :--- | :--- | :--- | :--- |
 | **来源根页动态底栏** | `SourcePrimaryPages` + `SourceBottomBarResolver` | `client/lib/features/source_host/primary_navigation_pages.dart`, `source_bottom_bar_resolver.dart` | 解析 `1..5` 声明式槽位（`sec:` / `dst:` / `ent:`），自动隐藏空分区、仅 1 项隐藏底栏、无设置项时顶栏自动补 `⚙` |
-| **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、零锁死设置兜底按钮 |
+| **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、沉浸式左下/右下悬浮操作栏（`immersiveBottomLeft` / `immersiveBottomRight`）、零锁死设置兜底按钮 |
 | **全局悬浮来源切换球** | `SourceSwitchOverlay` (`FloatingSourceOrb`) | `client/lib/features/source_host/source_switcher.dart` | 62dp 环绕卫星圆球 + 56dp 中心球、一体化按住即拖换位磁吸 + 抖动 `×` 粉碎删除；禁止在顶栏自绘来源切换器 |
 | **顶栏胶囊搜索入口** | `WowPillSearchTrigger` | `client/lib/shared/widgets/wow_components.dart` | 携带 `heroTag`（全局 `kGlobalSearchHeroTag`、单源 `wow_source_search_<id>`），支持内嵌搜图入口 |
 | **实时搜索输入框** | `WowSearchBar` | `client/lib/shared/widgets/wow_components.dart` | 用于全局搜索、单源搜索顶栏（共享 Hero）及设置页内联过滤 |

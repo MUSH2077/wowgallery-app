@@ -212,7 +212,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GalleryDetailLayout), findsNothing);
       expect(find.byType(WorkLibraryActions), findsOneWidget);
-      expect(find.text('作品入库'), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail-library-dock')), findsOneWidget);
+      expect(find.byTooltip('作品入库'), findsOneWidget);
       expect(
         tester
             .widget<WorkLibraryActions>(find.byType(WorkLibraryActions))

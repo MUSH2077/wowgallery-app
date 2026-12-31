@@ -151,6 +151,7 @@ class SourceScaffold extends ConsumerWidget {
     this.immersive = false,
     this.immersiveTrailing,
     this.immersiveBottomLeft,
+    this.immersiveBottomRight,
     this.immersiveBackVisible,
     super.key,
   });
@@ -159,7 +160,7 @@ class SourceScaffold extends ConsumerWidget {
   /// An interactive title can also occupy the otherwise empty primary bar.
   final Widget? titleWidget;
   final Widget body;
-  final Widget? immersiveTrailing, immersiveBottomLeft;
+  final Widget? immersiveTrailing, immersiveBottomLeft, immersiveBottomRight;
   final PreferredSizeWidget? appBarBottom;
   final bool showNavigation, showBack, immersive;
   final ValueListenable<bool>? immersiveBackVisible;
@@ -341,6 +342,12 @@ class SourceScaffold extends ConsumerWidget {
                   ),
                 if (immersiveBottomLeft != null)
                   Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
+                if (immersiveBottomRight != null)
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: immersiveBottomRight!,
+                  ),
                 if (immersiveTrailing != null)
                   Positioned(top: 8, right: 12, child: immersiveTrailing!),
               ],

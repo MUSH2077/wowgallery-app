@@ -28,6 +28,7 @@ class AuthorLibraryButton extends ConsumerWidget {
     this.compact = false,
     this.openAfterImport = true,
     this.enabled = true,
+    this.floatingDock = false,
     super.key,
   });
   final SourceRegistry registry;
@@ -36,6 +37,7 @@ class AuthorLibraryButton extends ConsumerWidget {
   final bool compact;
   final bool openAfterImport;
   final bool enabled;
+  final bool floatingDock;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     HostStrings.bind(context);
@@ -86,6 +88,51 @@ class AuthorLibraryButton extends ConsumerWidget {
           : Icons.library_add_outlined;
       final canTap =
           !(!enabled || busy || store == null || (!valid && saved == null));
+      if (floatingDock) {
+        final onSurface = Theme.of(context).colorScheme.onSurface;
+        return RepaintBoundary(
+          key: const ValueKey('detail-library-dock'),
+          child: WowGlassSurface(
+            borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Material(
+              type: MaterialType.transparency,
+              child: WowPressScale(
+                enabled: canTap,
+                child: Tooltip(
+                  message: tooltip,
+                  child: GestureDetector(
+                    onLongPress: !enabled || busy || saved == null
+                        ? null
+                        : () => manageLibraryCreator(
+                            context,
+                            registry.creatorMapping(store!),
+                            saved,
+                          ),
+                    child: IconButton(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(48),
+                        iconSize: 22,
+                        foregroundColor: savedState ? hostAccent : onSurface,
+                      ),
+                      onPressed: canTap ? tap : null,
+                      icon: busy
+                          ? HostActionProgress(color: hostAccent)
+                          : WowActivationBurst(
+                              active: savedState,
+                              color: hostAccent,
+                              particles: false,
+                              liftDy: -2.5,
+                              child: Icon(iconData, size: 22),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       final action = Tooltip(
         message: tooltip,
         child: InkWell(
