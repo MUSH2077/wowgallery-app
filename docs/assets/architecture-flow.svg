@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="100%" role="img" aria-label="WowGallery editorial architecture flow">
+  <defs>
+    <pattern id="adots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="var(--dot)"/>
+    </pattern>
+    <style>
+      :root {
+        --bg: #f4f7fc;
+        --card: #ffffff;
+        --ink: #14213d;
+        --shadow: #14213d;
+        --muted: #475569;
+        --dot: rgba(26, 109, 255, 0.12);
+        --wire: #1a6dff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1320;
+          --card: #162033;
+          --ink: #cbd5e1;
+          --shadow: #05080f;
+          --muted: #94a3b8;
+          --dot: rgba(56, 189, 248, 0.14);
+          --wire: #38bdf8;
+        }
+      }
+      text {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+      }
+      .bg { fill: var(--bg); stroke: var(--ink); stroke-width: 2.4; }
+      .card { fill: var(--card); stroke: var(--ink); stroke-width: 2.2; }
+      .shadow { fill: var(--shadow); }
+      .eyebrow { fill: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: 0.9px; }
+      .h { fill: var(--ink); font-size: 13.5px; font-weight: 800; }
+      .d { fill: var(--muted); font-size: 11px; font-weight: 600; }
+      .num { fill: #ffffff; font-size: 10px; font-weight: 800; }
+      .flow {
+        stroke: var(--wire);
+        stroke-width: 2.6;
+        stroke-dasharray: 6 6;
+        fill: none;
+        animation: dashMove 1.4s linear infinite;
+      }
+      .packet {
+        animation: packetRun 4.6s linear infinite;
+      }
+      @keyframes dashMove {
+        from { stroke-dashoffset: 24; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes packetRun {
+        0% { transform: translateX(0px); opacity: 0; }
+        8% { opacity: 1; }
+        92% { opacity: 1; }
+        100% { transform: translateX(836px); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flow, .packet { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <rect x="3" y="3" width="954" height="254" rx="22" class="bg"/>
+  <rect x="14" y="14" width="932" height="232" rx="16" fill="url(#adots)" opacity="0.8"/>
+
+  <text x="34" y="38" class="eyebrow">END-TO-END TRUST PIPELINE &#183; ZERO DIRECT PLUGIN I/O</text>
+
+  <!-- Animated connectors -->
+  <line x1="228" y1="126" x2="262" y2="126" class="flow"/>
+  <polygon points="258,120 268,126 258,132" fill="#1a6dff"/>
+  <line x1="464" y1="126" x2="498" y2="126" class="flow"/>
+  <polygon points="494,120 504,126 494,132" fill="#0d9488"/>
+  <line x1="700" y1="126" x2="734" y2="126" class="flow"/>
+  <polygon points="730,120 740,126 730,132" fill="#ff8577"/>
+
+  <!-- Card 1 -->
+  <g transform="translate(34, 60)">
+    <rect x="5" y="5" width="192" height="132" rx="16" class="shadow"/>
+    <rect width="192" height="132" rx="16" class="card"/>
+    <rect x="14" y="-11" width="46" height="22" rx="11" fill="#1a6dff" stroke="#14213d" stroke-width="2"/>
+    <text x="37" y="3.5" text-anchor="middle" class="num">01</text>
+    <text x="16" y="36" class="h">Sources &#38; Storage</text>
+    <line x1="16" y1="48" x2="176" y2="48" stroke="#1a6dff" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="16" y="70" class="d">Device &#183; WebDAV &#183; SMB</text>
+    <text x="16" y="90" class="d">Signed .wgp Packages</text>
+    <text x="16" y="110" class="d">Ed25519 Pin &#183; SDK 1.24</text>
+  </g>
+
+  <!-- Card 2 -->
+  <g transform="translate(270, 60)">
+    <rect x="5" y="5" width="192" height="132" rx="16" class="shadow"/>
+    <rect width="192" height="132" rx="16" class="card"/>
+    <rect x="14" y="-11" width="46" height="22" rx="11" fill="#22b8ff" stroke="#14213d" stroke-width="2"/>
+    <text x="37" y="3.5" text-anchor="middle" class="num">02</text>
+    <text x="16" y="36" class="h">Dual-Track Sandbox</text>
+    <line x1="16" y1="48" x2="176" y2="48" stroke="#22b8ff" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="16" y="70" class="d">d4rt Isolated Worker</text>
+    <text x="16" y="90" class="d">QuickJS js-0.1 (32 MiB)</text>
+    <text x="16" y="110" class="d">Timeout &#38; Heap Guard</text>
+  </g>
+
+  <!-- Card 3 -->
+  <g transform="translate(506, 60)">
+    <rect x="5" y="5" width="192" height="132" rx="16" class="shadow"/>
+    <rect width="192" height="132" rx="16" class="card"/>
+    <rect x="14" y="-11" width="46" height="22" rx="11" fill="#0d9488" stroke="#14213d" stroke-width="2"/>
+    <text x="37" y="3.5" text-anchor="middle" class="num">03</text>
+    <text x="16" y="36" class="h">Policy &#38; Host Bridge</text>
+    <line x1="16" y1="48" x2="176" y2="48" stroke="#0d9488" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="16" y="70" class="d">CapabilityProjector</text>
+    <text x="16" y="90" class="d">Read-Only &#183; Allowlist</text>
+    <text x="16" y="110" class="d">SecureStorage &#183; HTTP</text>
+  </g>
+
+  <!-- Card 4 -->
+  <g transform="translate(742, 60)">
+    <rect x="5" y="5" width="184" height="132" rx="16" class="shadow"/>
+    <rect width="184" height="132" rx="16" class="card"/>
+    <rect x="14" y="-11" width="46" height="22" rx="11" fill="#ff8577" stroke="#14213d" stroke-width="2"/>
+    <text x="37" y="3.5" text-anchor="middle" class="num">04</text>
+    <text x="16" y="36" class="h">Native Flutter UI</text>
+    <line x1="16" y1="48" x2="168" y2="48" stroke="#ff8577" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="16" y="70" class="d">GalleryCardView &#183; Hero</text>
+    <text x="16" y="90" class="d">2D SurfaceRenderer</text>
+    <text x="16" y="110" class="d">Media3 / libmpv</text>
+  </g>
+
+  <!-- Bottom circuit pulse track -->
+  <line x1="62" y1="220" x2="898" y2="220" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="62" cy="220" r="5.5" fill="#1a6dff" stroke="#14213d" stroke-width="1.6" class="packet"/>
+  <text x="480" y="242" text-anchor="middle" class="d">All requests pass domain allowlists, session checks, and per-instance policies before execution.</text>
+</svg>

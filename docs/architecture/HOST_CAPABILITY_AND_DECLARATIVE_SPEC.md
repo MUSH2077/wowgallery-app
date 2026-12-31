@@ -59,6 +59,9 @@ When authoring or updating a plugin (preferred runtime: **`js-0.1`** in `wowgall
 2. **Design Declaratively (Do Not Create Redundant Read-Only Forks)**:
    - Author **one** canonical plugin per site. Declare read vs write operations cleanly (`operations`, `interactions`, `boundActions`, `commentEditor`, `navigation.destinations`, `entries`).
    - Users toggle Read-Only Mode or individual capabilities per instance in the host — do not split a separate `*-read` plugin solely to suppress writes.
+   - **Hero & Shared-Element Continuity**:
+     - Layer 1 plugins automatically inherit host Hero & shared-element transitions (`WowSearchHero`, `GalleryDetailTransition`, `GalleryViewerLink`) **only if** they emit stable, list-unique `work.id` / `asset.id` / `creator.id` and accurate media `width`/`height` (or `aspectRatio`).
+     - Layer 2 `js-0.1` declarative surfaces MUST provide stable unique `itemId` and accurate `cover.aspectRatio` on `media_card` / `hero_header` and MUST NOT attempt custom animation hacks.
 3. **Scaffold, Validate & Smoke-Test (`wowgallery-plugins`)**:
    - Scaffold from `templates/js-0.1/` via `tooling/js-sdk` CLI (`npm run create`, `npm run validate`, `npm run smoke`, `npm run pack`).
    - Verify `dart scripts/build_source_plugins.dart --check` & `dart scripts/catalog_contract.dart` for Dart plugins.

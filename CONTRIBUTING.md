@@ -8,9 +8,9 @@ Maintainers review SDK, permissions, signing and CI changes separately. Use the 
 
 ## 日常开发 / Routine development
 
-从 `main` 开短分支。先验证本地候选。若要求本地人工验收，交付可操作的完整应用并等待确认。获得远端操作授权后再推送、提 PR、处理讨论、通过检查并 squash 合并。复核合入提交和主线 CI 后收尾。普通开发不改宿主发行版本、版本码或已发行记录。收到明确发行要求后，另开版本准备 PR，汇总已合入的变更、支持的升级起点和风险。只有项目所有者明确要求本次发行时，才进入[发行流程](docs/release_channels.md)。合并、构建、验收、紧急程度和历史授权都不能代替这次要求。
+从 `main` 开短分支。先验证本地候选。若要求本地人工验收，交付可操作的完整应用并等待确认。获得远端操作授权后再推送、提 PR、处理讨论、通过检查并 squash 合并。复核合入提交和主线 CI 后收尾。普通开发不改宿主发行版本、版本码或已发行记录。收到明确发行要求后，另开版本准备 PR，汇总已合入的变更、支持的升级起点和风险；每次大版本/次版本更新或重要界面/架构变化须按需同步复核并更新 `README.md`、`README.en.md` 与 `docs/assets/` 可视化资源。只有项目所有者明确要求本次发行时，才进入[发行流程](docs/release_channels.md)。合并、构建、验收、紧急程度和历史授权都不能代替这次要求。
 
-Verify locally first. When owner acceptance is requested, deliver the working application and wait for confirmation. Once authorized, push the short branch, review the PR, squash after checks pass and verify the resulting main commit and CI. Stop there by default. Leave the app version, build number and published notes alone in routine PRs. Once requested, prepare the release in a focused PR with the accumulated changes, supported upgrade paths and risks. Only an explicit request from the project owner for this delivery starts the release process.
+Verify locally first. When owner acceptance is requested, deliver the working application and wait for confirmation. Once authorized, push the short branch, review the PR, squash after checks pass and verify the resulting main commit and CI. Stop there by default. Leave the app version, build number and published notes alone in routine PRs. Once requested, prepare the release in a focused PR with the accumulated changes, supported upgrade paths and risks; for every major/minor release or significant UI/architecture change, review and update `README.md`, `README.en.md`, and `docs/assets/` visual showcases as needed. Only an explicit request from the project owner for this delivery starts the release process.
 
 ## Review policy
 

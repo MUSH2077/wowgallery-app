@@ -32,9 +32,9 @@ Automatic checks start disabled. On launch or resume they run when the selected 
 
 日常开发只推送、合并并验证主线，不随功能 PR 提升宿主发行版本。仅在所有者明确要求本次发行后，才单独准备版本和发布说明。正式版按需集中，通常间隔 2–4 周。公开 Beta 按需安排，通常每周至多一次。没有值得发布的变更就跳过。两种渠道均无定时发行任务。
 
-涉及打包与裁剪、登录、迁移、插件运行时或播放器的大改动先走 Beta。通常观察 3–7 天，记录真实反馈和未覆盖场景，复测受影响流程及升级路径。没有足够覆盖或仍有阻断问题时延期。只有严重回归、安全或数据风险才考虑提前发紧急补丁，记录影响和针对性验证，仍需所有者明确要求和全部适用检查。
+涉及打包与裁剪、登录、迁移、插件运行时或播放器的大改动先走 Beta。通常观察 3–7 天，记录真实反馈和未覆盖场景，复测受影响流程及升级路径。没有足够覆盖或仍有阻断问题时延期。只有严重回归、安全或数据风险才考虑提前发紧急补丁，记录影响和针对性验证，仍需所有者明确要求和全部适用检查。每次大版本/次版本更新时，须在发布准备 PR 中按需复核并更新 `README.md`、`README.en.md` 与 `docs/assets/` 展示资源。
 
-Routine PRs end with verified source on main. Prepare a separate version PR only when the owner requests a particular delivery. Aim for stable releases every 2–4 weeks as needed and at most one public beta per week. These are planning guidelines. High-risk changes go through beta first, normally for 3–7 days with user feedback, regression and upgrade checks. Urgent fixes still need explicit authorization and verification. Beta approval never grants stable approval.
+Routine PRs end with verified source on main. Prepare a separate version PR only when the owner requests a particular delivery. Aim for stable releases every 2–4 weeks as needed and at most one public beta per week. These are planning guidelines. High-risk changes go through beta first, normally for 3–7 days with user feedback, regression and upgrade checks. Urgent fixes still need explicit authorization and verification. Beta approval never grants stable approval. For every major/minor version update, review and update `README.md`, `README.en.md`, and `docs/assets/` showcase assets as needed in the release preparation PR.
 
 ## 维护流程 / Maintainer procedure
 
@@ -98,7 +98,9 @@ Record the actual remote result separately and run the read-only audit.
    exact approved local files. If state is ambiguous or an attachment is
    missing, stop, inspect readback and keep the original. Never delete
    the attempt marker, overwrite assets or repeat signing as a retry.
-7. Check both languages of the app and plugin READMEs. Confirm that
+7. Check both languages of the app and plugin READMEs. For major/minor releases,
+   update feature highlights, `docs/assets/` animated showcase/architecture
+   SVGs, ABI/upgrade guidance, and links as needed. Confirm that
    `releases/latest` points to the intended stable release, the ABI choices
    and checksums match Assets, and the catalog remains a separate opt-in.
    Correct stale guidance through a source PR.

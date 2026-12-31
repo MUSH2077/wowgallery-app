@@ -50,3 +50,27 @@
 | **2D 粉碎消散动效** | `WowShatterBurst` | `client/lib/shared/widgets/wow_motion_kit.dart` | 18 碎片 380ms 重力消散（纯 2D） |
 | **两段式浏览体验编辑器** | `BrowsingExperienceEditorScreen` → `CardCanvasEditorScreen` | `client/lib/features/source_host/browsing_experience_editor.dart` | 示例流双指缩放 + 双击卡片 Hero 进入单卡画布（捏合缩放 + 5 槽磁吸拖拽） |
 | **插件内部底栏编排器** | `SourceBottomBarEditor` | `client/lib/features/source_host/source_bottom_bar_editor.dart` | 实时模拟底栏 + 抖动删除 + 磁吸换位 + 底部可用入口库 |
+
+---
+
+## 5. Canonical Hero & Shared-Element Continuity Rules
+
+All Hero and shared-element flights MUST remain strictly 2D, honor `MediaQuery.disableAnimationsOf(context)`, and use unique scoped tags to prevent duplicate-tag crashes across stacked routes.
+
+### Already Implemented (Mandatory Reuse — Do Not Wrap With a Second `Hero`)
+
+| Transition Flow | Canonical Mechanism | File Path | Key Rules |
+| :--- | :--- | :--- | :--- |
+| **顶栏搜索胶囊 → 搜索页** | `WowSearchHero` (`kGlobalSearchHeroTag` / `sourceSearchHeroTag(instanceId)`) | `client/lib/shared/widgets/wow_components.dart` | 必须使用无交互 `flightShuttleBuilder` 占位，禁止把可编辑 `TextField`/`FocusNode` 同时挂进飞行 Overlay |
+| **作品卡片 → 作品详情页** | `GalleryDetailTransition` + `GalleryDetailTransitionSurface` | `client/lib/features/source_host/gallery_detail_transition.dart` | 禁止在 `GalleryCardView` 外再套一层 Flutter `Hero`；宿主转场负责裁剪比例连续像素、R-18 遮罩、代理与会话失效校验 |
+| **详情 / 作者图片 → 全屏查看器** | `GalleryViewerLink` + `GalleryViewerHandoff` | `client/lib/features/source_host/gallery_viewer_transition.dart` | 仅锚定被点击的单张媒体，排除邻近图片和 chrome |
+| **浏览体验编辑器 → 单卡画布** | `Hero` | `client/lib/features/source_host/browsing_experience_editor.dart` | 保持纯 2D 双向对称进入/返回 |
+
+### Standardized Hero Reuse Candidates (New / Updated Screens)
+
+1. **创作者头像 (`WowCreatorAvatar` → `GalleryCreatorHeader`)**: 适用于列表 / 搜索 / 作品详情 → `SourceCreator` / `MixedCreatorScreen`，tag 需按 `(instanceId, creatorId)` 或路由作用域唯一化。
+2. **来源身份图标 (`SourceIdentityIcon`)**: 适用于 `PluginManager` → `SourceSettings` → `SourceAppearanceSettings` 之间连续过渡。
+3. **声明式 2D Surface (`SourceDeclarativeSurfaceHost` / `SurfaceRenderer`)**: `search_header` 复用 `WowSearchHero` 语义；`media_card` / `hero_header` 在 `open_detail` / `navigate_surface` 场景走 `wowBidirectionalRoute` 并依赖稳定唯一的 `(surfaceId, itemId)` 共享元素交接。
+4. **以图搜图预览 (`ImageSearchHomeScreen` → `ImageSearchScreen` → `ImageSearchCropScreen`)**: 复用待搜索图片预览作为共享元素。
+5. **媒体 / 壁纸编辑器 (`SourceWorkDetail` / `SourceMediaViewer` → `SourceImageEditorScreen` / `WallpaperClipEditorScreen`)**: 复用当前媒体画幅连续过渡。
+6. **设置搜索 (`HostSettings` / `SourceSettings` → `SettingsSearchScreen`)**: 与顶栏胶囊搜索保持一致的 `WowSearchHero` 语义。
