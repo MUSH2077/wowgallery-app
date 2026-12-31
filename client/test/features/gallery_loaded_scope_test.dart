@@ -131,7 +131,9 @@ void main() {
       await tester.tap(find.text('浏览数'));
       await tester.pumpAndSettle();
       expect(registry.requests.length, 1);
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       expect(find.text('第二项'), findsNothing);
       await tester.drag(find.byType(Scrollable).last, const Offset(0, -5000));

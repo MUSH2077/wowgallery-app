@@ -213,9 +213,9 @@ void main() {
     expect(find.byTooltip('切换来源'), findsOneWidget);
     expect(find.text('不支持的栏目'), findsNothing);
     final follow = tester.getRect(find.widgetWithText(FilledButton, '关注'));
-    final deposit = tester.getRect(find.widgetWithText(FilledButton, '作者入库'));
-    expect(deposit.right, lessThan(follow.left));
-    expect(deposit.top, closeTo(follow.top, 1));
+    final dock = find.byKey(const ValueKey('detail-library-dock'));
+    expect(dock, findsOneWidget);
+    expect(tester.getRect(dock).top, greaterThan(follow.bottom));
     expect(find.byKey(const ValueKey('creator-header-bio')), findsOneWidget);
     expect(find.text('作者 ID'), findsNothing);
     await tester.tap(find.text('资料'));

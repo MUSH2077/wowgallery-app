@@ -75,7 +75,10 @@ class GalleryRemoteActionBox extends StatelessWidget {
                   v.scope == 'work' &&
                   (v.placement == 'inline' || v.placement == 'floating') &&
                   v.appliesTo(currentData) &&
-                  description.capabilities.supports(v.operation),
+                  (v.placement == 'floating'
+                      ? (!v.enabled ||
+                            description.capabilities.supports(v.operation))
+                      : description.capabilities.supports(v.operation)),
             )
             .toList();
         final showLegacyFavorite =
@@ -452,14 +455,20 @@ class _RemoteInteractionTileState extends State<_RemoteInteractionTile> {
     final isDark = theme.brightness == Brightness.dark;
     final disableAnim = MediaQuery.disableAnimationsOf(context);
     final accent = isDownvote ? scheme.error : scheme.primary;
-    final idleBg = Color.alphaBlend(
-      scheme.primary.withValues(alpha: isDark ? 0.15 : 0.09),
-      tokens.surface,
-    );
-    final iconColor = active
+    final idleBg = !action.enabled
+        ? tokens.subtle
+        : Color.alphaBlend(
+            scheme.primary.withValues(alpha: isDark ? 0.15 : 0.09),
+            tokens.surface,
+          );
+    final iconColor = !action.enabled
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : active
         ? sourceContrast(accent)
         : sourceContrast(idleBg, preferred: scheme.primary);
-    final labelColor = active
+    final labelColor = !action.enabled
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : active
         ? accent
         : Color.alphaBlend(
             scheme.primary.withValues(alpha: isDark ? 0.34 : 0.28),
@@ -478,116 +487,138 @@ class _RemoteInteractionTileState extends State<_RemoteInteractionTile> {
     );
     final hint = !action.enabled
         ? action.disabledReason ?? displayedAction.label
+        : !known
+        ? '${displayedAction.label} · ${ht('rExtraVerificationPending12')}'
+        : active
+        ? ht('hCancel394', [displayedAction.label])
         : longAction != null
         ? '$label${ht('rExtraHoldForSettings2')}'
         : label;
 
     return Tooltip(
       message: hint,
+      excludeFromSemantics: true,
       child: Semantics(
         button: true,
         selected: active,
         enabled: !disabled,
         label: hint,
-        child: WowPressScale(
-          enabled: !disabled,
-          pressedScale: 0.92,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: disabled ? null : _perform,
-            onLongPress: _busy || longAction == null
-                ? null
-                : () async {
-                    final saved = await showGalleryAction(
-                      context,
-                      widget.registry,
-                      widget.work.ref,
-                      longAction,
-                      entity: current,
-                    );
-                    if (saved) widget.onCompleted?.call();
-                  },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-              child: AnimatedOpacity(
-                duration: disableAnim
-                    ? Duration.zero
-                    : WowDesignTokens.fastMotion,
-                opacity: _busy ? 0.65 : 1.0,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedContainer(
-                      duration: disableAnim
-                          ? Duration.zero
-                          : WowDesignTokens.fastMotion,
-                      curve: WowDesignTokens.outQuintEnter,
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: active ? accent : idleBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: active
+        onTap: disabled ? null : _perform,
+        child: ExcludeSemantics(
+          child: WowPressScale(
+            enabled: !disabled,
+            pressedScale: 0.92,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: disabled ? null : _perform,
+              onLongPress: _busy || longAction == null
+                  ? null
+                  : () async {
+                      final saved = await showGalleryAction(
+                        context,
+                        widget.registry,
+                        widget.work.ref,
+                        longAction,
+                        entity: current,
+                      );
+                      if (saved) widget.onCompleted?.call();
+                    },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                child: AnimatedOpacity(
+                  duration: disableAnim
+                      ? Duration.zero
+                      : WowDesignTokens.fastMotion,
+                  opacity: _busy ? 0.65 : 1.0,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedContainer(
+                        duration: disableAnim
+                            ? Duration.zero
+                            : WowDesignTokens.fastMotion,
+                        curve: WowDesignTokens.outQuintEnter,
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: !action.enabled
+                              ? scheme.onSurface.withValues(alpha: 0.08)
+                              : active
                               ? accent
-                              : scheme.primary.withValues(
-                                  alpha: isDark ? 0.26 : 0.18,
-                                ),
-                          width: active ? 1.0 : 0.6,
-                        ),
-                        boxShadow: active
-                            ? [
-                                BoxShadow(
-                                  color: accent.withValues(
-                                    alpha: isDark ? 0.40 : 0.28,
+                              : idleBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: !action.enabled
+                                ? scheme.onSurface.withValues(alpha: 0.14)
+                                : active
+                                ? accent
+                                : scheme.primary.withValues(
+                                    alpha: isDark ? 0.26 : 0.18,
                                   ),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
+                            width: active && action.enabled ? 1.0 : 0.6,
+                          ),
+                          boxShadow: active && action.enabled
+                              ? [
+                                  BoxShadow(
+                                    color: accent.withValues(
+                                      alpha: isDark ? 0.40 : 0.28,
+                                    ),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: _busy
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: iconColor,
                                 ),
-                              ]
-                            : null,
-                      ),
-                      child: _busy
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: iconColor,
+                              )
+                            : WowActivationBurst(
+                                active: active && action.enabled,
+                                color: accent,
+                                particles: !isDownvote,
+                                child: Icon(
+                                  iconData,
+                                  size: 22,
+                                  color: iconColor,
+                                ),
                               ),
-                            )
-                          : WowActivationBurst(
-                              active: active,
-                              color: accent,
-                              particles: !isDownvote,
-                              child: Icon(iconData, size: 22, color: iconColor),
-                            ),
-                    ),
-                    const SizedBox(height: 3),
-                    if (count != null && count > 0)
-                      _AnimatedCountTicker(
-                        count: count,
-                        disableAnim: disableAnim,
+                      ),
+                      const SizedBox(height: 3),
+                      if (count != null && count > 0)
+                        _AnimatedCountTicker(
+                          count: count,
+                          disableAnim: disableAnim,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: active && action.enabled
+                                ? accent
+                                : scheme.onSurface,
+                          ),
+                        ),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: active ? accent : scheme.onSurface,
+                          fontSize: 11,
+                          color: labelColor,
+                          fontWeight: active && action.enabled
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                       ),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
-                        color: labelColor,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

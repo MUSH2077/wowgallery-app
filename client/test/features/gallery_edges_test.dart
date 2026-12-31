@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('每周'));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byTooltip('关闭浏览选项'));
+    Navigator.of(tester.element(find.byType(SingleChildScrollView).last)).pop();
     await tester.pumpAndSettle();
     await tester.pumpWidget(
       app(

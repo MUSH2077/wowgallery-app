@@ -293,7 +293,7 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
             builder: (context) {
               final controller = DefaultTabController.of(context);
               final content = Flexible(
-                child: ColoredBox(
+                child: Material(
                   color: tokens.canvas,
                   child: ListenableBuilder(
                     listenable: controller,

@@ -137,7 +137,9 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(displayed().single.instanceId, 'capacity.one');
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const Key('library-group-count'))).data,

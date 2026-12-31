@@ -481,7 +481,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(source.name).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       await tester.runAsync(() => store.remove(work.ref));
       await tester.pumpAndSettle();

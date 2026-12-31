@@ -449,19 +449,16 @@ class PluginPackages {
       return null;
     }
     final epoch = activationEpoch(id);
+    final info = jsonMap(_installed[id]);
+    VideoPlaybackTrace.currentPackageRead?.mark('active_found');
+    if (info['path'] == null) {
+      _activeCache.remove(id);
+      return _fallback(id);
+    }
     final cached = _activeCache[id];
     if (cached != null && cached.epoch == epoch) {
       VideoPlaybackTrace.currentPackageRead?.mark('active_cached');
       return cached.package;
-    }
-    final info = jsonMap(_installed[id]);
-    VideoPlaybackTrace.currentPackageRead?.mark('active_found');
-    if (info['path'] == null) {
-      final fallback = await _fallback(id);
-      if (fallback != null && activationEpoch(id) == epoch) {
-        _activeCache[id] = (epoch: epoch, package: fallback);
-      }
-      return fallback;
     }
     try {
       final loaded = await _read(

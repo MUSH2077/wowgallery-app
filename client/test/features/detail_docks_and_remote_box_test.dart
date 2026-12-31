@@ -17,7 +17,6 @@ class _TestRegistry extends PreviewRegistry {
 
   SourceDescription desc;
   final SourceWork? item;
-  final calls = <String>[];
   final pendingWork = <Completer<SourceWork>>[];
   bool delayWork = false;
 

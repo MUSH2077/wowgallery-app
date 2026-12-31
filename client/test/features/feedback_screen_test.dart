@@ -127,10 +127,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Log recording toggle updates HostDiagnostics live.
-      final verticalScroll = find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ).first;
+      final verticalScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       expect(registry.diagnostics.enabled, isFalse);
       final logToggle = find.byKey(const ValueKey('feedback-log-toggle'));
       await tester.scrollUntilVisible(

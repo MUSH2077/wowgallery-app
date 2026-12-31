@@ -365,7 +365,7 @@ void main() {
       expect(tester.widget<LinearProgressIndicator>(bar).value, 0.26);
       expect(
         tester.getRect(bar).bottom,
-        closeTo(tester.getRect(active).bottom - 4, 1),
+        closeTo(tester.getRect(active).bottom, 1),
       );
       expect(
         formatted,

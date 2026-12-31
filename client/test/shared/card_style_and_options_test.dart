@@ -280,7 +280,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('浏览选项'), findsNothing);
-        expect(find.byTooltip('关闭浏览选项'), findsOneWidget);
+        expect(find.byTooltip('关闭浏览选项'), findsNothing);
         expect(find.text('筛选'), findsOneWidget);
         expect(find.text('显示'), findsOneWidget);
         expect(find.text('排序'), findsNothing);

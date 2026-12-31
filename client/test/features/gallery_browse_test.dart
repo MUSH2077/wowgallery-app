@@ -62,7 +62,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(registry.gallery.display('fixture')['layout'], 'post');
       expect(registry.calls.where((call) => call == 'browse').length, loads);
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },

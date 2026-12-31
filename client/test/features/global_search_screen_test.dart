@@ -178,7 +178,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Special（已加载结果）'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -207,7 +209,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('重置筛选'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

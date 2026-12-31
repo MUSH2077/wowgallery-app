@@ -210,7 +210,7 @@ void main() {
         await ids(db, LibraryListQuery(starred: LibraryStarFilter.include)),
         ['one:2'],
       );
-      expect(db.schemaVersion, 4);
+      expect(db.schemaVersion, 5);
     },
   );
   test(

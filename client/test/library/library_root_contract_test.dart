@@ -205,7 +205,7 @@ void main() {
         expect(db.read('library'), rootValue);
         expect(db.readLibraryItem(first), isNull);
       }
-      expect(db.schemaVersion, 4);
+      expect(db.schemaVersion, 5);
     },
   );
 }
