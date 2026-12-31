@@ -127,11 +127,25 @@ dependencies {
         add("releaseImplementation", "junit:junit:4.13.2")
     }
     implementation("androidx.media3:media3-exoplayer:1.9.2")
+    implementation("androidx.media3:media3-effect:1.9.2")
     // Same min artifact already packaged by the pinned Flutter plugin. Needed
     // only for the host's actual-session settlement binding at compile time.
     implementation("com.antonkarpenko:ffmpeg-kit-min:2.2.3")
     implementation("com.twitter.twittertext:twitter-text:3.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("androidx.webkit:webkit:1.16.0")
     implementation("androidx.work:work-runtime:2.12.0")
+    // Steam Workshop client & depot download pipeline (scoped to AppID 431960).
+    implementation("in.dragonbra:javasteam:1.8.0")
+    implementation("io.ktor:ktor-client-core:3.3.3")
+    implementation("io.ktor:ktor-client-cio:3.3.3")
+    implementation("io.ktor:ktor-client-websockets:3.3.3")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("com.squareup.okhttp3:okhttp-coroutines:5.3.2")
+    implementation("com.google.protobuf:protobuf-java:4.31.1")
+    implementation("com.madgag.spongycastle:prov:1.58.0.0")
+    implementation("org.tukaani:xz:1.10")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.github.luben:zstd-jni:1.5.7-6@aar")
 }

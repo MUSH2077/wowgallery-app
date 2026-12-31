@@ -443,6 +443,19 @@ class SourceHostBridge {
           throw const PluginExecutionException('文本验证参数无效', code: 'query');
         }
         return platformCall(instance, operation, arguments, cancel);
+      case 'steamWorkshop':
+        _permission(manifest, 'steamWorkshop');
+        _permission(manifest, 'auth');
+        _permission(manifest, 'secrets');
+        if (!manifest.requiredHostCapabilities.contains(
+          'steam.workshopClient',
+        )) {
+          throw const PluginExecutionException(
+            '插件没有此能力的授权',
+            code: 'permission',
+          );
+        }
+        return platformCall(instance, 'steamWorkshop', arguments, cancel);
       case 'media':
       case 'documents':
       case 'webdav':

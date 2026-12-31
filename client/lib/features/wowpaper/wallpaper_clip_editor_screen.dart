@@ -79,7 +79,7 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
         await controller.dispose();
         return;
       }
-      await controller.setVolume(0);
+      await controller.setVolume(_draft.muted ? 0 : 1);
       await controller.setPlaybackSpeed(_draft.playbackSpeed);
       await controller.seekTo(Duration(milliseconds: _draft.start));
       controller.addListener(_onVideoTick);
@@ -139,7 +139,26 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
         offsetX: 0.0,
         offsetY: 0.0,
         rotationDeg: 0.0,
+        flipHorizontal: false,
         fitMode: 'cover',
+      );
+    });
+  }
+
+  void _resetEffects() {
+    WowHaptics.lightImpact();
+    setState(() {
+      _draft = _draft.copyWith(
+        dim: 0.0,
+        blur: 0.0,
+        exposure: 0.0,
+        contrast: 1.0,
+        saturation: 1.0,
+        warmth: 0.0,
+        tint: 0.0,
+        hue: 0.0,
+        vignette: 0.0,
+        invertColors: false,
       );
     });
   }
@@ -323,7 +342,7 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: 152,
+                    height: 196,
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                       child: switch (_tab) {
@@ -379,6 +398,7 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
   }
 
   Widget _buildFramingControls(BuildContext context) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
     final baseQuarter = ((_draft.rotationDeg / 90).round() * 90) % 360;
     final fineTilt = (_draft.rotationDeg - baseQuarter).clamp(-15.0, 15.0);
     return Column(
@@ -413,15 +433,21 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
                 ),
               ),
             ),
-            if (!_draft.video)
-              ActionChip(
-                avatar: const Icon(Icons.rotate_90_degrees_cw, size: 16),
-                label: Text(ht('hWallpaperEditorRotate90')),
-                onPressed: () => setState(() {
-                  final nextQuarter = (baseQuarter + 90) % 360;
-                  _draft = _draft.copyWith(rotationDeg: nextQuarter + fineTilt);
-                }),
-              ),
+            ActionChip(
+              avatar: const Icon(Icons.rotate_90_degrees_cw, size: 16),
+              label: Text(ht('hWallpaperEditorRotate90')),
+              onPressed: () => setState(() {
+                final nextQuarter = (baseQuarter + 90) % 360;
+                _draft = _draft.copyWith(rotationDeg: nextQuarter + fineTilt);
+              }),
+            ),
+            FilterChip(
+              avatar: const Icon(Icons.flip_rounded, size: 16),
+              label: Text(isZh ? '水平翻转' : 'Flip H'),
+              selected: _draft.flipHorizontal,
+              onSelected: (v) =>
+                  setState(() => _draft = _draft.copyWith(flipHorizontal: v)),
+            ),
             if (_draft.hasCustomFraming)
               ActionChip(
                 avatar: const Icon(Icons.restart_alt_rounded, size: 16),
@@ -430,19 +456,17 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
               ),
           ],
         ),
-        if (!_draft.video) ...[
-          const SizedBox(height: 8),
-          _SliderRow(
-            label: ht('hWallpaperEditorTilt'),
-            valueText: '${fineTilt.toStringAsFixed(0)}°',
-            value: fineTilt,
-            min: -15,
-            max: 15,
-            onChanged: (v) => setState(
-              () => _draft = _draft.copyWith(rotationDeg: baseQuarter + v),
-            ),
+        const SizedBox(height: 8),
+        _SliderRow(
+          label: ht('hWallpaperEditorTilt'),
+          valueText: '${fineTilt.toStringAsFixed(0)}°',
+          value: fineTilt,
+          min: -15,
+          max: 15,
+          onChanged: (v) => setState(
+            () => _draft = _draft.copyWith(rotationDeg: baseQuarter + v),
           ),
-        ],
+        ),
         if (!_draft.video)
           SwitchListTile.adaptive(
             dense: true,
@@ -457,9 +481,48 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
   }
 
   Widget _buildStyleControls(BuildContext context) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_draft.video)
+              FilterChip(
+                avatar: Icon(
+                  _draft.muted
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_rounded,
+                  size: 16,
+                ),
+                label: Text(isZh ? '静音' : 'Muted'),
+                selected: _draft.muted,
+                onSelected: (v) {
+                  setState(() => _draft = _draft.copyWith(muted: v));
+                  if (_videoReady && _video != null) {
+                    unawaited(_video!.setVolume(v ? 0 : 1));
+                  }
+                },
+              ),
+            FilterChip(
+              avatar: const Icon(Icons.invert_colors_rounded, size: 16),
+              label: Text(isZh ? '反相' : 'Invert'),
+              selected: _draft.invertColors,
+              onSelected: (v) =>
+                  setState(() => _draft = _draft.copyWith(invertColors: v)),
+            ),
+            if (_draft.hasVisualEffects)
+              ActionChip(
+                avatar: const Icon(Icons.restart_alt_rounded, size: 16),
+                label: Text(isZh ? '重置效果' : 'Reset FX'),
+                onPressed: _resetEffects,
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
         _SliderRow(
           label: ht('hWallpaperEditorDim'),
           valueText: '${(_draft.dim * 100).round()}%',
@@ -467,6 +530,74 @@ class _WallpaperClipEditorScreenState extends State<WallpaperClipEditorScreen> {
           min: 0,
           max: 0.75,
           onChanged: (v) => setState(() => _draft = _draft.copyWith(dim: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '模糊' : 'Blur',
+          valueText: _draft.blur.toStringAsFixed(1),
+          value: _draft.blur,
+          min: 0,
+          max: 24,
+          onChanged: (v) => setState(() => _draft = _draft.copyWith(blur: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '暗角' : 'Vignette',
+          valueText: '${(_draft.vignette * 100).round()}%',
+          value: _draft.vignette,
+          min: 0,
+          max: 0.8,
+          onChanged: (v) =>
+              setState(() => _draft = _draft.copyWith(vignette: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '曝光' : 'Exposure',
+          valueText: _draft.exposure.toStringAsFixed(2),
+          value: _draft.exposure,
+          min: -1,
+          max: 1,
+          onChanged: (v) =>
+              setState(() => _draft = _draft.copyWith(exposure: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '对比度' : 'Contrast',
+          valueText: _draft.contrast.toStringAsFixed(2),
+          value: _draft.contrast,
+          min: 0.6,
+          max: 1.8,
+          onChanged: (v) =>
+              setState(() => _draft = _draft.copyWith(contrast: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '饱和度' : 'Saturation',
+          valueText: _draft.saturation.toStringAsFixed(2),
+          value: _draft.saturation,
+          min: 0,
+          max: 2,
+          onChanged: (v) =>
+              setState(() => _draft = _draft.copyWith(saturation: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '色温' : 'Warmth',
+          valueText: _draft.warmth.toStringAsFixed(2),
+          value: _draft.warmth,
+          min: -1,
+          max: 1,
+          onChanged: (v) => setState(() => _draft = _draft.copyWith(warmth: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '色调' : 'Tint',
+          valueText: _draft.tint.toStringAsFixed(2),
+          value: _draft.tint,
+          min: -1,
+          max: 1,
+          onChanged: (v) => setState(() => _draft = _draft.copyWith(tint: v)),
+        ),
+        _SliderRow(
+          label: isZh ? '色相' : 'Hue',
+          valueText: '${_draft.hue.toStringAsFixed(0)}°',
+          value: _draft.hue,
+          min: -45,
+          max: 45,
+          onChanged: (v) => setState(() => _draft = _draft.copyWith(hue: v)),
         ),
         const SizedBox(height: 8),
         Row(

@@ -56,6 +56,8 @@ const hostCapabilityIds = {
   'compute.wasm',
   'navigation.sections',
   'media.video',
+  'media.wallpaperPackage',
+  'steam.workshopClient',
   'media.playbackSession',
   'media.dash',
   'media.formatCatalog',

@@ -16,6 +16,20 @@ class WallpaperFileProvider : FileProvider()
 
 internal data class WallpaperInput(val kind: String, val uri: Uri, val root: Uri?) {
     fun check(context: Context, video: Boolean): String {
+        if (kind == "workshop_video") {
+            require(video && uri.scheme == "file" && uri.query == null && uri.fragment == null)
+            val rootDir = File(context.filesDir, "wowpaper-workshop/video").canonicalFile
+            val target = File(requireNotNull(uri.path)).canonicalFile
+            require(target.toPath().startsWith(rootDir.toPath()) && target.isFile)
+            require(!java.nio.file.Files.isSymbolicLink(target.toPath()))
+            val ext = target.extension.lowercase()
+            return when (ext) {
+                "mp4" -> "video/mp4"
+                "webm" -> "video/webm"
+                "mkv" -> "video/x-matroska"
+                else -> throw SecurityException("Unsupported workshop video extension")
+            }
+        }
         val resolver = context.contentResolver
         require(uri.scheme == "content" && uri.query == null && uri.fragment == null)
         when (kind) {

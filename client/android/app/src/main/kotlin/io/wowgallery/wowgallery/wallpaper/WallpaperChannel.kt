@@ -1,5 +1,11 @@
 package io.wowgallery.wowgallery.wallpaper
 
+import io.wowgallery.wowgallery.wallpaper.scene.SceneLibrary
+import io.wowgallery.wowgallery.wallpaper.web.WebGyroParallax
+import io.wowgallery.wowgallery.wallpaper.web.WebLibrary
+import io.wowgallery.wowgallery.wallpaper.web.WebMediaBridge
+import io.wowgallery.wowgallery.wallpaper.web.WebWallpaperStore
+
 import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ClipData
@@ -34,6 +40,9 @@ internal class WallpaperChannel(
         val uri: Uri?,
         val reply: MethodChannel.Result,
         val timelineDraft: String? = null,
+        val webId: String? = null,
+        val openedAtMs: Long = 0L,
+        val fallbackChooser: Boolean = false,
     )
 
     private val io = Executors.newSingleThreadExecutor()
@@ -106,6 +115,177 @@ internal class WallpaperChannel(
                     prepared.remove(call.argument<String>("token"))?.file?.delete()
                     result.success(null)
                 }
+                "singleVideoSpecGet" -> {
+                    result.success(VideoWallpaperStore.singleVideoSpec(activity.applicationContext).toJson().toString())
+                }
+                "singleVideoSpecUpdate" -> {
+                    runCatching {
+                        val raw = JSONObject(call.argument<String>("spec").orEmpty())
+                        val spec = WallpaperClipSpec.fromJson(raw)
+                        VideoWallpaperStore.updateSingleVideoSpec(activity.applicationContext, spec)
+                        spec.toJson().toString()
+                    }.onSuccess { result.success(it) }
+                        .onFailure { unavailable(result) }
+                }
+                "webList" -> queueCall(result) {
+                    org.json.JSONArray(
+                        WebLibrary(activity.applicationContext)
+                            .listEntries()
+                            .map { JSONObject(it) },
+                    ).toString()
+                }
+                "webGetConfig" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    val app = activity.applicationContext
+                    runCatching {
+                        val store = WebWallpaperStore(app)
+                        val cfg = store.get(id)
+                        val lib = WebLibrary(app)
+                        val project = runCatching { lib.project(id) }.getOrElse { JSONObject() }
+                        val (_, values) = store.runtimeState(id)
+                        JSONObject()
+                            .put("id", id)
+                            .put("fps", cfg.fps)
+                            .put("scale", cfg.scale)
+                            .put("rotation", cfg.rotation)
+                            .put("frameMode", cfg.frameMode)
+                            .put("zoom", cfg.zoom)
+                            .put("panX", cfg.panX)
+                            .put("panY", cfg.panY)
+                            .put("networkMode", cfg.networkMode)
+                            .put("gyroParallax", cfg.gyroParallax)
+                            .put("gyroSensitivity", cfg.gyroSensitivity)
+                            .put("audioSpectrum", cfg.audioSpectrum)
+                            .put("muted", cfg.muted)
+                            .put("mediaBridgeEnabled", WebMediaBridge.enabled(app))
+                            .put("gyroAvailable", WebGyroParallax.available(app))
+                            .put("properties", JSONObject(values.mapValues { it.value }))
+                            .put("projectProperties", project.optJSONObject("general")?.optJSONObject("properties") ?: JSONObject())
+                            .toString()
+                    }.onSuccess { result.success(it) }
+                        .onFailure { result.error("web_wallpaper_error", it.message, null) }
+                }
+                "webUpdateConfig" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    val app = activity.applicationContext
+                    runCatching {
+                        val store = WebWallpaperStore(app)
+                        val cur = store.get(id)
+                        val fps = (call.argument<Number>("fps")?.toInt() ?: cur.fps).let { if (it == 60) 60 else 30 }
+                        val scale = (call.argument<Number>("scale")?.toDouble() ?: cur.scale)
+                            .let { if (it in setOf(0.5, 0.75, 1.0)) it else 0.75 }
+                        val rotation = (call.argument<Number>("rotation")?.toInt() ?: cur.rotation)
+                            .let { if (it in setOf(0, 90, 180, 270)) it else 0 }
+                        val frameMode = call.argument<String>("frameMode")?.takeIf { it in setOf("adaptive", "wide16x9") } ?: cur.frameMode
+                        val zoom = (call.argument<Number>("zoom")?.toDouble() ?: cur.zoom).coerceIn(1.0, 2.5)
+                        val panX = (call.argument<Number>("panX")?.toDouble() ?: cur.panX).coerceIn(0.0, 1.0)
+                        val panY = (call.argument<Number>("panY")?.toDouble() ?: cur.panY).coerceIn(0.0, 1.0)
+                        val networkMode = call.argument<String>("networkMode")?.takeIf { it in setOf("off", "trusted", "all") } ?: cur.networkMode
+                        val gyro = call.argument<Boolean>("gyroParallax") ?: cur.gyroParallax
+                        val gyroSensitivity = (call.argument<Number>("gyroSensitivity")?.toDouble() ?: cur.gyroSensitivity).coerceIn(0.25, 3.0)
+                        val spectrum = call.argument<Boolean>("audioSpectrum") ?: cur.audioSpectrum
+                        val muted = call.argument<Boolean>("muted") ?: cur.muted
+                        store.update(
+                            id = id,
+                            fps = fps,
+                            scale = scale,
+                            rotation = rotation,
+                            gyroParallax = gyro,
+                            audioSpectrum = spectrum,
+                            gyroSensitivity = gyroSensitivity,
+                        )
+                        store.saveWork(
+                            id = id,
+                            frameMode = frameMode,
+                            zoom = zoom,
+                            panX = panX,
+                            panY = panY,
+                            networkMode = networkMode,
+                            muted = muted,
+                        )
+                        call.argument<Map<String, Any?>>("properties")?.let { rawProps ->
+                            val sanitized = LinkedHashMap<String, Any>()
+                            rawProps.forEach { (k, v) -> if (v != null) sanitized[k] = v }
+                            store.setValues(id, sanitized)
+                        }
+                        true
+                    }.onSuccess { result.success(it) }
+                        .onFailure { result.error("web_wallpaper_error", it.message, null) }
+                }
+                "webApply" -> applyWebWallpaper(call.argument<String>("id").orEmpty(), result)
+                "webDelete" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    io.execute {
+                        val ok = runCatching {
+                            WebLibrary(activity.applicationContext).delete(id)
+                        }.getOrDefault(false)
+                        activity.runOnUiThread { result.success(ok) }
+                    }
+                }
+                "webMediaBridgeStatus" -> {
+                    result.success(WebMediaBridge.enabled(activity.applicationContext))
+                }
+                "webOpenNotificationAccess" -> {
+                    runCatching {
+                        activity.startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        result.success(true)
+                    }.onFailure { result.error("settings_unavailable", it.message, null) }
+                }
+                "sceneList" -> queueCall(result) {
+                    org.json.JSONArray(
+                        SceneLibrary(activity.applicationContext)
+                            .listEntries()
+                            .map { JSONObject(it) },
+                    ).toString()
+                }
+                "sceneConvertMpkg" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    val reduction = (call.argument<Number>("reduction")?.toInt() ?: 2)
+                        .let { if (it in setOf(1, 2, 4, 8)) it else 2 }
+                    io.execute {
+                        runCatching {
+                            SceneLibrary(activity.applicationContext)
+                                .convertToMpkg(id, reduction)
+                        }.onSuccess { data ->
+                            activity.runOnUiThread { result.success(JSONObject(data).toString()) }
+                        }.onFailure { err ->
+                            activity.runOnUiThread { result.error("scene_convert_failed", err.message, null) }
+                        }
+                    }
+                }
+                "sceneImportOfficial" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    runCatching {
+                        SceneLibrary(activity.applicationContext)
+                            .importToOfficialApp(id)
+                    }.onSuccess { result.success(it) }
+                        .onFailure { result.error("scene_import_failed", it.message, null) }
+                }
+                "sceneExportDownloads" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    io.execute {
+                        runCatching {
+                            SceneLibrary(activity.applicationContext)
+                                .exportToDownloads(id)
+                        }.onSuccess { path ->
+                            activity.runOnUiThread { result.success(path) }
+                        }.onFailure { err ->
+                            activity.runOnUiThread { result.error("scene_export_failed", err.message, null) }
+                        }
+                    }
+                }
+                "sceneDelete" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    io.execute {
+                        val ok = runCatching {
+                            SceneLibrary(activity.applicationContext).delete(id)
+                        }.getOrDefault(false)
+                        activity.runOnUiThread { result.success(ok) }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -176,9 +356,15 @@ internal class WallpaperChannel(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            preview = Preview(selected.file, uri, result)
-            @Suppress("DEPRECATION")
-            activity.startActivityForResult(intent, REQUEST_WALLPAPER)
+            val (launched, usedFallback) = startPickerWithFallback(intent, isLive = selected.video)
+            if (!launched) throw IllegalStateException("Cannot launch wallpaper picker")
+            preview = Preview(
+                file = selected.file,
+                uri = uri,
+                reply = result,
+                openedAtMs = SystemClock.elapsedRealtime(),
+                fallbackChooser = usedFallback,
+            )
         } catch (_: Exception) {
             if (selected.video) {
                 runCatching { VideoWallpaperStore.finish(activity, VideoWallpaperStore.identifier(selected.file), false) }
@@ -187,6 +373,78 @@ internal class WallpaperChannel(
             }
             preview = null
             selected.file.delete()
+            WallpaperQueueRuntime.endPicker()
+            unavailable(result)
+        }
+    }
+
+    /** Launches directed live wallpaper intent with WallForge-style chooser fallback. */
+    private fun startPickerWithFallback(directed: Intent, isLive: Boolean): Pair<Boolean, Boolean> {
+        val candidates = if (isLive) {
+            listOf(
+                directed to false,
+                Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER) to true,
+                Intent(Intent.ACTION_SET_WALLPAPER) to true,
+            )
+        } else {
+            listOf(directed to false)
+        }
+        for ((intent, fallback) in candidates) {
+            try {
+                @Suppress("DEPRECATION")
+                activity.startActivityForResult(intent, REQUEST_WALLPAPER)
+                return true to fallback
+            } catch (_: android.content.ActivityNotFoundException) {
+                continue
+            }
+        }
+        return false to false
+    }
+
+    private fun applyWebWallpaper(id: String, result: MethodChannel.Result) {
+        if (closed || preview != null || activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) {
+            unavailable(result)
+            return
+        }
+        val app = activity.applicationContext
+        if (!WebLibrary(app).contains(id)) {
+            result.error("web_wallpaper_missing", "找不到本地网页壁纸", null)
+            return
+        }
+        WebWallpaperStore(app).update(id = id)
+        if (VideoWallpaperStore.activateWebOnLiveService(app, id)) {
+            WallpaperQueueRuntime.executor.execute {
+                runCatching { WallpaperQueueRuntime.pauseForLiveWallpaper(app) }
+            }
+            result.success("hot_reloaded")
+            return
+        }
+        if (!WallpaperQueueRuntime.beginPicker()) {
+            unavailable(result)
+            return
+        }
+        try {
+            val manager = WallpaperManager.getInstance(activity)
+            require(manager.isWallpaperSupported && manager.isSetWallpaperAllowed)
+            require(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
+            VideoWallpaperStore.begin(activity, "${VideoWallpaperStore.webPrefix}$id")
+            val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
+                WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                ComponentName(activity, WowPaperVideoService::class.java),
+            )
+            val (launched, usedFallback) = startPickerWithFallback(intent, isLive = true)
+            if (!launched) throw IllegalStateException("Cannot launch live wallpaper picker")
+            preview = Preview(
+                file = null,
+                uri = null,
+                reply = result,
+                webId = id,
+                openedAtMs = SystemClock.elapsedRealtime(),
+                fallbackChooser = usedFallback,
+            )
+        } catch (_: Exception) {
+            runCatching { VideoWallpaperStore.finish(activity, "${VideoWallpaperStore.webPrefix}$id", false) }
+            preview = null
             WallpaperQueueRuntime.endPicker()
             unavailable(result)
         }
@@ -399,6 +657,35 @@ internal class WallpaperChannel(
             if (it.uri != null) {
                 if (confirmed == false) discardImage(it) else keepImageForReceiver(it)
                 it.reply.success(outcome(confirmed))
+            } else if (it.webId != null) {
+                val targetId = "${VideoWallpaperStore.webPrefix}${it.webId}"
+                val elapsed = if (it.openedAtMs > 0L) SystemClock.elapsedRealtime() - it.openedAtMs else Long.MAX_VALUE
+                if (!it.fallbackChooser && confirmed == false && elapsed < 1000L) {
+                    // Some OEM ROMs instantly cancel the directed live wallpaper screen; retry chooser.
+                    val fallback = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
+                    val launched = runCatching {
+                        @Suppress("DEPRECATION")
+                        activity.startActivityForResult(fallback, REQUEST_WALLPAPER)
+                        true
+                    }.getOrDefault(false)
+                    if (launched) {
+                        preview = it.copy(fallbackChooser = true, openedAtMs = SystemClock.elapsedRealtime())
+                        return true
+                    }
+                }
+                val applied = runCatching { VideoWallpaperStore.finish(activity, targetId, confirmed) }
+                if (confirmed == true || applied.getOrDefault(false)) {
+                    WallpaperQueueRuntime.executor.execute {
+                        runCatching { WallpaperQueueRuntime.pauseForLiveWallpaper(activity.applicationContext) }
+                    }
+                }
+                it.reply.success(
+                    when {
+                        applied.getOrDefault(false) -> "confirmed"
+                        applied.isSuccess && confirmed == false -> "cancelled"
+                        else -> "unknown"
+                    },
+                )
             } else if (it.file == null) {
                 // Live timeline wallpaper picker finished.
                 val applied = runCatching {

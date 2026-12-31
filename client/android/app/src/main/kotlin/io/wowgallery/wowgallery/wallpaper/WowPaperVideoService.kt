@@ -1,5 +1,7 @@
 package io.wowgallery.wowgallery.wallpaper
 
+import io.wowgallery.wowgallery.wallpaper.web.WebWallpaperRenderer
+
 import android.app.WallpaperManager
 import android.app.wallpaper.WallpaperDescription
 import android.content.SharedPreferences
@@ -50,6 +52,10 @@ class WowPaperVideoService : WallpaperService() {
         private var retainedDescription: String? = null
         private var player: ExoPlayer? = null
         private var playingSingleId: String? = null
+        private var playingSingleSpec: WallpaperClipSpec? = null
+        private var activeWebId: String? = null
+        private var webRenderer: WebWallpaperRenderer? = null
+        private val scrollPanTransform = ScrollPanTransformation()
         private var surface: SurfaceHolder? = null
         private var surfaceWidth = 0
         private var surfaceHeight = 0
@@ -136,6 +142,7 @@ class WowPaperVideoService : WallpaperService() {
             }
             if (abs(safeX - lastXOffset) < 0.0005f) return
             lastXOffset = safeX
+            scrollPanTransform.scrollOffset = safeX
             val holder = surface
             val bitmap = activeStillBitmap
             if (timelineMode && shown && holder != null && holder.surface.isValid && bitmap != null && !bitmap.isRecycled) {
@@ -157,7 +164,15 @@ class WowPaperVideoService : WallpaperService() {
             surface = holder
             surfaceWidth = width
             surfaceHeight = height
-            if (timelineMode && shown) {
+            scrollPanTransform.surfaceWidth = width
+            scrollPanTransform.surfaceHeight = height
+            val currentWeb = webRenderer
+            if (currentWeb != null && holder.surface.isValid) {
+                currentWeb.attach(holder.surface, width, height)
+                currentWeb.setVisible(shown)
+                return
+            }
+            if (shown) {
                 render(forceReload = true)
             }
         }
@@ -174,7 +189,12 @@ class WowPaperVideoService : WallpaperService() {
                 main.post { render(forceReload = true) }
                 return
             }
-            if (!isPreview && key in setOf(VideoWallpaperStore.activeHome, VideoWallpaperStore.activeLock)) {
+            if (!isPreview && key in setOf(
+                    VideoWallpaperStore.activeHome,
+                    VideoWallpaperStore.activeLock,
+                    VideoWallpaperStore.singleVideoSpecKey,
+                )
+            ) {
                 main.post { render(forceReload = true) }
             }
         }
@@ -209,32 +229,94 @@ class WowPaperVideoService : WallpaperService() {
                 return
             }
             val id = resolveTargetId()
-            if (id == VideoWallpaperStore.timelineId) {
+            if (id != null && id.startsWith(VideoWallpaperStore.webPrefix)) {
+                renderWebWallpaper(holder, id.removePrefix(VideoWallpaperStore.webPrefix))
+            } else if (id == VideoWallpaperStore.timelineId) {
+                releaseWebRenderer()
                 renderTimeline(holder, forceReload)
             } else {
-                renderSingleVideo(holder, id)
+                releaseWebRenderer()
+                renderSingleVideo(holder, id, forceReload)
             }
         }
 
-        private fun renderSingleVideo(holder: SurfaceHolder, id: String?) {
+        private fun renderWebWallpaper(holder: SurfaceHolder, webId: String) {
+            if (timelineMode) {
+                stopTimeline()
+                timelineMode = false
+            }
+            releasePlayer()
+            if (!holder.surface.isValid) return
+            if (activeWebId == webId && webRenderer != null) {
+                webRenderer?.setVisible(shown)
+                return
+            }
+            releaseWebRenderer()
+            activeWebId = webId
+            val renderer = WebWallpaperRenderer(
+                this@WowPaperVideoService,
+                overrideId = webId,
+            )
+            webRenderer = renderer
+            val (fallbackW, fallbackH) = WallpaperQueueRuntime.realDisplaySize(this@WowPaperVideoService)
+            val w = (if (surfaceWidth > 0) surfaceWidth else holder.surfaceFrame.width()).takeIf { it > 0 } ?: fallbackW
+            val h = (if (surfaceHeight > 0) surfaceHeight else holder.surfaceFrame.height()).takeIf { it > 0 } ?: fallbackH
+            renderer.attach(holder.surface, w, h)
+            renderer.setVisible(shown)
+        }
+
+        private fun releaseWebRenderer() {
+            webRenderer?.destroy()
+            webRenderer = null
+            activeWebId = null
+        }
+
+        private fun applyVideoEffectsSafely(engine: ExoPlayer, spec: WallpaperClipSpec) {
+            val allowScroll = WallpaperQueueRuntime.isScrollWithPages(this@WowPaperVideoService)
+            scrollWithPages = allowScroll
+            scrollPanTransform.enabled = allowScroll
+            scrollPanTransform.fitMode = spec.fitMode
+            scrollPanTransform.rotationDeg = spec.rotationDeg
+            scrollPanTransform.surfaceWidth = surfaceWidth
+            scrollPanTransform.surfaceHeight = surfaceHeight
+            val effects = VideoWallpaperEffects.buildEffects(spec, scrollPanTransform)
+            runCatching {
+                engine.setVideoEffects(effects)
+            }.onFailure {
+                // Retry with plain playback if device GPU rejects an effect shader.
+                runCatching { engine.setVideoEffects(emptyList()) }
+            }
+        }
+
+        private fun renderSingleVideo(holder: SurfaceHolder, id: String?, forceReload: Boolean) {
             if (timelineMode) {
                 stopTimeline()
                 timelineMode = false
             }
             val context = this@WowPaperVideoService
             val file = VideoWallpaperStore.file(context, id)
-            if (id != null && playingSingleId == id && player != null) return
+            val spec = VideoWallpaperStore.singleVideoSpec(context)
+            if (!forceReload && id != null && playingSingleId == id && player != null && playingSingleSpec == spec) {
+                return
+            }
             releasePlayer()
             if (id == null || file == null) return
             VideoWallpaperStore.retain(id)
             playingSingleId = id
+            playingSingleSpec = spec
             try {
                 val engine = ExoPlayer.Builder(context).build()
                 player = engine
                 engine.repeatMode = Player.REPEAT_MODE_ONE
-                engine.volume = 0f
-                engine.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                engine.volume = if (spec.muted) 0f else 1f
+                engine.playbackParameters = PlaybackParameters(spec.playbackSpeed)
+                engine.videoScalingMode = if (spec.fitMode == "contain") {
+                    C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+                } else {
+                    C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                }
                 engine.setVideoSurfaceHolder(holder)
+                applyVideoEffectsSafely(engine, spec)
                 engine.setMediaSource(
                     ProgressiveMediaSource.Factory(FileDataSource.Factory())
                         .createMediaSource(MediaItem.fromUri(Uri.fromFile(file))),
@@ -355,11 +437,16 @@ class WowPaperVideoService : WallpaperService() {
             try {
                 val engine = ExoPlayer.Builder(context).build()
                 player = engine
-                engine.volume = 0f
-                engine.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                engine.volume = if (spec.muted) 0f else 1f
+                engine.videoScalingMode = if (spec.fitMode == "contain") {
+                    C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+                } else {
+                    C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                }
                 engine.repeatMode = if (singleClipLoop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                 engine.playbackParameters = PlaybackParameters(spec.playbackSpeed)
                 engine.setVideoSurfaceHolder(holder)
+                applyVideoEffectsSafely(engine, spec)
 
                 val mediaItem = MediaItem.Builder()
                     .setUri(Uri.fromFile(file))
@@ -464,6 +551,7 @@ class WowPaperVideoService : WallpaperService() {
         private fun stopAllPlayback() {
             stopTimeline()
             releasePlayer()
+            releaseWebRenderer()
         }
 
         private fun releaseStillBitmap() {
@@ -480,6 +568,7 @@ class WowPaperVideoService : WallpaperService() {
             }
             playingSingleId?.let { VideoWallpaperStore.release(this@WowPaperVideoService, it) }
             playingSingleId = null
+            playingSingleSpec = null
         }
     }
 }

@@ -490,6 +490,17 @@ internal object WallpaperQueueRuntime {
         (args["transition"] as? String)?.takeIf { it in setOf("fade", "none") }?.let {
             item.put("transition", it)
         }
+        (args["muted"] as? Boolean)?.let { item.put("muted", it) }
+        (args["flipHorizontal"] as? Boolean)?.let { item.put("flipHorizontal", it) }
+        (args["blur"] as? Number)?.toDouble()?.let { item.put("blur", it.coerceIn(0.0, 24.0)) }
+        (args["exposure"] as? Number)?.toDouble()?.let { item.put("exposure", it.coerceIn(-1.0, 1.0)) }
+        (args["contrast"] as? Number)?.toDouble()?.let { item.put("contrast", it.coerceIn(0.6, 1.8)) }
+        (args["saturation"] as? Number)?.toDouble()?.let { item.put("saturation", it.coerceIn(0.0, 2.0)) }
+        (args["warmth"] as? Number)?.toDouble()?.let { item.put("warmth", it.coerceIn(-1.0, 1.0)) }
+        (args["tint"] as? Number)?.toDouble()?.let { item.put("tint", it.coerceIn(-1.0, 1.0)) }
+        (args["hue"] as? Number)?.toDouble()?.let { item.put("hue", it.coerceIn(-45.0, 45.0)) }
+        (args["vignette"] as? Number)?.toDouble()?.let { item.put("vignette", it.coerceIn(0.0, 0.8)) }
+        (args["invertColors"] as? Boolean)?.let { item.put("invertColors", it) }
         (args["title"] as? String)?.let {
             item.put("title", it.trim().take(160))
         }

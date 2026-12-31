@@ -91,6 +91,28 @@ typedef PlatformMediaStorage = ({
 });
 
 class PlatformSourceBridge {
+  /// Resolve an authorized app-owned Wallpaper Engine Workshop video file
+  /// without opening a remote transport or bypassing permission checks.
+  Future<String?> wallpaperWorkshopVideoUri(
+    PluginManifest manifest,
+    SourceInstance instance,
+    WorkRef ref,
+  ) async {
+    if (!manifest.permissions.contains('steamWorkshop') ||
+        !RegExp(r'^[1-9][0-9]{0,19}$').hasMatch(ref.id)) {
+      return null;
+    }
+    final raw = await sourcePlatformChannel.invokeMethod<Object?>(
+      'steamWorkshop',
+      {'action': 'localStatus', 'id': ref.id},
+    );
+    final data = jsonMap(raw);
+    if (data['downloaded'] != true || data['type'] != 'video') return null;
+    final path = data['filePath'];
+    if (path is! String || path.isEmpty) return null;
+    return Uri.file(path).toString();
+  }
+
   /// Resolve an authorized Android MediaStore asset without opening a source
   /// script, a browsing cache file or a remote transport.
   Future<String?> wallpaperPhotoUri(
@@ -244,6 +266,8 @@ class PlatformSourceBridge {
           return await _webdav(instance, arguments, cancel);
         case 'smb':
           return await _smb(instance, arguments, cancel);
+        case 'steamWorkshop':
+          return await _steamWorkshop(instance, arguments, cancel);
       }
       throw const PluginExecutionException('未知平台能力');
     } on PluginExecutionException {
@@ -547,6 +571,73 @@ class PlatformSourceBridge {
       signing: instance.config['signing'] != false,
       seal: instance.config['seal'] == true,
     );
+  }
+
+  Future<Object?> _steamWorkshop(
+    SourceInstance instance,
+    Map<String, dynamic> arguments,
+    CancelToken cancel,
+  ) async {
+    if (!Platform.isAndroid) {
+      throw const PluginExecutionException(
+        'Steam 创意工坊原生通道当前仅支持 Android',
+        code: 'unsupported',
+      );
+    }
+    final action = '${arguments['action'] ?? ''}';
+    const allowedActions = {
+      'authBeginQr',
+      'authBeginPassword',
+      'authGuardCode',
+      'authPoll',
+      'authRestore',
+      'authStatus',
+      'authSignOut',
+      'query',
+      'details',
+      'cancelQuery',
+      'download',
+      'downloadStatus',
+      'downloadCancel',
+      'localStatus',
+      'listLocal',
+      'deleteLocal',
+    };
+    if (!allowedActions.contains(action)) {
+      throw const PluginExecutionException('不支持的 Steam 工坊操作', code: 'query');
+    }
+    final payload = Map<String, dynamic>.from(arguments);
+    final itemId = payload['id'];
+    if (itemId != null && !RegExp(r'^[1-9][0-9]{0,19}$').hasMatch('$itemId')) {
+      throw const PluginExecutionException('工坊 ID 无效', code: 'query');
+    }
+    if (const {
+      'authRestore',
+      'authStatus',
+      'query',
+      'details',
+      'download',
+    }.contains(action)) {
+      final username = await store.secrets.read(instance.id, 'username');
+      final refreshToken = await store.secrets.read(
+        instance.id,
+        'refreshToken',
+      );
+      if (username != null && username.isNotEmpty) {
+        payload['username'] = username;
+      }
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        payload['refreshToken'] = refreshToken;
+      }
+    }
+    final result = await sourcePlatformChannel.invokeMethod<Object?>(
+      'steamWorkshop',
+      payload,
+    );
+    if (cancel.isCancelled) {
+      throw const PluginExecutionException('请求已取消', code: 'cancelled');
+    }
+    return result;
   }
 
   Future<Map<String, dynamic>> _smb(

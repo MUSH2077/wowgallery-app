@@ -18,3 +18,8 @@ See client/assets/licenses/libsmb2-COPYING.txt for the component breakdown,
 libsmb2-LGPL-2.1.txt for the library and libsmb2-DCE-RPC-BSD-2-Clause.txt
 for the BSD notices and disclaimers. The Dart wrapper has a separate
 dart_smb2-BSD-3-Clause.txt notice in the same directory.
+
+Selected Android wallpaper, WebView live wallpaper, Scene .mpkg conversion,
+and Steam Workshop client components are adapted from WallForge (feiniaonn,
+MIT License; see client/assets/licenses/wallforge-MIT.txt) and Wowpaper Engine
+(MUSH2077, MIT License; see client/assets/licenses/wowpaper-engine-MIT.txt).

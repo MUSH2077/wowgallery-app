@@ -20,7 +20,7 @@ part 'source_media_format.dart';
 part 'source_playback_sequence.dart';
 part 'source_domain_slots.dart';
 
-const pluginSdkVersion = '1.24.0';
+const pluginSdkVersion = '1.25.0';
 
 // Host container support can advance without changing the embedded metadata
 // vocabulary or advertised playback containers of independently signed plugins.
@@ -126,6 +126,14 @@ class PluginManifest {
             !requiredHostCapabilities.contains('comments.imageUpload'))) {
       throw const FormatException('Comment image upload requires scoped HTTP');
     }
+    if (permissions.contains('steamWorkshop') &&
+        (!permissions.contains('auth') ||
+            !permissions.contains('secrets') ||
+            !requiredHostCapabilities.contains('steam.workshopClient'))) {
+      throw const FormatException(
+        'Steam Workshop permission requires auth, secrets and steam.workshopClient capability',
+      );
+    }
     if (domainSlots.isNotEmpty) {
       if (!permissions.contains('http') ||
           !requiredHostCapabilities.contains('http.userConfiguredDomains')) {
@@ -166,6 +174,7 @@ class PluginManifest {
     'documents',
     'webdav',
     'smb',
+    'steamWorkshop',
     'download',
     'upload',
     'commentUpload',

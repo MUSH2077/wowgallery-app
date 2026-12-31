@@ -8,8 +8,10 @@ import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart' hide WowGlassSurface;
 import '../../shared/widgets/wow_toast.dart';
 import '../source_host/settings_template.dart';
+import 'scene_wallpaper_sheet.dart';
 import 'wallpaper_queue_screen.dart';
 import 'wallpaper_queue_state.dart';
+import 'web_wallpaper_sheet.dart';
 
 class WowPaperSettingsScreen extends StatefulWidget {
   const WowPaperSettingsScreen({super.key});
@@ -415,6 +417,27 @@ class _WowPaperSettingsScreenState extends State<WowPaperSettingsScreen>
                       'hWallpaperQueueAvoidRecent',
                       subtitle: 'hWallpaperRotationRepeatHint',
                       available: random,
+                    ),
+                  ],
+                ),
+                SettingsGroup(
+                  isZh ? '扩展壁纸格式' : 'Extended Wallpaper Formats',
+                  children: [
+                    SettingsMenuTile(
+                      icon: Icons.public_rounded,
+                      title: isZh ? '网页动态壁纸' : 'Web Live Wallpapers',
+                      subtitle: isZh
+                          ? '隔离 WebView 运行时、帧率/分辨率/联网与媒体桥接'
+                          : 'Sandboxed WebView runtime, FPS, scale, network & media bridge',
+                      onTap: () => WebWallpaperSheet.open(context),
+                    ),
+                    SettingsMenuTile(
+                      icon: Icons.layers_rounded,
+                      title: isZh ? '场景壁纸 (.mpkg)' : 'Scene Wallpapers (.mpkg)',
+                      subtitle: isZh
+                          ? '本地将 scene.pkg 转换为 .mpkg 并导入官方应用或导出'
+                          : 'Convert scene.pkg to .mpkg for official import or export',
+                      onTap: () => SceneWallpaperSheet.open(context),
                     ),
                   ],
                 ),

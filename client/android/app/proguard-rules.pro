@@ -58,3 +58,15 @@
 -keep class com.alexmercerind.media_kit_video.** { *; }
 -dontwarn com.alexmercerind.mediakitandroidhelper.**
 -dontwarn com.alexmercerind.media_kit_video.**
+
+# Steam Workshop client (JavaSteam, Protobuf, Ktor, OkHttp, Zstd JNI, SpongyCastle)
+-keep class in.dragonbra.javasteam.** { *; }
+-keep class com.google.protobuf.** { *; }
+-keep class com.github.luben.zstd.** { *; }
+-keep class org.spongycastle.** { *; }
+-dontwarn in.dragonbra.javasteam.**
+-dontwarn io.ktor.**
+-dontwarn okhttp3.**
+-dontwarn org.spongycastle.**
+-dontwarn org.tukaani.**
+-dontwarn com.github.luben.zstd.**

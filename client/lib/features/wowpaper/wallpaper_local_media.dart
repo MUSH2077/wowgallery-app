@@ -53,6 +53,11 @@ class WallpaperLocalMedia {
       RegExp(r'^\d+$').hasMatch(ref.id) &&
       asset['originalUrl'] == 'photo:${ref.id}';
 
+  bool get _workshopVideo =>
+      video &&
+      RegExp(r'^[1-9][0-9]{0,19}$').hasMatch(ref.id) &&
+      asset['originalUrl'] == 'steamworkshop:video:${ref.id}';
+
   /// Allows a bounded thumbnail through the existing local-library renderer.
   bool get hasDeviceIdentity => _photo || _deviceFile;
 
@@ -90,7 +95,22 @@ class WallpaperLocalMedia {
   }
 
   Future<bool> available() async =>
-      ref.id.isNotEmpty && (_photo || _deviceFile || await _saved() != null);
+      ref.id.isNotEmpty &&
+      (_photo ||
+          _deviceFile ||
+          (_workshopVideo && await _workshopVideoUri() != null) ||
+          await _saved() != null);
+
+  Future<String?> _workshopVideoUri() async {
+    final instance = registry.store.findOrNull(work.instanceId);
+    if (instance == null || !instance.enabled) return null;
+    final package = await registry.package(instance.pluginId);
+    return registry.platform.wallpaperWorkshopVideoUri(
+      package.manifest,
+      instance,
+      work.ref,
+    );
+  }
 
   /// Returns a fresh URI, or null if the selected asset is no longer readable.
   Future<WallpaperLocalInput?> resolve() async {
@@ -130,6 +150,17 @@ class WallpaperLocalMedia {
         }
         return null;
       }
+    }
+    if (_workshopVideo && manifest.permissions.contains('steamWorkshop')) {
+      final uri = await registry.platform.wallpaperWorkshopVideoUri(
+        manifest,
+        instance,
+        work.ref,
+      );
+      context.checkCurrent();
+      return uri == null
+          ? null
+          : (kind: 'workshop_video', uri: uri, root: null);
     }
     final saved = await _saved();
     context.checkCurrent();

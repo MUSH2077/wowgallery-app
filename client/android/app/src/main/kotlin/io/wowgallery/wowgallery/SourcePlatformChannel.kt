@@ -12,6 +12,7 @@ import android.os.Build
 import android.webkit.CookieManager
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.wowgallery.wowgallery.steam.SteamWorkshopChannel
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -23,6 +24,7 @@ class SourcePlatformChannel(private val activity: MainActivity) {
     private val imageSearchPicker = ImageSearchPicker(activity, io)
     private val savedDownloads = SavedDownloadFiles(activity, io)
     private val compute = SourceComputeClient(activity)
+    private val steamWorkshop by lazy { SteamWorkshopChannel(activity.applicationContext) }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -34,6 +36,7 @@ class SourcePlatformChannel(private val activity: MainActivity) {
             "getApplicationId" -> result.success(activity.packageName)
             "computeWasm" -> compute.run(call, result)
             "cancelComputeWasm" -> { compute.cancel(call.argument<String>("id") ?: ""); result.success(null) }
+            "steamWorkshop" -> steamWorkshop.handle(call, result)
             "setUiLocale" -> {
                 val locale=call.argument<String>("locale")
                 require(locale == "en" || locale == "zh-Hans")
@@ -291,7 +294,7 @@ class SourcePlatformChannel(private val activity: MainActivity) {
         }
         throw SecurityException()
     }
-    fun close() { imageSearchPicker.close(); io.shutdown(); pendingTree?.error("closed","Activity closed",null); pendingTree = null }
+    fun close() { steamWorkshop.close(); imageSearchPicker.close(); io.shutdown(); pendingTree?.error("closed","Activity closed",null); pendingTree = null }
     private fun readableDocument(name: String, mime: String): Boolean = (mime.startsWith("image/") || mime == "video/mp4" || mime == "video/webm" || mime == "video/x-matroska") ||
         name.matches(Regex("(?i).*\\.(jpe?g|png|gif|webp|bmp|heic|heif|avif|mp4|webm|mkv)$"))
     companion object { const val REQUEST_TREE = 4103 }
