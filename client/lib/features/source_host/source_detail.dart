@@ -31,6 +31,7 @@ import 'gallery_viewer.dart';
 import 'gallery_video.dart';
 import '../../shared/widgets/gallery_panels.dart';
 import '../../shared/widgets/wow_containers.dart';
+import '../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import 'gallery_inline_video.dart';
 import 'gallery_episode_picker.dart';
@@ -74,13 +75,7 @@ import 'gallery_action_bar.dart';
 import 'gallery_remote_action_box.dart';
 import 'video_orientation.dart';
 import 'video_player_controls.dart'
-    show
-        VideoFlowChrome,
-        FlowSleep,
-        VideoFlowMenu,
-        VideoFlowProgress,
-        DetailDanmakuScope,
-        DetailDanmakuController;
+    show VideoFlowChrome, FlowSleep, VideoFlowMenu, VideoFlowProgress;
 import '../../plugins/gallery_continuation.dart';
 import '../../plugins/reader_progress.dart';
 import '../../core/preferences.dart' show isGlobalIncognitoEnabled;

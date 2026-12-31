@@ -1,3 +1,6 @@
+import 'dart:ui' show ImageFilter;
+
+import 'gallery_card_color.dart';
 import 'motion/wow_motion.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
@@ -374,6 +377,9 @@ class GalleryWorkCard extends StatelessWidget {
     this.bottomTrailing,
     this.statuses = const [],
     this.metadata = const [],
+    this.cardStyle = 'standard',
+    this.dynamicColor,
+    this.enableBlur = true,
     super.key,
   });
 
@@ -392,6 +398,12 @@ class GalleryWorkCard extends StatelessWidget {
   final List<Widget> statuses;
   final List<Widget> metadata;
 
+  /// `'standard'` (default outlined), `'dynamicColor'` (artwork-tinted surface),
+  /// or `'frostedOverlay'` (full-bleed artwork with frosted glass bottom bar).
+  final String cardStyle;
+  final Color? dynamicColor;
+  final bool enableBlur;
+
   static double lineHeight(BuildContext context, TextStyle? style) {
     final text = TextPainter(
       text: TextSpan(text: 'Ag中文', style: style),
@@ -402,41 +414,181 @@ class GalleryWorkCard extends StatelessWidget {
     return text.height;
   }
 
+  Widget _buildMediaFrame() => SizedBox(
+    width: double.infinity,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Stack(
+        children: [
+          if (mediaAspectRatio == null)
+            media
+          else
+            AspectRatio(
+              aspectRatio: mediaAspectRatio!,
+              child: SizedBox.expand(child: media),
+            ),
+          if (topLeading != null)
+            Positioned(left: 6, top: 6, child: topLeading!),
+          if (topTrailing != null)
+            Positioned(right: 6, top: 6, child: topTrailing!),
+          if (bottomLeading != null)
+            Positioned(left: 6, bottom: 6, child: bottomLeading!),
+          if (bottomTrailing != null)
+            Positioned(right: 6, bottom: 6, child: bottomTrailing!),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    return GalleryPanel(
+    final tokens = WowDesignTokens.of(context);
+    final brightness = Theme.of(context).brightness;
+    final hasFooter =
+        title.isNotEmpty ||
+        subtitle?.isNotEmpty == true ||
+        creator != null ||
+        statuses.isNotEmpty ||
+        metadata.isNotEmpty;
+
+    if (cardStyle == 'frostedOverlay') {
+      final useBlur = enableBlur && !MediaQuery.disableAnimationsOf(context);
+      final footerContent = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty)
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          if (subtitle?.isNotEmpty == true)
+            Text(
+              subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Colors.white.withValues(alpha: 0.84),
+              ),
+            ),
+          if (creator != null)
+            DefaultTextStyle.merge(
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.90)),
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  color: Colors.white.withValues(alpha: 0.86),
+                ),
+                child: creator!,
+              ),
+            ),
+          if (statuses.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final status in statuses)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: status,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (metadata.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.78)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: metadata,
+                ),
+              ),
+            ),
+        ],
+      );
+      final overlayBox = Container(
+        padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+        decoration: BoxDecoration(
+          color: useBlur
+              ? Colors.black.withValues(alpha: 0.34)
+              : Colors.black.withValues(alpha: 0.62),
+          border: Border(
+            top: BorderSide(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 0.5,
+            ),
+          ),
+        ),
+        child: footerContent,
+      );
+      return GalleryPanel(
+        radius: radius,
+        borderColor: Colors.white.withValues(
+          alpha: brightness == Brightness.dark ? 0.14 : 0.20,
+        ),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Stack(
+          children: [
+            _buildMediaFrame(),
+            if (hasFooter)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ClipRect(
+                  child: useBlur
+                      ? BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: overlayBox,
+                        )
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.42),
+                                Colors.black.withValues(alpha: 0.74),
+                              ],
+                            ),
+                          ),
+                          child: overlayBox,
+                        ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final harmonized = cardStyle == 'dynamicColor' && dynamicColor != null
+        ? harmonizeCardSurface(dynamicColor!, brightness, tokens)
+        : null;
+
+    Widget card = GalleryPanel(
       radius: radius,
+      backgroundColor: harmonized?.surface,
+      borderColor: harmonized?.border,
+      animateColorDuration: cardStyle == 'dynamicColor'
+          ? WowDesignTokens.standardMotion
+          : null,
       onTap: onTap,
       onLongPress: onLongPress,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Stack(
-                children: [
-                  if (mediaAspectRatio == null)
-                    media
-                  else
-                    AspectRatio(
-                      aspectRatio: mediaAspectRatio!,
-                      child: SizedBox.expand(child: media),
-                    ),
-                  if (topLeading != null)
-                    Positioned(left: 6, top: 6, child: topLeading!),
-                  if (topTrailing != null)
-                    Positioned(right: 6, top: 6, child: topTrailing!),
-                  if (bottomLeading != null)
-                    Positioned(left: 6, bottom: 6, child: bottomLeading!),
-                  if (bottomTrailing != null)
-                    Positioned(right: 6, bottom: 6, child: bottomTrailing!),
-                ],
-              ),
-            ),
-          ),
+          _buildMediaFrame(),
           if (title.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
@@ -494,6 +646,10 @@ class GalleryWorkCard extends StatelessWidget {
         ],
       ),
     );
+    if (harmonized != null) {
+      card = WowBadgeColorScope(color: harmonized.badgeAccent, child: card);
+    }
+    return card;
   }
 }
 

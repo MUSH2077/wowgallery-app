@@ -137,6 +137,8 @@ class WorkLibraryActions extends ConsumerWidget {
       final item = store?.find(work.ref);
       final imported = item != null;
       final starred = item?.starred == true;
+      final disableAnim = MediaQuery.disableAnimationsOf(context);
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       if (variant == WorkLibraryActionsVariant.floatingDock) {
         final onSurface = Theme.of(context).colorScheme.onSurface;
         final importLabel = imported
@@ -148,6 +150,8 @@ class WorkLibraryActions extends ConsumerWidget {
           iconSize: 22,
           foregroundColor: onSurface,
         );
+        final importedFg = Theme.of(context).colorScheme.onPrimary;
+        final idleFg = onSurface.withValues(alpha: 0.85);
         return RepaintBoundary(
           key: const ValueKey('detail-library-dock'),
           child: WowGlassSurface(
@@ -173,22 +177,55 @@ class WorkLibraryActions extends ConsumerWidget {
                               ),
                         child: IconButton(
                           style: dockStyle.copyWith(
-                            foregroundColor: WidgetStatePropertyAll(
-                              imported ? hostAccent : onSurface,
+                            padding: const WidgetStatePropertyAll(
+                              EdgeInsets.zero,
                             ),
                           ),
                           icon: activity.action(key) == 'import'
                               ? HostActionProgress(color: hostAccent)
-                              : WowActivationBurst(
-                                  active: imported,
-                                  color: hostAccent,
-                                  particles: false,
-                                  liftDy: -2.5,
-                                  child: Icon(
-                                    imported
-                                        ? Icons.inventory_2_rounded
-                                        : Icons.inventory_2_outlined,
-                                    size: 22,
+                              : AnimatedContainer(
+                                  duration: disableAnim
+                                      ? Duration.zero
+                                      : WowDesignTokens.fastMotion,
+                                  curve: WowDesignTokens.outQuintEnter,
+                                  width: 36,
+                                  height: 36,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: imported
+                                        ? hostAccent
+                                        : Colors.transparent,
+                                    border: Border.all(
+                                      color: imported
+                                          ? hostAccent
+                                          : onSurface.withValues(alpha: 0.22),
+                                      width: imported ? 1.0 : 1.1,
+                                    ),
+                                    boxShadow: imported
+                                        ? [
+                                            BoxShadow(
+                                              color: hostAccent.withValues(
+                                                alpha: isDark ? 0.42 : 0.26,
+                                              ),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: WowActivationBurst(
+                                    active: imported,
+                                    color: hostAccent,
+                                    particles: true,
+                                    liftDy: -2.5,
+                                    child: Icon(
+                                      imported
+                                          ? Icons.library_add_check_rounded
+                                          : Icons.library_add_outlined,
+                                      size: 20,
+                                      color: imported ? importedFg : idleFg,
+                                    ),
                                   ),
                                 ),
                           onPressed: busy || store == null
@@ -291,8 +328,8 @@ class WorkLibraryActions extends ConsumerWidget {
                             liftDy: -3.0,
                             child: Icon(
                               imported
-                                  ? Icons.inventory_2_rounded
-                                  : Icons.inventory_2_outlined,
+                                  ? Icons.library_add_check_rounded
+                                  : Icons.library_add_outlined,
                               size: 20,
                             ),
                           ),

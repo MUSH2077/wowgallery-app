@@ -37,6 +37,13 @@
 | **全局悬浮来源切换球** | `SourceSwitchOverlay` (`FloatingSourceOrb`) | `client/lib/features/source_host/source_switcher.dart` | 62dp 环绕卫星圆球 + 56dp 中心球、一体化按住即拖换位磁吸 + 抖动 `×` 粉碎删除；禁止在顶栏自绘来源切换器 |
 | **顶栏胶囊搜索入口** | `WowPillSearchTrigger` | `client/lib/shared/widgets/wow_components.dart` | 携带 `heroTag`（全局 `kGlobalSearchHeroTag`、单源 `wow_source_search_<id>`），支持内嵌搜图入口 |
 | **实时搜索输入框** | `WowSearchBar` | `client/lib/shared/widgets/wow_components.dart` | 用于全局搜索、单源搜索顶栏（共享 Hero）及设置页内联过滤 |
+| **零浪费集成编辑栏** | `WowIntegratedScopeHeader` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | `SourceBrowser` L1+L2 自适应单行（`推荐 发现 │ 插画推荐 漫画推荐 推荐用户 +`，~38dp）及多频道/大字号自动双行回退，单一防锁死 `+` 管理入口 |
+| **编辑排版频道条** | `WowEditorialTabStrip` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 左对齐无框文字 Tab + 2D 弹簧底线指示条（支持横向擦划、紧跟末项的 `+`、声明式 Surface `tabs` 与未来长按抖动删改） |
+| **二级无框流体子轨** | `WowSubScopeRail` & `WowRailAddButton` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | L2 子栏目、快捷筛选与声明式 Surface `filter_bar`（柔和主题底丸、紧跟末项 `+`、支持 `compact` 与 `trailing`） |
+| **详情与作者页 TabBar** | `buildWowDetailTabBar` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 作品/漫画详情（作品/评论）与作者主页规范无分割线短胶囊底线 `TabBar`（兼容 `TabBarView` 跟手滑动） |
+| **紧凑分段药丸切换** | `WowSegmentedPillBar` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 适用于少量独立切换选项组（左对齐紧凑版，不再作为 `SourceBrowser` 居中主头栏） |
+| **声明式浏览选项弹窗** | `GalleryOptionsButton.declarative` / `GalleryOptionsSpec` / `WowOptionSectionCard` | `client/lib/shared/widgets/gallery_options_sheet.dart` | 按页面模板声明式裁剪筛选/排序/显示页签（无筛选或无排序自动隐藏），卡片化分组容器提升显著度 |
+| **作品卡片动态取色** | `GalleryCardColorCache` / `harmonizeCardSurface` | `client/lib/shared/widgets/gallery_card_color.dart` | 纯 Flutter 256 项 LRU 缩略图主色提取，驱动 `cardStyle: dynamicColor` 与 `frostedOverlay` 模糊卡片 |
 
 ---
 

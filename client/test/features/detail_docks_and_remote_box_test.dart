@@ -166,17 +166,37 @@ void main() {
       await tester.pumpWidget(app(registry, SourceWorkDetail(manga.ref)));
       await tester.pumpAndSettle();
 
-      final backRect = tester.getRect(
+      expect(find.byType(TabBar), findsNothing);
+      expect(
         find.byKey(const ValueKey('detail-floating-back')),
+        findsOneWidget,
       );
-      final tabBarRect = tester.getRect(find.byType(TabBar));
-      expect(tabBarRect.left, greaterThanOrEqualTo(backRect.right));
       expect(find.byKey(const ValueKey('detail-link-dock')), findsOneWidget);
-      expect(find.byKey(const ValueKey('detail-library-dock')), findsOneWidget);
+      final libDock = find.byKey(const ValueKey('detail-library-dock'));
+      expect(libDock, findsOneWidget);
+      // Manga detail floating dock removes the Star button and uses clear
+      // hollow library_add_outlined when unimported.
+      expect(
+        find.descendant(of: libDock, matching: find.byIcon(Icons.star_outline)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: libDock, matching: find.byIcon(Icons.star_rounded)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: libDock,
+          matching: find.byIcon(Icons.library_add_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('detail-remote-action-box')),
         findsNothing,
       );
+      expect(find.byKey(const ValueKey('manga-section-tabs')), findsOneWidget);
+      expect(find.text('章节 · 1'), findsOneWidget);
       expect(find.text('评论 3'), findsOneWidget);
 
       await tester.tap(find.text('评论 3'));

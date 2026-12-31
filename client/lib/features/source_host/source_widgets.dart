@@ -17,6 +17,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../../plugins/plugin_runtime.dart' show PluginExecutionException;
 import 'source_local_scope.dart';
+import '../../shared/widgets/gallery_card_color.dart';
 import '../../shared/widgets/gallery_card_view.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
@@ -543,6 +544,7 @@ class GalleryUnsupportedMedia extends StatelessWidget {
     this.compact = false,
     this.showBadges = true,
     this.onNaturalSize,
+    this.onFileReady,
     super.key,
   });
   final SourceRegistry registry;
@@ -551,6 +553,7 @@ class GalleryUnsupportedMedia extends StatelessWidget {
   final bool compact;
   final bool showBadges;
   final ValueChanged<Size>? onNaturalSize;
+  final ValueChanged<File>? onFileReady;
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
@@ -567,6 +570,7 @@ class GalleryUnsupportedMedia extends StatelessWidget {
               ref: AssetRef(work.ref, '${asset['id']}', quality: 'thumbnail'),
               asset: {'thumbnailResource': hint},
               onNaturalSize: onNaturalSize,
+              onFileReady: onFileReady,
               fit: BoxFit.cover,
             )
           else
@@ -664,6 +668,7 @@ class SourceImage extends StatefulWidget {
     this.failure,
     this.failureBuilder,
     this.onImageResult,
+    this.onFileReady,
     this.naturalSize = false,
     this.onNaturalSize,
     this.fallbackThumbnailHint,
@@ -686,6 +691,7 @@ class SourceImage extends StatefulWidget {
   final Widget? failure;
   final Widget Function(Object error)? failureBuilder;
   final ValueChanged<Object?>? onImageResult;
+  final ValueChanged<File>? onFileReady;
   final Widget? loadingPlaceholder;
 
   /// Already decoded pixels of this thumbnail, owned by the active route.
@@ -730,6 +736,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  File? _resolvedFile;
   bool _slowThumbnail = false;
   Size? _size;
   int _generation = 0;
@@ -872,6 +879,15 @@ class _SourceImageState extends State<SourceImage> {
     } else if ((!old.naturalSize && widget.naturalSize) ||
         (old.onNaturalSize == null && widget.onNaturalSize != null)) {
       _readSize();
+    } else if (old.onFileReady == null &&
+        widget.onFileReady != null &&
+        _resolvedFile != null) {
+      final file = _resolvedFile!;
+      final generation = _generation;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _generation) return;
+        widget.onFileReady?.call(file);
+      });
     }
   }
 
@@ -897,6 +913,7 @@ class _SourceImageState extends State<SourceImage> {
     final latency = Stopwatch()..start();
     _slowThumbnail = false;
     _retryableFailure = false;
+    _resolvedFile = null;
     final hint = _usedHint = _thumbnailHint();
     final generation = ++_generation;
     _cardRead?.cancel();
@@ -970,6 +987,8 @@ class _SourceImageState extends State<SourceImage> {
                 widget.ref.quality == 'thumbnail' &&
                 latency.elapsed > WowDesignTokens.badgeMotion;
             _lease = widget.registry.retainMedia(file);
+            _resolvedFile = file;
+            widget.onFileReady?.call(file);
           }
           return file;
         });
@@ -1401,850 +1420,959 @@ class SourceWorkCard extends ConsumerWidget {
           ...registry.gallery.display(work.instanceId),
           ...GalleryPreferences.cardOverrides(displayOverride),
         };
-        final image = GalleryRestrictedPreview(
-          registry,
-          current,
-          child:
-              imageOverride ??
-              SourceArtwork(
-                registry,
-                current,
-                quality: '${settings['previewQuality']}',
-                fixed: fixed || settings['layout'] == 'list',
-                coverFit: settings['coverFit'] == 'contain'
-                    ? BoxFit.contain
-                    : BoxFit.cover,
-                showBadges: settings['showMediaBadges'] != false,
-                showVideoDuration: false,
-              ),
-        );
-        void navigate(GalleryDetailRouteData data) {
-          try {
-            if (onDetailNavigate != null) {
-              onDetailNavigate!(data);
-            } else {
-              context.push(workPath(current.ref), extra: data);
-            }
-          } catch (_) {
-            data.transition?.dispose();
-            data.videoHandoff?.close();
-            rethrow;
-          }
-        }
-
-        bool openLocalMedia(
-          SourceWork openedWork,
-          int page,
-          GalleryPreviewOrigin? origin,
-          GalleryPreviewOrigin? Function(String assetId)? returnCapture,
-        ) {
-          final description = registry.cachedDescription(openedWork.instanceId);
-          final asset = openedWork.mediaItems.elementAtOrNull(page);
-          // Photo-inspector sources with platform permission use the reader
-          // directly. Network shares and navigable collection rows keep detail.
-          if (description?.presentation.workDetailPreset != 'photo_inspector' ||
-              description?.auth.kind != 'permission' ||
-              asset == null ||
-              (!asset.imageSupported &&
-                  !galleryVideoAvailable(registry, openedWork.assets[page]))) {
-            return false;
-          }
-          unawaited(
-            openGalleryViewer(
-              context,
-              registry,
-              openedWork,
-              page,
-              sequence: sequence,
-              origin: origin,
-              returnCapture: returnCapture == null
-                  ? null
-                  : () => returnCapture(asset.id),
-              autoPlayVideo: true,
-            ),
+        final dynamicColorEnabled = settings['cardStyle'] == 'dynamicColor';
+        final colorCacheKey =
+            '${current.instanceId}|${current.id}|${current.displayCover?['id']}';
+        Widget buildCard(Color? sampledColor, ValueChanged<File>? onFileReady) {
+          final image = GalleryRestrictedPreview(
+            registry,
+            current,
+            child:
+                imageOverride ??
+                SourceArtwork(
+                  registry,
+                  current,
+                  quality: '${settings['previewQuality']}',
+                  fixed: fixed || settings['layout'] == 'list',
+                  coverFit: settings['coverFit'] == 'contain'
+                      ? BoxFit.contain
+                      : BoxFit.cover,
+                  showBadges: settings['showMediaBadges'] != false,
+                  showVideoDuration: false,
+                  onFileReady: onFileReady,
+                ),
           );
-          return true;
-        }
-
-        void open({
-          GalleryPreviewOrigin? origin,
-          GalleryPreviewOrigin? Function(String assetId)? returnCapture,
-          SourceWork? targetWork,
-          WorkMultiPagePrefetcher? prefetcher,
-          String? assetId,
-          int pageIndex = 0,
-          GalleryVideoHandoff? videoHandoff,
-        }) {
-          if (!context.mounted ||
-              (targetWork == null
-                  ? !PrimaryPageScope.canInteract(context)
-                  : PrimaryPageScope.maybeOf(context)?.selected == false) ||
-              registry.browseSessionContext(work.instanceId) != cardContext) {
-            origin?.dispose();
-            videoHandoff?.close();
-            return;
-          }
-          if (onOpen != null && onDetailNavigate == null) {
-            origin?.dispose();
-            if (videoHandoff == null) {
-              onOpen!();
-            } else {
-              unawaited(
-                videoHandoff.player.stop().whenComplete(() {
-                  videoHandoff.close();
-                  if (context.mounted &&
-                      registry.browseSessionContext(work.instanceId) ==
-                          cardContext) {
-                    onOpen!();
-                  }
-                }),
-              );
+          void navigate(GalleryDetailRouteData data) {
+            try {
+              if (onDetailNavigate != null) {
+                onDetailNavigate!(data);
+              } else {
+                context.push(workPath(current.ref), extra: data);
+              }
+            } catch (_) {
+              data.transition?.dispose();
+              data.videoHandoff?.close();
+              rethrow;
             }
-            return;
           }
-          final target = targetWork ?? current;
-          if (openLocalMedia(target, pageIndex, origin, returnCapture)) {
-            videoHandoff?.close();
-            return;
-          }
-          navigate(
-            GalleryDetailRouteData.fromCard(
-              registry,
-              target,
-              sequence: sequence,
-              preview: targetWork == null
-                  ? preview ??
-                        (previewContext == null
-                            ? null
-                            : GalleryDetailPreview.capture(
-                                registry,
-                                work,
-                                previewContext,
-                              ))
-                  : GalleryDetailPreview.capture(
+
+          bool openLocalMedia(
+            SourceWork openedWork,
+            int page,
+            GalleryPreviewOrigin? origin,
+            GalleryPreviewOrigin? Function(String assetId)? returnCapture,
+          ) {
+            final description = registry.cachedDescription(
+              openedWork.instanceId,
+            );
+            final asset = openedWork.mediaItems.elementAtOrNull(page);
+            // Photo-inspector sources with platform permission use the reader
+            // directly. Network shares and navigable collection rows keep detail.
+            if (description?.presentation.workDetailPreset !=
+                    'photo_inspector' ||
+                description?.auth.kind != 'permission' ||
+                asset == null ||
+                (!asset.imageSupported &&
+                    !galleryVideoAvailable(
                       registry,
-                      target,
-                      cardContext,
-                      prefetcher: prefetcher,
-                    ),
-              origin: origin,
-              returnCapture: returnCapture,
-              assetId: assetId,
-              videoHandoff: videoHandoff,
-            ),
-          );
-        }
+                      openedWork.assets[page],
+                    ))) {
+              return false;
+            }
+            unawaited(
+              openGalleryViewer(
+                context,
+                registry,
+                openedWork,
+                page,
+                sequence: sequence,
+                origin: origin,
+                returnCapture: returnCapture == null
+                    ? null
+                    : () => returnCapture(asset.id),
+                autoPlayVideo: true,
+              ),
+            );
+            return true;
+          }
 
-        final library = ref.watch(localFavoritesProvider).asData?.value;
-        final imported = library?.find(work.ref);
-        final source = registry.store.metadata(current.instanceId);
-        final selection = WorkSelectionScope.readOf(context);
-        List<PopupMenuItem<String>> buildMenuItems(WidgetRef menuRef) {
-          final current = registry.gallery.present(work);
-          final policy = SourceMediaPolicy(
-            registry.cachedDescription(current.instanceId),
-          );
-          final mayEdit =
-              source != null &&
-              source.enabled &&
-              registry.packages.isEnabled(source.pluginId) &&
-              current.mediaItems.isNotEmpty &&
-              policy.forItem(current.mediaItems.first, SourceMediaUse.edit);
-          final editManifest = mayEdit
-              ? inspectedManifest(menuRef, registry, source.pluginId)
-              : null;
-          final library = menuRef.watch(localFavoritesProvider).asData?.value;
-          final imported = library?.find(work.ref);
-          final activity = menuRef.watch(libraryActivityProvider(registry));
-          final busy = activity.busy(libraryWorkKey(work.ref));
-          final creatorRef = current.creator['id'] == null
-              ? null
-              : CreatorRef(
-                  current.instanceId,
-                  '${current.creator['lookupKey'] ?? current.creator['id']}',
+          void open({
+            GalleryPreviewOrigin? origin,
+            GalleryPreviewOrigin? Function(String assetId)? returnCapture,
+            SourceWork? targetWork,
+            WorkMultiPagePrefetcher? prefetcher,
+            String? assetId,
+            int pageIndex = 0,
+            GalleryVideoHandoff? videoHandoff,
+          }) {
+            if (!context.mounted ||
+                (targetWork == null
+                    ? !PrimaryPageScope.canInteract(context)
+                    : PrimaryPageScope.maybeOf(context)?.selected == false) ||
+                registry.browseSessionContext(work.instanceId) != cardContext) {
+              origin?.dispose();
+              videoHandoff?.close();
+              return;
+            }
+            if (onOpen != null && onDetailNavigate == null) {
+              origin?.dispose();
+              if (videoHandoff == null) {
+                onOpen!();
+              } else {
+                unawaited(
+                  videoHandoff.player.stop().whenComplete(() {
+                    videoHandoff.close();
+                    if (context.mounted &&
+                        registry.browseSessionContext(work.instanceId) ==
+                            cardContext) {
+                      onOpen!();
+                    }
+                  }),
                 );
-          final savedCreator = creatorRef == null
-              ? null
-              : menuRef
-                    .watch(creatorLibraryProvider)
-                    .asData
-                    ?.value
-                    .forRef(creatorRef);
-          final creatorBusy =
-              creatorRef != null &&
-              activity.busy(libraryCreatorKey(creatorRef));
-          return <PopupMenuItem<String>>[
-            GalleryEntityAction(
-              value: 'host-seen',
-              icon: HostActionIcon(
-                current.instanceId,
-                Icons.visibility_outlined,
+              }
+              return;
+            }
+            final target = targetWork ?? current;
+            if (openLocalMedia(target, pageIndex, origin, returnCapture)) {
+              videoHandoff?.close();
+              return;
+            }
+            navigate(
+              GalleryDetailRouteData.fromCard(
+                registry,
+                target,
+                sequence: sequence,
+                preview: targetWork == null
+                    ? preview ??
+                          (previewContext == null
+                              ? null
+                              : GalleryDetailPreview.capture(
+                                  registry,
+                                  work,
+                                  previewContext,
+                                ))
+                    : GalleryDetailPreview.capture(
+                        registry,
+                        target,
+                        cardContext,
+                        prefetcher: prefetcher,
+                      ),
+                origin: origin,
+                returnCapture: returnCapture,
+                assetId: assetId,
+                videoHandoff: videoHandoff,
               ),
-              label: ht('hSeenMenu'),
-            ),
-            for (final action
-                in registry
-                        .cachedDescription(work.instanceId)
-                        ?.interactions
-                        .where(
-                          (v) => v.scope == 'work' && v.appliesTo(current.data),
-                        ) ??
-                    <SourceInteraction>[])
+            );
+          }
+
+          final library = ref.watch(localFavoritesProvider).asData?.value;
+          final imported = library?.find(work.ref);
+          final source = registry.store.metadata(current.instanceId);
+          final selection = WorkSelectionScope.readOf(context);
+          List<PopupMenuItem<String>> buildMenuItems(WidgetRef menuRef) {
+            final current = registry.gallery.present(work);
+            final policy = SourceMediaPolicy(
+              registry.cachedDescription(current.instanceId),
+            );
+            final mayEdit =
+                source != null &&
+                source.enabled &&
+                registry.packages.isEnabled(source.pluginId) &&
+                current.mediaItems.isNotEmpty &&
+                policy.forItem(current.mediaItems.first, SourceMediaUse.edit);
+            final editManifest = mayEdit
+                ? inspectedManifest(menuRef, registry, source.pluginId)
+                : null;
+            final library = menuRef.watch(localFavoritesProvider).asData?.value;
+            final imported = library?.find(work.ref);
+            final activity = menuRef.watch(libraryActivityProvider(registry));
+            final busy = activity.busy(libraryWorkKey(work.ref));
+            final creatorRef = current.creator['id'] == null
+                ? null
+                : CreatorRef(
+                    current.instanceId,
+                    '${current.creator['lookupKey'] ?? current.creator['id']}',
+                  );
+            final savedCreator = creatorRef == null
+                ? null
+                : menuRef
+                      .watch(creatorLibraryProvider)
+                      .asData
+                      ?.value
+                      .forRef(creatorRef);
+            final creatorBusy =
+                creatorRef != null &&
+                activity.busy(libraryCreatorKey(creatorRef));
+            return <PopupMenuItem<String>>[
               GalleryEntityAction(
-                value: 'interaction:${action.id}',
-                domain: ActionDomain.site,
-                enabled:
-                    action.enabled &&
-                    context.mounted &&
-                    GalleryInteractionScope.isReady(context) &&
-                    !registry.interactionBusy(
-                      work.instanceId,
-                      action.scope,
-                      work.id,
-                    ),
-                selected: current.data[action.stateKey] == true,
-                icon: SourceBrandMark(
+                value: 'host-seen',
+                icon: HostActionIcon(
                   current.instanceId,
-                  icon: interactionIcon(
-                    action,
-                    current.data[action.stateKey] == true,
-                  ),
-                  selected: current.data[action.stateKey] == true,
-                  bare: true,
+                  Icons.visibility_outlined,
                 ),
-                label:
-                    '${current.data[action.stateKey] == true ? ht('hCancel393') : ''}${action.label}',
+                label: ht('hSeenMenu'),
               ),
-            if (registry.cachedDescription(work.instanceId)
-                case final description?
-                when SourceComments(description, work.id).read != null &&
-                    (description.commentEditor.isNotEmpty ||
-                        SourceComments(description).page != null))
-              GalleryEntityAction(
-                value: 'replies',
-                domain: ActionDomain.site,
-                icon: SourceBrandMark(
-                  current.instanceId,
-                  icon: Icons.chat_bubble_outline,
-                  bare: true,
-                ),
-                label: ht('hViewReplies109'),
-              ),
-            if (galleryActionAppliesTo(
-              registry.cachedDescription(work.instanceId),
-              'favorite',
-              current.data,
-            ))
-              if (galleryLongPressAction(
-                    registry.cachedDescription(work.instanceId),
-                    'favorite',
-                  )
-                  case final Map<String, dynamic> form)
+              for (final action
+                  in registry
+                          .cachedDescription(work.instanceId)
+                          ?.interactions
+                          .where(
+                            (v) =>
+                                v.scope == 'work' && v.appliesTo(current.data),
+                          ) ??
+                      <SourceInteraction>[])
                 GalleryEntityAction(
-                  value: 'favorite-group',
+                  value: 'interaction:${action.id}',
+                  domain: ActionDomain.site,
+                  enabled:
+                      action.enabled &&
+                      context.mounted &&
+                      GalleryInteractionScope.isReady(context) &&
+                      !registry.interactionBusy(
+                        work.instanceId,
+                        action.scope,
+                        work.id,
+                      ),
+                  selected: current.data[action.stateKey] == true,
+                  icon: SourceBrandMark(
+                    current.instanceId,
+                    icon: interactionIcon(
+                      action,
+                      current.data[action.stateKey] == true,
+                    ),
+                    selected: current.data[action.stateKey] == true,
+                    bare: true,
+                  ),
+                  label:
+                      '${current.data[action.stateKey] == true ? ht('hCancel393') : ''}${action.label}',
+                ),
+              if (registry.cachedDescription(work.instanceId)
+                  case final description?
+                  when SourceComments(description, work.id).read != null &&
+                      (description.commentEditor.isNotEmpty ||
+                          SourceComments(description).page != null))
+                GalleryEntityAction(
+                  value: 'replies',
                   domain: ActionDomain.site,
                   icon: SourceBrandMark(
                     current.instanceId,
-                    icon: Icons.collections_bookmark_outlined,
+                    icon: Icons.chat_bubble_outline,
                     bare: true,
                   ),
-                  label: '${form['label']}',
+                  label: ht('hViewReplies109'),
                 ),
-            GalleryEntityAction(
-              value: imported == null ? 'host-import' : 'local-favorite',
-              enabled: !busy && library != null,
-              selected: imported != null,
-              icon: HostActionIcon(
-                current.instanceId,
-                imported == null
-                    ? Icons.photo_library_outlined
-                    : Icons.photo_library,
+              if (galleryActionAppliesTo(
+                registry.cachedDescription(work.instanceId),
+                'favorite',
+                current.data,
+              ))
+                if (galleryLongPressAction(
+                      registry.cachedDescription(work.instanceId),
+                      'favorite',
+                    )
+                    case final Map<String, dynamic> form)
+                  GalleryEntityAction(
+                    value: 'favorite-group',
+                    domain: ActionDomain.site,
+                    icon: SourceBrandMark(
+                      current.instanceId,
+                      icon: Icons.collections_bookmark_outlined,
+                      bare: true,
+                    ),
+                    label: '${form['label']}',
+                  ),
+              GalleryEntityAction(
+                value: imported == null ? 'host-import' : 'local-favorite',
+                enabled: !busy && library != null,
                 selected: imported != null,
-                busy: activity.action(libraryWorkKey(work.ref)) == 'import',
+                icon: HostActionIcon(
+                  current.instanceId,
+                  imported == null
+                      ? Icons.photo_library_outlined
+                      : Icons.photo_library,
+                  selected: imported != null,
+                  busy: activity.action(libraryWorkKey(work.ref)) == 'import',
+                ),
+                label: imported == null
+                    ? ht('hAddWorkToLibrary691')
+                    : ht('hInLibraryManageCategories586'),
               ),
-              label: imported == null
-                  ? ht('hAddWorkToLibrary691')
-                  : ht('hInLibraryManageCategories586'),
-            ),
-            GalleryEntityAction(
-              value: 'host-star',
-              enabled: !busy && library != null,
-              selected: imported?.starred == true,
-              icon: HostActionIcon(
-                current.instanceId,
-                imported?.starred == true ? Icons.star : Icons.star_outline,
+              GalleryEntityAction(
+                value: 'host-star',
+                enabled: !busy && library != null,
                 selected: imported?.starred == true,
-                busy: activity.action(libraryWorkKey(work.ref)) == 'star',
-              ),
-              label: imported?.starred == true
-                  ? ht('hUnstar398')
-                  : ht('hStar68'),
-            ),
-            if (imported != null)
-              GalleryEntityAction(
-                value: 'host-remove',
-                enabled: !busy,
                 icon: HostActionIcon(
                   current.instanceId,
-                  Icons.remove_circle_outline,
+                  imported?.starred == true ? Icons.star : Icons.star_outline,
+                  selected: imported?.starred == true,
+                  busy: activity.action(libraryWorkKey(work.ref)) == 'star',
                 ),
-                label: ht('hRemoveFromLibrary569'),
+                label: imported?.starred == true
+                    ? ht('hUnstar398')
+                    : ht('hStar68'),
               ),
-            if (source != null && current.creator['id'] != null)
-              GalleryEntityAction(
-                value: 'host-creator',
-                enabled:
-                    !creatorBusy &&
-                    menuRef.watch(creatorLibraryProvider).hasValue,
-                selected: savedCreator != null,
-                icon: HostActionIcon(
-                  current.instanceId,
-                  savedCreator == null
-                      ? Icons.person_add_alt
-                      : Icons.person_pin,
+              if (imported != null)
+                GalleryEntityAction(
+                  value: 'host-remove',
+                  enabled: !busy,
+                  icon: HostActionIcon(
+                    current.instanceId,
+                    Icons.remove_circle_outline,
+                  ),
+                  label: ht('hRemoveFromLibrary569'),
+                ),
+              if (source != null && current.creator['id'] != null)
+                GalleryEntityAction(
+                  value: 'host-creator',
+                  enabled:
+                      !creatorBusy &&
+                      menuRef.watch(creatorLibraryProvider).hasValue,
                   selected: savedCreator != null,
-                  busy: creatorBusy,
+                  icon: HostActionIcon(
+                    current.instanceId,
+                    savedCreator == null
+                        ? Icons.person_add_alt
+                        : Icons.person_pin,
+                    selected: savedCreator != null,
+                    busy: creatorBusy,
+                  ),
+                  label: savedCreator == null
+                      ? ht('hAddCreatorToLibrary703')
+                      : ht('hInLibraryViewCreator585'),
                 ),
-                label: savedCreator == null
-                    ? ht('hAddCreatorToLibrary703')
-                    : ht('hInLibraryViewCreator585'),
-              ),
-            if (source != null &&
-                current.data.containsKey('isFavorite') &&
-                galleryTargetInteractions(
-                  registry.cachedDescription(work.instanceId),
-                  'favorite',
-                ).isEmpty)
-              GalleryEntityAction(
-                value: 'favorite',
-                domain: ActionDomain.site,
-                selected: current.isFavorite,
-                icon: SourceBrandMark(
-                  current.instanceId,
-                  icon: current.isFavorite
-                      ? Icons.favorite
-                      : Icons.favorite_outline,
+              if (source != null &&
+                  current.data.containsKey('isFavorite') &&
+                  galleryTargetInteractions(
+                    registry.cachedDescription(work.instanceId),
+                    'favorite',
+                  ).isEmpty)
+                GalleryEntityAction(
+                  value: 'favorite',
+                  domain: ActionDomain.site,
                   selected: current.isFavorite,
-                  bare: true,
+                  icon: SourceBrandMark(
+                    current.instanceId,
+                    icon: current.isFavorite
+                        ? Icons.favorite
+                        : Icons.favorite_outline,
+                    selected: current.isFavorite,
+                    bare: true,
+                  ),
+                  label: ht('hFavorites35', [
+                    current.isFavorite ? ht('hCancel393') : '',
+                    registry.store.metadata(current.instanceId)?.name ??
+                        ht('hSite624'),
+                  ]),
                 ),
-                label: ht('hFavorites35', [
-                  current.isFavorite ? ht('hCancel393') : '',
-                  registry.store.metadata(current.instanceId)?.name ??
-                      ht('hSite624'),
-                ]),
-              ),
-            if (editManifest != null && EditorSourcePolicy.allows(editManifest))
+              if (editManifest != null &&
+                  EditorSourcePolicy.allows(editManifest))
+                GalleryEntityAction(
+                  value: 'edit',
+                  icon: const Icon(Icons.edit_outlined),
+                  label: ht('hEditImage'),
+                ),
+              if (source != null &&
+                  source.enabled &&
+                  registry.packages.isEnabled(source.pluginId) &&
+                  policy.canSaveImages(current))
+                GalleryEntityAction(
+                  value: 'download',
+                  icon: const Icon(Icons.download_outlined),
+                  label: ht('hDownloadWork533'),
+                ),
+              if (selection != null)
+                GalleryEntityAction(
+                  value: 'multi-select',
+                  icon: const Icon(Icons.library_add_check_outlined),
+                  label: ht('hSelectionContinueMultiSelect'),
+                ),
+              if (current.pageUrl != null)
+                GalleryEntityAction(
+                  value: 'share',
+                  icon: const Icon(Icons.share_outlined),
+                  label: ht('hShareWork205'),
+                ),
               GalleryEntityAction(
-                value: 'edit',
-                icon: const Icon(Icons.edit_outlined),
-                label: ht('hEditImage'),
+                value: 'block-work',
+                icon: const Icon(Icons.visibility_off_outlined),
+                label: ht('hBlockWork369'),
               ),
-            if (source != null &&
-                source.enabled &&
-                registry.packages.isEnabled(source.pluginId) &&
-                policy.canSaveImages(current))
-              GalleryEntityAction(
-                value: 'download',
-                icon: const Icon(Icons.download_outlined),
-                label: ht('hDownloadWork533'),
+              if (current.creator['id'] != null)
+                GalleryEntityAction(
+                  value: 'block-creator',
+                  icon: const Icon(Icons.person_off_outlined),
+                  label: ht('hBlockCreator370'),
+                ),
+            ];
+          }
+
+          final fields = galleryCardFields(
+            registry.cachedDescription(current.instanceId),
+          );
+          final timestamps = <Widget>[
+            if (settings['showTime'] == true &&
+                !fields.any(
+                  (field) =>
+                      field.type == 'date' &&
+                      field.dataKey == 'postedAt' &&
+                      current.data['timestampKind'] != 'indexed',
+                ) &&
+                DateTime.tryParse('${current.data['postedAt'] ?? ''}') != null)
+              Text(
+                HostStrings.dateValue(current.data['postedAt']),
+                style: Theme.of(context).textTheme.labelSmall,
               ),
-            if (selection != null)
-              GalleryEntityAction(
-                value: 'multi-select',
-                icon: const Icon(Icons.library_add_check_outlined),
-                label: ht('hSelectionContinueMultiSelect'),
-              ),
-            if (current.pageUrl != null)
-              GalleryEntityAction(
-                value: 'share',
-                icon: const Icon(Icons.share_outlined),
-                label: ht('hShareWork205'),
-              ),
-            GalleryEntityAction(
-              value: 'block-work',
-              icon: const Icon(Icons.visibility_off_outlined),
-              label: ht('hBlockWork369'),
-            ),
-            if (current.creator['id'] != null)
-              GalleryEntityAction(
-                value: 'block-creator',
-                icon: const Icon(Icons.person_off_outlined),
-                label: ht('hBlockCreator370'),
+            if (settings['showTime'] == true &&
+                imported != null &&
+                DateTime.tryParse(imported.savedAt) != null)
+              Text(
+                '${ht('hBrowseLibraryAdded')} · ${HostStrings.dateValue(imported.savedAt)}',
+                style: Theme.of(context).textTheme.labelSmall,
               ),
           ];
-        }
-
-        final fields = galleryCardFields(
-          registry.cachedDescription(current.instanceId),
-        );
-        final timestamps = <Widget>[
-          if (settings['showTime'] == true &&
-              !fields.any(
-                (field) =>
-                    field.type == 'date' &&
-                    field.dataKey == 'postedAt' &&
-                    current.data['timestampKind'] != 'indexed',
-              ) &&
-              DateTime.tryParse('${current.data['postedAt'] ?? ''}') != null)
-            Text(
-              HostStrings.dateValue(current.data['postedAt']),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          if (settings['showTime'] == true &&
-              imported != null &&
-              DateTime.tryParse(imported.savedAt) != null)
-            Text(
-              '${ht('hBrowseLibraryAdded')} · ${HostStrings.dateValue(imported.savedAt)}',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-        ];
-        final localStates = <Widget>[
-          if (settings['showLocalStatus'] != false) ...[
-            if (imported != null)
+          final localStates = <Widget>[
+            if (settings['showLocalStatus'] != false) ...[
+              if (imported != null)
+                WowCardStatusIcon(
+                  Icons.photo_library,
+                  tooltip: ht('hBrowseInLibrary'),
+                ),
+              if (imported?.starred == true)
+                WowCardStatusIcon(Icons.star, tooltip: ht('hBrowseStarred')),
+              if (saved?.contains(work.ref) == true)
+                WowCardStatusIcon(
+                  Icons.download_done,
+                  tooltip: ht('hBrowseSaved'),
+                ),
+            ],
+            if (current.isFavorite && settings['showSourceBadge'] != false)
               WowCardStatusIcon(
-                Icons.photo_library,
-                tooltip: ht('hBrowseInLibrary'),
+                Icons.favorite,
+                tooltip: ht('hSiteFavorites626'),
               ),
-            if (imported?.starred == true)
-              WowCardStatusIcon(Icons.star, tooltip: ht('hBrowseStarred')),
-            if (saved?.contains(work.ref) == true)
-              WowCardStatusIcon(
-                Icons.download_done,
-                tooltip: ht('hBrowseSaved'),
-              ),
-          ],
-          if (current.isFavorite && settings['showSourceBadge'] != false)
-            WowCardStatusIcon(Icons.favorite, tooltip: ht('hSiteFavorites626')),
-        ];
-        if (seen != null && settings['showLocalStatus'] != false) {
-          final badge = WowCardStatusIcon(
-            Icons.visibility,
-            tooltip: ht('hSeen'),
-          );
-          if (settings['layout'] == 'list' || settings['layout'] == 'post') {
-            // These badges occupy a metadata row rather than an image overlay.
-            // Reserve its geometry so a mark cannot move the reading pixels.
-            localStates.add(
-              Visibility(
-                visible: seen == true,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: badge,
-              ),
+          ];
+          if (seen != null && settings['showLocalStatus'] != false) {
+            final badge = WowCardStatusIcon(
+              Icons.visibility,
+              tooltip: ht('hSeen'),
             );
-          } else if (seen == true) {
-            localStates.add(badge);
-          }
-        }
-        final liveMenuItems = Consumer(
-          builder: (context, menuRef, _) => ListenableBuilder(
-            listenable: Listenable.merge([
-              registry.gallery,
-              menuRef.watch(localFavoritesProvider).asData?.value,
-              if (work.creator['id'] != null)
-                menuRef.watch(creatorLibraryProvider).asData?.value,
-              menuRef.watch(libraryActivityProvider(registry)),
-            ]),
-            builder: (context, _) =>
-                GalleryEntityMenuItems(buildMenuItems(menuRef)),
-          ),
-        );
-        bool validCard() =>
-            context.mounted &&
-            PrimaryPageScope.maybeOf(context)?.selected != false &&
-            cardContext == registry.browseSessionContext(work.instanceId);
-
-        // Snapshot creation walks source metadata. Defer it until an action
-        // surface actually opens so rebuilding a browse page stays cheap.
-        late final liveSource = registry.store.findOrNull(current.instanceId);
-        late final entity = liveSource == null
-            ? null
-            : ExternalEntity.work(liveSource, current);
-
-        Future<void> runAction(
-          String value, {
-          GalleryPreviewOrigin? Function(String assetId)? captureEditorSource,
-        }) async {
-          if (!validCard()) return;
-          if (value == 'multi-select') {
-            selection?.toggle(current);
-            return;
-          }
-          await _action(
-            context,
-            ref,
-            value,
-            captureEditorSource: captureEditorSource,
-          );
-        }
-
-        Future<void> openMenu() async {
-          if (!validCard() || !PrimaryPageScope.canInteract(context)) return;
-          await showGalleryEntityMenu(
-            context,
-            registry,
-            entity,
-            items: const [],
-            liveItems: liveMenuItems,
-            isCurrent: validCard,
-            onSelected: (value) => unawaited(runAction(value)),
-          );
-        }
-
-        if (settings['layout'] == 'post') {
-          final menuItems = buildMenuItems(ref);
-          final session = registry.browseSessionContext(current.instanceId);
-          bool valid() =>
-              context.mounted &&
-              PrimaryPageScope.maybeOf(context)?.selected != false &&
-              session == registry.browseSessionContext(current.instanceId);
-          final description = registry.cachedDescription(current.instanceId);
-          final quick = <GalleryEntityAction>[];
-          for (final item in menuItems.whereType<GalleryEntityAction>()) {
-            final interaction = description?.interactions
-                .where((a) => item.value == 'interaction:${a.id}')
-                .firstOrNull;
-            if (interaction != null &&
-                {
-                  'heart',
-                  'like',
-                  'bookmark',
-                  'favorite',
-                  'vote',
-                  'repost',
-                }.contains(interaction.icon) &&
-                quick.length < 3) {
-              quick.insert(
-                interaction.icon == 'repost' ? 0 : quick.length,
-                GalleryEntityAction(
-                  value: item.value,
-                  domain: item.domain,
-                  countKey: interaction.countKey,
-                  icon: interaction.accepts(current.data[interaction.stateKey])
-                      ? item.icon
-                      : Badge(
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          textColor: Theme.of(
-                            context,
-                          ).colorScheme.onSurfaceVariant,
-                          label: const Text('?'),
-                          child: item.icon,
-                        ),
-                  enabled: item.enabled,
-                  selected: item.selected,
-                  label: interaction.accepts(current.data[interaction.stateKey])
-                      ? item.label
-                      : '${interaction.label} · ${ht('hPostUnknownState')}',
+            if (settings['layout'] == 'list' || settings['layout'] == 'post') {
+              // These badges occupy a metadata row rather than an image overlay.
+              // Reserve its geometry so a mark cannot move the reading pixels.
+              localStates.add(
+                Visibility(
+                  visible: seen == true,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: badge,
                 ),
               );
+            } else if (seen == true) {
+              localStates.add(badge);
             }
           }
-          final secondary = menuItems.whereType<GalleryEntityAction>().where(
-            (a) => a.value == 'replies' || a.value == 'share',
+          final liveMenuItems = Consumer(
+            builder: (context, menuRef, _) => ListenableBuilder(
+              listenable: Listenable.merge([
+                registry.gallery,
+                menuRef.watch(localFavoritesProvider).asData?.value,
+                if (work.creator['id'] != null)
+                  menuRef.watch(creatorLibraryProvider).asData?.value,
+                menuRef.watch(libraryActivityProvider(registry)),
+              ]),
+              builder: (context, _) =>
+                  GalleryEntityMenuItems(buildMenuItems(menuRef)),
+            ),
           );
-          quick.insertAll(
-            0,
-            secondary
-                .take(1)
-                .map(
-                  (item) => GalleryEntityAction(
+          bool validCard() =>
+              context.mounted &&
+              PrimaryPageScope.maybeOf(context)?.selected != false &&
+              cardContext == registry.browseSessionContext(work.instanceId);
+
+          // Snapshot creation walks source metadata. Defer it until an action
+          // surface actually opens so rebuilding a browse page stays cheap.
+          late final liveSource = registry.store.findOrNull(current.instanceId);
+          late final entity = liveSource == null
+              ? null
+              : ExternalEntity.work(liveSource, current);
+
+          Future<void> runAction(
+            String value, {
+            GalleryPreviewOrigin? Function(String assetId)? captureEditorSource,
+          }) async {
+            if (!validCard()) return;
+            if (value == 'multi-select') {
+              selection?.toggle(current);
+              return;
+            }
+            await _action(
+              context,
+              ref,
+              value,
+              captureEditorSource: captureEditorSource,
+            );
+          }
+
+          Future<void> openMenu() async {
+            if (!validCard() || !PrimaryPageScope.canInteract(context)) return;
+            await showGalleryEntityMenu(
+              context,
+              registry,
+              entity,
+              items: const [],
+              liveItems: liveMenuItems,
+              isCurrent: validCard,
+              onSelected: (value) => unawaited(runAction(value)),
+            );
+          }
+
+          if (settings['layout'] == 'post') {
+            final menuItems = buildMenuItems(ref);
+            final session = registry.browseSessionContext(current.instanceId);
+            bool valid() =>
+                context.mounted &&
+                PrimaryPageScope.maybeOf(context)?.selected != false &&
+                session == registry.browseSessionContext(current.instanceId);
+            final description = registry.cachedDescription(current.instanceId);
+            final quick = <GalleryEntityAction>[];
+            for (final item in menuItems.whereType<GalleryEntityAction>()) {
+              final interaction = description?.interactions
+                  .where((a) => item.value == 'interaction:${a.id}')
+                  .firstOrNull;
+              if (interaction != null &&
+                  {
+                    'heart',
+                    'like',
+                    'bookmark',
+                    'favorite',
+                    'vote',
+                    'repost',
+                  }.contains(interaction.icon) &&
+                  quick.length < 3) {
+                quick.insert(
+                  interaction.icon == 'repost' ? 0 : quick.length,
+                  GalleryEntityAction(
                     value: item.value,
                     domain: item.domain,
-                    icon: item.icon,
-                    label: item.label,
+                    countKey: interaction.countKey,
+                    icon:
+                        interaction.accepts(current.data[interaction.stateKey])
+                        ? item.icon
+                        : Badge(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                            textColor: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                            label: const Text('?'),
+                            child: item.icon,
+                          ),
                     enabled: item.enabled,
-                    countKey: item.value == 'replies' ? 'replies' : null,
+                    selected: item.selected,
+                    label:
+                        interaction.accepts(current.data[interaction.stateKey])
+                        ? item.label
+                        : '${interaction.label} · ${ht('hPostUnknownState')}',
                   ),
+                );
+              }
+            }
+            final secondary = menuItems.whereType<GalleryEntityAction>().where(
+              (a) => a.value == 'replies' || a.value == 'share',
+            );
+            quick.insertAll(
+              0,
+              secondary
+                  .take(1)
+                  .map(
+                    (item) => GalleryEntityAction(
+                      value: item.value,
+                      domain: item.domain,
+                      icon: item.icon,
+                      label: item.label,
+                      enabled: item.enabled,
+                      countKey: item.value == 'replies' ? 'replies' : null,
+                    ),
+                  ),
+            );
+            final badgeColor = galleryBadgeColor(
+              context,
+              ref,
+              current.instanceId,
+            );
+            return WowBadgeColorScope(
+              color: badgeColor,
+              child: GalleryPostCard(
+                key: ValueKey((current.instanceId, current.id)),
+                registry: registry,
+                work: current,
+                settings: settings,
+                unavailable: imported == null
+                    ? null
+                    : Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                imported.title,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              if (imported.creator.isNotEmpty)
+                                Text(imported.creator),
+                              SourceBrandBadge(
+                                imported.ref.instanceId,
+                                imported.sourceName,
+                              ),
+                              Text(ht('hSourceUnavailableRecordsRetained303')),
+                              WorkLibraryActions(
+                                registry,
+                                SourceWork.fromJson(imported.ref.instanceId, {
+                                  ...imported.snapshot,
+                                  'id': imported.ref.id,
+                                  'title': imported.title,
+                                }),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                sequence: sequence,
+                onMediaOpening: onMediaOpening,
+                sourceBadge: SourceBrandBadge(
+                  current.instanceId,
+                  source?.name ?? '${current.data['sourceName'] ?? ''}',
                 ),
+                timestamps: timestamps,
+                cardFields: fields,
+                badges: [
+                  ...localStates,
+                  if (settings['showMediaBadges'] != false) ...[
+                    if (current.isAiGenerated)
+                      const WowStatusBadge(label: 'AI'),
+                    if (current.rating != null)
+                      WowStatusBadge(label: current.rating!.toUpperCase()),
+                    if (current.type == 'ugoira' || current.type == 'animation')
+                      WowStatusBadge(label: ht('hAnimation179')),
+                  ],
+                ],
+                actions: quick,
+                onAction: (value) {
+                  if (valid()) unawaited(_action(context, ref, value));
+                },
+                onMore: () {
+                  if (!valid()) return;
+                  final instance = registry.store.findOrNull(
+                    current.instanceId,
+                  );
+                  unawaited(
+                    showGalleryEntityMenu(
+                      context,
+                      registry,
+                      instance == null
+                          ? null
+                          : ExternalEntity.work(instance, current),
+                      items: menuItems,
+                      liveItems: liveMenuItems,
+                      isCurrent: valid,
+                      onSelected: (value) {
+                        if (valid()) unawaited(_action(context, ref, value));
+                      },
+                    ),
+                  );
+                },
+                onDetail: () {
+                  if (valid()) open();
+                },
+                onDetailFromMedia: onOpen != null && onDetailNavigate == null
+                    ? null
+                    : (visibleWork, page, origin, returnCapture) {
+                        if (!valid()) {
+                          origin?.dispose();
+                          return;
+                        }
+                        if (openLocalMedia(
+                          visibleWork,
+                          page,
+                          origin,
+                          returnCapture,
+                        )) {
+                          return;
+                        }
+                        navigate(
+                          GalleryDetailRouteData.fromCard(
+                            registry,
+                            visibleWork,
+                            preview: GalleryDetailPreview.capture(
+                              registry,
+                              visibleWork,
+                              session,
+                            ),
+                            sequence: sequence,
+                            origin: origin,
+                            returnCapture: returnCapture,
+                            assetId: visibleWork.assets
+                                .elementAtOrNull(page)?['id']
+                                ?.toString(),
+                          ),
+                        );
+                      },
+                onLongPress: openMenu,
+                onCreator:
+                    current.creator['id'] == null &&
+                        current.creator['lookupKey'] == null
+                    ? null
+                    : onCreatorTap ??
+                          () => context.push(
+                            creatorPath(
+                              current.instanceId,
+                              '${current.creator['lookupKey'] ?? current.creator['id']}',
+                            ),
+                          ),
+              ),
+            );
+          }
+          final cardData = galleryCardMetadata(
+            context,
+            current,
+            fields,
+            settings,
+            video:
+                current.type == 'video' ||
+                current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
           );
           final badgeColor = galleryBadgeColor(
             context,
             ref,
             current.instanceId,
           );
-          return WowBadgeColorScope(
-            color: badgeColor,
-            child: GalleryPostCard(
-              key: ValueKey((current.instanceId, current.id)),
-              registry: registry,
+          return GalleryPreviewAnchor.withBounds(
+            key: ValueKey((
+              current.instanceId,
+              current.id,
+              current.displayCover?['id'],
+            )),
+            media: image,
+            builder: (media, capture, captureBounds) => WorkSelectionCardWrapper(
               work: current,
-              settings: settings,
-              unavailable: imported == null
-                  ? null
-                  : Card(
+              captureOrigin: capture,
+              captureMediaRect: captureBounds,
+              waitForPreviewRelease: onOpen != null && onDetailNavigate == null,
+              onOpenDetail:
+                  (
+                    origin, {
+                    work,
+                    assetId,
+                    pageIndex = 0,
+                    videoHandoff,
+                    prefetcher,
+                  }) => open(
+                    prefetcher: prefetcher,
+                    origin: origin ?? (pageIndex == 0 ? capture() : null),
+                    targetWork: work,
+                    assetId: assetId,
+                    pageIndex: pageIndex,
+                    videoHandoff: videoHandoff,
+                    returnCapture: (assetId) =>
+                        current.displayCover?['id']?.toString() == assetId
+                        ? capture()
+                        : null,
+                  ),
+              onOpenMoreMenu: openMenu,
+              peekActions: WorkPeekActionsConfig(
+                entity: () => entity,
+                liveItems: liveMenuItems,
+                isCurrent: validCard,
+                onAction: runAction,
+                onExternalAction: (choice) async {
+                  final target = entity;
+                  if (target == null || !validCard()) return;
+                  await showGalleryExternalAction(
+                    context,
+                    registry,
+                    target,
+                    choice,
+                    isCurrent: validCard,
+                  );
+                },
+              ),
+              child: GalleryCardView(
+                settings: settings,
+                badgeColor: badgeColor,
+                dynamicColor: sampledColor,
+                cardData: cardData,
+                media: media,
+                title: current.title,
+                pageCount: current.pageCount,
+                creatorName: current.creator.isEmpty
+                    ? null
+                    : '${current.creator['displayName'] ?? current.creator['name'] ?? ''}',
+                sourceBadge: SourceBrandBadge(
+                  current.instanceId,
+                  source?.name ??
+                      '${current.data['sourceName'] ?? ht('rExtraSourceNotLinked23')}',
+                ),
+                repost: current.data['repostedBy'] is! Map
+                    ? null
+                    : GalleryRepostContext(current, compact: true),
+                onTap: () {
+                  if (selection != null && selection.showSelectionBar) {
+                    selection.toggle(current);
+                    return;
+                  }
+                  open(
+                    origin: capture(),
+                    returnCapture: (assetId) =>
+                        current.displayCover?['id']?.toString() == assetId
+                        ? capture()
+                        : null,
+                  );
+                },
+                onLongPress: () {
+                  if (!validCard() || !PrimaryPageScope.canInteract(context)) {
+                    return;
+                  }
+                  if (selection != null) {
+                    selection.startDragSelect(current);
+                    return;
+                  }
+                  unawaited(openMenu());
+                },
+                onCreatorTap:
+                    onCreatorTap ??
+                    () => context.push(
+                      creatorPath(
+                        current.instanceId,
+                        '${current.creator['lookupKey'] ?? current.creator['id']}',
+                      ),
+                    ),
+                timestamps: timestamps,
+                localStates: localStates,
+                statuses: [
+                  if (current.data['sourceUnavailable'] == true)
+                    Text(ht('hSourceUnavailableRecordsRetained303')),
+                  if (current.isAiGenerated &&
+                      settings['showMediaBadges'] != false)
+                    const WowStatusBadge(label: 'AI'),
+                  if (current.rating != null &&
+                      settings['showMediaBadges'] != false)
+                    WowStatusBadge(label: current.rating!.toUpperCase()),
+                  if ((current.type == 'ugoira' ||
+                          current.type == 'animation') &&
+                      settings['showMediaBadges'] != false)
+                    WowStatusBadge(label: ht('hAnimation179')),
+                  if (current.series.isNotEmpty &&
+                      settings['showMediaBadges'] != false)
+                    InkWell(
+                      onTap: () => context.push(
+                        browsePath(current.instanceId, 'series', {
+                          'id': current.series['id'],
+                        }),
+                        extra: '${current.series['title']}',
+                      ),
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              imported.title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            if (imported.creator.isNotEmpty)
-                              Text(imported.creator),
-                            SourceBrandBadge(
-                              imported.ref.instanceId,
-                              imported.sourceName,
-                            ),
-                            Text(ht('hSourceUnavailableRecordsRetained303')),
-                            WorkLibraryActions(
-                              registry,
-                              SourceWork.fromJson(imported.ref.instanceId, {
-                                ...imported.snapshot,
-                                'id': imported.ref.id,
-                                'title': imported.title,
-                              }),
-                            ),
-                          ],
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          ht('hSeries523', [current.series['title']]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: badgeColor),
                         ),
                       ),
                     ),
-              sequence: sequence,
-              onMediaOpening: onMediaOpening,
-              sourceBadge: SourceBrandBadge(
-                current.instanceId,
-                source?.name ?? '${current.data['sourceName'] ?? ''}',
-              ),
-              timestamps: timestamps,
-              cardFields: fields,
-              badges: [
-                ...localStates,
-                if (settings['showMediaBadges'] != false) ...[
-                  if (current.isAiGenerated) const WowStatusBadge(label: 'AI'),
-                  if (current.rating != null)
-                    WowStatusBadge(label: current.rating!.toUpperCase()),
-                  if (current.type == 'ugoira' || current.type == 'animation')
-                    WowStatusBadge(label: ht('hAnimation179')),
                 ],
-              ],
-              actions: quick,
-              onAction: (value) {
-                if (valid()) unawaited(_action(context, ref, value));
-              },
-              onMore: () {
-                if (!valid()) return;
-                final instance = registry.store.findOrNull(current.instanceId);
-                unawaited(
-                  showGalleryEntityMenu(
-                    context,
-                    registry,
-                    instance == null
-                        ? null
-                        : ExternalEntity.work(instance, current),
-                    items: menuItems,
-                    liveItems: liveMenuItems,
-                    isCurrent: valid,
-                    onSelected: (value) {
-                      if (valid()) unawaited(_action(context, ref, value));
-                    },
-                  ),
-                );
-              },
-              onDetail: () {
-                if (valid()) open();
-              },
-              onDetailFromMedia: onOpen != null && onDetailNavigate == null
-                  ? null
-                  : (visibleWork, page, origin, returnCapture) {
-                      if (!valid()) {
-                        origin?.dispose();
-                        return;
-                      }
-                      if (openLocalMedia(
-                        visibleWork,
-                        page,
-                        origin,
-                        returnCapture,
-                      )) {
-                        return;
-                      }
-                      navigate(
-                        GalleryDetailRouteData.fromCard(
-                          registry,
-                          visibleWork,
-                          preview: GalleryDetailPreview.capture(
-                            registry,
-                            visibleWork,
-                            session,
-                          ),
-                          sequence: sequence,
-                          origin: origin,
-                          returnCapture: returnCapture,
-                          assetId: visibleWork.assets
-                              .elementAtOrNull(page)?['id']
-                              ?.toString(),
-                        ),
-                      );
-                    },
-              onLongPress: openMenu,
-              onCreator:
-                  current.creator['id'] == null &&
-                      current.creator['lookupKey'] == null
-                  ? null
-                  : onCreatorTap ??
-                        () => context.push(
-                          creatorPath(
-                            current.instanceId,
-                            '${current.creator['lookupKey'] ?? current.creator['id']}',
-                          ),
-                        ),
+              ),
             ),
           );
         }
-        final cardData = galleryCardMetadata(
-          context,
-          current,
-          fields,
-          settings,
-          video:
-              current.type == 'video' ||
-              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
-        );
-        final badgeColor = galleryBadgeColor(context, ref, current.instanceId);
-        return GalleryPreviewAnchor.withBounds(
-          key: ValueKey((
-            current.instanceId,
-            current.id,
-            current.displayCover?['id'],
-          )),
-          media: image,
-          builder: (media, capture, captureBounds) => WorkSelectionCardWrapper(
-            work: current,
-            captureOrigin: capture,
-            captureMediaRect: captureBounds,
-            waitForPreviewRelease: onOpen != null && onDetailNavigate == null,
-            onOpenDetail:
-                (
-                  origin, {
-                  work,
-                  assetId,
-                  pageIndex = 0,
-                  videoHandoff,
-                  prefetcher,
-                }) => open(
-                  prefetcher: prefetcher,
-                  origin: origin ?? (pageIndex == 0 ? capture() : null),
-                  targetWork: work,
-                  assetId: assetId,
-                  pageIndex: pageIndex,
-                  videoHandoff: videoHandoff,
-                  returnCapture: (assetId) =>
-                      current.displayCover?['id']?.toString() == assetId
-                      ? capture()
-                      : null,
-                ),
-            onOpenMoreMenu: openMenu,
-            peekActions: WorkPeekActionsConfig(
-              entity: () => entity,
-              liveItems: liveMenuItems,
-              isCurrent: validCard,
-              onAction: runAction,
-              onExternalAction: (choice) async {
-                final target = entity;
-                if (target == null || !validCard()) return;
-                await showGalleryExternalAction(
-                  context,
-                  registry,
-                  target,
-                  choice,
-                  isCurrent: validCard,
-                );
-              },
-            ),
-            child: GalleryCardView(
-              settings: settings,
-              badgeColor: badgeColor,
-              cardData: cardData,
-              media: media,
-              title: current.title,
-              pageCount: current.pageCount,
-              creatorName: current.creator.isEmpty
-                  ? null
-                  : '${current.creator['displayName'] ?? current.creator['name'] ?? ''}',
-              sourceBadge: SourceBrandBadge(
-                current.instanceId,
-                source?.name ??
-                    '${current.data['sourceName'] ?? ht('rExtraSourceNotLinked23')}',
-              ),
-              repost: current.data['repostedBy'] is! Map
-                  ? null
-                  : GalleryRepostContext(current, compact: true),
-              onTap: () {
-                if (selection != null && selection.showSelectionBar) {
-                  selection.toggle(current);
-                  return;
-                }
-                open(
-                  origin: capture(),
-                  returnCapture: (assetId) =>
-                      current.displayCover?['id']?.toString() == assetId
-                      ? capture()
-                      : null,
-                );
-              },
-              onLongPress: () {
-                if (!validCard() || !PrimaryPageScope.canInteract(context)) {
-                  return;
-                }
-                if (selection != null) {
-                  selection.startDragSelect(current);
-                  return;
-                }
-                unawaited(openMenu());
-              },
-              onCreatorTap:
-                  onCreatorTap ??
-                  () => context.push(
-                    creatorPath(
-                      current.instanceId,
-                      '${current.creator['lookupKey'] ?? current.creator['id']}',
-                    ),
-                  ),
-              timestamps: timestamps,
-              localStates: localStates,
-              statuses: [
-                if (current.data['sourceUnavailable'] == true)
-                  Text(ht('hSourceUnavailableRecordsRetained303')),
-                if (current.isAiGenerated &&
-                    settings['showMediaBadges'] != false)
-                  const WowStatusBadge(label: 'AI'),
-                if (current.rating != null &&
-                    settings['showMediaBadges'] != false)
-                  WowStatusBadge(label: current.rating!.toUpperCase()),
-                if ((current.type == 'ugoira' || current.type == 'animation') &&
-                    settings['showMediaBadges'] != false)
-                  WowStatusBadge(label: ht('hAnimation179')),
-                if (current.series.isNotEmpty &&
-                    settings['showMediaBadges'] != false)
-                  InkWell(
-                    onTap: () => context.push(
-                      browsePath(current.instanceId, 'series', {
-                        'id': current.series['id'],
-                      }),
-                      extra: '${current.series['title']}',
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(
-                        ht('hSeries523', [current.series['title']]),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: badgeColor),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+
+        return _SourceCardColorHost(
+          enabled: dynamicColorEnabled,
+          cacheKey: colorCacheKey,
+          builder: (context, color, onFileReady) =>
+              buildCard(color, onFileReady),
         );
       },
     );
   }
+}
+
+class _SourceCardColorHost extends StatefulWidget {
+  const _SourceCardColorHost({
+    required this.enabled,
+    required this.cacheKey,
+    required this.builder,
+  });
+
+  final bool enabled;
+  final String cacheKey;
+  final Widget Function(
+    BuildContext context,
+    Color? color,
+    ValueChanged<File>? onFileReady,
+  )
+  builder;
+
+  @override
+  State<_SourceCardColorHost> createState() => _SourceCardColorHostState();
+}
+
+class _SourceCardColorHostState extends State<_SourceCardColorHost> {
+  Color? _color;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _color = widget.enabled
+        ? GalleryCardColorCache.instance.peek(widget.cacheKey)
+        : null;
+  }
+
+  @override
+  void didUpdateWidget(_SourceCardColorHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cacheKey != widget.cacheKey ||
+        oldWidget.enabled != widget.enabled) {
+      _generation++;
+      _color = widget.enabled
+          ? GalleryCardColorCache.instance.peek(widget.cacheKey)
+          : null;
+    }
+  }
+
+  void _onFileReady(File file) {
+    if (!widget.enabled || _color != null) return;
+    final key = widget.cacheKey;
+    final gen = _generation;
+    unawaited(
+      file
+          .readAsBytes()
+          .then((bytes) async {
+            final sampled = await GalleryCardColorCache.instance
+                .extractFromBytes(key, bytes);
+            if (!mounted ||
+                gen != _generation ||
+                !widget.enabled ||
+                sampled == null) {
+              return;
+            }
+            setState(() => _color = sampled);
+          })
+          .catchError((Object _) {}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    widget.enabled ? _color : null,
+    widget.enabled ? _onFileReady : null,
+  );
 }
 
 class SourceArtwork extends StatefulWidget {
@@ -2258,6 +2386,7 @@ class SourceArtwork extends StatefulWidget {
     this.showVideoDuration = true,
     this.imageKey,
     this.onImageResult,
+    this.onFileReady,
     super.key,
   });
   final SourceRegistry registry;
@@ -2270,6 +2399,7 @@ class SourceArtwork extends StatefulWidget {
   final bool showVideoDuration;
   final Key? imageKey;
   final ValueChanged<Object?>? onImageResult;
+  final ValueChanged<File>? onFileReady;
   @override
   State<SourceArtwork> createState() => _SourceArtworkState();
 }
@@ -2365,6 +2495,7 @@ class _SourceArtworkState extends State<SourceArtwork> {
                   (widget.showVideoDuration ||
                       media?.kind != SourceMediaKind.video),
               onNaturalSize: onSize,
+              onFileReady: widget.onFileReady,
             )
           else
             LayoutBuilder(
@@ -2378,6 +2509,7 @@ class _SourceArtworkState extends State<SourceArtwork> {
                   key: widget.imageKey,
                   registry: widget.registry,
                   onImageResult: widget.onImageResult,
+                  onFileReady: widget.onFileReady,
                   onNaturalSize: onSize,
                   ref: AssetRef(work.ref, '$assetId', quality: quality),
                   asset: asset,

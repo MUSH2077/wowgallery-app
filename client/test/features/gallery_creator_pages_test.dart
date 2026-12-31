@@ -7,6 +7,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/features/source_host/source_settings.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
+import 'package:wowgallery/shared/widgets/wow_hierarchy_rails.dart';
 import 'gallery_detail_interactions_test.dart' show DetailRegistry;
 import 'gallery_preview_settings_test.dart' show app;
 import 'source_host_test.dart' show fixture;
@@ -373,12 +374,14 @@ void main() {
     'work variants have separate pagination snapshots and positions',
     (tester) async {
       await open(tester);
-      final manga = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, '漫画'),
+      // Uses declarative WowSubScopeRail without duplicate ChoiceChips.
+      expect(find.byType(ChoiceChip), findsNothing);
+      final variantRail = tester.widget<WowSubScopeRail>(
+        find.byType(WowSubScopeRail),
       );
-      final illust = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, '插画'),
-      );
+      expect(variantRail.items.map((e) => e.label), ['插画', '漫画']);
+      expect(find.text('漫画'), findsOneWidget);
+      expect(find.text('插画'), findsOneWidget);
       final list = find.byType(CustomScrollView).first;
       await tester.drag(list, const Offset(0, -3000));
       await tester.pumpAndSettle();
@@ -393,7 +396,7 @@ void main() {
       final workPages = registry.reads
           .where((r) => r['type'] == 'illust')
           .length;
-      manga.onSelected!(true);
+      variantRail.onSelected('1');
       await tester.pumpAndSettle();
       final mangaPosition = tester
           .state<ScrollableState>(
@@ -415,7 +418,7 @@ void main() {
       );
       expect(illustSnapshot['loadedPages'], 2);
       expect(illustSnapshot['offset'], closeTo(originalOffset, 1));
-      illust.onSelected!(true);
+      variantRail.onSelected('0');
       await tester.pumpAndSettle();
       expect(
         registry.reads.where((r) => r['type'] == 'illust').length,
@@ -436,7 +439,7 @@ void main() {
         closeTo(originalOffset.clamp(0, restored.maxScrollExtent), 1),
       );
       expect(originalOffset, greaterThan(0));
-      manga.onSelected!(true);
+      variantRail.onSelected('1');
       await tester.pumpAndSettle();
       final snapshots = jsonMap(
         registry.store.find('sample.one').navigation['pages'],

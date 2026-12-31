@@ -7,6 +7,7 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../../core/design_tokens.dart';
 import '../../../core/visual_quality_tier.dart';
 import '../../../shared/widgets/motion/wow_motion.dart';
+import '../../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../../shared/widgets/shaders/wow_2d_shaders.dart';
 import 'surface_controller.dart';
 import 'surface_spec.dart';
@@ -666,59 +667,56 @@ class SurfaceRenderer extends StatelessWidget {
       final selected =
           controller.state[stateKey]?.toString() ??
           node.raw['selected']?.toString();
-      final options = (node.raw['options'] as List? ?? const []);
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final opt in options.whereType<Map>())
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(opt['label']?.toString() ?? ''),
-                  selected: opt['value']?.toString() == selected,
-                  onSelected: (_) {
-                    final val = opt['value']?.toString() ?? '';
-                    controller.setLocalStateValue(stateKey, val);
-                    final change = node.onChange;
-                    if (change != null && change.type == 'dispatch') {
-                      onAction(
-                        SurfaceActionSpec(
-                          type: 'dispatch',
-                          event: change.event,
-                          payload: {...change.payload, 'value': val},
-                        ),
-                      );
-                    }
-                  },
-                ),
+      final options = (node.raw['options'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      return WowSubScopeRail(
+        compact: true,
+        padding: EdgeInsets.zero,
+        items: [
+          for (final opt in options)
+            WowScopeItem(
+              id: opt['value']?.toString() ?? '',
+              label: opt['label']?.toString() ?? '',
+            ),
+        ],
+        selectedId: selected,
+        onSelected: (val) {
+          controller.setLocalStateValue(stateKey, val);
+          final change = node.onChange;
+          if (change != null && change.type == 'dispatch') {
+            onAction(
+              SurfaceActionSpec(
+                type: 'dispatch',
+                event: change.event,
+                payload: {...change.payload, 'value': val},
               ),
-          ],
-        ),
+            );
+          }
+        },
       );
     }
     if (node.type == 'tabs') {
       final selected =
           controller.state[stateKey]?.toString() ??
           node.raw['selected']?.toString();
-      final tabs = (node.raw['tabs'] as List? ?? const []);
-      return SegmentedButton<String>(
-        segments: [
-          for (final t in tabs.whereType<Map>())
-            ButtonSegment<String>(
-              value: t['id']?.toString() ?? '',
-              label: Text(t['label']?.toString() ?? ''),
+      final tabs = (node.raw['tabs'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      return WowEditorialTabStrip(
+        compact: true,
+        padding: EdgeInsets.zero,
+        items: [
+          for (final t in tabs)
+            WowScopeItem(
+              id: t['id']?.toString() ?? '',
+              label: t['label']?.toString() ?? '',
             ),
         ],
-        selected: {
-          selected ??
-              (tabs.isNotEmpty
-                  ? (tabs.first as Map)['id']?.toString() ?? ''
-                  : ''),
-        },
-        onSelectionChanged: (values) {
-          if (values.isEmpty) return;
-          final val = values.first;
+        selectedId:
+            selected ??
+            (tabs.isNotEmpty ? tabs.first['id']?.toString() ?? '' : null),
+        onSelected: (val) {
           controller.setLocalStateValue(stateKey, val);
           if (node.onChange != null && node.onChange!.type == 'dispatch') {
             onAction(

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/reader_progress.dart';
+import '../../shared/widgets/gallery_card_color.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_toast.dart';
@@ -134,29 +135,39 @@ class GalleryScopedConditionSummary extends StatelessWidget {
       const {},
     ).toList();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final loaded in [false, true])
           if (selected.any((field) => BrowseControls.loaded(field) == loaded) ||
-              (loaded && hostSelected.isNotEmpty)) ...[
-            ListTile(
-              title: Text(
-                ht(loaded ? 'hBrowseLoadedScope' : 'hBrowseSourceQuery'),
+              (loaded && hostSelected.isNotEmpty))
+            WowOptionSectionCard(
+              title: ht(loaded ? 'hBrowseLoadedScope' : 'hBrowseSourceQuery'),
+              icon: loaded ? Icons.tune_rounded : Icons.cloud_outlined,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GalleryConditionSummary(
+                    fields: selected
+                        .where(
+                          (field) => BrowseControls.loaded(field) == loaded,
+                        )
+                        .toList(),
+                    values: values,
+                    onChanged: onChanged,
+                  ),
+                  if (loaded && hostSelected.isNotEmpty) ...[
+                    if (selected.any((field) => BrowseControls.loaded(field)))
+                      const SizedBox(height: 6),
+                    GalleryConditionSummary(
+                      fields: hostSelected,
+                      values: hostValues,
+                      onChanged: onHostChanged,
+                    ),
+                  ],
+                ],
               ),
             ),
-            GalleryConditionSummary(
-              fields: selected
-                  .where((field) => BrowseControls.loaded(field) == loaded)
-                  .toList(),
-              values: values,
-              onChanged: onChanged,
-            ),
-            if (loaded)
-              GalleryConditionSummary(
-                fields: hostSelected,
-                values: hostValues,
-                onChanged: onHostChanged,
-              ),
-          ],
       ],
     );
   }
@@ -204,41 +215,46 @@ class GalleryScopedFields extends StatelessWidget {
     HostStrings.bind(context);
     final remote = _scoped(fields, false), local = _scoped(fields, true);
     final host = onHostChanged;
-    Widget heading(String label) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      child: Text(label, style: Theme.of(context).textTheme.titleSmall),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (remote.isNotEmpty) ...[
-          heading(ht('hServerConditions')),
-          GalleryFields(
-            path: 'remote',
-            fields: remote,
-            values: values,
-            onChanged: onChanged,
-          ),
-        ],
-        if (local.isNotEmpty || host != null) ...[
-          heading(ht('hLocalConditions')),
-          if (local.isNotEmpty)
-            GalleryFields(
-              path: 'loaded',
-              fields: local,
+        if (remote.isNotEmpty)
+          WowOptionSectionCard(
+            title: ht('hServerConditions'),
+            icon: Icons.cloud_outlined,
+            child: GalleryFields(
+              path: 'remote',
+              fields: remote,
               values: values,
               onChanged: onChanged,
             ),
-          if (host != null)
-            GalleryFields(
-              path: 'host',
-              fields: BrowseControls.leafFields(
-                HostBrowseControls.fields,
-              ).toList(),
-              values: hostValues,
-              onChanged: host,
+          ),
+        if (local.isNotEmpty || host != null)
+          WowOptionSectionCard(
+            title: ht('hLocalConditions'),
+            icon: Icons.tune_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (local.isNotEmpty)
+                  GalleryFields(
+                    path: 'loaded',
+                    fields: local,
+                    values: values,
+                    onChanged: onChanged,
+                  ),
+                if (host != null)
+                  GalleryFields(
+                    path: 'host',
+                    fields: BrowseControls.leafFields(
+                      HostBrowseControls.fields,
+                    ).toList(),
+                    values: hostValues,
+                    onChanged: host,
+                  ),
+              ],
             ),
-        ],
+          ),
       ],
     );
   }
@@ -593,6 +609,7 @@ const galleryDisplaySectionKeys = {
     'columnWidth',
   },
   GalleryDisplaySection.cards: {
+    'cardStyle',
     'showTitle',
     'showCreator',
     'showBadges',
@@ -874,7 +891,8 @@ class GalleryDisplayControls extends StatelessWidget {
           }.entries)
             if (qualities == null || qualities!.contains(q.key)) q.key: q.value,
         };
-        return Column(
+        final bodyContent = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!compact &&
                 onReset != null &&
@@ -894,28 +912,6 @@ class GalleryDisplayControls extends StatelessWidget {
                   }
                 },
                 child: Text(ht('hBrowseResetGroup')),
-              ),
-            if (section != null)
-              ListTile(
-                title: Text(switch (section!) {
-                  GalleryDisplaySection.layout => ht('hBrowseLayoutGroup'),
-                  GalleryDisplaySection.cards => ht('hBrowseCardGroup'),
-                  GalleryDisplaySection.preview => ht('hBrowsePreviewGroup'),
-                  GalleryDisplaySection.quality ||
-                  GalleryDisplaySection.imageQuality ||
-                  GalleryDisplaySection.mangaQuality => ht(
-                    'hBrowseQualityGroup',
-                  ),
-                  GalleryDisplaySection.reading => ht('hBrowseReadingGroup'),
-                  GalleryDisplaySection.imageViewer => ht(
-                    'hViewerGeneralGroup',
-                  ),
-                  GalleryDisplaySection.mangaReading => ht('hMangaReaderGroup'),
-                  GalleryDisplaySection.progress => ht(
-                    'hBrowseReaderProgressGroup',
-                  ),
-                  GalleryDisplaySection.sharing => ht('hBrowseSharingGroup'),
-                }, style: Theme.of(context).textTheme.titleMedium),
               ),
             if (grid && includes(GalleryDisplaySection.layout)) ...[
               textChoice('layout', gallerySettingTitle('layout'), {
@@ -1018,6 +1014,13 @@ class GalleryDisplayControls extends StatelessWidget {
               ),
             ],
             if (grid && includes(GalleryDisplaySection.cards)) ...[
+              setting(
+                'cardStyle',
+                GalleryCardStylePicker(
+                  value: '${values['cardStyle'] ?? 'standard'}',
+                  onChanged: (next) => change('cardStyle', next),
+                ),
+              ),
               for (final field in {
                 'showTitle': gallerySettingTitle('showTitle'),
                 'showCreator': gallerySettingTitle('showCreator'),
@@ -1271,7 +1274,279 @@ class GalleryDisplayControls extends StatelessWidget {
               inheritance('shareTemplate'),
           ],
         );
+        if (section == null) return bodyContent;
+        final sectionTitle = switch (section!) {
+          GalleryDisplaySection.layout => ht('hBrowseLayoutGroup'),
+          GalleryDisplaySection.cards => ht('hBrowseCardGroup'),
+          GalleryDisplaySection.preview => ht('hBrowsePreviewGroup'),
+          GalleryDisplaySection.quality ||
+          GalleryDisplaySection.imageQuality ||
+          GalleryDisplaySection.mangaQuality => ht('hBrowseQualityGroup'),
+          GalleryDisplaySection.reading => ht('hBrowseReadingGroup'),
+          GalleryDisplaySection.imageViewer => ht('hViewerGeneralGroup'),
+          GalleryDisplaySection.mangaReading => ht('hMangaReaderGroup'),
+          GalleryDisplaySection.progress => ht('hBrowseReaderProgressGroup'),
+          GalleryDisplaySection.sharing => ht('hBrowseSharingGroup'),
+        };
+        final sectionIcon = switch (section!) {
+          GalleryDisplaySection.layout => Icons.grid_view_rounded,
+          GalleryDisplaySection.cards => Icons.style_outlined,
+          GalleryDisplaySection.preview => Icons.play_circle_outline_rounded,
+          GalleryDisplaySection.quality ||
+          GalleryDisplaySection.imageQuality ||
+          GalleryDisplaySection.mangaQuality => Icons.hd_outlined,
+          GalleryDisplaySection.reading ||
+          GalleryDisplaySection.imageViewer => Icons.photo_outlined,
+          GalleryDisplaySection.mangaReading => Icons.menu_book_outlined,
+          GalleryDisplaySection.progress => Icons.bookmark_outline_rounded,
+          GalleryDisplaySection.sharing => Icons.share_outlined,
+        };
+        return WowOptionSectionCard(
+          title: sectionTitle,
+          icon: sectionIcon,
+          child: bodyContent,
+        );
       },
+    );
+  }
+}
+
+/// Visual 3-card selector for PixEz-style card appearances:
+/// `standard`, `dynamicColor`, and `frostedOverlay`.
+class GalleryCardStylePicker extends StatelessWidget {
+  const GalleryCardStylePicker({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final options = [
+      ('standard', isZh ? '经典' : 'Classic', isZh ? '纯色底栏' : 'Solid bar'),
+      ('dynamicColor', isZh ? '动态取色' : 'Dynamic', isZh ? '随图配色' : 'Tinted'),
+      ('frostedOverlay', isZh ? '模糊卡片' : 'Frosted', isZh ? '毛玻璃叠加' : 'Glass'),
+    ];
+
+    Widget miniCard(String id) {
+      final seed = sampleCardSeedColor(id == 'dynamicColor' ? 1 : 0);
+      final surface = id == 'dynamicColor'
+          ? (dark ? const Color(0xFF3A2431) : const Color(0xFFFBE9F2))
+          : (dark ? const Color(0xFF1F242E) : Colors.white);
+      final borderColor = id == 'dynamicColor'
+          ? seed.withValues(alpha: 0.55)
+          : scheme.outlineVariant.withValues(alpha: 0.65);
+
+      return Container(
+        height: 54,
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: borderColor, width: 0.8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: id == 'frostedOverlay'
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          seed.withValues(alpha: 0.85),
+                          const Color(0xFF6366F1).withValues(alpha: 0.72),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      height: 18,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.36),
+                        border: Border(
+                          top: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.28),
+                            width: 0.5,
+                          ),
+                        ),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 28,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            seed.withValues(alpha: 0.82),
+                            seed.withValues(alpha: 0.35),
+                          ],
+                        ),
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                  Container(
+                    height: 18,
+                    width: double.infinity,
+                    color: surface,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 28,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color:
+                            (id == 'dynamicColor'
+                                    ? seed
+                                    : scheme.onSurfaceVariant)
+                                .withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isZh ? '卡片样式' : 'Card style',
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Builder(
+                    builder: (_) {
+                      final (id, title, hint) = options[i];
+                      final selected = value == id;
+                      return Semantics(
+                        selected: selected,
+                        button: true,
+                        label: '$title $hint',
+                        child: InkWell(
+                          key: ValueKey('card-style-option:$id'),
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => onChanged(id),
+                          child: AnimatedContainer(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.primary.withValues(
+                                      alpha: dark ? 0.14 : 0.08,
+                                    )
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selected
+                                    ? scheme.primary
+                                    : scheme.outlineVariant.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                width: selected ? 1.4 : 0.7,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Stack(
+                                  children: [
+                                    miniCard(id),
+                                    if (selected)
+                                      Positioned(
+                                        right: 4,
+                                        top: 4,
+                                        child: Container(
+                                          width: 16,
+                                          height: 16,
+                                          decoration: BoxDecoration(
+                                            color: scheme.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.check_rounded,
+                                            size: 11,
+                                            color: scheme.onPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? scheme.primary
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  hint,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

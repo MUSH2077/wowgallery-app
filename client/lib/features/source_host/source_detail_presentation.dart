@@ -389,7 +389,8 @@ class _WorkDetailPresentation {
     final commentsLabel = replies == null
         ? hostLabel('评论')
         : '${hostLabel('评论')} ${HostStrings.value(replies)}';
-    return TabBar(
+    return buildWowDetailTabBar(
+      context,
       controller: tabs,
       tabs: [
         Tab(text: ht('hWork686')),
@@ -607,11 +608,9 @@ class _WorkDetailPresentation {
     }
     final commentAssetId = commentAsset?.id;
     final commentDuration = commentAsset?.durationMs;
-    final controls = pinned ? _content.danmakuControls : null;
     final strip = _swipeableDetailTabs(tabs, work: work);
-    final header = controls?.beside(strip) ?? strip;
     final pages = GalleryDetailPanel(
-      header: choices.isEmpty ? header : Column(children: [...choices, header]),
+      header: choices.isEmpty ? strip : Column(children: [...choices, strip]),
       body: TabBarView(
         controller: tabs,
         children: [
@@ -657,21 +656,18 @@ class _WorkDetailPresentation {
         ],
       ),
     );
-    return DetailDanmakuScope(
-      controller: controls,
-      child: GalleryCommentTabScope(
-        work: work.ref,
-        showComments: () => tabs.animateTo(1),
-        child: sharedMedia
-            ? _detailLayout(
-                work,
-                media,
-                const [],
-                panel: pages,
-                videoHeader: videoHeader,
-              )
-            : pages,
-      ),
+    return GalleryCommentTabScope(
+      work: work.ref,
+      showComments: () => tabs.animateTo(1),
+      child: sharedMedia
+          ? _detailLayout(
+              work,
+              media,
+              const [],
+              panel: pages,
+              videoHeader: videoHeader,
+            )
+          : pages,
     );
   }
 

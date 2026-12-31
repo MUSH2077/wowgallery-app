@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/host_strings.dart';
 import '../../shared/images/app_icon.dart';
+import '../../shared/widgets/gallery_card_color.dart';
 import '../../shared/widgets/gallery_card_view.dart';
 import '../../shared/widgets/gallery_source_label.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -75,20 +76,36 @@ class _GalleryCardPreviewState extends State<GalleryCardPreview> {
                     itemCount: galleryCardSamples.length,
                     cardBuilder: (context, index, fixed) {
                       final sample = galleryCardSamples[index];
+                      final seedColor = sampleCardSeedColor(index);
                       return GalleryCardView(
                         key: ValueKey('gallery-sample:$index'),
                         settings: settings,
                         badgeColor: colors.primary,
+                        dynamicColor: seedColor,
                         media: AspectRatio(
                           aspectRatio: fixed ? 1 : sample.ratio,
-                          child: Image.asset(
-                            galleryAppIconAsset,
-                            cacheWidth: 256,
-                            fit: galleryCardMediaFit(
-                              fixed,
-                              settings['coverFit'] == 'contain'
-                                  ? BoxFit.contain
-                                  : BoxFit.cover,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  seedColor.withValues(alpha: 0.72),
+                                  seedColor.withValues(alpha: 0.28),
+                                ],
+                              ),
+                            ),
+                            child: Center(
+                              child: Opacity(
+                                opacity: 0.85,
+                                child: Image.asset(
+                                  galleryAppIconAsset,
+                                  cacheWidth: 160,
+                                  width: 54,
+                                  height: 54,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
                             ),
                           ),
                         ),

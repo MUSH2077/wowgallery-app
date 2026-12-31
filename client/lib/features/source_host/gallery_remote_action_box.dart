@@ -133,39 +133,101 @@ class GalleryRemoteActionBox extends StatelessWidget {
         final useRow =
             primaryTiles.length <= 5 &&
             MediaQuery.textScalerOf(context).scale(14) <= 19;
+        final anyActive =
+            (showLegacyFavorite && currentWork.isFavorite) ||
+            workInteractions.any((a) {
+              final state = currentData[a.stateKey];
+              return state == true ||
+                  (a.choices.isNotEmpty && state != 0 && a.accepts(state));
+            }) ||
+            validIconBar.any((a) {
+              final stateKey = a['stateKey'];
+              return stateKey is String && currentData[stateKey] == true;
+            });
 
         return SourceActionTheme(
           work.instanceId,
           child: Builder(
             builder: (context) {
-              final scheme = Theme.of(context).colorScheme;
+              final theme = Theme.of(context);
+              final scheme = theme.colorScheme;
+              final tokens = WowDesignTokens.of(context);
+              final isDark = theme.brightness == Brightness.dark;
+              final disableAnim = MediaQuery.disableAnimationsOf(context);
+              final brand = scheme.primary;
+              final pillBg = Color.alphaBlend(
+                brand.withValues(alpha: isDark ? 0.18 : 0.10),
+                tokens.surface,
+              );
+              final pillFg = sourceContrast(pillBg, preferred: brand);
               final pillStyle = TextButton.styleFrom(
-                backgroundColor: scheme.surfaceContainerHighest,
-                foregroundColor: scheme.onSurface,
-                side: BorderSide(color: scheme.outlineVariant, width: 1),
+                backgroundColor: pillBg,
+                foregroundColor: pillFg,
+                side: BorderSide(
+                  color: brand.withValues(alpha: isDark ? 0.38 : 0.26),
+                  width: 0.9,
+                ),
                 minimumSize: const Size(44, 42),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               );
+              final boxTop = Color.alphaBlend(
+                brand.withValues(
+                  alpha: isDark
+                      ? (anyActive ? 0.22 : 0.14)
+                      : (anyActive ? 0.12 : 0.08),
+                ),
+                tokens.surface,
+              );
+              final boxBottom = Color.alphaBlend(
+                brand.withValues(alpha: isDark ? 0.05 : 0.03),
+                tokens.surface,
+              );
 
-              return Container(
+              return AnimatedContainer(
                 key: const ValueKey('detail-remote-action-box'),
+                duration: disableAnim
+                    ? Duration.zero
+                    : WowDesignTokens.standardMotion,
+                curve: WowDesignTokens.outQuintEnter,
                 width: double.infinity,
                 margin: const EdgeInsets.symmetric(
                   vertical: WowDesignTokens.space8,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [boxTop, boxBottom],
+                  ),
                   borderRadius: BorderRadius.circular(
                     WowDesignTokens.cardRadius,
                   ),
                   border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
-                    width: 1,
+                    color: brand.withValues(
+                      alpha: isDark
+                          ? (anyActive ? 0.48 : 0.28)
+                          : (anyActive ? 0.36 : 0.20),
+                    ),
+                    width: anyActive ? 1.1 : 0.9,
                   ),
+                  boxShadow: anyActive
+                      ? [
+                          BoxShadow(
+                            color: brand.withValues(
+                              alpha: isDark ? 0.18 : 0.10,
+                            ),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,9 +269,9 @@ class GalleryRemoteActionBox extends StatelessWidget {
                             ),
                     if (hasPrimaryRow && secondaryActions.isNotEmpty)
                       Divider(
-                        height: 12,
-                        thickness: 0.5,
-                        color: scheme.outlineVariant.withValues(alpha: 0.55),
+                        height: 14,
+                        thickness: 0.6,
+                        color: brand.withValues(alpha: isDark ? 0.24 : 0.16),
                       ),
                     if (secondaryActions.isNotEmpty)
                       Padding(
@@ -383,13 +445,25 @@ class _RemoteInteractionTileState extends State<_RemoteInteractionTile> {
         ? displayedAction.label
         : '${displayedAction.label}${known ? ' · ${displayedAction.choices.where((c) => c['value'] == state).firstOrNull?['label'] ?? ''}' : ''}'
               .replaceAll(RegExp(r'\s*·\s*$'), '');
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final tokens = WowDesignTokens.of(context);
-    final tint = isDownvote
-        ? scheme.error
-        : active
-        ? scheme.primary
-        : tokens.muted;
+    final isDark = theme.brightness == Brightness.dark;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
+    final accent = isDownvote ? scheme.error : scheme.primary;
+    final idleBg = Color.alphaBlend(
+      scheme.primary.withValues(alpha: isDark ? 0.15 : 0.09),
+      tokens.surface,
+    );
+    final iconColor = active
+        ? sourceContrast(accent)
+        : sourceContrast(idleBg, preferred: scheme.primary);
+    final labelColor = active
+        ? accent
+        : Color.alphaBlend(
+            scheme.primary.withValues(alpha: isDark ? 0.34 : 0.28),
+            tokens.muted,
+          );
     final iconData = isDownvote
         ? Icons.thumb_down_rounded
         : action.choices.isNotEmpty && state == 1
@@ -435,46 +509,70 @@ class _RemoteInteractionTileState extends State<_RemoteInteractionTile> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
               child: AnimatedOpacity(
-                duration: MediaQuery.disableAnimationsOf(context)
+                duration: disableAnim
                     ? Duration.zero
                     : WowDesignTokens.fastMotion,
                 opacity: _busy ? 0.65 : 1.0,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Center(
-                        child: _busy
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.primary,
+                    AnimatedContainer(
+                      duration: disableAnim
+                          ? Duration.zero
+                          : WowDesignTokens.fastMotion,
+                      curve: WowDesignTokens.outQuintEnter,
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active ? accent : idleBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: active
+                              ? accent
+                              : scheme.primary.withValues(
+                                  alpha: isDark ? 0.26 : 0.18,
                                 ),
-                              )
-                            : WowActivationBurst(
-                                active: active,
-                                color: isDownvote
-                                    ? scheme.error
-                                    : scheme.primary,
-                                particles: !isDownvote,
-                                child: Icon(iconData, size: 23, color: tint),
-                              ),
+                          width: active ? 1.0 : 0.6,
+                        ),
+                        boxShadow: active
+                            ? [
+                                BoxShadow(
+                                  color: accent.withValues(
+                                    alpha: isDark ? 0.40 : 0.28,
+                                  ),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
                       ),
+                      child: _busy
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: iconColor,
+                              ),
+                            )
+                          : WowActivationBurst(
+                              active: active,
+                              color: accent,
+                              particles: !isDownvote,
+                              child: Icon(iconData, size: 22, color: iconColor),
+                            ),
                     ),
+                    const SizedBox(height: 3),
                     if (count != null && count > 0)
-                      Text(
-                        HostStrings.value(count),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      _AnimatedCountTicker(
+                        count: count,
+                        disableAnim: disableAnim,
+                        style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: active ? tint : scheme.onSurface,
+                          color: active ? accent : scheme.onSurface,
                         ),
                       ),
                     Text(
@@ -482,10 +580,10 @@ class _RemoteInteractionTileState extends State<_RemoteInteractionTile> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11,
-                        color: tint,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        color: labelColor,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ],
@@ -516,8 +614,11 @@ class _LegacyFavoriteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final tokens = WowDesignTokens.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     final active = work.isFavorite;
     final label = ht(active ? 'rExtraFavorited27' : 'hFavorite449');
     final tooltip = hasSettings
@@ -525,7 +626,20 @@ class _LegacyFavoriteTile extends StatelessWidget {
         : label;
     final rawCount = jsonMap(work.data['stats'])['bookmarks'];
     final count = rawCount is num ? rawCount.toInt() : null;
-    final tint = active ? scheme.primary : tokens.muted;
+    final accent = scheme.primary;
+    final idleBg = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.15 : 0.09),
+      tokens.surface,
+    );
+    final iconColor = active
+        ? sourceContrast(accent)
+        : sourceContrast(idleBg, preferred: accent);
+    final labelColor = active
+        ? accent
+        : Color.alphaBlend(
+            accent.withValues(alpha: isDark ? 0.34 : 0.28),
+            tokens.muted,
+          );
 
     return Tooltip(
       message: tooltip,
@@ -544,39 +658,63 @@ class _LegacyFavoriteTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
               child: AnimatedOpacity(
-                duration: MediaQuery.disableAnimationsOf(context)
+                duration: disableAnim
                     ? Duration.zero
                     : WowDesignTokens.fastMotion,
                 opacity: busy ? 0.65 : 1.0,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Center(
-                        child: WowActivationBurst(
-                          active: active,
-                          color: scheme.primary,
-                          particles: true,
-                          child: Icon(
-                            active ? Icons.favorite : Icons.favorite_border,
-                            size: 23,
-                            color: tint,
-                          ),
+                    AnimatedContainer(
+                      duration: disableAnim
+                          ? Duration.zero
+                          : WowDesignTokens.fastMotion,
+                      curve: WowDesignTokens.outQuintEnter,
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active ? accent : idleBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: active
+                              ? accent
+                              : accent.withValues(alpha: isDark ? 0.26 : 0.18),
+                          width: active ? 1.0 : 0.6,
+                        ),
+                        boxShadow: active
+                            ? [
+                                BoxShadow(
+                                  color: accent.withValues(
+                                    alpha: isDark ? 0.40 : 0.28,
+                                  ),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: WowActivationBurst(
+                        active: active,
+                        color: accent,
+                        particles: true,
+                        child: Icon(
+                          active ? Icons.favorite : Icons.favorite_border,
+                          size: 22,
+                          color: iconColor,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 3),
                     if (count != null && count > 0)
-                      Text(
-                        HostStrings.value(count),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      _AnimatedCountTicker(
+                        count: count,
+                        disableAnim: disableAnim,
+                        style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: active ? scheme.primary : scheme.onSurface,
+                          color: active ? accent : scheme.onSurface,
                         ),
                       ),
                     Text(
@@ -584,10 +722,10 @@ class _LegacyFavoriteTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11,
-                        color: tint,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        color: labelColor,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ],
@@ -596,6 +734,48 @@ class _LegacyFavoriteTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AnimatedCountTicker extends StatelessWidget {
+  const _AnimatedCountTicker({
+    required this.count,
+    required this.disableAnim,
+    required this.style,
+  });
+
+  final int count;
+  final bool disableAnim;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      HostStrings.value(count),
+      key: ValueKey(count),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (disableAnim) return text;
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: WowDesignTokens.fastMotion,
+        switchInCurve: WowDesignTokens.outQuintEnter,
+        switchOutCurve: WowDesignTokens.outQuintEnter,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.25),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: text,
       ),
     );
   }

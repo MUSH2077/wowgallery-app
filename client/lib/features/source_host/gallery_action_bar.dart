@@ -12,6 +12,7 @@ import '../../plugins/source_registry.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'gallery_actions.dart';
+import 'source_branding.dart';
 import 'source_widgets.dart';
 
 /// Capability-driven horizontal icon action bar with optimistic confirmed-write
@@ -681,12 +682,48 @@ class GalleryActionBarState extends State<GalleryActionBar>
             ),
     );
     if (widget.embedded) return bar;
-    return Container(
+    final isDark = theme.brightness == Brightness.dark;
+    final anyActive = visibleActions.any(_isActive);
+    final brand = scheme.primary;
+    final boxTop = Color.alphaBlend(
+      brand.withValues(
+        alpha: isDark ? (anyActive ? 0.22 : 0.14) : (anyActive ? 0.12 : 0.08),
+      ),
+      tokens.surface,
+    );
+    final boxBottom = Color.alphaBlend(
+      brand.withValues(alpha: isDark ? 0.05 : 0.03),
+      tokens.surface,
+    );
+    return AnimatedContainer(
+      duration: disableAnim ? Duration.zero : WowDesignTokens.standardMotion,
+      curve: WowDesignTokens.outQuintEnter,
       margin: const EdgeInsets.symmetric(vertical: WowDesignTokens.space8),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [boxTop, boxBottom],
+        ),
         borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+        border: Border.all(
+          color: brand.withValues(
+            alpha: isDark
+                ? (anyActive ? 0.48 : 0.28)
+                : (anyActive ? 0.36 : 0.20),
+          ),
+          width: anyActive ? 1.1 : 0.9,
+        ),
+        boxShadow: anyActive
+            ? [
+                BoxShadow(
+                  color: brand.withValues(alpha: isDark ? 0.18 : 0.10),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       child: bar,
     );
@@ -717,13 +754,13 @@ class GalleryActionBarState extends State<GalleryActionBar>
       if (isBurstTarget) {
         final t = _burstController.value;
         scale = t < 0.4
-            ? 1.0 + 0.28 * (t / 0.4)
-            : 1.28 - 0.28 * ((t - 0.4) / 0.6);
+            ? 1.0 + 0.16 * (t / 0.4)
+            : 1.16 - 0.16 * ((t - 0.4) / 0.6);
       } else if (isTapBouncing) {
         final t = _tapBounceController.value;
         scale = t < 0.5
-            ? 1.0 + 0.24 * (t / 0.5)
-            : 1.24 - 0.24 * ((t - 0.5) / 0.5);
+            ? 1.0 + 0.12 * (t / 0.5)
+            : 1.12 - 0.12 * ((t - 0.5) / 0.5);
       }
     }
 
@@ -732,7 +769,23 @@ class GalleryActionBarState extends State<GalleryActionBar>
         ? math.sin(_chargeController.value * 34) * 1.4 * _chargeController.value
         : 0.0;
 
-    final tint = active || isChargingTarget ? scheme.primary : tokens.muted;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brand = scheme.primary;
+    final idleBg = Color.alphaBlend(
+      brand.withValues(alpha: isDark ? 0.15 : 0.09),
+      tokens.surface,
+    );
+    final iconColor = active
+        ? sourceContrast(brand)
+        : isChargingTarget
+        ? brand
+        : sourceContrast(idleBg, preferred: brand);
+    final labelColor = active || isChargingTarget
+        ? brand
+        : Color.alphaBlend(
+            brand.withValues(alpha: isDark ? 0.34 : 0.28),
+            tokens.muted,
+          );
 
     final content = WowPressScale(
       enabled: !busy,
@@ -754,20 +807,32 @@ class GalleryActionBarState extends State<GalleryActionBar>
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       if (isChargingTarget)
                         Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: brand.withValues(
+                                alpha:
+                                    0.12 +
+                                    0.14 *
+                                        _chargeController.value.clamp(0.0, 1.0),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (isChargingTarget)
+                        Positioned.fill(
                           child: CustomPaint(
                             painter: _ChargeRingPainter(
                               progress: _chargeController.value,
-                              color: scheme.primary,
-                              trackColor: scheme.primary.withValues(
-                                alpha: 0.16,
-                              ),
+                              color: brand,
+                              trackColor: brand.withValues(alpha: 0.16),
                             ),
                           ),
                         ),
@@ -776,7 +841,7 @@ class GalleryActionBarState extends State<GalleryActionBar>
                           child: CustomPaint(
                             painter: WowParticleBurstPainter(
                               progress: _burstController.value,
-                              color: scheme.primary,
+                              color: brand,
                               ring: true,
                             ),
                           ),
@@ -785,30 +850,60 @@ class GalleryActionBarState extends State<GalleryActionBar>
                         offset: Offset(shakeX, 0),
                         child: Transform.scale(
                           scale: scale,
-                          child: Icon(
-                            _resolveIcon(
-                              action['icon'] as String?,
-                              active: active,
+                          child: AnimatedContainer(
+                            duration: disableAnim
+                                ? Duration.zero
+                                : WowDesignTokens.fastMotion,
+                            curve: WowDesignTokens.outQuintEnter,
+                            width: 42,
+                            height: 42,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: active ? brand : idleBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: active
+                                    ? brand
+                                    : brand.withValues(
+                                        alpha: isDark ? 0.26 : 0.18,
+                                      ),
+                                width: active ? 1.0 : 0.6,
+                              ),
+                              boxShadow: active
+                                  ? [
+                                      BoxShadow(
+                                        color: brand.withValues(
+                                          alpha: isDark ? 0.40 : 0.28,
+                                        ),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
-                            size: 23,
-                            color: tint,
+                            child: Icon(
+                              _resolveIcon(
+                                action['icon'] as String?,
+                                active: active,
+                              ),
+                              size: 22,
+                              color: iconColor,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 3),
                 if (count != null && count > 0)
-                  Text(
-                    HostStrings.value(count),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: active ? scheme.primary : scheme.onSurface,
-                    ),
+                  _buildCountTicker(
+                    context,
+                    count: count,
+                    active: active,
+                    brand: brand,
+                    scheme: scheme,
+                    disableAnim: disableAnim,
                   ),
                 Text(
                   label,
@@ -817,8 +912,10 @@ class GalleryActionBarState extends State<GalleryActionBar>
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontSize: 11,
-                    color: active ? scheme.primary : tokens.muted,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: labelColor,
+                    fontWeight: active || isChargingTarget
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
               ],
@@ -836,6 +933,47 @@ class GalleryActionBarState extends State<GalleryActionBar>
         selected: active,
         label: label,
         child: content,
+      ),
+    );
+  }
+
+  Widget _buildCountTicker(
+    BuildContext context, {
+    required int count,
+    required bool active,
+    required Color brand,
+    required ColorScheme scheme,
+    required bool disableAnim,
+  }) {
+    final text = Text(
+      HostStrings.value(count),
+      key: ValueKey(count),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: active ? brand : scheme.onSurface,
+      ),
+    );
+    if (disableAnim) return text;
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: WowDesignTokens.fastMotion,
+        switchInCurve: WowDesignTokens.outQuintEnter,
+        switchOutCurve: WowDesignTokens.outQuintEnter,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.25),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: text,
       ),
     );
   }

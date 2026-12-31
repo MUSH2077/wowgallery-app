@@ -17,6 +17,7 @@ CardSnapSlot cardSlot(
 class GalleryPreferences {
   static const cardKeys = {
     'layout',
+    'cardStyle',
     'showTitle',
     'showCreator',
     'showTime',
@@ -37,6 +38,7 @@ class GalleryPreferences {
     'spacingDp': 8,
     'tileRadius': 24,
     'cardPalette': 'inherit',
+    'cardStyle': 'standard',
     'showTitle': true,
     'showCreator': true,
     'showBadges': true,
@@ -77,6 +79,7 @@ class GalleryPreferences {
   };
   static const choices = <String, List<String>>{
     'cardPalette': ['inherit', 'paper', 'darkroom'],
+    'cardStyle': ['standard', 'dynamicColor', 'frostedOverlay'],
     'layout': ['masonry', 'grid', 'image', 'list', 'post', 'timeline'],
     'densityPortrait': ['compact', 'balanced', 'comfortable'],
     'densityLandscape': ['compact', 'balanced', 'comfortable'],

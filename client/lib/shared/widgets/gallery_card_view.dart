@@ -1,5 +1,8 @@
+import '../../core/design_tokens.dart';
 import '../../plugins/gallery_preferences.dart';
+import 'gallery_card_color.dart';
 import 'gallery_density.dart';
+import 'gallery_panels.dart';
 import '../../core/theme.dart';
 import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +26,8 @@ class GalleryCardView extends StatelessWidget {
     this.sourceBadge,
     this.repost,
     this.badgeColor,
+    this.dynamicColor,
+    this.enableBlur = true,
     this.cardData = const {},
     this.listTrailing,
     this.listFooter,
@@ -41,6 +46,8 @@ class GalleryCardView extends StatelessWidget {
   final String? creatorName;
   final Widget? sourceBadge, repost;
   final Color? badgeColor;
+  final Color? dynamicColor;
+  final bool enableBlur;
   final Map<CardSnapSlot, List<Widget>> cardData;
   final Widget? listTrailing, listFooter;
   final List<Widget> timestamps, localStates, statuses;
@@ -280,10 +287,23 @@ class GalleryCardView extends StatelessWidget {
     );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
+    final harmonized =
+        settings['cardStyle'] == 'dynamicColor' && dynamicColor != null
+        ? harmonizeCardSurface(
+            dynamicColor!,
+            Theme.of(context).brightness,
+            WowDesignTokens.of(context),
+          )
+        : null;
     if (mode == 'post') {
       return wrapBadgeTheme(
-        Card(
-          clipBehavior: Clip.antiAlias,
+        GalleryPanel(
+          radius: WowDesignTokens.controlRadius,
+          backgroundColor: harmonized?.surface,
+          borderColor: harmonized?.border,
+          animateColorDuration: settings['cardStyle'] == 'dynamicColor'
+              ? WowDesignTokens.standardMotion
+              : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -328,8 +348,13 @@ class GalleryCardView extends StatelessWidget {
       // A measured row also accommodates 2x text without ListTile's fixed
       // leading/trailing allocations squeezing the author or source badge.
       return wrapBadgeTheme(
-        Card(
-          clipBehavior: listFooter == null ? null : Clip.antiAlias,
+        GalleryPanel(
+          radius: WowDesignTokens.controlRadius,
+          backgroundColor: harmonized?.surface,
+          borderColor: harmonized?.border,
+          animateColorDuration: settings['cardStyle'] == 'dynamicColor'
+              ? WowDesignTokens.standardMotion
+              : null,
           child: WowSpringPress(
             onTap: onTap,
             onLongPress: onLongPress,
@@ -418,6 +443,9 @@ class GalleryCardView extends StatelessWidget {
     return wrapBadgeTheme(
       GalleryWorkCard(
         radius: (settings['tileRadius'] as num? ?? 24).toDouble(),
+        cardStyle: '${settings['cardStyle'] ?? 'standard'}',
+        dynamicColor: dynamicColor,
+        enableBlur: enableBlur,
         media: media,
         title: showTitle ? title : '',
         onTap: onTap,

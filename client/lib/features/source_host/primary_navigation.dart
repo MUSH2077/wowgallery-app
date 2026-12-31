@@ -128,12 +128,10 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
   final _pageKeys = <String, GlobalKey>{};
   final _retiredControllers = <TabController>{};
   late String _selected = widget.selected;
-  bool _moving = false, _reduced = false, _dragging = false;
+  bool _moving = false, _reduced = false;
   String? _outgoing;
-  Set<String> _visible = {};
   double _page = 0;
   bool _retargeting = false;
-  int? _borrowedMin, _borrowedMax;
   DateTime? _lastBackPressedAt;
 
   int _index(String id) => widget.destinations
@@ -179,25 +177,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
     )..addListener(_changed);
     _opened.add(_selected);
     _moving = false;
-    _borrowedMin = _borrowedMax = null;
     _syncActivity();
-  }
-
-  ({int first, int last}) _slotBounds() {
-    final first = _borrowedMin, last = _borrowedMax;
-    if (first == null || last == null) {
-      return (first: 0, last: _slots.length - 1);
-    }
-    return (
-      first: (first - _index(_slots[first].value.id)).clamp(
-        0,
-        _slots.length - 1,
-      ),
-      last: (last + _slots.length - 1 - _index(_slots[last].value.id)).clamp(
-        0,
-        _slots.length - 1,
-      ),
-    );
   }
 
   void _placeInSlot(String id, int slot) {
@@ -207,22 +187,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
     _slots[slot].value = destination;
   }
 
-  void _extendLogicalNeighbours(double page) {
-    if (_borrowedMin == null) return;
-    while (page.floor() < _borrowedMin! && _borrowedMin! > 0) {
-      final previous = _index(_slots[_borrowedMin!].value.id) - 1;
-      if (previous < 0) break;
-      _borrowedMin = _borrowedMin! - 1;
-      _placeInSlot(widget.destinations[previous].id, _borrowedMin!);
-    }
-    while (page.ceil() > _borrowedMax! && _borrowedMax! < _slots.length - 1) {
-      final next = _index(_slots[_borrowedMax!].value.id) + 1;
-      if (next >= _slots.length) break;
-      _borrowedMax = _borrowedMax! + 1;
-      _placeInSlot(widget.destinations[next].id, _borrowedMax!);
-    }
-  }
-
   void _syncActivity() {
     for (final destination in widget.destinations) {
       final id = destination.id;
@@ -230,9 +194,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
         opened: _opened.contains(id),
         selected: id == _selected,
         interactive: id == _selected && !_moving,
-        painting:
-            id == _selected ||
-            (_moving && (id == _outgoing || _visible.contains(id))),
+        painting: id == _selected || (_moving && id == _outgoing),
       );
       final activity = _activity[id];
       if (activity == null) {
@@ -275,8 +237,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
       _placeInSlot(id, adjacent);
       target = adjacent;
     }
-    _borrowedMin = target < lower ? target : lower;
-    _borrowedMax = target > upper ? target : upper;
     // Every driven transition is physically adjacent; cross-tab selection
     // moves the target into a neighbour without traversing business pages.
     _retargeting = true;
@@ -297,7 +257,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
   void _changed() {
     if (!mounted ||
         _retargeting ||
-        _dragging ||
         _tabs!.indexIsChanging ||
         (_page - _tabs!.index).abs() > .001) {
       return;
@@ -322,8 +281,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
           if ((physical == 0 && logical > 0) ||
               (physical == last && logical < last)) {
             _configure();
-          } else {
-            _borrowedMin = _borrowedMax = physical;
           }
         }
       });
@@ -337,27 +294,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
       return false;
     }
     _page = (notification.metrics as PageMetrics).page!;
-    if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
-      setState(() {
-        _dragging = true;
-        _moving = true;
-        _syncActivity();
-      });
-    }
-    if (notification is ScrollUpdateNotification && _dragging) {
-      final page = _page;
-      _extendLogicalNeighbours(page);
-      final visible = {
-        _slots[page.floor().clamp(0, _slots.length - 1)].value.id,
-        _slots[page.ceil().clamp(0, _slots.length - 1)].value.id,
-      };
-      _visible = visible;
-      _opened.addAll(visible);
-      _syncActivity();
-    }
     if (notification is ScrollEndNotification) {
-      _dragging = false;
       _changed();
     }
     return false;
@@ -374,7 +311,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
       onNotification: _scroll,
       child: PrimaryNavigationViewport(
         controller: _tabs!,
-        physics: _PrimaryPagePhysics(_slotBounds),
+        physics: const NeverScrollableScrollPhysics(),
         children: [
           for (var i = 0; i < _slots.length; i++)
             ValueListenableBuilder<PrimaryDestination>(
@@ -467,25 +404,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
       slot.dispose();
     }
     super.dispose();
-  }
-}
-
-class _PrimaryPagePhysics extends ScrollPhysics {
-  const _PrimaryPagePhysics(this.bounds, {super.parent});
-  final ({int first, int last}) Function() bounds;
-
-  @override
-  _PrimaryPagePhysics applyTo(ScrollPhysics? ancestor) =>
-      _PrimaryPagePhysics(bounds, parent: buildParent(ancestor));
-
-  @override
-  double applyBoundaryConditions(ScrollMetrics position, double value) {
-    final range = bounds();
-    final minimum = range.first * position.viewportDimension;
-    final maximum = range.last * position.viewportDimension;
-    if (value < minimum && position.pixels >= minimum) return value - minimum;
-    if (value > maximum && position.pixels <= maximum) return value - maximum;
-    return super.applyBoundaryConditions(position, value);
   }
 }
 

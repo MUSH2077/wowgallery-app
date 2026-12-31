@@ -228,6 +228,7 @@ class _BrowsingExperienceEditorScreenState
                         'spacingDp',
                         'tileRadius',
                         'cardPalette',
+                        'cardStyle',
                         'coverFit',
                         'showTitle',
                         'showCreator',
@@ -344,6 +345,13 @@ class _BrowsingExperienceEditorScreenState
                                       onDoubleTap: () => _openCardCanvas(index),
                                       child: GalleryCardView(
                                         settings: values,
+                                        dynamicColor:
+                                            values['cardStyle'] ==
+                                                'dynamicColor'
+                                            ? _SampleArtworkPoster.seedColor(
+                                                index,
+                                              )
+                                            : null,
                                         cardData: galleryCardMetadata(
                                           context,
                                           null,
@@ -1495,6 +1503,8 @@ class _SampleArtworkPoster extends StatelessWidget {
 
   final int index;
   final bool contain;
+
+  static Color seedColor(int index) => _palettes[index % _palettes.length][1];
 
   static const _palettes = [
     [Color(0xFF283655), Color(0xFF4D648D), Color(0xFFD0E1F9)],

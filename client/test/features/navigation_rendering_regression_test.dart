@@ -115,14 +115,10 @@ void main() {
   ) async {
     final opened = <int>[];
     await mountPager(tester, opened, horizontal: true);
-    final body = tester.getRect(find.byType(Scaffold).first);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 4'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 70));
-    await tester.dragFrom(
-      Offset(body.left + 45, body.top + 330),
-      Offset(body.width * .8, 0),
-    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 0'));
     await tester.pumpAndSettle();
     for (final index in [4, 0, 4, 0]) {
       await tester.tap(
