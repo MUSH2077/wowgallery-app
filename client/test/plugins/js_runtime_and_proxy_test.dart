@@ -553,4 +553,93 @@ void main() {
       );
     },
   );
+
+  group('DECL-04 js-0.1 async host-RPC helpers and package decoding', () {
+    test(
+      'buildJsPluginInvocationScript wraps both export default and sourcePlugin',
+      () {
+        final esm = buildJsPluginInvocationScript(
+          'export default function createPlugin(host) { return { search: async (r) => r }; }',
+          'search',
+          {'query': 'sky'},
+        );
+        expect(esm, contains('return function createPlugin(host)'));
+        expect(esm, contains('"search"'));
+        expect(esm, contains('"query":"sky"'));
+
+        final envelope = buildJsPluginInvocationScript(
+          'async function sourcePlugin(request) { return request; }',
+          'browse',
+          {'operation': 'browse'},
+        );
+        expect(envelope, contains('sourcePlugin'));
+        expect(envelope, contains('__wgFinish'));
+      },
+    );
+
+    test(
+      'executeJsHostBatch runs calls concurrently and guards 4xx HTTP errors',
+      () async {
+        final replies = await executeJsHostBatch(
+          [
+            {
+              'id': 1,
+              'operation': 'crypto',
+              'arguments': {
+                'kind': 'md5Batch',
+                'texts': ['a', 'b'],
+              },
+            },
+            {
+              'id': 2,
+              'operation': 'http',
+              'arguments': {'url': 'https://example.invalid/401'},
+            },
+            {
+              'id': 3,
+              'operation': 'http',
+              'arguments': {
+                'url': 'https://example.invalid/404',
+                'allowHttpErrors': true,
+              },
+            },
+          ],
+          (op, args) async {
+            if (op == 'crypto') {
+              return {
+                'values': [
+                  '0cc175b9c0f1b6a831c399e269772661',
+                  '92eb5ffee6ae2fec3ad71c777531578f',
+                ],
+              };
+            }
+            if (args['url'] == 'https://example.invalid/401') {
+              return {'status': 401};
+            }
+            return {'status': 404, 'data': 'missing'};
+          },
+        );
+        expect(replies[0]['ok'], isTrue);
+        expect((replies[0]['value'] as Map)['values'], hasLength(2));
+        expect(replies[1]['ok'], isFalse);
+        expect(replies[1]['code'], 'auth');
+        expect(replies[2]['ok'], isTrue);
+        expect((replies[2]['value'] as Map)['status'], 404);
+      },
+    );
+
+    test(
+      'kJsHostBootstrapSource exposes hostCall and ergonomic host.* helpers',
+      () {
+        expect(kJsHostBootstrapSource, contains('hostCall'));
+        expect(kJsHostBootstrapSource, contains('md5Batch'));
+        expect(kJsHostBootstrapSource, contains('hmacSha256'));
+        expect(kJsHostBootstrapSource, contains('randomHex'));
+        expect(kJsHostBootstrapSource, contains('sessionCache'));
+        expect(kJsHostBootstrapSource, contains('__wgDrainPending'));
+        expect(kJsHostBootstrapSource, contains('__wgResolveBatch'));
+        expect(kJsHostBootstrapSource, contains('__wgPollDone'));
+      },
+    );
+  });
 }

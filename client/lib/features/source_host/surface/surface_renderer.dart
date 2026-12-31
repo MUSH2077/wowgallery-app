@@ -278,27 +278,30 @@ class SurfaceRenderer extends StatelessWidget {
                       enabled: item.onTap != null,
                       child: WowGlassSurface(
                         tier: tier,
-                        child: ListTile(
-                          minVerticalPadding: 10,
-                          title: Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: ListTile(
+                            minVerticalPadding: 10,
+                            title: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle:
+                                item.subtitle == null || item.subtitle!.isEmpty
+                                ? null
+                                : Text(
+                                    item.subtitle!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                            trailing: item.badge == null
+                                ? null
+                                : Chip(label: Text(item.badge!)),
+                            onTap: item.onTap == null
+                                ? null
+                                : () => onAction(item.onTap!),
                           ),
-                          subtitle:
-                              item.subtitle == null || item.subtitle!.isEmpty
-                              ? null
-                              : Text(
-                                  item.subtitle!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                          trailing: item.badge == null
-                              ? null
-                              : Chip(label: Text(item.badge!)),
-                          onTap: item.onTap == null
-                              ? null
-                              : () => onAction(item.onTap!),
                         ),
                       ),
                     ),

@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:wowgallery/library/creator_update_store.dart';
 import 'package:wowgallery/library/host_database.dart';
 import 'package:wowgallery/plugins/creator_update_channel.dart';
+import 'package:wowgallery/plugins/engine/js_plugin_engine.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 
@@ -101,6 +102,7 @@ Future<void> main() async {
     'secureStorage': false,
     'webviewInit': false,
     'creatorWorker': false,
+    'quickJsBridge': false,
   };
   try {
     const secureStorage = FlutterSecureStorage();
@@ -159,12 +161,70 @@ Future<dynamic> sourcePlugin(Map request) async {
     // 4. Verify WorkManager background isolate under R8 shrinking.
     result['creatorWorker'] = await CreatorUpdateChannel.flag('probe');
 
+    // 5. Verify native QuickJS (libwowgallery_js.so) FFI, async Promise host RPC,
+    // and hard deadline timeout enforcement under R8 shrinking.
+    final jsTransport = NativeFfiJsTransport();
+    var quickJsOk = false;
+    if (jsTransport.isAvailable) {
+      final probe = jsTransport.evalExpression(
+        'JSON.stringify({sum: 20 + 22})',
+      );
+      final asyncOut = jsonMap(
+        await const PluginRuntime(deadline: Duration(seconds: 5)).execute(
+          runtime: 'js-0.1',
+          source: r'''
+export default function createPlugin(host) {
+  return {
+    async probe() {
+      const pair = await Promise.all([
+        host.crypto.md5Batch(['a', 'b']),
+        hostCall('echo', { v: 7 }),
+      ]);
+      return { digests: pair[0], echo: pair[1] };
+    },
+  };
+}
+''',
+          request: {'operation': 'probe'},
+          host: (op, args) async {
+            if (op == 'crypto' && args['kind'] == 'md5Batch') {
+              return {
+                'values': [
+                  '0cc175b9c0f1b6a831c399e269772661',
+                  '92eb5ffee6ae2fec3ad71c777531578f',
+                ],
+              };
+            }
+            if (op == 'echo') return {'v': args['v']};
+            throw StateError('Unexpected op: $op');
+          },
+        ),
+      );
+      var timedOut = false;
+      try {
+        jsTransport.evalExpression(
+          'while (true) {}',
+          deadline: const Duration(milliseconds: 250),
+        );
+      } on PluginExecutionException catch (e) {
+        timedOut = e.code == 'timeout';
+      }
+      quickJsOk =
+          probe.hasQuickJs &&
+          probe.output == '{"sum":42}' &&
+          (asyncOut['digests'] as List?)?.length == 2 &&
+          jsonMap(asyncOut['echo'])['v'] == 7 &&
+          timedOut;
+    }
+    result['quickJsBridge'] = quickJsOk;
+
     result['androidPlatform'] = await checkAndroidPlatform();
     result['completed'] =
         result['d4rtBridge'] == true &&
         result['secureStorage'] == true &&
         result['webviewInit'] == true &&
-        result['creatorWorker'] == true;
+        result['creatorWorker'] == true &&
+        result['quickJsBridge'] == true;
   } catch (error) {
     result['error'] = '${error.runtimeType}: $error';
   }
