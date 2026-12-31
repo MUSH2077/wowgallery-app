@@ -132,6 +132,7 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       }
       if (mounted) setState(() {});
     },
+    onFileReady: _precachePage,
     qualityFailed: (index) {
       if (mounted && index == _layout.index) {
         showWowToast(
@@ -142,6 +143,18 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       }
     },
   );
+
+  void _precachePage(int index, File file) {
+    if (!mounted || _session.invalidated || _animation) return;
+    unawaited(
+      precacheImage(
+        _viewerPageImage(widget.work, file, index, handoff: widget.handoff),
+        context,
+        onError: (_, __) {},
+      ),
+    );
+  }
+
   String _defaultQuality = '';
   late final _session = _ViewerReadingSession(
     widget.registry,
@@ -932,6 +945,7 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
         !masked &&
         !widget.commentImages &&
         !_layout.continuous &&
+        !_layout.isManga &&
         _layout.preferences['readerBackground'] != 'theme';
     final controls = _ViewerControls(
       widget.registry,

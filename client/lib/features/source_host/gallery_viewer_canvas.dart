@@ -1,5 +1,21 @@
 part of 'gallery_viewer.dart';
 
+ImageProvider _viewerPageImage(
+  SourceWork work,
+  File file,
+  int index, {
+  GalleryViewerHandoff? handoff,
+}) {
+  final asset = work.assets[index];
+  if (work.type == 'manga' && asset['mimeType'] != 'image/gif') {
+    final bands = jsonMap(asset['extensions'])['verticalBands'];
+    if (bands is int && bands >= 2 && bands <= 20) {
+      return MangaPageImage(file, bands);
+    }
+  }
+  return handoff?.imageProvider(file, index) ?? FileImage(file);
+}
+
 class _ViewerCanvas {
   _ViewerCanvas(
     this._registry,
@@ -56,16 +72,8 @@ class _ViewerCanvas {
   final GalleryViewerHandoff? handoff;
   final ValueChanged<GalleryPreviewOrigin? Function()> captureMedia;
   final String? initialVariantAsset, initialVariantId;
-  ImageProvider _pageImage(File file, int index) {
-    final asset = _work.assets[index];
-    if (_work.type == 'manga' && asset['mimeType'] != 'image/gif') {
-      final bands = jsonMap(asset['extensions'])['verticalBands'];
-      if (bands is int && bands >= 2 && bands <= 20) {
-        return MangaPageImage(file, bands);
-      }
-    }
-    return handoff?.imageProvider(file, index) ?? FileImage(file);
-  }
+  ImageProvider _pageImage(File file, int index) =>
+      _viewerPageImage(_work, file, index, handoff: handoff);
 
   bool get _animation => jsonMap(_work.data['animation']).isNotEmpty;
   bool get _image =>
@@ -234,8 +242,9 @@ class _ViewerCanvas {
                     reverse: _layout.mode == 'rtl',
                     pageController: _layout.pages,
                     itemCount: _work.assets.length,
+                    gaplessPlayback: true,
                     backgroundDecoration: BoxDecoration(
-                      color: _image
+                      color: _image && !_layout.isManga
                           ? Colors.transparent
                           : _layout.background(context),
                     ),
@@ -420,7 +429,7 @@ class _ViewerCanvas {
                         imageProvider: _pageImage(file, index),
                         loadingBuilder: (_, __) =>
                             handoff?.placeholder(index) ??
-                            const Center(child: CircularProgressIndicator()),
+                            ColoredBox(color: _layout.background(context)),
                         errorBuilder: (_, error, __) => SourceFailure(error),
                         scaleStateController: _layout.scales.putIfAbsent(
                           index,
@@ -452,6 +461,7 @@ class _ViewerCanvas {
     controller: _layout.continuousPages,
     gap: double.tryParse(_layout.preferences['readerPageGap'] ?? '') ?? 0,
     fit: _layout.fit,
+    preload: !_registry.dataSaver(),
     sizes: [
       for (var index = 0; index < _work.assets.length; index++)
         _media.imageSizes[index] ?? _viewerOriginalSize(_work.assets[index]),
