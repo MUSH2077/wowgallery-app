@@ -17,6 +17,7 @@ import '../../plugins/creator_updates.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'primary_navigation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -1705,6 +1706,10 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                 child: CustomScrollView(
                   controller: widget.nested ? null : _scroll,
                   key: PageStorageKey(_settingsKey),
+                  // Keep nearby rows mounted across a short reversal.
+                  scrollCacheExtent: widget.registry.dataSaver()
+                      ? null
+                      : const ScrollCacheExtent.viewport(1),
                   slivers: [
                     if (widget.nested)
                       SliverOverlapInjector(

@@ -355,7 +355,7 @@ class GalleryCardView extends StatelessWidget {
                 ),
               ),
               media,
-              if (pageCount > 1)
+              if (settings['showMediaBadges'] != false && pageCount > 1)
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Text('1/$pageCount'),

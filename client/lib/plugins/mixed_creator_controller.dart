@@ -8,6 +8,7 @@ import '../library/mixed_feed_cache.dart';
 import '../library/creator_update_store.dart' show creatorOverlap;
 import 'creator_library.dart';
 import 'gallery_continuation.dart';
+import 'work_cover.dart';
 import 'plugin_runtime.dart';
 
 typedef CreatorFeedRequest =
@@ -437,6 +438,8 @@ class MixedCreatorController extends ChangeNotifier {
       return null;
     }
     final work = _works[mixedWorkKey(ref.work)];
+    final cover = work?.declaredMangaCover;
+    if (cover != null && cover['id'] == ref.id) return cover;
     return work?.assets
         .where((asset) => asset['id']?.toString() == ref.id)
         .firstOrNull;

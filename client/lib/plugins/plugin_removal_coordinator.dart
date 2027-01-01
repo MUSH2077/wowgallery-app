@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'distribution_policy.dart';
 import 'host_bridge.dart';
 import 'plugin_packages.dart';
 import 'source_auth.dart';
@@ -42,7 +43,7 @@ class PluginRemovalPreview {
     }
   }
 
-  Future<void> remove() async {
+  Future<void> remove({bool deleteSettings = false}) async {
     await registry.store.pendingSaves;
     await registry.packages.removePackage(
       id,
@@ -57,36 +58,93 @@ class PluginRemovalPreview {
           throw StateError('来源已变化，请重试');
         }
         await queue.stopForRemoval(id, ids);
-        final store = registry.store;
-        final prefs = store.preferences;
-        const pending = SourceAuthentication.pendingKey;
-        final raw = prefs.getString(pending);
-        if (raw != null) {
-          Object? session;
-          try {
-            session = jsonDecode(raw);
-          } on FormatException {
-            // An unidentifiable return cannot be attributed to this plugin.
-          }
-          if (session is Map &&
-              ids.contains(session['instanceId']) &&
-              !await prefs.remove(pending)) {
-            throw StateError('登录状态清理失败');
-          }
-        }
-        for (final instance in ids) {
-          final current = store.findOrNull(instance);
-          if (current != null && current.pluginId != id) {
-            throw StateError('来源归属已改变');
-          }
-          await registry.invalidateAccount(instance);
-          await store.secrets.clearInstance(
-            instance,
-            SourceHostBridge.credentialFields,
-          );
-        }
+        await _clearAccess(ids);
         registry.messageCatalogs.remove(id);
       },
     );
+    // Only purge settings after file removal commits. On failure the
+    // retained-source list remains a recovery path without reinstalling.
+    if (deleteSettings && instances.isNotEmpty) {
+      await _purge(
+        instances.keys.toSet(),
+        registry.packages.activationEpoch(id),
+      );
+    }
+  }
+
+  void _checkRetained(Set<String> ids, int expectedEpoch) {
+    final packages = registry.packages;
+    if (packages.activationEpoch(id) != expectedEpoch ||
+        packages.pluginIds.contains(id) ||
+        packages.isRemoving(id) ||
+        packages.bundled.containsKey(id) ||
+        DistributionPolicy.baseIds.contains(id)) {
+      throw StateError('插件状态已改变，请重新确认');
+    }
+    for (final key in ids) {
+      final item = registry.store.findOrNull(key);
+      if (item == null || item.pluginId != id || item.name != instances[key]) {
+        throw StateError('来源已改变，请重新确认');
+      }
+    }
+  }
+
+  /// Remove just one saved source, including a retired site with no package.
+  Future<void> forget(String instanceId) async {
+    final ids = {instanceId};
+    await registry.store.pendingSaves;
+    _check();
+    _checkRetained(ids, epoch);
+    await queue.stopForRemoval(id, [instanceId], entirePlugin: false);
+    _checkRetained(ids, epoch);
+    await _purge(ids, epoch, revoke: true);
+  }
+
+  Future<void> _purge(
+    Set<String> ids,
+    int expectedEpoch, {
+    bool revoke = false,
+  }) => registry.packages.writePluginState(() async {
+    void check() => _checkRetained(ids, expectedEpoch);
+    check();
+    if (revoke) await _clearAccess(ids.toList());
+    for (final instance in ids) {
+      check();
+      await registry.appearance.removeInstance(instance);
+      await registry.bottomBars.removeInstance(instance);
+      await registry.capabilityPolicies.removeInstance(instance);
+    }
+    await registry.store.removeInstances(ids, checkCurrent: check);
+  });
+
+  Future<void> _clearAccess(List<String> ids) async {
+    final store = registry.store;
+    final prefs = store.preferences;
+    const pending = SourceAuthentication.pendingKey;
+    final raw = prefs.getString(pending);
+    if (raw != null) {
+      Object? session;
+      try {
+        session = jsonDecode(raw);
+      } on FormatException {
+        // An unidentifiable return cannot be attributed to this plugin.
+      }
+      if (session is Map &&
+          ids.contains(session['instanceId']) &&
+          !await prefs.remove(pending)) {
+        throw StateError('登录状态清理失败');
+      }
+    }
+    for (final instance in ids) {
+      final current = store.findOrNull(instance);
+      if (current != null && current.pluginId != id) {
+        throw StateError('来源归属已改变');
+      }
+      await registry.invalidateAccount(instance);
+      await store.secrets.clearInstance(
+        instance,
+        SourceHostBridge.credentialFields,
+      );
+    }
   }
 }

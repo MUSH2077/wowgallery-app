@@ -90,7 +90,8 @@ Map<String, dynamic>? resolveDeclarativeDisplayOverrides(
   if (!userOverrideKeys.contains('layout')) {
     final mappedLayout = switch (preset) {
       'feed_post' => 'post',
-      'editorial_masonry' => 'masonry',
+      'editorial_masonry' =>
+        currentDisplay['layout'] == 'image' ? 'image' : 'masonry',
       'media_timeline' => 'timeline',
       _ => null,
     };
@@ -103,9 +104,20 @@ Map<String, dynamic>? resolveDeclarativeDisplayOverrides(
   final declaredColumns = presentation?.columns;
   if (declaredColumns != null &&
       declaredColumns >= 1 &&
-      !userOverrideKeys.contains('columns')) {
+      !userOverrideKeys.any(
+        const {
+          'columns',
+          'columnsPortrait',
+          'columnWidth',
+          'densityPortrait',
+        }.contains,
+      )) {
     final clamped = declaredColumns.clamp(1, 6);
-    if (resolved['columns'] != clamped) {
+    if (resolved['columnsPortrait'] != clamped) {
+      resolved['columnsPortrait'] = clamped;
+      changed = true;
+    }
+    if (resolved.containsKey('columns') && resolved['columns'] != clamped) {
       resolved['columns'] = clamped;
       changed = true;
     }
@@ -396,7 +408,12 @@ class _TimelineTile extends ConsumerWidget {
     final pillBorder = brandColors.foreground.withValues(alpha: 0.55);
     final firstMedia = work.mediaItems.firstOrNull;
     final isVideo = firstMedia?.kind == SourceMediaKind.video;
-    final duration = showDurationBadge && isVideo
+    final settings = registry.gallery.display(work.instanceId);
+    final duration =
+        showDurationBadge &&
+            isVideo &&
+            settings['showVideoDuration'] != false &&
+            settings['showMediaBadges'] != false
         ? formatMediaDuration(firstMedia?.durationMs)
         : '';
     final imported = ref

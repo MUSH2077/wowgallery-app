@@ -562,6 +562,7 @@ class _SourceMediaCache {
     void Function(String?)? onMimeType,
     AnimationPreroll? preroll,
     Future<Map<String, dynamic>?> Function(CancelToken)? recover,
+    bool coverOnly = false,
   }) async {
     if (cancellation is ThumbnailReadToken &&
         ref.quality == 'thumbnail' &&
@@ -587,6 +588,7 @@ class _SourceMediaCache {
         ref.work.id,
         ref.id,
         ref.variantId,
+        cancellation.coverOnly,
         encoded,
       );
       return _thumbnails.run(id, identity, cancellation, (token) {
@@ -602,6 +604,7 @@ class _SourceMediaCache {
           hint: hint == null ? null : jsonMap(jsonDecode(encoded)),
           cancellation: token,
           recover: cancellation.recover,
+          coverOnly: cancellation.coverOnly,
         );
       });
     }
@@ -622,6 +625,7 @@ class _SourceMediaCache {
       return await _readMedia(
         ref,
         recover: recover,
+        coverOnly: coverOnly,
         hint: hint,
         acceptedWork: acceptedWork,
         viewer: viewer,
@@ -668,6 +672,7 @@ class _SourceMediaCache {
     String? expectedMimeType,
     required void Function() onCacheHit,
     Future<Map<String, dynamic>?> Function(CancelToken)? recover,
+    bool coverOnly = false,
     bool exactQuality = false,
     Set<String>? allowedKinds,
     void Function(String?)? onMimeType,
@@ -855,6 +860,9 @@ class _SourceMediaCache {
         hint = await recover(token);
         waiting.check();
         checkCurrent();
+      }
+      if (coverOnly && hint == null) {
+        throw const PluginExecutionException('暂时没有可用封面', code: 'missing_cover');
       }
       // Wait until after local cache checks. The operation executor shares
       // a cold detail across pages, with independent subscriber cancellation.

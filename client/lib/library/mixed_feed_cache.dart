@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+import '../plugins/work_cover.dart';
 import 'host_database.dart';
 import 'public_snapshot.dart';
 
@@ -124,7 +125,23 @@ class MixedFeedCache {
     final fresh = works.map((work) {
       // Rich descriptions and source extensions can embed resource URLs
       // inside strings. Fetch those fields again when opening the work.
-      return {...workSnapshot(work), 'id': work.id}
+      // A standalone jacket is not a page. Keep only its opaque ID and
+      // dimensions, even though arbitrary plugin extensions are stripped.
+      final snapshot = workSnapshot(work);
+      final cover = work.declaredMangaCover;
+      final coverId = jsonMap(snapshot['extensions'])['coverAssetId'];
+      return {
+          ...snapshot,
+          'id': work.id,
+          if (cover != null && coverId is String)
+            'cover': {
+              'id': coverId,
+              for (final key in ['width', 'height'])
+                if (cover[key] case final num value
+                    when value.isFinite && value > 0)
+                  key: value,
+            },
+        }
         ..remove('description')
         ..remove('descriptionHtml')
         ..remove('extensions')

@@ -1475,8 +1475,18 @@ class SourceDownloadQueue extends ValueNotifier<List<SourceDownload>> {
 
   /// Wait until cancellation has released the writer's leases before deleting
   /// its package. Leave the durable removal pending on timeout.
-  Future<void> stopForRemoval(String pluginId, List<String> instances) async {
-    await pausePlugin(pluginId);
+  Future<void> stopForRemoval(
+    String pluginId,
+    List<String> instances, {
+    bool entirePlugin = true,
+  }) async {
+    if (entirePlugin) {
+      await pausePlugin(pluginId);
+    } else {
+      for (final instance in instances) {
+        await pauseInstance(instance);
+      }
+    }
     final targetIds = value
         .where((t) => instances.contains(t.ref.work.instanceId))
         .map((t) => t.id)

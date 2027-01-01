@@ -131,6 +131,21 @@ void main() {
         expect(resolved, isNotNull);
         expect(resolved!['layout'], 'masonry');
         expect(resolved['columns'], 3);
+        expect(resolved['columnsPortrait'], 3);
+        for (final key in [
+          'columnsPortrait',
+          'densityPortrait',
+          'columnWidth',
+        ]) {
+          expect(
+            resolveDeclarativeDisplayOverrides(
+              masonry,
+              currentDisplay: {'layout': 'image', 'columnsPortrait': 4},
+              userOverrideKeys: {key},
+            ),
+            isNull,
+          );
+        }
 
         final respected = resolveDeclarativeDisplayOverrides(
           masonry,

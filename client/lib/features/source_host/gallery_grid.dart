@@ -141,6 +141,9 @@ class SourceWorkSliver extends StatelessWidget {
           sequence: sequence,
           columns: columns,
           groupBy: chronological ? 'day' : inferTimelineGroupBy(works),
+          showDurationBadge:
+              settings['showMediaBadges'] != false &&
+              settings['showVideoDuration'] != false,
           previewContextForWork:
               previewContextForWork ??
               (previewContext == null ? null : (_) => previewContext),

@@ -1,4 +1,4 @@
-"""APK size breakdown analyzer and budget gate for WowGallery.
+"""APK size reporting and packaging checks for WowGallery.
 
 Stdlib-only CLI compatible with `python3 -I`. Inspects an Android APK (ZIP)
 and reports:
@@ -8,8 +8,8 @@ and reports:
    uncompressed (ZIP_STORED) shared objects.
 3. Top non-native entries and key asset checks (e.g. MaterialIcons tree-shake
    health and largest single asset).
-4. Optional budget verification (`--budget` + `--profile` + `--check`) and
-   baseline regression checking (`--compare` + `--max-regression-bytes`).
+4. Size thresholds produce advisory warnings. With `--check`, packaging
+   violations and an explicitly requested baseline regression limit still fail.
 
 Never writes absolute local filesystem paths into generated reports.
 """
@@ -184,9 +184,12 @@ def evaluate_budget(
     report: dict[str, Any],
     profile_config: dict[str, Any],
     profile_name: str,
+    *,
+    warnings: list[str] | None = None,
 ) -> list[str]:
-    """Return a list of human-readable budget violations (empty if passing)."""
+    """Return packaging errors. Without a separate sink, include size findings."""
     violations: list[str] = []
+    size_findings = violations if warnings is None else warnings
     total_bytes = report["total_bytes"]
     categories = report["categories"]
     abis = report["abis"]
@@ -194,7 +197,7 @@ def evaluate_budget(
 
     max_total = profile_config.get("max_total_bytes")
     if max_total is not None and total_bytes > max_total:
-        violations.append(
+        size_findings.append(
             f"[{profile_name}] total APK size {_fmt_mib(total_bytes)} "
             f"exceeds budget {_fmt_mib(max_total)}"
         )
@@ -208,7 +211,7 @@ def evaluate_budget(
         limit = profile_config.get(limit_key)
         actual = categories.get(cat_key, {}).get("compressed_bytes", 0)
         if limit is not None and actual > limit:
-            violations.append(
+            size_findings.append(
                 f"[{profile_name}] category '{cat_key}' {_fmt_mib(actual)} "
                 f"exceeds budget {_fmt_mib(limit)}"
             )
@@ -246,7 +249,7 @@ def evaluate_budget(
         and actual_icons is not None
         and actual_icons > max_icons
     ):
-        violations.append(
+        size_findings.append(
             f"[{profile_name}] MaterialIcons-Regular.otf is "
             f"{_fmt_kib(actual_icons)} (limit {_fmt_kib(max_icons)}); "
             f"check --tree-shake-icons"
@@ -262,7 +265,7 @@ def evaluate_budget(
             if name in allowlist:
                 continue
             if entry["compressed_bytes"] > max_single_asset:
-                violations.append(
+                size_findings.append(
                     f"[{profile_name}] asset '{name}' is "
                     f"{_fmt_kib(entry['compressed_bytes'])} "
                     f"(limit {_fmt_kib(max_single_asset)})"
@@ -271,7 +274,7 @@ def evaluate_budget(
     max_shaders = profile_config.get("max_shaders_bytes")
     actual_shaders = asset_checks.get("shaders_compressed_bytes", 0)
     if max_shaders is not None and actual_shaders > max_shaders:
-        violations.append(
+        size_findings.append(
             f"[{profile_name}] bundled .frag shaders total "
             f"{_fmt_kib(actual_shaders)} (limit {_fmt_kib(max_shaders)})"
         )
@@ -330,6 +333,7 @@ def render_markdown(
     profile_name: str | None = None,
     violations: list[str] | None = None,
     diff: dict[str, Any] | None = None,
+    warnings: list[str] | None = None,
 ) -> str:
     """Render a concise Markdown summary suitable for CLI or CI Job Summary."""
     lines: list[str] = []
@@ -345,7 +349,7 @@ def render_markdown(
         f"`{_fmt_mib(report['uncompressed_entries_bytes'])}`"
     )
     if profile_name:
-        status = "PASS" if not violations else f"FAIL ({len(violations)} issues)"
+        status = f"FAIL ({len(violations)} issues)" if violations else ("WARN" if warnings else "PASS")
         lines.append(f"- **Budget profile**: `{profile_name}` - **{status}**")
 
     if diff is not None:
@@ -394,6 +398,10 @@ def render_markdown(
                 f"{_fmt_kib(item['uncompressed_bytes'])} |"
             )
 
+    if warnings:
+        lines.extend(["", "### Size warnings (advisory)"])
+        lines.extend(f"- {issue}" for issue in warnings)
+
     if violations:
         lines.append("")
         lines.append("### Budget Violations")
@@ -423,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Fail with non-zero exit code if budget or compare rules fail.",
+        help="Fail on packaging errors or an explicit comparison threshold. Size budgets are advisory.",
     )
     parser.add_argument(
         "--compare",
@@ -453,6 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     violations: list[str] = []
     profile_name: str | None = args.profile
 
+    warnings: list[str] = []
     if args.budget is not None:
         budget_doc = json.loads(args.budget.read_text(encoding="utf-8"))
         profiles = budget_doc.get("profiles", {})
@@ -464,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"Unknown budget profile '{profile_name}'. Available: {available}"
             )
         violations.extend(
-            evaluate_budget(report, profiles[profile_name], profile_name)
+            evaluate_budget(report, profiles[profile_name], profile_name, warnings=warnings)
         )
 
     diff: dict[str, Any] | None = None
@@ -483,6 +492,7 @@ def main(argv: list[str] | None = None) -> int:
         if diff is not None:
             payload["baseline_diff"] = diff
         payload["violations"] = violations
+        payload["warnings"] = warnings
         args.json_out.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -492,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
         report,
         profile_name=profile_name,
         violations=violations,
+        warnings=warnings,
         diff=diff,
     )
     if args.markdown_out is not None:

@@ -30,6 +30,70 @@ CardSlotDirection cardSlotDirection(
 
 /// Shared presentation defaults; source queries and credentials never belong here.
 class GalleryPreferences {
+  static Map<String, dynamic> _browse(SourceDescription? source) =>
+      jsonMap(jsonMap(source?.presentation.data['browse'])['layoutConfig']);
+
+  static double? videoCoverRatio(SourceDescription? source) {
+    final value = _browse(source)['aspectRatio'];
+    return value is num && value.isFinite && value >= 0.5 && value <= 3
+        ? value.toDouble()
+        : null;
+  }
+
+  static Iterable<SourceBlock> publicationFields(SourceDescription? source) =>
+      (source?.presentation.region('work.card').blocks ?? const <SourceBlock>[])
+          .where(
+            (block) =>
+                block.type == 'date' &&
+                block.dataKey == 'postedAt' &&
+                block.data['enabled'] != false &&
+                block.operation == null,
+          );
+
+  // Source hints are visual only. Never inherit download, account or
+  // content-filter settings, even when their values are valid preferences.
+  static Map<String, dynamic> sourceDefaults(
+    SourceDescription? source,
+    Set<String> manual,
+  ) {
+    if (source == null) return const {};
+    final config = _browse(source);
+    final columns = config['columns'];
+    final landscape = config['columnsLandscape'];
+    final date = publicationFields(source).firstOrNull;
+    return normalize({
+      for (final key in const [
+        'layout',
+        'cardStyle',
+        'tileRadius',
+        'spacingDp',
+        'showTitle',
+        'showCreator',
+        'showSourceBadge',
+        'coverFit',
+      ])
+        if (config.containsKey(key)) key: config[key],
+      if (config['showTime'] is bool)
+        'showTime': config['showTime']
+      else if (date != null)
+        'showTime': date.data['defaultVisible'] == true,
+      if (config['showDurationBadge'] is bool)
+        'showVideoDuration': config['showDurationBadge'],
+      if (columns is int &&
+          columns >= 1 &&
+          columns <= 6 &&
+          !manual.contains('columnWidth') &&
+          !manual.contains('densityPortrait'))
+        'columnsPortrait': columns,
+      if (landscape is int &&
+          landscape >= 1 &&
+          landscape <= 8 &&
+          !manual.contains('columnWidth') &&
+          !manual.contains('densityLandscape'))
+        'columnsLandscape': landscape,
+    });
+  }
+
   static const cardKeys = {
     'layout',
     'cardStyle',

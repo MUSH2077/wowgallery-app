@@ -84,6 +84,10 @@ flowchart LR
 
 The app includes local storage, WebDAV, and SMB. In Settings, open plugin management to opt in to the [signed team catalog](https://github.com/MUSH2077/wowgallery-plugin-repo). Check the publisher fingerprint, domains, and permissions before installation. The [plugin source repository](https://github.com/MUSH2077/wowgallery-plugins) is for development and cannot be used as a subscription URL.
 
+Sources can suggest a card style and browsing layout. Your own settings take precedence. The card editor controls video duration and publication date separately.
+
+Removing a plugin keeps its sources and settings by default. Select the checkbox to remove them as well. To clean up after an earlier uninstall, delete individual entries under **Retained sources and settings**. Favorites, history and downloaded files stay on your device.
+
 <details>
 <summary>Subscriptions, updates and restoring a previous publisher</summary>
 

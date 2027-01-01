@@ -605,8 +605,28 @@ class SourceStore extends ChangeNotifier {
   }
 
   /// Removes a source instance from persisted instances and switcher order.
-  Future<void> remove(String id) async {
-    final values = instances.where((item) => item.id != id).toList();
+  Future<void> remove(String id) => removeInstances({id});
+
+  /// Serialize with settings edits. Keep the source available for a retry
+  /// if updating its switcher order or auxiliary settings fails.
+  Future<void> removeInstances(
+    Set<String> ids, {
+    void Function()? checkCurrent,
+  }) => _saves.run(() async {
+    checkCurrent?.call();
+    final previous = readLocalPreference<List<String>>(
+      preferences,
+      _switcherOrderKey,
+    );
+    if (previous != null && previous.any(ids.contains)) {
+      await commitLocalPreference(
+        preferences,
+        _switcherOrderKey,
+        previous.where((id) => !ids.contains(id)).toList(),
+      );
+    }
+    checkCurrent?.call();
+    final values = instances.where((item) => !ids.contains(item.id)).toList();
     await commitLocalPreference(
       preferences,
       instancesKey,
@@ -622,14 +642,8 @@ class SourceStore extends ChangeNotifier {
             .toList(),
       ),
     );
-    final order = (preferences.getStringList(_switcherOrderKey) ?? const [])
-        .where((item) => item != id)
-        .toList();
-    if (order.isNotEmpty) {
-      await commitLocalPreference(preferences, _switcherOrderKey, order);
-    }
     notifyListeners();
-  }
+  });
 
   /// Fresh installations seed only shipped plugins. Old instances and
   /// pre-plugin credentials must remain recoverable after a package split.

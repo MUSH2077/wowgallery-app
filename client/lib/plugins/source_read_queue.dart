@@ -5,7 +5,14 @@ import 'plugin_runtime.dart';
 /// A card owns only this subscription. Moving into view promotes a pending
 /// prefetch without restarting the transfer or cancelling another card.
 class ThumbnailReadToken extends CancelToken {
-  ThumbnailReadToken({required this.prefetch, this.recover});
+  ThumbnailReadToken({
+    required this.prefetch,
+    this.recover,
+    this.coverOnly = false,
+  });
+
+  /// Cached video cards may recover an image but never fetch a video as art.
+  final bool coverOnly;
 
   /// Only consulted after a local miss. Results still require media validation.
   final Future<Map<String, dynamic>?> Function(CancelToken token)? recover;

@@ -508,8 +508,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final registry = _registry;
     if (registry != null &&
         registry.gallery
-            .displayOverrides(widget.instanceId)
-            .containsKey('layout')) {
+            .displayOverrideKeys(widget.instanceId)
+            .contains('layout')) {
       return false;
     }
     return preset == 'media_timeline' ||
@@ -545,11 +545,11 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   Map<String, dynamic>? _presetDisplayOverride(SourceRegistry registry) {
     final preset = _entryPresentation?.layoutPreset;
     if (preset != 'feed_post' && preset != 'editorial_masonry') return null;
-    final overrides = registry.gallery.displayOverrides(widget.instanceId);
+    final overrides = registry.gallery.displayOverrideKeys(widget.instanceId);
     return resolveDeclarativeDisplayOverrides(
       _entryPresentation,
       currentDisplay: registry.gallery.display(widget.instanceId),
-      userOverrideKeys: overrides.keys.toSet(),
+      userOverrideKeys: overrides,
     );
   }
 
