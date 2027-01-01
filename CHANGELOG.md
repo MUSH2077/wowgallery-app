@@ -1,3 +1,25 @@
+# 0.6.0-beta.11+18
+
+## 中文
+
+- 浏览页可以调整卡片样式和分组导航。详情页将本机收藏、稍后再看与站点操作分开，创作者关系操作移至个人页。
+- 漫画详情可在章节和来源提供的只读评论间切换。阅读器预载相邻页面，减少翻页时的闪烁。
+- 从视频详情进入创作者页时暂停播放。返回时尽量复用已验证的播放信息，修复部分 DASH 音轨重定向失败后反复切换清晰度的问题。
+- 新增反馈页。打开时会读取 GitHub 公开议题。跳转到 GitHub 前请检查内容，可取消附带诊断摘要。
+- 插件 SDK 升至 1.25.0，增加创意工坊和壁纸支持。网页壁纸默认离线。可选的 Android 通知访问会让壁纸脚本读取媒体标题、封面和进度等信息。可在系统设置中撤销。应用仍只内置本机图库、WebDAV 和 SMB，站点插件另行安装。
+
+这是预览版。请先备份图库和重要文件。从同一发行证书的 0.5.1 或 0.6.0-beta.6 升级时，选择与原安装架构相同的 APK。退出预览请切回正式渠道并等待更高版本，切勿卸载、清数据或降级。请在 GitHub Issues 提供系统版本、复现步骤和脱敏日志。
+
+## English
+
+- Customize card styles and grouped navigation. Detail pages separate favorites and Watch Later from site actions. Creator relationship controls are on the creator profile.
+- Switch between manga chapters and read-only comments when the source supports them. The reader preloads nearby pages to reduce flicker.
+- Visiting a creator pauses video playback. Returning can reuse validated playback information. Fixed repeated quality changes after certain DASH audio redirects failed.
+- The feedback page loads public GitHub issues. Review the text and optional diagnostics before opening the issue form.
+- Plugin SDK 1.25.0 adds Workshop and wallpaper support. Web wallpapers are offline by default. Optional Android notification access lets wallpaper scripts read media titles, artwork and playback progress. Revoke access in system settings. Only device storage, WebDAV and SMB are bundled. Install site plugins separately.
+
+This is a prerelease. Back up your library and important files first. To upgrade an official 0.5.1 or 0.6.0-beta.6 installation, choose the APK with the same ABI and signing certificate. To leave the preview, select the stable channel and wait for a newer version. Do not uninstall, clear storage or downgrade. Report issues on GitHub with the OS version, steps to reproduce and redacted logs.
+
 # 0.6.0-beta.6+13
 
 ## 中文
