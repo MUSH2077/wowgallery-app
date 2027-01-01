@@ -14,7 +14,8 @@ import 'seen_works.dart';
 
 /// Host-owned presentation state. No plugin credentials or resolved URLs live here.
 class GalleryState extends ChangeNotifier {
-  GalleryState(this.store, {this.databaseReady});
+  GalleryState(this.store, {this.databaseReady, this.descriptionFor});
+  final SourceDescription? Function(String id)? descriptionFor;
   final Future<HostDatabase> Function()? databaseReady;
   final SourceStore store;
   final _presentation = ValueNotifier<int>(0);
@@ -349,10 +350,26 @@ class GalleryState extends ChangeNotifier {
               : 'vertical')) ==
       'horizontal';
 
+  Set<String> displayOverrideKeys(String instanceId) => {
+    ..._readDisplay(_defaultsKey).keys,
+    ...displayOverrides(instanceId).keys,
+    ..._preview(instanceId).keys,
+  };
+
   Map<String, dynamic> display(String instanceId) {
     final overrides = _sourceDisplayOverrides(instanceId);
     if (overrides == null) return hostDisplay('library');
-    final defaults = defaultDisplay;
+    final manual = _readDisplay(_defaultsKey);
+    final preview = _preview(instanceId);
+    final defaults = {
+      ...GalleryPreferences.defaults,
+      ...GalleryPreferences.sourceDefaults(descriptionFor?.call(instanceId), {
+        ...manual.keys,
+        ...overrides.keys,
+        ...preview.keys,
+      }),
+      ...manual,
+    };
     return {
       ...defaults,
       ...overrides,
@@ -366,7 +383,7 @@ class GalleryState extends ChangeNotifier {
           ...jsonMap(defaults['cardSlotDirections']),
           ...jsonMap(overrides['cardSlotDirections']),
         },
-      ..._preview(instanceId),
+      ...preview,
     };
   }
 
@@ -376,15 +393,23 @@ class GalleryState extends ChangeNotifier {
   Future<void> changeDisplay(String id, Map<String, dynamic> changes) =>
       _serialize(() async {
         final instance = store.find(id);
+        final current = displayOverrides(id);
+        if (changes.containsKey('showTime') &&
+            current.containsKey('cardFields')) {
+          final fields = jsonMap(current['cardFields']);
+          for (final block in GalleryPreferences.publicationFields(
+            descriptionFor?.call(id),
+          )) {
+            fields.remove(block.id);
+          }
+          current['cardFields'] = fields;
+        }
         await _saveDisplay(
           instance.copyWith(
             navigation: {
               ...instance.navigation,
               'galleryVersion': 2,
-              'gallery': GalleryPreferences.validate({
-                ...displayOverrides(id),
-                ...changes,
-              }),
+              'gallery': GalleryPreferences.validate({...current, ...changes}),
             },
           ),
         );
@@ -679,7 +704,20 @@ class GalleryState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Geometry only. A recycled card still needs normal media authorization.
+  // Limit metadata to the active registry, not a global pixel or URL cache.
+  final _coverRatios = <(String, Object), double>{};
+  double? coverRatio(String instance, Object key) =>
+      _coverRatios[(instance, key)];
+  void rememberCoverRatio(String instance, Object key, double ratio) {
+    if (!ratio.isFinite || ratio <= 0) return;
+    _coverRatios.remove((instance, key));
+    _coverRatios[(instance, key)] = ratio;
+    if (_coverRatios.length > 512) _coverRatios.remove(_coverRatios.keys.first);
+  }
+
   void invalidate(String id) {
+    _coverRatios.removeWhere((key, _) => key.$1 == id);
     _patchRevision++;
     _blocks.remove(id);
     _patches.removeWhere((key, value) => key.$1 == id);

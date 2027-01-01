@@ -212,7 +212,7 @@ Future<dynamic> sourcePlugin(Map request) async {
       reason:
           'WorkManager must load a signed plugin and write an isolated SQLite row',
     );
-    await checkPluginRemovalFlow(tester);
+    await checkPluginRemovalFlow(tester, deleteSettings: false);
     binding.reportData = {
       'suite': 'qa-isolation',
       'pluginRemoval': true,

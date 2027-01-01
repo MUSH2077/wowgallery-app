@@ -234,7 +234,9 @@ class PluginAppearanceStore extends ChangeNotifier {
     final encoded = jsonEncode({
       for (final entry in _configs.entries) entry.key: entry.value.toJson(),
     });
-    await preferences.setString(storageKey, encoded);
+    if (!await preferences.setString(storageKey, encoded)) {
+      throw StateError('保存来源外观失败');
+    }
   }
 
   Future<void> _writeAtomic(File target, Uint8List bytes) async {
@@ -505,6 +507,37 @@ class PluginAppearanceStore extends ChangeNotifier {
     await _persistConfigs();
     await _deleteIfExists(oldFile);
     await _ensurePreparedInternal(instanceId, manifestBranding);
+    _version++;
+    notifyListeners();
+  }
+
+  /// Forget an uninstalled source without generating a replacement avatar.
+  Future<void> removeInstance(String instanceId) async {
+    await _inFlight[instanceId];
+    final config = _configs[instanceId];
+    if (config != null) {
+      final file = config.avatarFile;
+      final prefix = _safeAvatarPrefix(instanceId);
+      if (file != null &&
+          (file.startsWith('$prefix-tinted-v') ||
+              file.startsWith('$prefix-custom-v')) &&
+          p.basename(file) == file &&
+          !_configs.entries.any(
+            (e) => e.key != instanceId && e.value.avatarFile == file,
+          )) {
+        final saved = File(p.join(_avatarsDir.path, file));
+        if (await saved.exists()) await saved.delete();
+      }
+      _configs.remove(instanceId);
+      try {
+        await _persistConfigs();
+      } catch (_) {
+        _configs[instanceId] = config;
+        rethrow;
+      }
+    }
+    _resolvedBrandings.remove(instanceId);
+    _avatarBytes.remove(instanceId);
     _version++;
     notifyListeners();
   }

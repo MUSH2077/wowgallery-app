@@ -64,6 +64,9 @@ bool galleryCardFieldVisible(
   Map<String, dynamic> settings,
 ) =>
     (jsonMap(settings['cardFields'])[field.id] as bool?) ??
+    (field.type == 'date' && field.dataKey == 'postedAt'
+        ? settings['showTime'] as bool?
+        : null) ??
     (field.data['defaultVisible'] == true);
 
 /// Both the editor and the actual card use these identities. The key for a
@@ -190,7 +193,7 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
         : component.slot(settings);
     final onCover =
         slot != CardSnapSlot.footer || settings['layout'] == 'image';
-    if ((duration || metric && video) &&
+    if ((duration || metric && video || settings['layout'] == 'image') &&
         settings['showMediaBadges'] == false &&
         onCover) {
       continue;

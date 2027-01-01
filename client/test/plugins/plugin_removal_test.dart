@@ -203,9 +203,34 @@ void main() {
       }
       expect(await store.secrets.read('other', 'customSecret'), 'synthetic');
       expect(packages.wasDeleted(id), isTrue);
+
+      // A retained configuration can be forgotten even after its package
+      // disappeared. Stale dialogs must not delete a renamed source.
+      await store.saveSwitcherOrder(['one']);
+      final retained = PluginRemovalPreview(registry, queue, id);
+      await store.save(store.find('one').copyWith(name: 'renamed'));
+      await expectLater(retained.forget('one'), throwsStateError);
+      expect(store.find('one').name, 'renamed');
+      final confirmed = PluginRemovalPreview(registry, queue, id);
+      await expectLater(confirmed.forget('other'), throwsStateError);
+      await confirmed.forget('one');
+      expect(store.findOrNull('one'), isNull);
+      expect(store.find('two').config['theme'], 'green');
+      expect(store.find('other').config['theme'], 'green');
+      expect(
+        prefs.getStringList('wowgallery_source_switcher_order_v1'),
+        isEmpty,
+      );
+      expect(packages.wasDeleted(id), isTrue);
     },
   );
 
+  for (final purge in [false, true]) {
+    testWidgets(
+      'uninstall cancellation, retained source cleanup and opt-in purge ($purge)',
+      (tester) async => checkPluginRemovalFlow(tester, deleteSettings: purge),
+    );
+  }
   testWidgets(
     'disabled external plugin can be removed offline with explicit confirmation',
     (tester) async {

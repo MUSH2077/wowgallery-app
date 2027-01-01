@@ -427,9 +427,10 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
           : '$count sources, $tasks unfinished downloads',
       if (names.isNotEmpty) names,
       zh
-          ? '暂停下载，移除本机插件及回退版本，清除本机登录信息和插件授权。保留普通设置、收藏、历史和下载文件。重新安装后需重新授权并登录。'
-          : 'Downloads will pause. This removes the plugin, rollback copies, local sign-in and grants. Settings, favorites, history and downloaded files stay. Reinstalling requires new consent and sign-in.',
+          ? '暂停下载，移除本机插件及回退版本，清除本机登录信息和插件授权。保留收藏、历史记录和下载文件。'
+          : 'Downloads will pause. Removes the plugin, rollback copies, local sign-in and permissions. Favorites, history and downloaded files stay.',
     ].join('\n\n');
+    var deleteSettings = false;
     if (!await showWowConfirmDialog(
           context: context,
           destructive: true,
@@ -437,13 +438,39 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
           confirmLabel: retry
               ? (zh ? '重试清理' : 'Retry cleanup')
               : (zh ? '删除插件' : 'Delete plugin'),
-          message: details,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(details),
+              if (count > 0)
+                StatefulBuilder(
+                  builder: (context, update) => CheckboxListTile(
+                    key: ValueKey('plugin-delete-settings:$id'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      zh
+                          ? '同时删除这 $count 个来源及其配置'
+                          : 'Also delete saved sources ($count) and settings',
+                    ),
+                    subtitle: Text(
+                      zh
+                          ? '默认保留。删除后重新安装也无法恢复这些配置。'
+                          : 'Kept by default. Reinstalling cannot restore deleted settings.',
+                    ),
+                    value: deleteSettings,
+                    onChanged: (v) => update(() => deleteSettings = v == true),
+                  ),
+                ),
+            ],
+          ),
         ) ||
         !mounted) {
       return;
     }
     try {
-      await preview.remove();
+      await preview.remove(deleteSettings: deleteSettings);
     } finally {
       await refresh(registry, repositories);
     }
@@ -451,6 +478,42 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
       showWowToast(
         context,
         zh ? '已删除插件' : 'Plugin deleted',
+        tone: WowToastTone.success,
+      );
+    }
+  }
+
+  Future<void> _forgetSource(String pluginId, String instanceId) async {
+    final registry = _registry!;
+    final refresh = ref.read(_afterActivationProvider);
+    final repos = _repositories!;
+    final queue = await ref.read(sourceDownloadsProvider.future);
+    if (!mounted) return;
+    final preview = PluginRemovalPreview(registry, queue, pluginId);
+    final name = preview.instances[instanceId];
+    if (name == null) return;
+    final zh = HostStrings.locale.languageCode == 'zh';
+    if (!await showWowConfirmDialog(
+          context: context,
+          destructive: true,
+          title: zh ? '删除来源「$name」及配置？' : 'Delete $name and its settings?',
+          message: zh
+              ? '仅删除此来源的配置、登录信息、外观和权限设置，并暂停其下载。保留收藏、历史记录和下载文件。此操作无法撤销。'
+              : 'Remove only this source, sign-in, appearance and permission settings. Its downloads pause. Favorites, history and downloaded files stay. This cannot be undone.',
+          confirmLabel: zh ? '删除来源及配置' : 'Delete source and settings',
+        ) ||
+        !mounted) {
+      return;
+    }
+    try {
+      await preview.forget(instanceId);
+    } finally {
+      await refresh(registry, repos);
+    }
+    if (mounted) {
+      showWowToast(
+        context,
+        zh ? '已删除来源及配置' : 'Source and settings deleted',
         tone: WowToastTone.success,
       );
     }
@@ -1041,7 +1104,24 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                             : 'Plugin missing. Source and library retained.'),
                                   style: TextStyle(color: tokens.muted),
                                 ),
-                                trailing: Text(instance.pluginId),
+                                trailing: IconButton(
+                                  key: ValueKey('plugin-forget:${instance.id}'),
+                                  tooltip: isZh
+                                      ? '删除来源及配置'
+                                      : 'Delete source and settings',
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: tokens.danger,
+                                  ),
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _run(
+                                          () => _forgetSource(
+                                            instance.pluginId,
+                                            instance.id,
+                                          ),
+                                        ),
+                                ),
                                 onTap: _busy ? null : () => _run(_importLocal),
                               ),
                           ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:wowgallery/plugins/source_read_queue.dart';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,6 +193,61 @@ Future<void> changeContext(SourceRegistry registry, String change) async {
 
 void main() {
   const ref = AssetRef(WorkRef('one', 'work'), 'asset');
+  test(
+    'video covers recover once on miss, reuse the authorized file, and never resolve the stream',
+    () async {
+      final (registry, platform) = await fixture();
+      const thumbnail = AssetRef(
+        WorkRef('one', 'work'),
+        'cover',
+        quality: 'thumbnail',
+      );
+      var recoveries = 0;
+      ThumbnailReadToken read(bool available) => ThumbnailReadToken(
+        prefetch: false,
+        coverOnly: true,
+        recover: (_) async {
+          recoveries++;
+          return available
+              ? {
+                  'kind': 'document',
+                  'locator': 'fixture',
+                  'mimeType': 'image/png',
+                }
+              : null;
+        },
+      );
+      await expectLater(
+        registry.media(thumbnail, cancellation: read(false)),
+        throwsA(
+          isA<PluginExecutionException>().having(
+            (e) => e.code,
+            'code',
+            'missing_cover',
+          ),
+        ),
+      );
+      expect(platform.reads, 0);
+      final file = await registry.media(thumbnail, cancellation: read(true));
+      expect(await registry.media(thumbnail, cancellation: read(false)), file);
+      expect(recoveries, 2);
+      expect(platform.reads, 1);
+      await registry.invalidateAccount('one');
+      await expectLater(
+        registry.media(thumbnail, cancellation: read(false)),
+        throwsA(
+          isA<PluginExecutionException>().having(
+            (e) => e.code,
+            'code',
+            'missing_cover',
+          ),
+        ),
+      );
+      expect(recoveries, 3);
+      expect(platform.reads, 1);
+    },
+  );
+
   test(
     'invalidation remains available for disabled and missing instances',
     () async {

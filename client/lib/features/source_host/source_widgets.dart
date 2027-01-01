@@ -589,14 +589,23 @@ class GalleryUnsupportedMedia extends StatelessWidget {
     final hint = sourceThumbnailHint(asset);
     final media = SourceMediaItem.fromJson(asset);
     if (compact) {
+      final recoverVideo =
+          media.kind == SourceMediaKind.video &&
+          context
+                  .getInheritedWidgetOfExactType<ThumbnailRecoveryScope>()
+                  ?.lookup !=
+              null;
       return Stack(
         fit: StackFit.expand,
         children: [
-          if (hint != null)
+          if (hint != null || recoverVideo)
             SourceImage(
               registry: registry,
               ref: AssetRef(work.ref, '${asset['id']}', quality: 'thumbnail'),
-              asset: {'thumbnailResource': hint},
+              asset: {if (hint != null) 'thumbnailResource': hint},
+              coverOnly: true,
+              retainFrameOnResize: true,
+              loadingPlaceholder: const SizedBox.expand(),
               onNaturalSize: onNaturalSize,
               onFileReady: onFileReady,
               fit: BoxFit.cover,
@@ -704,6 +713,7 @@ class SourceImage extends StatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.retainFrameOnResize = false,
+    this.coverOnly = false,
     this.fadeSlowThumbnail = true,
     this.firstFrameOnly = false,
     this.loadingPlaceholder,
@@ -741,6 +751,7 @@ class SourceImage extends StatefulWidget {
   final double? fallbackAspectRatio;
   final int? cacheWidth, cacheHeight;
   final bool retainFrameOnResize;
+  final bool coverOnly;
   final bool firstFrameOnly;
   @override
   State<SourceImage> createState() => _SourceImageState();
@@ -900,13 +911,14 @@ class _SourceImageState extends State<SourceImage> {
         previous.id != current.id ||
         previous.quality != current.quality ||
         previous.variantId != current.variantId ||
+        old.coverOnly != widget.coverOnly ||
         old.cancellation != widget.cancellation ||
         (_retryableFailure && _hasFreshHint())) {
       _size = null;
       _load();
     } else if ((!old.naturalSize && widget.naturalSize) ||
         (old.onNaturalSize == null && widget.onNaturalSize != null)) {
-      _readSize();
+      unawaited(_readSize());
     } else if (old.onFileReady == null &&
         widget.onFileReady != null &&
         _resolvedFile != null) {
@@ -960,6 +972,7 @@ class _SourceImageState extends State<SourceImage> {
       final lookup = scope?.lookup;
       _cardRead = ThumbnailReadToken(
         prefetch: !_inView,
+        coverOnly: widget.coverOnly,
         recover: lookup == null || hint != null || !_inView
             ? null
             : (token) => lookup(asset, token),
@@ -1020,10 +1033,23 @@ class _SourceImageState extends State<SourceImage> {
           }
           return file;
         });
-    if (widget.naturalSize || widget.onNaturalSize != null) _readSize();
+    if (widget.naturalSize || widget.onNaturalSize != null) {
+      final pending = _file!;
+      final measured = _readSize();
+      if (widget.retainFrameOnResize && !widget.naturalSize) {
+        // Let just this card reserve the measured bounds before its first
+        // decode. Other cards can paint while this file is still in flight.
+        _file = pending.then((file) async {
+          await measured;
+          return file;
+        });
+      } else {
+        unawaited(measured);
+      }
+    }
   }
 
-  void _readSize() {
+  Future<void> _readSize() async {
     final file = _file;
     if (file == null) return;
     final generation = _generation;
@@ -1031,21 +1057,20 @@ class _SourceImageState extends State<SourceImage> {
         mounted &&
         generation == _generation &&
         widget.cancellation?.isCancelled != true;
-    unawaited(
-      file
-          .then((file) async {
-            if (!current()) return;
-            final size = await galleryImageSize(file);
-            if (!current()) return;
-            if (widget.naturalSize && _size != size) {
-              setState(() => _size = size);
-            }
-            widget.onNaturalSize?.call(size);
-          })
-          .catchError((Object _) {
-            // The image widget retains its existing loading/error presentation.
-          }),
-    );
+    final Size size;
+    try {
+      final resolved = await file;
+      if (!current()) return;
+      size = await galleryImageSize(resolved);
+    } catch (_) {
+      // Leave read and decode failures to the normal image error UI.
+      return;
+    }
+    if (!current()) return;
+    if (widget.naturalSize && _size != size) {
+      setState(() => _size = size);
+    }
+    widget.onNaturalSize?.call(size);
   }
 
   Widget _loading() =>
@@ -1163,7 +1188,13 @@ class _SourceImageState extends State<SourceImage> {
                 ),
           fit: widget.fit,
           frameBuilder: (context, child, frame, synchronous) {
-            if (frame == null) return widget.loadingPlaceholder ?? child;
+            // The Image key already pins the file, request and session.
+            // Keep its previous frame while a resize obtains a new decode.
+            if (frame == null) {
+              return widget.retainFrameOnResize
+                  ? child
+                  : widget.loadingPlaceholder ?? child;
+            }
             _reportResult(null);
             if (!_slowThumbnail || synchronous) return child;
             return ThumbnailReveal(key: ValueKey(_generation), child: child);
@@ -2433,8 +2464,6 @@ class SourceArtwork extends StatefulWidget {
 }
 
 class _SourceArtworkState extends State<SourceArtwork> {
-  ({Object identity, double ratio})? _measuredCover;
-
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
@@ -2451,41 +2480,64 @@ class _SourceArtworkState extends State<SourceArtwork> {
         : widget.quality;
     final assetId = asset?['id']?.toString();
     final identity = (
-      widget.registry,
-      work.instanceId,
+      widget.registry.browseSessionContext(work.instanceId),
       work.id,
       assetId,
       quality,
     );
+    final video = media?.kind == SourceMediaKind.video || work.type == 'video';
     final hasCover =
-        image || (asset != null && sourceThumbnailHint(asset) != null);
-    final width = asset?['width'];
-    final height = asset?['height'];
-    final hasDimensions =
-        hasCover &&
-        width is num &&
-        height is num &&
-        width.isFinite &&
-        height.isFinite &&
-        width > 0 &&
-        height > 0;
-    final ratio = hasDimensions
-        ? width / height
-        : _measuredCover?.identity == identity
-        ? _measuredCover!.ratio
-        : 1.0;
-    // Use the displayed file for missing dimensions. Fixed, badge-free cards
-    // have no layout or label that depends on them.
+        image || video || (asset != null && sourceThumbnailHint(asset) != null);
+    double? dimensions(Map<String, dynamic>? source) {
+      final w = source?['width'], h = source?['height'];
+      if (w is! num ||
+          h is! num ||
+          !w.isFinite ||
+          !h.isFinite ||
+          w <= 0 ||
+          h <= 0) {
+        return null;
+      }
+      final value = w / h;
+      return value.isFinite && value > 0 ? value : null;
+    }
+
+    final gallery = widget.registry.gallery;
+    // Video dimensions describe the stream, which may be portrait even
+    // when its thumbnail is landscape. Prefer the measured jacket.
+    final declared = hasCover ? dimensions(asset) : null;
+    final measured = gallery.coverRatio(work.instanceId, identity);
+    final videoRatio = video
+        ? GalleryPreferences.videoCoverRatio(
+            widget.registry.cachedDescription(work.instanceId),
+          )
+        : null;
+    final ratio =
+        videoRatio ??
+        (video ? measured ?? declared : declared ?? measured) ??
+        (work.type != 'manga' ? dimensions(work.data) : null) ??
+        (video
+            ? 16 / 9
+            : work.type == 'manga'
+            ? 3 / 4
+            : 1.0);
     final ValueChanged<Size>? onSize =
-        hasCover && !hasDimensions && (!widget.fixed || widget.showBadges)
+        hasCover &&
+            videoRatio == null &&
+            measured == null &&
+            (declared == null || video) &&
+            (!widget.fixed || widget.showBadges)
         ? (size) {
-            final measured = (
-              identity: identity,
-              ratio: size.width / size.height,
-            );
-            if (_measuredCover != measured) {
-              setState(() => _measuredCover = measured);
+            final next = size.width / size.height;
+            if (!mounted ||
+                !next.isFinite ||
+                next <= 0 ||
+                widget.registry.browseSessionContext(work.instanceId) !=
+                    identity.$1) {
+              return;
             }
+            gallery.rememberCoverRatio(work.instanceId, identity, next);
+            if ((ratio - next).abs() > 0.001) setState(() {});
           }
         : null;
     final tall = ratio < 1 / 3;
@@ -2547,6 +2599,7 @@ class _SourceArtworkState extends State<SourceArtwork> {
                   cacheWidth: bucket(bounds.maxWidth),
                   cacheHeight: bucket(bounds.maxHeight),
                   retainFrameOnResize: true,
+                  loadingPlaceholder: const SizedBox.expand(),
                   fallbackThumbnailHint:
                       quality == 'thumbnail' &&
                           asset['thumbnailUrl'] == null &&

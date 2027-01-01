@@ -144,6 +144,31 @@ class ApkSizeBudgetTest(unittest.TestCase):
             )
             self.assertEqual(rc, 0)
 
+    def test_size_warnings_do_not_hide_packaging_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            apk = Path(folder) / "sample.apk"
+            budget = apk.with_suffix(".json")
+            output = apk.with_suffix(".report")
+            budget.write_text(json.dumps({"profiles": {"test": {
+                "max_total_bytes": 1, "max_assets_bytes": 1,
+                "forbidden_abis": ["x86"],
+            }}}), encoding="utf-8")
+            args = ["--apk", str(apk), "--budget", str(budget),
+                    "--profile", "test", "--check", "--json-out", str(output)]
+            entries = [("assets/a.png", b"large", zipfile.ZIP_STORED)]
+            _write_synthetic_apk(apk, entries)
+            self.assertEqual(apk_size_budget.main(args), 0)
+            result = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(len(result["warnings"]), 2)
+            self.assertEqual(result["violations"], [])
+            _write_synthetic_apk(apk, entries + [
+                ("lib/x86/libapp.so", b"app", zipfile.ZIP_DEFLATED),
+            ])
+            self.assertEqual(apk_size_budget.main(args), 1)
+            result = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(len(result["warnings"]), 2)
+            self.assertIn("forbidden ABIs", result["violations"][0])
+
     def test_compare_regression_threshold(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base_apk = Path(tmp) / "base.apk"

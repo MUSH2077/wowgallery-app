@@ -1,4 +1,6 @@
 import 'package:wowgallery/plugins/gallery_preferences.dart';
+import 'package:wowgallery/features/source_host/gallery_card_fields.dart';
+import 'package:wowgallery/features/source_host/gallery_grid.dart';
 import 'package:wowgallery/features/source_host/browsing_experience_editor.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -208,6 +210,84 @@ void main() {
     await directory?.delete(recursive: true);
   });
 
+  test(
+    'browse hints never override personal choices or change media policy',
+    () async {
+      const id = 'sample.one';
+      final desc = registry.cardDescription = SourceDescription.fromJson({
+        'presentation': {
+          'browse': {
+            'layoutPreset': 'editorial_masonry',
+            'layoutConfig': {
+              'layout': 'image',
+              'columns': 2,
+              'columnsLandscape': 4,
+              'showTitle': false,
+              'showDurationBadge': false,
+              'spacingDp': 4,
+              'tileRadius': 9000,
+              'restrictedMask': true,
+              'previewQuality': 'original',
+              'longPressSaveDirect': true,
+              'showTime': false,
+            },
+          },
+          'work.card': {
+            'blocks': [
+              {
+                'id': 'published',
+                'type': 'date',
+                'dataKey': 'postedAt',
+                'defaultVisible': true,
+              },
+            ],
+          },
+        },
+      });
+      final field = galleryCardFields(desc).single;
+      final gallery = registry.gallery;
+      final first = gallery.display(id);
+      expect(first['layout'], 'image');
+      expect(first['columnsPortrait'], 2);
+      expect(first['columnsLandscape'], 4);
+      expect(first['spacingDp'], 4);
+      expect(first['showTitle'], isFalse);
+      expect(first['showVideoDuration'], isFalse);
+      expect(galleryCardFieldVisible(field, first), isFalse);
+      for (final key in [
+        'tileRadius',
+        'previewQuality',
+        'restrictedMask',
+        'longPressSaveDirect',
+      ]) {
+        expect(first[key], GalleryPreferences.defaults[key]);
+      }
+      await gallery.changeDefaults({
+        'layout': 'list',
+        'densityPortrait': 'compact',
+        'showTitle': true,
+        'showTime': true,
+      });
+      expect(gallery.display(id)['layout'], 'list');
+      expect(gallery.display(id)['columnsPortrait'], 0);
+      expect(gallery.display(id)['columnsLandscape'], 4);
+      expect(gallery.display(id)['showTitle'], isTrue);
+      expect(galleryCardFieldVisible(field, gallery.display(id)), isTrue);
+      await gallery.changeDisplay(id, {
+        'layout': 'grid',
+        'showTitle': false,
+        'showTime': false,
+      });
+      expect(gallery.display(id)['layout'], 'grid');
+      expect(gallery.display(id)['showTitle'], isFalse);
+      expect(galleryCardFieldVisible(field, gallery.display(id)), isFalse);
+      await gallery.editCardComponent(id, 'field.published', true);
+      expect(galleryCardFieldVisible(field, gallery.display(id)), isTrue);
+      await gallery.setDisplay(id, 'showTime', false);
+      expect(galleryCardFieldVisible(field, gallery.display(id)), isFalse);
+    },
+  );
+
   testWidgets(
     'declared video fields and duration persist from the canvas to the real card',
     (tester) async {
@@ -370,6 +450,71 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'mixed timeline respects source and feed duration switches without a second footer',
+    (tester) async {
+      const id = 'sample.one';
+      registry.cardDescription = SourceDescription.fromJson({
+        'presentation': {
+          'work.card': {
+            'blocks': [
+              {
+                'id': 'published',
+                'type': 'date',
+                'dataKey': 'postedAt',
+                'defaultVisible': true,
+              },
+            ],
+          },
+        },
+      });
+      final clip = SourceWork.fromJson(id, {
+        'id': 'video',
+        'type': 'video',
+        'postedAt': '2026-03-18T04:04:00Z',
+        'assets': [
+          {'id': 'a', 'mediaKind': 'video', 'durationMs': 103000},
+        ],
+      });
+      for (final (source, feed, visible) in [
+        (true, true, true),
+        (false, true, false),
+        (true, false, false),
+      ]) {
+        await registry.gallery.setDisplay(id, 'showVideoDuration', source);
+        await tester.pumpWidget(
+          app(
+            registry,
+            Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  SourceWorkSliver.mixed(
+                    registry,
+                    [clip],
+                    imageBuilder: (_, _) =>
+                        const ColoredBox(color: Colors.grey),
+                    displayOverride: {
+                      ...registry.gallery.defaultDisplay,
+                      'layout': 'timeline',
+                      'showMediaBadges': feed,
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('1:43'), visible ? findsOneWidget : findsNothing);
+        expect(
+          find.byKey(const ValueKey('card-component:field.published')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 
@@ -846,6 +991,86 @@ void main() {
       );
       expect(registry.requests.map((ref) => ref.quality), ['thumbnail']);
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'reentering masonry reserves the measured cover on its first frame',
+    (tester) async {
+      await tester.runAsync(
+        () => registry.file.writeAsBytes(base64Decode(wideCoverPng)),
+      );
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'missing-size',
+        'assets': [
+          {'id': 'cover'},
+        ],
+      });
+      Widget view() => app(
+        registry,
+        Scaffold(
+          body: Align(
+            child: SizedBox(
+              width: 200,
+              child: SourceArtwork(registry, work, quality: 'thumbnail'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(view());
+      await settleNativeImageFrames(tester, registry.file);
+      expect(tester.getSize(find.byType(SourceArtwork)).height, 100);
+      await tester.pumpWidget(const SizedBox.shrink());
+      final blocked = registry.pendingPages['cover'] = Completer<File>();
+      await tester.pumpWidget(view());
+      expect(tester.getSize(find.byType(SourceArtwork)).height, 100);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      registry.gallery.invalidate('sample.one');
+      await tester.pumpWidget(view());
+      expect(tester.getSize(find.byType(SourceArtwork)).height, 200);
+      await tester.pumpWidget(const SizedBox.shrink());
+      blocked.complete(registry.file);
+    },
+  );
+
+  testWidgets(
+    'a restored video without URLs asks for a thumbnail in a wide slot',
+    (tester) async {
+      final blocked = registry.pendingPages['cover'] = Completer<File>();
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'restored',
+        'type': 'video',
+        'assets': [
+          {'id': 'cover', 'mediaKind': 'video'},
+        ],
+      });
+      await tester.pumpWidget(
+        app(
+          registry,
+          Scaffold(
+            body: ThumbnailRecoveryScope(
+              request: (_) {},
+              pending: (_) => true,
+              lookup: (_, _) async => null,
+              child: Align(
+                child: SizedBox(
+                  width: 240,
+                  child: SourceArtwork(registry, work, quality: 'medium'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(SourceArtwork)).height,
+        closeTo(135, .01),
+      );
+      expect(registry.requests.single.quality, 'thumbnail');
+      expect(find.byIcon(Icons.image_not_supported_outlined), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      blocked.complete(registry.file);
     },
   );
 

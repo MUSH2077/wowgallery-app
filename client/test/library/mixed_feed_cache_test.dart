@@ -95,6 +95,13 @@ void main() {
         works: [
           SourceWork.fromJson('instance', {
             'id': 42,
+            'type': 'manga',
+            'cover': {
+              'id': 'jacket',
+              'width': 320,
+              'height': 480,
+              'thumbnailUrl': 'https://example.com/?private',
+            },
             'title': 'Cached title',
             'descriptionHtml':
                 '<img src="https://example.com/?signature=private">',
@@ -119,6 +126,8 @@ void main() {
       expect(page.headAt, isNotNull);
       expect(page.works.single, {
         'id': '42',
+        'type': 'manga',
+        'cover': {'id': 'jacket', 'width': 320, 'height': 480},
         'title': 'Cached title',
         'mediaComplete': true,
         'creator': <String, dynamic>{},

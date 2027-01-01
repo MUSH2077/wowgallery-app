@@ -414,6 +414,7 @@ class SourceRegistry
   @override
   late final GalleryState gallery = GalleryState(
     store,
+    descriptionFor: cachedDescription,
     databaseReady: useHostPersistence ? () => hostDatabase : null,
   );
   late final HostSearchStore searchSettings = HostSearchStore(
