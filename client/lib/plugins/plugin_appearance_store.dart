@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+import '../core/preference_store.dart';
 import '../shared/images/source_icon_tint.dart';
 import 'plugin_packages.dart';
 
@@ -140,7 +141,7 @@ class PluginAppearanceStore extends ChangeNotifier {
       compute(prepareCustomSourceAvatar, raw, debugLabel: 'source-avatar-crop');
 
   void _loadConfigsFromPrefs() {
-    final raw = preferences.getString(storageKey);
+    final raw = readLocalPreference<String>(preferences, storageKey);
     if (raw == null || raw.isEmpty) return;
     try {
       final decoded = jsonDecode(raw);
@@ -234,9 +235,7 @@ class PluginAppearanceStore extends ChangeNotifier {
     final encoded = jsonEncode({
       for (final entry in _configs.entries) entry.key: entry.value.toJson(),
     });
-    if (!await preferences.setString(storageKey, encoded)) {
-      throw StateError('保存来源外观失败');
-    }
+    await commitLocalPreference(preferences, storageKey, encoded);
   }
 
   Future<void> _writeAtomic(File target, Uint8List bytes) async {
@@ -514,26 +513,32 @@ class PluginAppearanceStore extends ChangeNotifier {
   /// Forget an uninstalled source without generating a replacement avatar.
   Future<void> removeInstance(String instanceId) async {
     await _inFlight[instanceId];
-    final config = _configs[instanceId];
+    final config = _configs.remove(instanceId);
     if (config != null) {
+      // Commit first. A rejected preference write must leave the retained
+      // source pointing at a usable avatar, including after a restart.
+      try {
+        await _persistConfigs();
+      } catch (_) {
+        _configs[instanceId] = config;
+        rethrow;
+      }
       final file = config.avatarFile;
       final prefix = _safeAvatarPrefix(instanceId);
       if (file != null &&
           (file.startsWith('$prefix-tinted-v') ||
               file.startsWith('$prefix-custom-v')) &&
           p.basename(file) == file &&
-          !_configs.entries.any(
-            (e) => e.key != instanceId && e.value.avatarFile == file,
-          )) {
+          !_configs.values.any((other) => other.avatarFile == file)) {
         final saved = File(p.join(_avatarsDir.path, file));
-        if (await saved.exists()) await saved.delete();
-      }
-      _configs.remove(instanceId);
-      try {
-        await _persistConfigs();
-      } catch (_) {
-        _configs[instanceId] = config;
-        rethrow;
+        try {
+          if (await saved.exists()) await saved.delete();
+        } on FileSystemException {
+          // Preserve ownership of the file so removal can be retried.
+          _configs[instanceId] = config;
+          await _persistConfigs();
+          rethrow;
+        }
       }
     }
     _resolvedBrandings.remove(instanceId);

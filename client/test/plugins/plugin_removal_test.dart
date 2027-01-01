@@ -1,4 +1,6 @@
 import '../support/plugin_removal_flow.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:wowgallery/plugins/plugin_appearance_store.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/plugins/plugin_removal_coordinator.dart';
 import 'package:wowgallery/plugins/source_auth.dart';
@@ -15,7 +17,62 @@ import 'package:wowgallery/plugins/source_downloads.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 
+class _AppearancePreferences extends InMemorySharedPreferencesStore {
+  _AppearancePreferences() : super.empty();
+  bool reject = false;
+  @override
+  Future<bool> setValue(String type, String key, Object value) {
+    if (reject && key.endsWith(PluginAppearanceStore.storageKey)) {
+      return Future.value(false);
+    }
+    return super.setValue(type, key, value);
+  }
+}
+
 void main() {
+  test(
+    'a rejected appearance deletion preserves the avatar after reopening and can be retried',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = _AppearancePreferences();
+      SharedPreferencesStorePlatform.instance = platform;
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('retained_avatar_');
+      addTearDown(() => dir.delete(recursive: true));
+      const name = 'one-custom-v1.png';
+      final file = File('${dir.path}/avatars/$name');
+      await file.create(recursive: true);
+      await file.writeAsBytes([1, 2, 3]);
+      await prefs.setString(
+        PluginAppearanceStore.storageKey,
+        jsonEncode({
+          'one': {'avatarMode': 'custom', 'avatarFile': name, 'revision': 1},
+          'other': {'themeColorMode': 'none'},
+        }),
+      );
+      final store = PluginAppearanceStore(dir, prefs);
+      platform.reject = true;
+      await expectLater(store.removeInstance('one'), throwsStateError);
+      expect(store.configFor('one').avatarFile, name);
+      expect(await file.exists(), isTrue);
+      expect(PluginAppearanceStore(dir, prefs).peekAvatarBytes('one'), [
+        1,
+        2,
+        3,
+      ]);
+      await prefs.reload();
+      final reopened = PluginAppearanceStore(dir, prefs);
+      expect(reopened.peekAvatarBytes('one'), [1, 2, 3]);
+      platform.reject = false;
+      await reopened.removeInstance('one');
+      expect(await file.exists(), isFalse);
+      expect(reopened.peekAvatarBytes('one'), isNull);
+      await prefs.reload();
+      final after = PluginAppearanceStore(dir, prefs);
+      expect(after.configFor('one').avatarFile, isNull);
+      expect(after.configFor('other').themeColorMode, 'none');
+    },
+  );
   test(
     'credential purge keeps a barrier across restart and deletes obsolete fields only for this instance',
     () async {
