@@ -34,6 +34,7 @@ class _WorkDetailContent {
   final bool Function() active;
   final VoidCallback changed;
   final ValueChanged<Object> reportError;
+  final videoBackVisible = ValueNotifier(true);
   final videoRatios = <String, double>{};
   double videoRatio(Map<String, dynamic> asset) {
     final media = SourceMediaItem.fromJson(asset);
@@ -82,7 +83,6 @@ class _WorkDetailContent {
   int? _retainedPage;
   double? _retainedOffset;
   final videoHeaderScroll = ScrollController(keepScrollOffset: false);
-  final danmakuControls = DetailDanmakuController();
   final videoHeaderPlaying = ValueNotifier<({String assetId, bool playing})?>(
     null,
   );
@@ -424,6 +424,7 @@ class _WorkDetailContent {
       workId: fresh.id,
       assetId: assetId,
     );
+    videoBackVisible.value = true;
     work = fresh;
     _requestedPart = startPlayback ? (assetId: assetId, preview: null) : null;
     _videoContinuation = continuation == null
@@ -564,6 +565,7 @@ class _WorkDetailContent {
   }
 
   void invalidate() {
+    videoBackVisible.value = true;
     videoRatios.clear();
     _transfer?.dispose();
     _transfer = null;
@@ -659,6 +661,15 @@ class _WorkDetailContent {
         _transfer = transfer;
       }
       final route = routePreview();
+      final isMangaCandidate =
+          (preview?.type == 'manga') ||
+          (route?.resolve(registry, workRef)?.type == 'manga');
+      if (isMangaCandidate) {
+        MangaPerformanceTrace.record(
+          'manga_detail_open',
+          sourceId: workRef.instanceId,
+        );
+      }
       // The captured frame already decoded this same restricted snapshot.
       // Recheck its binding after awaiting the session, even on a hit.
       final alreadyPresented =
@@ -672,12 +683,55 @@ class _WorkDetailContent {
         _transitionPreview = preview;
         changed();
       }
+      final incognito = isGlobalIncognitoEnabled(registry.store.preferences);
+      final cacheScope = registry.browseSessionContext(workRef.instanceId);
       // Keep preview geometry in sync with the current layout declaration while
       // the fresh work loads. Comment reads still require the accepted work.
       bool currentRead() =>
           active() &&
           responseCurrent(sessionVersion) &&
           generation == _generation;
+      Future<MangaDetailCache?> resolveDetailCache() async {
+        try {
+          return await registry.mangaDetailCache;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      final detailCache = !incognito && isMangaCandidate
+          ? await resolveDetailCache()
+          : null;
+      var usedDetailCache = false;
+      if (detailCache != null && currentRead()) {
+        try {
+          final cachedWork = await detailCache.read(
+            workRef.instanceId,
+            cacheScope,
+            workRef.id,
+          );
+          if (cachedWork != null &&
+              currentRead() &&
+              !registry.hidden(cachedWork)) {
+            final cachedDesc = await registry.describe(
+              registry.store.find(workRef.instanceId),
+            );
+            if (currentRead() && work == null) {
+              usedDetailCache = true;
+              description = cachedDesc;
+              work = cachedWork;
+              MangaPerformanceTrace.record(
+                'manga_detail_cache_hit',
+                sourceId: workRef.instanceId,
+                cacheHit: true,
+              );
+              changed();
+            }
+          }
+        } catch (_) {
+          // Cache read failure must never block authoritative live fetch.
+        }
+      }
       final startupTrace = VideoPlaybackTrace('detail_load');
       void acceptWork(SourceWork result) {
         // The list still paints behind the translucent route. A stricter
@@ -711,6 +765,12 @@ class _WorkDetailContent {
           return result;
         } catch (error) {
           if (currentRead() && accessFailure(error)) {
+            if (detailCache != null) {
+              unawaited(
+                detailCache.delete(workRef.instanceId, cacheScope, workRef.id),
+              );
+            }
+            work = null;
             preview = null;
             _transitionPreview = null;
             _previewDiscarded = true;
@@ -782,8 +842,36 @@ class _WorkDetailContent {
         if (!currentRead()) return;
       }
       startupTrace.mark('both_ready');
-      description = results[0] as SourceDescription;
+      final resolvedDescription = results[0] as SourceDescription;
       final resolvedWork = results[1] as SourceWork;
+      if (resolvedWork.type == 'manga') {
+        MangaPerformanceTrace.record(
+          'manga_detail_ready',
+          sourceId: workRef.instanceId,
+          cacheHit: usedDetailCache,
+          count: jsonMaps(resolvedWork.extensions['chapters']).length,
+        );
+        if (!incognito) {
+          final targetCache = detailCache ?? await resolveDetailCache();
+          if (!currentRead()) return;
+          if (targetCache != null) {
+            if (registry.hidden(resolvedWork)) {
+              unawaited(
+                targetCache
+                    .delete(workRef.instanceId, cacheScope, workRef.id)
+                    .catchError((Object _) {}),
+              );
+            } else {
+              unawaited(
+                targetCache
+                    .write(workRef.instanceId, cacheScope, resolvedWork)
+                    .catchError((Object _) {}),
+              );
+            }
+          }
+        }
+      }
+      description = resolvedDescription;
       preview = null;
       _previewDiscarded = true;
       work = resolvedWork;
@@ -865,6 +953,33 @@ class _WorkDetailContent {
     changed();
   }
 
+  Future<void> refreshInPlace() async {
+    final currentRegistry = registry;
+    final currentWork = work;
+    if (currentRegistry == null || currentWork == null || !active()) return;
+    final currentGeneration = _generation;
+    final session = currentRegistry.browseSessionContext(workRef.instanceId);
+    try {
+      final fresh = await currentRegistry.getWork(workRef);
+      if (!active() ||
+          _generation != currentGeneration ||
+          !identical(registry, currentRegistry) ||
+          work?.id != currentWork.id ||
+          session != currentRegistry.browseSessionContext(workRef.instanceId)) {
+        return;
+      }
+      work = fresh;
+      changed();
+    } catch (error) {
+      if (active() &&
+          _generation == currentGeneration &&
+          identical(registry, currentRegistry) &&
+          accessFailure(error)) {
+        invalidate();
+      }
+    }
+  }
+
   void dispose() {
     _transfer?.dispose();
     _detailRead?.cancel();
@@ -872,8 +987,8 @@ class _WorkDetailContent {
     _scroll?.dispose();
     _pages?.dispose();
     videoHeaderScroll.dispose();
-    danmakuControls.dispose();
     videoHeaderPlaying.dispose();
+    videoBackVisible.dispose();
     registry?.gallery.presentation.removeListener(changed);
   }
 }

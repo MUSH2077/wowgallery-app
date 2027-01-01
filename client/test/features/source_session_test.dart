@@ -621,14 +621,14 @@ void main() {
       await tester.tap(find.text('发现'));
       await tester.pumpAndSettle();
       expect(registry.reads, hasLength(2));
-      await tester.tap(find.byType(DropdownButton<String>));
-      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<String>), findsNothing);
       await tester.tap(find.text('热门标签'));
       await tester.pumpAndSettle();
       expect(registry.reads, hasLength(3));
-      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.tap(find.text('热门标签'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('每日排行').last);
+      expect(registry.reads, hasLength(3));
+      await tester.tap(find.text('每日排行'));
       await tester.pumpAndSettle();
       expect(registry.reads, hasLength(3));
       await tester.tap(find.text('推荐'));

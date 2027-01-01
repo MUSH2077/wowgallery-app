@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
+import '../../shared/widgets/gallery_card_color.dart';
 import '../../shared/widgets/gallery_card_view.dart';
 import '../../shared/widgets/gallery_source_label.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -228,6 +229,7 @@ class _BrowsingExperienceEditorScreenState
                         'spacingDp',
                         'tileRadius',
                         'cardPalette',
+                        'cardStyle',
                         'coverFit',
                         'showTitle',
                         'showCreator',
@@ -344,6 +346,13 @@ class _BrowsingExperienceEditorScreenState
                                       onDoubleTap: () => _openCardCanvas(index),
                                       child: GalleryCardView(
                                         settings: values,
+                                        dynamicColor:
+                                            values['cardStyle'] ==
+                                                'dynamicColor'
+                                            ? _SampleArtworkPoster.seedColor(
+                                                index,
+                                              )
+                                            : null,
                                         cardData: galleryCardMetadata(
                                           context,
                                           null,
@@ -767,6 +776,39 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     setState(() => _editElements = false);
   }
 
+  Future<void> _toggleSlotDirection(
+    CardSnapSlot slot,
+    CardSlotDirection current,
+  ) async {
+    WowHaptics.selectionClick();
+    final next = current == CardSlotDirection.vertical
+        ? CardSlotDirection.horizontal
+        : CardSlotDirection.vertical;
+    try {
+      await widget.registry.gallery.setCardSlotDirection(
+        widget.instanceId,
+        slot,
+        next,
+      );
+    } catch (_) {
+      if (mounted) {
+        showWowToast(
+          context,
+          ht('hCouldNotSaveDisplaySettingsTryAgain539'),
+          tone: WowToastTone.error,
+        );
+      }
+    }
+  }
+
+  String _shortSlotLabel(CardSnapSlot slot, bool isZh) => switch (slot) {
+    CardSnapSlot.topLeft => isZh ? '左上' : 'TL',
+    CardSnapSlot.topRight => isZh ? '右上' : 'TR',
+    CardSnapSlot.bottomLeft => isZh ? '左下' : 'BL',
+    CardSnapSlot.bottomRight => isZh ? '右下' : 'BR',
+    CardSnapSlot.footer => isZh ? '底栏' : 'Foot',
+  };
+
   Future<void> _snapToSlot(String prefKey, CardSnapSlot slot) async {
     WowHaptics.selectionClick();
     setState(() => _draggingElement = false);
@@ -810,6 +852,16 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
       builder: (context, _) {
         final values = _values;
         final layout = '${values['layout'] ?? 'masonry'}';
+        final cardStyle = '${values['cardStyle'] ?? 'standard'}';
+        final tileRadius = (values['tileRadius'] as num? ?? 24).toDouble();
+        final harmonized = cardStyle == 'dynamicColor'
+            ? harmonizeCardSurface(
+                _SampleArtworkPoster.seedColor(widget.sampleIndex),
+                theme.brightness,
+                tokens,
+              )
+            : null;
+        final isFrosted = cardStyle == 'frostedOverlay';
         final coverContain = values['coverFit'] == 'contain';
         final widthDp = _currentCardWidth();
         final sample =
@@ -820,6 +872,20 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
           for (final spec in components)
             if (spec.enabled(values) && spec.slot(values) == slot) spec,
         ];
+        final showFooter =
+            layout != 'image' ||
+            _draggingElement ||
+            placedIn(CardSnapSlot.footer).isNotEmpty;
+        final footerWidget = _buildSnapSlot(
+          context,
+          CardSnapSlot.footer,
+          isZh ? '底栏信息吸附槽' : 'Footer Slot',
+          placedIn(CardSnapSlot.footer),
+          isFooter: true,
+          frosted: isFrosted,
+          direction: CardSlotDirection.horizontal,
+          trailing: false,
+        );
 
         return Scaffold(
           backgroundColor: tokens.canvas,
@@ -987,14 +1053,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                     curve: WowDesignTokens.outQuintEnter,
                                     width: renderedWidth,
                                     decoration: BoxDecoration(
-                                      color: tokens.surface,
-                                      borderRadius: BorderRadius.circular(18),
+                                      color:
+                                          harmonized?.surface ?? tokens.surface,
+                                      borderRadius: BorderRadius.circular(
+                                        tileRadius,
+                                      ),
                                       border: Border.all(
                                         color: _pinchingCard || _draggingElement
                                             ? tokens.accent
-                                            : tokens.border.withValues(
-                                                alpha: 0.75,
-                                              ),
+                                            : harmonized?.border ??
+                                                  tokens.border.withValues(
+                                                    alpha: 0.75,
+                                                  ),
                                         width: _pinchingCard || _draggingElement
                                             ? 2.0
                                             : 0.9,
@@ -1052,6 +1122,11 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   ),
                                                   cornerWidth:
                                                       (renderedWidth - 24) / 2,
+                                                  direction: cardSlotDirection(
+                                                    values,
+                                                    CardSnapSlot.topLeft,
+                                                  ),
+                                                  trailing: false,
                                                 ),
                                               ),
                                               Positioned(
@@ -1066,11 +1141,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   ),
                                                   cornerWidth:
                                                       (renderedWidth - 24) / 2,
+                                                  direction: cardSlotDirection(
+                                                    values,
+                                                    CardSnapSlot.topRight,
+                                                  ),
+                                                  trailing: true,
                                                 ),
                                               ),
                                               Positioned(
                                                 left: 8,
-                                                bottom: 8,
+                                                bottom: isFrosted && showFooter
+                                                    ? 56
+                                                    : 8,
                                                 child: _buildSnapSlot(
                                                   context,
                                                   CardSnapSlot.bottomLeft,
@@ -1080,11 +1162,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   ),
                                                   cornerWidth:
                                                       (renderedWidth - 24) / 2,
+                                                  direction: cardSlotDirection(
+                                                    values,
+                                                    CardSnapSlot.bottomLeft,
+                                                  ),
+                                                  trailing: false,
                                                 ),
                                               ),
                                               Positioned(
                                                 right: 8,
-                                                bottom: 8,
+                                                bottom: isFrosted && showFooter
+                                                    ? 56
+                                                    : 8,
                                                 child: _buildSnapSlot(
                                                   context,
                                                   CardSnapSlot.bottomRight,
@@ -1096,25 +1185,51 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                   ),
                                                   cornerWidth:
                                                       (renderedWidth - 24) / 2,
+                                                  direction: cardSlotDirection(
+                                                    values,
+                                                    CardSnapSlot.bottomRight,
+                                                  ),
+                                                  trailing: true,
                                                 ),
                                               ),
+                                              if (isFrosted && showFooter)
+                                                Positioned(
+                                                  left: 0,
+                                                  right: 0,
+                                                  bottom: 0,
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.fromLTRB(
+                                                          10,
+                                                          8,
+                                                          10,
+                                                          10,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black
+                                                          .withValues(
+                                                            alpha: 0.42,
+                                                          ),
+                                                      border: Border(
+                                                        top: BorderSide(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.22,
+                                                              ),
+                                                          width: 0.5,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    child: footerWidget,
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         ),
-                                        if (layout != 'image' ||
-                                            _draggingElement ||
-                                            placedIn(
-                                              CardSnapSlot.footer,
-                                            ).isNotEmpty)
+                                        if (!isFrosted && showFooter)
                                           Padding(
                                             padding: const EdgeInsets.all(10),
-                                            child: _buildSnapSlot(
-                                              context,
-                                              CardSnapSlot.footer,
-                                              isZh ? '底栏信息吸附槽' : 'Footer Slot',
-                                              placedIn(CardSnapSlot.footer),
-                                              isFooter: true,
-                                            ),
+                                            child: footerWidget,
                                           ),
                                       ],
                                     ),
@@ -1149,6 +1264,128 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        child: Text(
+                          isZh ? '吸附堆叠方向' : 'Snap Stacking Direction',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: tokens.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                        child: Row(
+                          children: [
+                            for (final slot in const [
+                              CardSnapSlot.topLeft,
+                              CardSnapSlot.topRight,
+                              CardSnapSlot.bottomLeft,
+                              CardSnapSlot.bottomRight,
+                            ])
+                              Builder(
+                                builder: (context) {
+                                  final dir = cardSlotDirection(values, slot);
+                                  final isVertical =
+                                      dir == CardSlotDirection.vertical;
+                                  final occupied = placedIn(slot).isNotEmpty;
+                                  final active = occupied || isVertical;
+                                  return Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 8,
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Center(
+                                        child: Material(
+                                          color: active
+                                              ? tokens.accent.withValues(
+                                                  alpha: isVertical
+                                                      ? 0.18
+                                                      : 0.10,
+                                                )
+                                              : theme
+                                                    .colorScheme
+                                                    .surfaceContainerHighest,
+                                          shape: StadiumBorder(
+                                            side: BorderSide(
+                                              color: isVertical
+                                                  ? tokens.accent.withValues(
+                                                      alpha: 0.65,
+                                                    )
+                                                  : occupied
+                                                  ? tokens.accent.withValues(
+                                                      alpha: 0.35,
+                                                    )
+                                                  : tokens.border,
+                                              width: isVertical ? 1.0 : 0.8,
+                                            ),
+                                          ),
+                                          child: InkWell(
+                                            key: ValueKey(
+                                              'canvas-slot-dir:${slot.name}',
+                                            ),
+                                            customBorder: const StadiumBorder(),
+                                            onTap: () => unawaited(
+                                              _toggleSlotDirection(slot, dir),
+                                            ),
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minHeight: 36,
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 11,
+                                                      vertical: 6,
+                                                    ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      isVertical
+                                                          ? Icons
+                                                                .swap_vert_rounded
+                                                          : Icons
+                                                                .swap_horiz_rounded,
+                                                      size: 15,
+                                                      color: active
+                                                          ? tokens.accent
+                                                          : tokens.muted,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      '${_shortSlotLabel(slot, isZh)} · ${isVertical ? (isZh ? '纵向' : 'V') : (isZh ? '横向' : 'H')}',
+                                                      style: theme
+                                                          .textTheme
+                                                          .labelSmall
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: isVertical
+                                                                ? tokens.accent
+                                                                : null,
+                                                          ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                         child: Text(
                           isZh
                               ? '可选 UI 组件库（拖动组件到卡片任意槽位吸附）'
@@ -1208,6 +1445,35 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                           color: placed ? tokens.accent : null,
                                         ),
                                   ),
+                                  if (placed) ...[
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tokens.accent.withValues(
+                                          alpha: 0.18,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _shortSlotLabel(
+                                          spec.slot(values),
+                                          isZh,
+                                        ),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: tokens.accent,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             );
@@ -1279,11 +1545,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     String hint,
     List<GalleryCardComponent> items, {
     bool isFooter = false,
+    bool frosted = false,
     double? cornerWidth,
+    CardSlotDirection direction = CardSlotDirection.horizontal,
+    bool trailing = false,
   }) {
     final isZh = HostStrings.locale.languageCode == 'zh';
     final tokens = WowDesignTokens.of(context);
     final slotShatters = _shatters.where((s) => s.slot == slot).toList();
+    final isVertical = !isFooter && direction == CardSlotDirection.vertical;
+    final placeholderText = isFooter
+        ? hint
+        : '$hint · ${isVertical ? (isZh ? '纵向' : 'V') : (isZh ? '横向' : 'H')}';
 
     return DragTarget<String>(
       key: ValueKey('canvas-slot:${slot.name}'),
@@ -1329,7 +1602,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
               child: items.isEmpty
                   ? Center(
                       child: Text(
-                        hint,
+                        placeholderText,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 10.5,
@@ -1337,9 +1610,33 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                         ),
                       ),
                     )
+                  : isVertical
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: trailing
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 6),
+                          _buildPlacedChip(
+                            context,
+                            items[i],
+                            slot,
+                            isZh,
+                            phase: i * 0.8,
+                            isFooter: isFooter,
+                            frosted: frosted,
+                          ),
+                        ],
+                      ],
+                    )
                   : Wrap(
                       spacing: 6,
                       runSpacing: 6,
+                      alignment: trailing
+                          ? WrapAlignment.end
+                          : WrapAlignment.start,
                       children: [
                         for (var i = 0; i < items.length; i++)
                           _buildPlacedChip(
@@ -1349,6 +1646,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                             isZh,
                             phase: i * 0.8,
                             isFooter: isFooter,
+                            frosted: frosted,
                           ),
                       ],
                     ),
@@ -1379,20 +1677,22 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     bool isZh, {
     required double phase,
     required bool isFooter,
+    bool frosted = false,
   }) {
     final tokens = WowDesignTokens.of(context);
+    final useLightText = !isFooter || frosted;
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isFooter
+        color: isFooter && !frosted
             ? tokens.accent.withValues(alpha: 0.16)
-            : const Color(0xD8121418),
+            : const Color(0xD812151C),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isFooter
+          color: isFooter && !frosted
               ? tokens.accent.withValues(alpha: 0.5)
-              : Colors.white.withValues(alpha: 0.28),
-          width: 0.8,
+              : Colors.white.withValues(alpha: 0.22),
+          width: 0.7,
         ),
       ),
       child: Row(
@@ -1401,7 +1701,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
           Icon(
             spec.icon,
             size: 12,
-            color: isFooter ? tokens.accent : Colors.white,
+            color: isFooter && !frosted ? tokens.accent : Colors.white,
           ),
           const SizedBox(width: 4),
           Flexible(
@@ -1412,9 +1712,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isFooter
-                    ? Theme.of(context).colorScheme.onSurface
-                    : Colors.white,
+                color: useLightText
+                    ? Colors.white
+                    : Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),
@@ -1495,6 +1795,8 @@ class _SampleArtworkPoster extends StatelessWidget {
 
   final int index;
   final bool contain;
+
+  static Color seedColor(int index) => _palettes[index % _palettes.length][1];
 
   static const _palettes = [
     [Color(0xFF283655), Color(0xFF4D648D), Color(0xFFD0E1F9)],

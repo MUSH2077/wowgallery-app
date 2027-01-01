@@ -7,6 +7,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/features/source_host/source_settings.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
+import 'package:wowgallery/shared/widgets/wow_hierarchy_rails.dart';
 import 'gallery_detail_interactions_test.dart' show DetailRegistry;
 import 'gallery_preview_settings_test.dart' show app;
 import 'source_host_test.dart' show fixture;
@@ -18,6 +19,8 @@ class CreatorRegistry extends DetailRegistry {
   bool failBookmarks = false;
   bool failIllust = false;
   bool minimal = false;
+  bool textOnly = false;
+  bool unplacedRelations = false;
   List<Map<String, dynamic>> accounts = [];
   @override
   Future<Map<String, dynamic>> call(
@@ -32,6 +35,7 @@ class CreatorRegistry extends DetailRegistry {
         'profileUrl': 'https://example.com/users/author',
         'totalFollowing': 9,
         'accounts': accounts,
+        if (textOnly) ...{'avatarUrl': null, 'backgroundUrl': null},
         'profileFields': [
           {'label': '作者 ID', 'value': 'author'},
         ],
@@ -61,6 +65,10 @@ class CreatorRegistry extends DetailRegistry {
               'label': '关注用户',
               'placement': 'profile',
             },
+            if (unplacedRelations) ...[
+              {'operation': 'creatorFollowing', 'label': 'TA的关注'},
+              {'operation': 'creatorFans', 'label': 'TA的粉丝'},
+            ],
             {'operation': 'unsupported', 'label': '不支持的栏目'},
           ],
       };
@@ -93,6 +101,7 @@ class CreatorRegistry extends DetailRegistry {
         ...result['operations'],
         'creatorBookmarks',
         'followingCreators',
+        if (unplacedRelations) ...['creatorFollowing', 'creatorFans'],
       ];
       result['browseSpecs'] = [
         {
@@ -151,19 +160,62 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('text only creator keeps actions below the floating controls', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    registry
+      ..textOnly = true
+      ..accounts = [
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'sample',
+          'id': 'second',
+          'name': 'Mapped',
+        },
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'sample',
+          'id': 'second',
+          'name': 'Duplicate',
+        },
+        {
+          'instanceId': 'sample.two',
+          'sourceId': 'other',
+          'id': 'third',
+          'name': 'Mismatch',
+        },
+      ];
+    await open(tester, scale: 2);
+    final orb = find.byKey(const ValueKey('creator-site-orb'));
+    expect(
+      tester.getRect(orb).overlaps(tester.getRect(find.text('作者').first)),
+      isFalse,
+    );
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    expect(find.text('Mapped'), findsOneWidget);
+    expect(find.text('Duplicate'), findsNothing);
+    expect(find.text('Mismatch'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('creator tabs retain cover and place deposit beside follow', (
     tester,
   ) async {
     await open(tester);
     expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(const ValueKey('creator-site-orb')), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.bySemanticsLabel('作者头图'), findsOneWidget);
     expect(find.byTooltip('切换来源'), findsOneWidget);
     expect(find.text('不支持的栏目'), findsNothing);
     final follow = tester.getRect(find.widgetWithText(FilledButton, '关注'));
-    final deposit = tester.getRect(find.widgetWithText(FilledButton, '作者入库'));
-    expect(deposit.right, lessThan(follow.left));
-    expect(deposit.top, closeTo(follow.top, 1));
+    final dock = find.byKey(const ValueKey('detail-library-dock'));
+    expect(dock, findsOneWidget);
+    expect(tester.getRect(dock).top, greaterThan(follow.bottom));
     expect(find.byKey(const ValueKey('creator-header-bio')), findsOneWidget);
     expect(find.text('作者 ID'), findsNothing);
     await tester.tap(find.text('资料'));
@@ -197,6 +249,19 @@ void main() {
     ];
     await open(tester);
     await tester.tap(find.text('资料'));
+    await tester.pumpAndSettle();
+    final orb = find.byKey(const ValueKey('creator-site-orb'));
+    expect(tester.getSize(orb), const Size.square(48));
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    Finder choice(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    expect(choice('同站其他账号'), findsOneWidget);
+    expect(choice('另一实例账号'), findsOneWidget);
+    expect(choice('重复账号'), findsNothing);
+    expect(choice('异站同ID账号'), findsNothing);
+    Navigator.pop(tester.element(sheet));
     await tester.pumpAndSettle();
     expect(find.text('重复账号'), findsNothing);
     expect(find.text('同站其他账号'), findsOneWidget);
@@ -309,12 +374,14 @@ void main() {
     'work variants have separate pagination snapshots and positions',
     (tester) async {
       await open(tester);
-      final manga = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, '漫画'),
+      // Uses declarative WowSubScopeRail without duplicate ChoiceChips.
+      expect(find.byType(ChoiceChip), findsNothing);
+      final variantRail = tester.widget<WowSubScopeRail>(
+        find.byType(WowSubScopeRail),
       );
-      final illust = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, '插画'),
-      );
+      expect(variantRail.items.map((e) => e.label), ['插画', '漫画']);
+      expect(find.text('漫画'), findsOneWidget);
+      expect(find.text('插画'), findsOneWidget);
       final list = find.byType(CustomScrollView).first;
       await tester.drag(list, const Offset(0, -3000));
       await tester.pumpAndSettle();
@@ -329,7 +396,7 @@ void main() {
       final workPages = registry.reads
           .where((r) => r['type'] == 'illust')
           .length;
-      manga.onSelected!(true);
+      variantRail.onSelected('1');
       await tester.pumpAndSettle();
       final mangaPosition = tester
           .state<ScrollableState>(
@@ -351,7 +418,7 @@ void main() {
       );
       expect(illustSnapshot['loadedPages'], 2);
       expect(illustSnapshot['offset'], closeTo(originalOffset, 1));
-      illust.onSelected!(true);
+      variantRail.onSelected('0');
       await tester.pumpAndSettle();
       expect(
         registry.reads.where((r) => r['type'] == 'illust').length,
@@ -372,7 +439,7 @@ void main() {
         closeTo(originalOffset.clamp(0, restored.maxScrollExtent), 1),
       );
       expect(originalOffset, greaterThan(0));
-      manga.onSelected!(true);
+      variantRail.onSelected('1');
       await tester.pumpAndSettle();
       final snapshots = jsonMap(
         registry.store.find('sample.one').navigation['pages'],
@@ -430,5 +497,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('列表与卡片'), findsOneWidget);
     expect(find.byTooltip('切换来源'), findsOneWidget);
+  });
+
+  testWidgets('unplaced creator following and fans move to the profile tab', (
+    tester,
+  ) async {
+    registry.unplacedRelations = true;
+    await open(tester);
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('TA的关注')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('TA的粉丝')),
+      findsNothing,
+    );
+    await tester.tap(find.text('资料'));
+    await tester.pumpAndSettle();
+    expect(find.text('TA的关注'), findsOneWidget);
+    expect(find.text('TA的粉丝'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -97,6 +97,9 @@ class GalleryPanel extends StatelessWidget {
   const GalleryPanel({
     this.radius = WowDesignTokens.sheetRadius,
     required this.child,
+    this.backgroundColor,
+    this.borderColor,
+    this.animateColorDuration,
     this.onTap,
     this.onLongPress,
     super.key,
@@ -104,25 +107,43 @@ class GalleryPanel extends StatelessWidget {
 
   final double radius;
   final Widget child;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final Duration? animateColorDuration;
   final VoidCallback? onTap, onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final tokens = WowDesignTokens.of(context);
+    final fill = backgroundColor ?? tokens.surface;
+    final stroke = borderColor ?? tokens.border;
+    final body = onTap == null && onLongPress == null
+        ? child
+        : WowSpringPress(onTap: onTap, onLongPress: onLongPress, child: child);
+    final shape = RoundedRectangleBorder(
+      side: BorderSide(color: stroke),
+      borderRadius: BorderRadius.circular(radius),
+    );
+    if (animateColorDuration != null &&
+        animateColorDuration! > Duration.zero &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      return TweenAnimationBuilder<Color?>(
+        duration: animateColorDuration!,
+        curve: WowDesignTokens.outQuintEnter,
+        tween: ColorTween(end: fill),
+        builder: (_, animatedFill, _) => Material(
+          color: animatedFill ?? fill,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: body,
+        ),
+      );
+    }
     return Material(
-      color: tokens.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: tokens.border),
-        borderRadius: BorderRadius.circular(radius),
-      ),
+      color: fill,
+      shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: onTap == null && onLongPress == null
-          ? child
-          : WowSpringPress(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              child: child,
-            ),
+      child: body,
     );
   }
 }

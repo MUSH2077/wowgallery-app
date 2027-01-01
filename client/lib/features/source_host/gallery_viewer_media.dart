@@ -8,12 +8,14 @@ class _ViewerMediaLoader {
     required this.commentImages,
     required this.changed,
     required this.qualityFailed,
+    this.onFileReady,
   });
   final SourceRegistry registry;
   final SourceWork work;
   final bool commentImages;
   final VoidCallback changed;
   final ValueChanged<int> qualityFailed;
+  final void Function(int index, File file)? onFileReady;
   final files = <int, File>{};
   final _leases = <int, CacheLease>{};
   final errors = <int, Object>{};
@@ -66,7 +68,7 @@ class _ViewerMediaLoader {
       }
     }
     files.removeWhere((index, _) {
-      if (visible.any((current) => (index - current).abs() <= 2)) return false;
+      if (visible.any((current) => (index - current).abs() <= 3)) return false;
       _leases.remove(index)?.release();
       return true;
     });
@@ -124,6 +126,7 @@ class _ViewerMediaLoader {
         files[index] = file;
         loadedQuality[index] = selectedQuality;
         errors.remove(index);
+        onFileReady?.call(index, file);
         changed();
       } else {
         lease.release();

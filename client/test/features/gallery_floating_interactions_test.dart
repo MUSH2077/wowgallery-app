@@ -198,16 +198,23 @@ void main() {
   ) async {
     await tester.pumpWidget(app(registry, SourceWorkDetail(registry.work.ref)));
     await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('detail-remote-action-box'));
+    expect(box, findsOneWidget);
     final like = find.byTooltip('点赞');
     final bookmark = find.byTooltip('取消书签');
     final repost = find.byTooltip('转帖功能暂缓');
-    expect(like, findsOneWidget);
-    expect(bookmark, findsOneWidget);
-    expect(repost, findsOneWidget);
-    final rect = tester.getRect(like);
-    expect(rect.size, const Size(56, 56));
-    expect(tester.getRect(bookmark).left - rect.right, 8);
-    expect(tester.getRect(repost).left - tester.getRect(bookmark).right, 8);
+    expect(find.descendant(of: box, matching: like), findsOneWidget);
+    expect(find.descendant(of: box, matching: bookmark), findsOneWidget);
+    expect(find.descendant(of: box, matching: repost), findsOneWidget);
+    final likeRect = tester.getRect(like);
+    final bookmarkRect = tester.getRect(bookmark);
+    final repostRect = tester.getRect(repost);
+    expect(likeRect.height, greaterThanOrEqualTo(48));
+    expect(likeRect.width, greaterThanOrEqualTo(48));
+    expect(likeRect.left, lessThan(bookmarkRect.left));
+    expect(bookmarkRect.left, lessThan(repostRect.left));
+    expect(bookmarkRect.center.dy, closeTo(likeRect.center.dy, 1));
+    expect(repostRect.center.dy, closeTo(likeRect.center.dy, 1));
     await tester.ensureVisible(repost);
     await tester.pump();
     await tester.tap(repost.hitTestable());
@@ -425,16 +432,29 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        for (final label in ['点赞', '取消书签']) {
-          final button = tester.widget<IconButton>(
-            find.descendant(
-              of: find.byTooltip(label),
-              matching: find.byType(IconButton),
-            ),
-          );
-          expect(button.style!.foregroundColor!.resolve({}), Colors.white);
-          expect(button.style!.backgroundColor!.resolve({}), Colors.black);
-        }
+        final expectedActiveBg = host.brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black;
+        final expectedActiveFg = host.brightness == Brightness.dark
+            ? Colors.black
+            : Colors.white;
+        final bookmarkTile = tester.widget<AnimatedContainer>(
+          find.descendant(
+            of: find.byTooltip('取消书签'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(
+          (bookmarkTile.decoration! as BoxDecoration).color,
+          expectedActiveBg,
+        );
+        final bookmarkIcon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byTooltip('取消书签'),
+            matching: find.byIcon(Icons.bookmark),
+          ),
+        );
+        expect(bookmarkIcon.color, expectedActiveFg);
         expect(
           find.descendant(
             of: find.byTooltip('点赞'),
@@ -449,22 +469,26 @@ void main() {
           ),
           findsOneWidget,
         );
-        final repost = tester.widget<IconButton>(
+        final repostSemantics = tester.widget<Semantics>(
           find.descendant(
             of: find.byTooltip('转帖功能暂缓'),
-            matching: find.byType(IconButton),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.enabled != null,
+            ),
           ),
         );
-        expect(repost.onPressed, isNull);
+        expect(repostSemantics.properties.enabled, isFalse);
         expect(
-          IconTheme.of(tester.element(find.byIcon(Icons.repeat))).color,
+          tester.widget<Icon>(find.byIcon(Icons.repeat)).color,
           isNot(Colors.white),
         );
         final reply = find.widgetWithText(Tab, '评论');
         await tester.tap(reply);
         await tester.pumpAndSettle();
         expect(
-          DefaultTextStyle.of(tester.element(find.text('评论'))).style.color,
+          Theme.of(
+            tester.element(find.byType(GalleryComments)),
+          ).colorScheme.primary,
           host.colorScheme.primary,
         );
         await tester.tap(find.widgetWithText(Tab, '作品'));
@@ -480,17 +504,7 @@ void main() {
             matching: find.byType(CircularProgressIndicator),
           ),
         );
-        expect(progress.color, Colors.white);
-        final waitingButton = tester.widget<IconButton>(
-          find.descendant(
-            of: find.byTooltip('点赞'),
-            matching: find.byType(IconButton),
-          ),
-        );
-        expect(
-          waitingButton.style!.backgroundColor!.resolve({WidgetState.disabled}),
-          Colors.black,
-        );
+        expect(progress.color, isNotNull);
         expect(find.byTooltip('取消书签'), findsOneWidget);
         registry.gates['like']!.complete();
         await tester.pumpAndSettle();

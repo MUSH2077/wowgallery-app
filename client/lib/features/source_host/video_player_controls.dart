@@ -23,68 +23,6 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 part 'video_flow_controls.dart';
 
-/// The portrait tab strip outlives the player's auto-hiding overlay. Bind it
-/// only to the controls in this route, and never retain a departed player.
-class DetailDanmakuScope extends InheritedWidget {
-  const DetailDanmakuScope({
-    required this.controller,
-    required super.child,
-    super.key,
-  });
-
-  final DetailDanmakuController? controller;
-
-  @override
-  bool updateShouldNotify(DetailDanmakuScope oldWidget) =>
-      controller != oldWidget.controller;
-}
-
-class DetailDanmakuController extends ChangeNotifier {
-  _VideoPlayerControlsState? _owner;
-  (bool, bool, bool)? _display;
-  bool _pending = false;
-
-  void _update(_VideoPlayerControlsState? owner) {
-    final display = owner == null
-        ? null
-        : (
-            owner.widget.danmakuEnabled,
-            owner.widget.active && owner.player.firstFrameReady,
-            owner._hasDanmakuButton,
-          );
-    if (_owner == owner && display == _display) return;
-    _owner = owner;
-    _display = display;
-    // Media and tabs are sibling subtrees. A part change can replace the
-    // owner while layouts are being built.
-    if (_pending) return;
-    _pending = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pending = false;
-      if (hasListeners) notifyListeners();
-    });
-  }
-
-  Widget beside(Widget tabs) => ListenableBuilder(
-    listenable: this,
-    child: tabs,
-    builder: (context, child) {
-      final owner = _owner;
-      return Row(
-        children: [
-          Expanded(child: child!),
-          if (owner != null && owner.mounted) ...[
-            owner._danmakuButton(inTabs: true),
-            if (owner._hasDanmakuButton)
-              owner._danmakuSettingsButton(inTabs: true),
-            const SizedBox(width: 8),
-          ],
-        ],
-      );
-    },
-  );
-}
-
 const _detailSaveAction = 'save-detail';
 
 String videoTime(Duration time) {
@@ -252,16 +190,6 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
   double? _position;
   int _seekEpoch = 0;
   VideoPlaybackController get player => widget.player;
-  DetailDanmakuController? _tabs;
-  DetailDanmakuController? _boundTabs;
-
-  void _bindTabs(DetailDanmakuController? next) {
-    if (_boundTabs != next && _boundTabs?._owner == this) {
-      _boundTabs!._update(null);
-    }
-    _boundTabs = next;
-    next?._update(this);
-  }
 
   @override
   void initState() {
@@ -275,9 +203,6 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _tabs = context
-        .dependOnInheritedWidgetOfExactType<DetailDanmakuScope>()
-        ?.controller;
     _accessibleNavigation = MediaQuery.accessibleNavigationOf(context);
     _scheduleHide();
   }
@@ -1111,7 +1036,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     ),
   );
 
-  Widget _danmakuButton({bool inTabs = false}) {
+  Widget _danmakuButton() {
     final canOpenSettings =
         widget.active &&
         player.firstFrameReady &&
@@ -1120,7 +1045,7 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     final button = IconButton(
       tooltip: ht(widget.danmakuEnabled ? 'hDanmakuHide' : 'hDanmakuShow'),
       isSelected: widget.danmakuEnabled,
-      icon: _DanmakuIcon(enabled: widget.danmakuEnabled, inTabs: inTabs),
+      icon: _DanmakuIcon(enabled: widget.danmakuEnabled),
       onPressed: widget.active && player.firstFrameReady
           ? () {
               unawaited(WowHaptics.selectionClick());
@@ -1132,14 +1057,14 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     return GestureDetector(onLongPress: _openDanmakuSettings, child: button);
   }
 
-  Widget _danmakuSettingsButton({bool inTabs = false}) {
+  Widget _danmakuSettingsButton() {
     final ready = widget.active && player.firstFrameReady;
     return WowPressScale(
       enabled: ready,
       child: IconButton(
         key: const ValueKey('danmaku-settings-button'),
         tooltip: ht('hVideoDanmakuGroup'),
-        icon: _DanmakuIcon(settings: true, inTabs: inTabs),
+        icon: const _DanmakuIcon(settings: true),
         onPressed: ready
             ? () {
                 unawaited(WowHaptics.selectionClick());
@@ -1373,10 +1298,8 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
                   ),
                 ),
               ),
-              if (_boundTabs == null) ...[
-                if (widget.onDanmaku != null) _danmakuButton(),
-                if (_hasDanmakuButton) _danmakuSettingsButton(),
-              ],
+              if (widget.onDanmaku != null) _danmakuButton(),
+              if (_hasDanmakuButton) _danmakuSettingsButton(),
               if (widget.onFormats != null && !widget.detailControls)
                 Flexible(child: _formatButton()),
               WowPressScale(
@@ -1518,14 +1441,6 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
         ? Duration.zero
         : WowDesignTokens.fastMotion;
     final controlsVisible = (_visible || player.error != null) && !_locked;
-    _bindTabs(
-      widget.compact &&
-              widget.detailControls &&
-              !widget.fullscreen &&
-              widget.onDanmaku != null
-          ? _tabs
-          : null,
-    );
     final busy = player.showProgress;
     final label = completed
         ? ht('hPlayerReplay')
@@ -2579,7 +2494,6 @@ class _VideoPlayerControlsState extends State<VideoPlayerControls>
     if (identical(widget.flow?.menu?._owner, this)) {
       widget.flow?.menu?._owner = null;
     }
-    _bindTabs(null);
     _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _restoreSpeed();
@@ -2649,22 +2563,14 @@ class _TimelineSegmentsPainter extends CustomPainter {
 
 /// The crossed mark stays legible on bright video and without colour.
 class _DanmakuIcon extends StatelessWidget {
-  const _DanmakuIcon({
-    this.enabled = true,
-    this.settings = false,
-    required this.inTabs,
-  });
-  final bool inTabs;
+  const _DanmakuIcon({this.enabled = true, this.settings = false});
 
   final bool enabled;
   final bool settings;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = inTabs
-        ? (enabled && !settings ? scheme.primary : scheme.onSurfaceVariant)
-        : IconTheme.of(context).color ?? Colors.white;
+    final color = IconTheme.of(context).color ?? Colors.white;
     final chinese = HostStrings.locale.languageCode == 'zh';
     return ExcludeSemantics(
       child: SizedBox.square(
@@ -2677,7 +2583,7 @@ class _DanmakuIcon extends StatelessWidget {
               height: 21,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: inTabs ? null : Colors.black26,
+                color: Colors.black26,
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: color, width: 1.7),
               ),
@@ -2698,7 +2604,7 @@ class _DanmakuIcon extends StatelessWidget {
                 child: Container(
                   width: 26,
                   height: 4,
-                  color: inTabs ? scheme.surface : Colors.black87,
+                  color: Colors.black87,
                   padding: const EdgeInsets.symmetric(vertical: 1),
                   child: ColoredBox(color: color),
                 ),
@@ -2708,9 +2614,9 @@ class _DanmakuIcon extends StatelessWidget {
                 right: 0,
                 bottom: 0,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: inTabs ? scheme.surface : const Color(0xFF191919),
+                    color: Color(0xFF191919),
                   ),
                   child: Icon(Icons.settings_rounded, size: 13, color: color),
                 ),

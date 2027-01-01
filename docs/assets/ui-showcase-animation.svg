@@ -1,0 +1,293 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="100%" role="img" aria-label="WowGallery stylized UI showcase animation">
+  <defs>
+    <pattern id="sdots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="var(--dot)"/>
+    </pattern>
+    <linearGradient id="orbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a6dff"/>
+      <stop offset="100%" stop-color="#22b8ff"/>
+    </linearGradient>
+    <style>
+      :root {
+        --bg: #f4f7fc;
+        --card: #ffffff;
+        --surface: #eef3fb;
+        --ink: #14213d;
+        --shadow: #14213d;
+        --muted: #475569;
+        --dot: rgba(26, 109, 255, 0.12);
+        --tint-a: #dcebff;
+        --tint-b: #d6f5f2;
+        --tint-c: #ffe8e3;
+        --accent: #1a6dff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1320;
+          --card: #162033;
+          --surface: #1e2c45;
+          --ink: #cbd5e1;
+          --shadow: #05080f;
+          --muted: #94a3b8;
+          --dot: rgba(56, 189, 248, 0.14);
+          --tint-a: #1a3158;
+          --tint-b: #133940;
+          --tint-c: #3f242c;
+          --accent: #3b82f6;
+        }
+      }
+      text {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+      }
+      .bg { fill: var(--bg); stroke: var(--ink); stroke-width: 2.4; }
+      .panel { fill: var(--card); stroke: var(--ink); stroke-width: 2.4; }
+      .surf { fill: var(--surface); stroke: var(--ink); stroke-width: 1.6; }
+      .shadow { fill: var(--shadow); }
+      .num { fill: #ffffff; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; }
+      .title { fill: var(--ink); font-size: 15.5px; font-weight: 800; }
+      .sub { fill: var(--muted); font-size: 11.5px; font-weight: 600; }
+
+      .hero-pill { transform-origin: 118px 34px; animation: morphPill 4s ease-in-out infinite; }
+      .nav-dot { animation: slideNav 6s ease-in-out infinite; }
+      .b1 { animation: cardHop 4s ease-in-out infinite; }
+      .b2 { animation: cardHop 4s ease-in-out 0.7s infinite; }
+      .b3 { animation: cardHop 4s ease-in-out 1.4s infinite; }
+
+      .orb-track { transform-origin: 118px 146px; animation: spin 16s linear infinite; }
+      .orb-core { transform-origin: 118px 146px; animation: pulse 3s ease-in-out infinite; }
+      .ip-blink { transform-origin: 118px 149px; animation: miniBlink 4.6s ease-in-out infinite; }
+
+      .danmaku-1 { animation: scrollDanmaku 5.2s linear infinite; }
+      .danmaku-2 { animation: scrollDanmaku 6.4s linear -2.2s infinite; }
+      .play-prog { transform-origin: 22px 118px; animation: sweepProg 5s linear infinite; }
+      .snap-chip { animation: snapMove 3.6s ease-in-out infinite; }
+      .shield-beat { transform-origin: 36px 248px; animation: pulse 2.8s ease-in-out infinite; }
+
+      @keyframes morphPill {
+        0%, 100% { transform: scaleX(1); }
+        50% { transform: scaleX(1.03); }
+      }
+      @keyframes slideNav {
+        0%, 28% { transform: translateX(0px); }
+        38%, 62% { transform: translateX(46px); }
+        72%, 94% { transform: translateX(92px); }
+        100% { transform: translateX(0px); }
+      }
+      @keyframes cardHop {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-3px); }
+      }
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+      }
+      @keyframes miniBlink {
+        0%, 44%, 50%, 100% { transform: scaleY(1); }
+        47% { transform: scaleY(0.1); }
+      }
+      @keyframes scrollDanmaku {
+        0% { transform: translateX(170px); opacity: 0; }
+        12% { opacity: 0.95; }
+        88% { opacity: 0.95; }
+        100% { transform: translateX(-95px); opacity: 0; }
+      }
+      @keyframes sweepProg {
+        0% { transform: scaleX(0.15); }
+        85% { transform: scaleX(1); }
+        100% { transform: scaleX(0.15); }
+      }
+      @keyframes snapMove {
+        0%, 100% { transform: translate(0px, 0px); }
+        50% { transform: translate(6px, -3px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hero-pill, .nav-dot, .b1, .b2, .b3, .orb-track, .orb-core,
+        .ip-blink, .danmaku-1, .danmaku-2, .play-prog, .snap-chip, .shield-beat {
+          animation: none !important;
+        }
+      }
+    </style>
+  </defs>
+
+  <rect x="3" y="3" width="954" height="414" rx="22" class="bg"/>
+  <rect x="14" y="14" width="932" height="392" rx="16" fill="url(#sdots)" opacity="0.8"/>
+
+  <!-- STORYBOARD 01: Hero Search & Masonry -->
+  <g transform="translate(54, 34)">
+    <rect x="6" y="6" width="236" height="290" rx="24" class="shadow"/>
+    <rect width="236" height="290" rx="24" class="panel"/>
+
+    <rect x="16" y="-12" width="44" height="22" rx="11" fill="#1a6dff" stroke="#14213d" stroke-width="2"/>
+    <text x="38" y="3" text-anchor="middle" class="num">01</text>
+
+    <!-- Hero Search Pill -->
+    <g class="hero-pill">
+      <rect x="18" y="20" width="200" height="30" rx="15" class="surf"/>
+      <circle cx="34" cy="35" r="5" fill="none" stroke="#1a6dff" stroke-width="2"/>
+      <line x1="38" y1="39" x2="42" y2="43" stroke="#1a6dff" stroke-width="2" stroke-linecap="round"/>
+      <rect x="50" y="31" width="92" height="8" rx="4" fill="#94a3b8" opacity="0.45"/>
+      <rect x="172" y="26" width="38" height="18" rx="9" fill="#1a6dff"/>
+      <text x="191" y="38.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff">HERO</text>
+    </g>
+
+    <!-- Masonry Illustrated Cards -->
+    <g class="b1">
+      <rect x="18" y="62" width="96" height="106" rx="12" fill="var(--tint-a)" stroke="var(--ink)" stroke-width="1.8"/>
+      <circle cx="40" cy="84" r="8" fill="#1a6dff"/>
+      <path d="M22 146 L48 112 L68 134 L86 106 L110 146 Z" fill="#1a6dff" opacity="0.78"/>
+      <rect x="26" y="152" width="56" height="6" rx="3" fill="var(--ink)" opacity="0.65"/>
+    </g>
+    <g class="b2">
+      <rect x="122" y="62" width="96" height="72" rx="12" fill="var(--tint-c)" stroke="var(--ink)" stroke-width="1.8"/>
+      <circle cx="170" cy="92" r="14" fill="#ff8577" opacity="0.82"/>
+      <rect x="130" y="116" width="58" height="6" rx="3" fill="var(--ink)" opacity="0.62"/>
+    </g>
+    <g class="b3">
+      <rect x="122" y="142" width="96" height="90" rx="12" fill="var(--tint-b)" stroke="var(--ink)" stroke-width="1.8"/>
+      <polygon points="164,172 164,194 184,183" fill="#0d9488"/>
+      <rect x="130" y="212" width="66" height="6" rx="3" fill="var(--ink)" opacity="0.62"/>
+    </g>
+    <g class="b2">
+      <rect x="18" y="176" width="96" height="56" rx="12" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.8"/>
+      <rect x="28" y="190" width="32" height="28" rx="6" fill="#22b8ff" opacity="0.75"/>
+      <rect x="68" y="194" width="36" height="6" rx="3" fill="var(--ink)" opacity="0.58"/>
+      <rect x="68" y="206" width="26" height="5" rx="2.5" fill="var(--muted)" opacity="0.55"/>
+    </g>
+
+    <!-- Gliding Bottom Bar -->
+    <rect x="24" y="244" width="188" height="32" rx="16" class="surf"/>
+    <rect x="30" y="250" width="38" height="20" rx="10" fill="#1a6dff" class="nav-dot"/>
+    <circle cx="49" cy="260" r="3.5" fill="#ffffff"/>
+    <circle cx="95" cy="260" r="3.5" fill="#64748b" opacity="0.6"/>
+    <circle cx="141" cy="260" r="3.5" fill="#64748b" opacity="0.6"/>
+    <circle cx="187" cy="260" r="3.5" fill="#64748b" opacity="0.6"/>
+
+    <text x="118" y="328" text-anchor="middle" class="title">Hero Search &#38; Masonry</text>
+    <text x="118" y="348" text-anchor="middle" class="sub">WowSearchHero &#183; Dynamic Bottom Bar</text>
+  </g>
+
+  <!-- STORYBOARD 02: Floating Source Orb (with mini IP core!) -->
+  <g transform="translate(362, 34)">
+    <rect x="6" y="6" width="236" height="290" rx="24" class="shadow"/>
+    <rect width="236" height="290" rx="24" class="panel"/>
+
+    <rect x="16" y="-12" width="44" height="22" rx="11" fill="#0d9488" stroke="#14213d" stroke-width="2"/>
+    <text x="38" y="3" text-anchor="middle" class="num">02</text>
+
+    <rect x="28" y="22" width="180" height="24" rx="12" class="surf"/>
+    <text x="118" y="38" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--ink)" letter-spacing="0.6">FLOATING SOURCE ORB</text>
+
+    <!-- Orbital dashed track -->
+    <g class="orb-track">
+      <circle cx="118" cy="146" r="68" fill="none" stroke="#1a6dff" stroke-width="2.2" stroke-dasharray="7 6" opacity="0.72"/>
+      <circle cx="118" cy="78" r="4" fill="#1a6dff"/>
+      <circle cx="186" cy="146" r="4" fill="#0d9488"/>
+      <circle cx="118" cy="214" r="4" fill="#22b8ff"/>
+      <circle cx="50" cy="146" r="4" fill="#ff8577"/>
+    </g>
+
+    <!-- Center orb featuring mini minimalist IP badge -->
+    <g class="orb-core">
+      <circle cx="118" cy="146" r="34" fill="url(#orbGrad)" stroke="#14213d" stroke-width="2.6"/>
+      <circle cx="118" cy="146" r="24" fill="#ffffff" stroke="#14213d" stroke-width="2.2"/>
+      <!-- Mini ribbons -->
+      <ellipse cx="102" cy="128" rx="6" ry="3.8" transform="rotate(-24 102 128)" fill="#1a6dff" stroke="#14213d" stroke-width="1.6"/>
+      <ellipse cx="134" cy="128" rx="6" ry="3.8" transform="rotate(24 134 128)" fill="#1a6dff" stroke="#14213d" stroke-width="1.6"/>
+      <!-- Mini photo clip -->
+      <rect x="97" y="132" width="11" height="11" rx="2.5" transform="rotate(-14 102 137)" fill="#dcebff" stroke="#14213d" stroke-width="1.5"/>
+      <!-- Mini blinking eyes + O mouth -->
+      <g class="ip-blink">
+        <circle cx="110" cy="149" r="3.4" fill="#1458d6"/>
+        <circle cx="126" cy="149" r="3.4" fill="#1458d6"/>
+        <circle cx="109" cy="147.8" r="1.1" fill="#ffffff"/>
+        <circle cx="125" cy="147.8" r="1.1" fill="#ffffff"/>
+      </g>
+      <ellipse cx="118" cy="158" rx="2.6" ry="3.4" fill="#d96a60"/>
+    </g>
+
+    <!-- Satellite stickers -->
+    <g transform="translate(118, 70)">
+      <rect x="-24" y="-12" width="48" height="24" rx="12" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+      <text y="3.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3b82f6">Local</text>
+    </g>
+    <g transform="translate(194, 146)">
+      <rect x="-22" y="-12" width="44" height="24" rx="12" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+      <text y="3.5" text-anchor="middle" font-size="9" font-weight="800" fill="#14b8a6">DAV</text>
+    </g>
+    <g transform="translate(118, 222)">
+      <rect x="-22" y="-12" width="44" height="24" rx="12" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+      <text y="3.5" text-anchor="middle" font-size="9" font-weight="800" fill="#60a5fa">SMB</text>
+    </g>
+    <g transform="translate(42, 146)">
+      <rect x="-22" y="-12" width="44" height="24" rx="12" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>
+      <text y="3.5" text-anchor="middle" font-size="9" font-weight="800" fill="#ff8577">.wgp</text>
+    </g>
+
+    <rect x="28" y="252" width="180" height="22" rx="11" fill="#1a6dff" fill-opacity="0.12" stroke="#1a6dff" stroke-width="1.2"/>
+    <text x="118" y="266.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a6dff">Drag &#183; Snap &#183; Jiggle Remove</text>
+
+    <text x="118" y="328" text-anchor="middle" class="title">Floating Source Orb</text>
+    <text x="118" y="348" text-anchor="middle" class="sub">Edge-Docked &#183; IP Core Switcher</text>
+  </g>
+
+  <!-- STORYBOARD 03: Dual-Engine Player & Card Studio -->
+  <g transform="translate(670, 34)">
+    <rect x="6" y="6" width="236" height="290" rx="24" class="shadow"/>
+    <rect width="236" height="290" rx="24" class="panel"/>
+
+    <rect x="16" y="-12" width="44" height="22" rx="11" fill="#ff8577" stroke="#14213d" stroke-width="2"/>
+    <text x="38" y="3" text-anchor="middle" class="num">03</text>
+
+    <!-- Video Screen with Scrolling Danmaku (cleanly separated above play button) -->
+    <clipPath id="vidClip">
+      <rect x="18" y="22" width="200" height="106" rx="14"/>
+    </clipPath>
+    <rect x="18" y="22" width="200" height="106" rx="14" fill="var(--tint-b)" stroke="var(--ink)" stroke-width="2"/>
+    <g clip-path="url(#vidClip)">
+      <g class="danmaku-1">
+        <rect x="24" y="28" width="66" height="14" rx="7" fill="#ffffff" opacity="0.92" stroke="#14213d" stroke-width="1"/>
+        <text x="57" y="38" text-anchor="middle" font-size="8" font-weight="700" fill="#14213d">4K 60fps!</text>
+      </g>
+      <g class="danmaku-2">
+        <rect x="24" y="45" width="58" height="14" rx="7" fill="#1a6dff" opacity="0.92"/>
+        <text x="53" y="55" text-anchor="middle" font-size="8" font-weight="700" fill="#ffffff">DASH OK</text>
+      </g>
+    </g>
+
+    <circle cx="118" cy="84" r="17" fill="#ffffff" stroke="#14213d" stroke-width="2.2"/>
+    <polygon points="113.5,75.5 113.5,92.5 127.5,84" fill="#1a6dff" stroke="#14213d" stroke-width="1.4" stroke-linejoin="round"/>
+    <rect x="24" y="114" width="188" height="6" rx="3" fill="#ffffff" stroke="#14213d" stroke-width="1"/>
+    <rect x="24" y="114" width="188" height="6" rx="3" fill="#0d9488" class="play-prog"/>
+
+    <!-- Engine badges -->
+    <g transform="translate(18, 138)">
+      <rect width="94" height="22" rx="11" fill="#0d9488" stroke="#14213d" stroke-width="1.6"/>
+      <text x="47" y="14.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">Media3</text>
+    </g>
+    <g transform="translate(124, 138)">
+      <rect width="94" height="22" rx="11" fill="#1a6dff" stroke="#14213d" stroke-width="1.6"/>
+      <text x="47" y="14.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">libmpv</text>
+    </g>
+
+    <!-- Card Canvas Slot Snap -->
+    <rect x="18" y="170" width="200" height="52" rx="12" class="surf"/>
+    <rect x="26" y="178" width="36" height="36" rx="7" fill="var(--tint-a)" stroke="#14213d" stroke-width="1.5"/>
+    <rect x="70" y="182" width="88" height="7" rx="3.5" fill="var(--ink)" opacity="0.58"/>
+    <g class="snap-chip">
+      <rect x="70" y="196" width="66" height="17" rx="8.5" fill="#1a6dff" stroke="#14213d" stroke-width="1.4"/>
+      <text x="103" y="207.5" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">SLOT SNAP</text>
+    </g>
+
+    <!-- Read-Only Policy Shield -->
+    <rect x="18" y="232" width="200" height="40" rx="12" fill="#0d9488" fill-opacity="0.14" stroke="#0d9488" stroke-width="1.8"/>
+    <path class="shield-beat" d="M36 240 L45 243 V250 C45 256 41 259 36 261 C31 259 27 256 27 250 V243 Z" fill="#0d9488" stroke="#14213d" stroke-width="1.5"/>
+    <text x="56" y="256" font-size="10.5" font-weight="800" fill="#0d9488">Read-Only &#38; Policy Guard</text>
+
+    <text x="118" y="328" text-anchor="middle" class="title">Player &#38; Card Studio</text>
+    <text x="118" y="348" text-anchor="middle" class="sub">Danmaku &#183; Slot Snap &#183; Safe Policy</text>
+  </g>
+</svg>

@@ -33,10 +33,9 @@ List<_Chapter> _chapters(SourceWork work) {
 
 // The preview and resolved chapter list must lay out the cover in the
 // same slot. The route measures this box before getWork has finished.
-// The back button stays over the scroll view. With comments, the tab
-// strip already has clearance for it in SourceScaffold.
+// The back button floats cleanly over the top canvas with no pinned tab strip.
 EdgeInsets _mangaInsets(bool hasTabs) =>
-    EdgeInsets.fromLTRB(18, hasTabs ? 12 : 64, 18, 104);
+    const EdgeInsets.fromLTRB(18, 64, 18, 104);
 const _mangaConstraints = BoxConstraints(maxWidth: 760);
 Widget _mangaHeader(Widget image, Widget info) => LayoutBuilder(
   builder: (context, box) {
@@ -67,6 +66,20 @@ Widget _mangaHeader(Widget image, Widget info) => LayoutBuilder(
   },
 );
 
+int? _resolveWorkCommentCount(SourceWork? work) {
+  if (work == null) return null;
+  final stats = jsonMap(work.data['stats']);
+  for (final raw in [
+    stats['replies'],
+    stats['comments'],
+    work.data['commentsCount'],
+    work.data['commentCount'],
+  ]) {
+    if (raw is num && raw > 0) return raw.toInt();
+  }
+  return null;
+}
+
 extension _MangaPresentation on _WorkDetailPresentation {
   Widget _mangaScaffold(
     SourceRegistry registry,
@@ -76,31 +89,49 @@ extension _MangaPresentation on _WorkDetailPresentation {
   ) {
     final hidden = registry.hidden(work);
     final description = _content.description;
+    final commentCount = _resolveWorkCommentCount(work);
+    final readOnlyComments =
+        description != null && SourceComments(description, work.id).readOnly;
+    final commentsPane = tabs == null
+        ? null
+        : _RetainedWorkDetailPane(
+            active: tabs.index == 1,
+            child: ExcludeFocus(
+              excluding: tabs.index != 1,
+              child: GalleryComments(
+                registry,
+                work.ref,
+                key: ValueKey((
+                  work.ref.instanceId,
+                  work.ref.id,
+                  readOnlyComments,
+                )),
+                embedded: true,
+                shareScroll: true,
+                readOnly: readOnlyComments,
+                creatorId: '${work.creator['id'] ?? ''}',
+              ),
+            ),
+          );
+
     Widget page;
     if (hidden) {
       page = Center(child: Text(ht('hOrderedEntryHidden')));
     } else if (!loaded || description == null) {
       page = _content.error == null
-          ? Column(
-              children: [
-                if (tabs != null) _swipeableDetailTabs(tabs),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: _mangaConstraints,
-                      child: ListView(
-                        padding: _mangaInsets(tabs != null),
-                        children: [
-                          _mangaHeader(
-                            _bookCover(registry, work),
-                            const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
+          ? Center(
+              child: ConstrainedBox(
+                constraints: _mangaConstraints,
+                child: ListView(
+                  padding: _mangaInsets(false),
+                  children: [
+                    _mangaHeader(
+                      _bookCover(registry, work),
+                      const SizedBox.shrink(),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             )
           : SourceFailure(_content.error!, retry: _content.load);
     } else {
@@ -113,7 +144,6 @@ extension _MangaPresentation on _WorkDetailPresentation {
         registry: registry,
         work: work,
         description: description,
-        libraryWork: work.forLibrary(_content.transitionPreview),
         cover: _bookCover(registry, work),
         creator: _hasCreatorLabel(work) ? _creator(registry, work) : null,
         tags: Wrap(
@@ -128,59 +158,47 @@ extension _MangaPresentation on _WorkDetailPresentation {
               ),
           ],
         ),
-        hasTabs: tabs != null,
+        tabs: tabs,
+        commentsPane: commentsPane,
+        commentCount: commentCount,
+        busy: _actions.busy,
+        onFavoriteTap: _actions.busy
+            ? null
+            : () => _actions.run(_actions.favorite),
+        onFavoriteLongPress:
+            _actions.busy ||
+                galleryLongPressAction(description, 'favorite') == null
+            ? null
+            : _actions.editFavorite,
       );
       if (tabs != null) {
         page = GalleryCommentTabScope(
           work: work.ref,
           showComments: () => tabs.animateTo(1),
-          child: Column(
-            children: [
-              _swipeableDetailTabs(tabs),
-              Expanded(
-                child: TabBarView(
-                  controller: tabs,
-                  children: [
-                    _RetainedWorkDetailPane(child: page),
-                    _RetainedWorkDetailPane(
-                      active: tabs.index == 1,
-                      child: GalleryComments(
-                        registry,
-                        work.ref,
-                        embedded: true,
-                        readOnly:
-                            bodyCommentsAction(description)?['readOnly'] ==
-                            true,
-                        creatorId: '${work.creator['id'] ?? ''}',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          child: page,
         );
       }
     }
+    final showDocks = loaded && !hidden && tabs?.index != 1;
     return SourceScaffold(
       instanceId: work.instanceId,
       description: description,
       resolveDescription: false,
       title: null,
       immersive: true,
-      immersiveHeaderInFlow: tabs != null,
-      immersiveBottomLeft:
-          loaded &&
-              !hidden &&
-              tabs?.index != 1 &&
-              galleryLink(work.pageUrl ?? '') != null
+      immersiveBottomLeft: showDocks && galleryLink(work.pageUrl ?? '') != null
           ? _linkDock(registry, work)
+          : null,
+      immersiveBottomRight: showDocks
+          ? _libraryDock(
+              registry,
+              work.forLibrary(_content.transitionPreview),
+              showStar: false,
+            )
           : null,
       showNavigation: false,
       showBack: true,
-      floatingActionButton: loaded && !hidden && tabs?.index != 1
-          ? _workControls(registry, work)
-          : null,
+      floatingActionButton: null,
       body: page,
     );
   }
@@ -263,18 +281,27 @@ class _MangaBook extends StatefulWidget {
     required this.registry,
     required this.work,
     required this.description,
-    required this.libraryWork,
     required this.cover,
     required this.creator,
     required this.tags,
-    required this.hasTabs,
+    this.tabs,
+    this.commentsPane,
+    this.commentCount,
+    this.busy = false,
+    this.onFavoriteTap,
+    this.onFavoriteLongPress,
   });
   final SourceRegistry registry;
-  final SourceWork work, libraryWork;
+  final SourceWork work;
   final SourceDescription description;
   final Widget cover, tags;
   final Widget? creator;
-  final bool hasTabs;
+  final TabController? tabs;
+  final Widget? commentsPane;
+  final int? commentCount;
+  final bool busy;
+  final VoidCallback? onFavoriteTap;
+  final VoidCallback? onFavoriteLongPress;
   @override
   State<_MangaBook> createState() => _MangaBookState();
 }
@@ -308,6 +335,10 @@ class _MangaBookState extends State<_MangaBook> {
   String? _loading;
   String? _libraryTitle;
   PluginCancellation? _pending;
+  PluginCancellation? _prefetchCancel;
+  String? _prefetchedChapterId;
+  SourceWork? _prefetchedChapter;
+  String? _prefetchSession;
   Map<String, int> _positions = {};
   bool get _zh => HostStrings.locale.languageCode == 'zh';
 
@@ -315,6 +346,73 @@ class _MangaBookState extends State<_MangaBook> {
   void initState() {
     super.initState();
     unawaited(_refreshProgress());
+  }
+
+  void _cancelPrefetch() {
+    _prefetchCancel?.cancel();
+    _prefetchCancel = null;
+    _prefetchedChapterId = null;
+    _prefetchedChapter = null;
+    _prefetchSession = null;
+  }
+
+  void _scheduleChapterPrefetch(Map<String, int> positions) {
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        _loading != null ||
+        _readerSetup != null ||
+        isWebManga(widget.description, widget.work)) {
+      return;
+    }
+    final registry = widget.registry;
+    final work = widget.work;
+    final id = work.instanceId;
+    if (isGlobalIncognitoEnabled(registry.store.preferences) ||
+        registry.hidden(work) ||
+        !widget.description.capabilities.supports('getWork') ||
+        !SourceMediaPolicy(
+          widget.description,
+        ).allows('image', SourceMediaUse.preview)) {
+      return;
+    }
+    final chapters = _chapters(work);
+    final byId = {for (final chapter in chapters) chapter.id: chapter};
+    final recent = positions.keys.where(byId.containsKey).firstOrNull;
+    final target = byId[recent] ?? chapters.firstOrNull;
+    if (target == null || target.id == work.id) return;
+    final session = registry.browseSessionContext(id);
+    if (_prefetchSession == session && _prefetchedChapterId == target.id) {
+      return;
+    }
+    _cancelPrefetch();
+    final cancel = _prefetchCancel = PluginCancellation();
+    _prefetchSession = session;
+    _prefetchedChapterId = target.id;
+    unawaited(() async {
+      try {
+        final resolved = await registry.getWork(
+          WorkRef(id, target.id),
+          cancellation: cancel,
+        );
+        if (!mounted ||
+            cancel.isCancelled ||
+            !identical(_prefetchCancel, cancel) ||
+            registry.browseSessionContext(id) != session ||
+            registry.hidden(work) ||
+            registry.hidden(resolved) ||
+            resolved.instanceId != id ||
+            resolved.id != target.id ||
+            !resolved.mediaComplete ||
+            !isMangaWork(resolved)) {
+          if (identical(_prefetchCancel, cancel)) _cancelPrefetch();
+          return;
+        }
+        _prefetchedChapter = resolved;
+        _prefetchCancel = null;
+      } catch (_) {
+        if (identical(_prefetchCancel, cancel)) _cancelPrefetch();
+      }
+    }());
   }
 
   Future<void> _refreshProgress() async {
@@ -348,12 +446,24 @@ class _MangaBookState extends State<_MangaBook> {
         _positions = positions;
         _libraryTitle = title;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && session == registry.browseSessionContext(id)) {
+          _scheduleChapterPrefetch(positions);
+        }
+      });
     }
+  }
+
+  @override
+  void deactivate() {
+    _prefetchCancel?.cancel();
+    super.deactivate();
   }
 
   @override
   void dispose() {
     _pending?.cancel();
+    _cancelPrefetch();
     super.dispose();
   }
 
@@ -410,13 +520,34 @@ class _MangaBookState extends State<_MangaBook> {
         registry.browseSessionContext(id) == session &&
         !registry.hidden(work);
     setState(() => _loading = chapter.id);
+    MangaPerformanceTrace.record('manga_chapter_tap', sourceId: id);
+    final chapterWatch = MangaPerformanceTrace.enabled
+        ? (Stopwatch()..start())
+        : null;
     try {
-      final resolved = chapter.id == work.id
-          ? work
-          : await registry.getWork(
-              WorkRef(id, chapter.id),
-              cancellation: cancel,
-            );
+      final SourceWork resolved;
+      final cached = _prefetchedChapter;
+      if (chapter.id == work.id) {
+        resolved = work;
+      } else if (cached != null &&
+          _prefetchedChapterId == chapter.id &&
+          _prefetchSession == session) {
+        resolved = cached;
+        _prefetchedChapter = null;
+        _prefetchedChapterId = null;
+        _prefetchSession = null;
+        MangaPerformanceTrace.record(
+          'manga_chapter_prefetch_hit',
+          sourceId: id,
+          cacheHit: true,
+        );
+      } else {
+        _cancelPrefetch();
+        resolved = await registry.getWork(
+          WorkRef(id, chapter.id),
+          cancellation: cancel,
+        );
+      }
       if (!mounted || !current()) return;
       if (resolved.instanceId != id ||
           resolved.id != chapter.id ||
@@ -430,6 +561,14 @@ class _MangaBookState extends State<_MangaBook> {
             ).forItem(item, SourceMediaUse.preview),
           )) {
         throw FormatException(_zh ? '该章节暂不可读' : 'Chapter unavailable');
+      }
+      if (chapterWatch != null) {
+        MangaPerformanceTrace.record(
+          'manga_chapter_ready',
+          sourceId: id,
+          count: resolved.assets.length,
+          extraMs: chapterWatch.elapsedMilliseconds,
+        );
       }
       await openGalleryViewer(context, registry, resolved, 0, resume: true);
       if (current()) await _refreshProgress();
@@ -487,121 +626,209 @@ class _MangaBookState extends State<_MangaBook> {
         ),
       ],
     );
+    final heroContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _mangaHeader(widget.cover, info),
+        if (widget.creator case final author?) ...[
+          const SizedBox(height: 12),
+          author,
+        ],
+        const SizedBox(height: 12),
+        GalleryRemoteActionBox(
+          registry: registry,
+          work: work,
+          description: widget.description,
+          busy: widget.busy,
+          onFavoriteTap: widget.onFavoriteTap,
+          onFavoriteLongPress: widget.onFavoriteLongPress,
+          onActionCompleted: () => unawaited(_refreshProgress()),
+        ),
+        const SizedBox(height: 12),
+        if (setup != null)
+          FilledButton.icon(
+            key: const ValueKey('manga-reader-setup'),
+            onPressed: () =>
+                context.push('${sourcePath(work.instanceId)}/settings/$setup'),
+            icon: Icon(
+              setup == 'connection' ? Icons.settings_outlined : Icons.login,
+            ),
+            label: Text(
+              setup == 'connection'
+                  ? (_zh ? '配置原生连接' : 'Configure native access')
+                  : (_zh ? '登录后阅读' : 'Sign in to read'),
+            ),
+          )
+        else if (webBook)
+          FilledButton.icon(
+            key: const ValueKey('manga-read-web'),
+            onPressed: _loading == null && canRead ? _readOnline : null,
+            icon: const Icon(Icons.menu_book_outlined),
+            label: Text(_zh ? '打开网页版阅读' : 'Read on website'),
+          )
+        else
+          FilledButton.icon(
+            key: const ValueKey('manga-read'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+            onPressed: !canRead || next == null || _loading != null
+                ? null
+                : () => _read(next),
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: Text(
+              next == null || !canRead
+                  ? (_zh ? '暂无可读章节' : 'No chapters available')
+                  : resume,
+            ),
+          ),
+        if (recent != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${next!.title} · ${_zh ? "第" : "Page "}${_positions[recent]! + 1}${_zh ? " 页" : ""}',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        if (body.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 18),
+            child: GalleryWorkBody(
+              body,
+              registry: registry,
+              reference: work.ref,
+              baseUrl: work.pageUrl,
+            ),
+          ),
+        if (work.tags.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 14), child: widget.tags),
+      ],
+    );
+
+    Widget buildChapterTile(int zeroIndex) {
+      final number = _descending ? chapters.length - zeroIndex : zeroIndex + 1;
+      final chapter = chapters[number - 1];
+      final lastPage = _positions[chapter.id];
+      final label = [
+        if (lastPage != null)
+          _zh ? '读至第 ${lastPage + 1} 页' : 'Page ${lastPage + 1}',
+        if (chapter.count != null) _pages(chapter.count!),
+      ].join(' · ');
+      return ListTile(
+        key: ValueKey('manga-chapter-${chapter.id}'),
+        contentPadding: EdgeInsets.zero,
+        selected: chapter.id == recent,
+        leading: Text(
+          number.toString().padLeft(2, '0'),
+          style: theme.textTheme.labelLarge,
+        ),
+        title: Text(chapter.title),
+        subtitle: label.isEmpty ? null : Text(label),
+        trailing: chapter.id == _loading
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.chevron_right),
+        onTap: !canRead || _loading != null ? null : () => _read(chapter),
+      );
+    }
+
+    Widget buildSetupNotice() => Text(
+      setup == 'connection'
+          ? (_zh
+                ? '此来源需要应用授权。配置连接后，请在账号与授权中登录。'
+                : 'This source requires app authorization. Configure the connection, then sign in.')
+          : (_zh
+                ? '登录后即可加载目录，在本机继续阅读。'
+                : 'Sign in to load chapters and continue reading here.'),
+    );
+
+    Widget buildWebNotice() => Text(
+      _zh
+          ? '进度由网页保存。登录后可点右上角的书本图标返回本书。'
+          : 'The website saves your place. After signing in, tap the book icon to return here.',
+    );
+
+    final tabs = widget.tabs;
+    final commentsPane = widget.commentsPane;
+    if (tabs != null && commentsPane != null) {
+      final chaptersPane = Center(
+        child: ConstrainedBox(
+          constraints: _mangaConstraints,
+          child: setup != null || webBook
+              ? ListView(
+                  key: const ValueKey('manga-detail'),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 104),
+                  children: [
+                    if (setup != null) buildSetupNotice() else buildWebNotice(),
+                  ],
+                )
+              : ListView.builder(
+                  key: const ValueKey('manga-detail'),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 104),
+                  itemCount: chapters.length,
+                  itemBuilder: (context, index) => buildChapterTile(index),
+                ),
+        ),
+      );
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      return NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: _mangaConstraints,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 64, 18, 12),
+                  child: heroContent,
+                ),
+              ),
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _MangaSectionTabHeader(
+              tabs: tabs,
+              chapterCount: chapters.length,
+              commentCount: widget.commentCount,
+              isZh: _zh,
+              showSort: setup == null && !webBook && chapters.length > 1,
+              descending: _descending,
+              onToggleSort: () => setState(() => _descending = !_descending),
+              textScale: textScale,
+              tokens: WowDesignTokens.of(context),
+              disableAnimations: MediaQuery.disableAnimationsOf(context),
+            ),
+          ),
+        ],
+        body: TabBarView(
+          controller: tabs,
+          children: [
+            _RetainedWorkDetailPane(child: chaptersPane),
+            commentsPane,
+          ],
+        ),
+      );
+    }
+
     return Center(
       child: ConstrainedBox(
         constraints: _mangaConstraints,
         child: ListView.builder(
           key: const ValueKey('manga-detail'),
-          padding: _mangaInsets(widget.hasTabs),
+          padding: _mangaInsets(false),
           itemCount: chapters.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _mangaHeader(widget.cover, info),
-                  if (widget.creator case final author?) ...[
-                    const SizedBox(height: 12),
-                    author,
-                  ],
-                  const SizedBox(height: 16),
-                  WorkLibraryActions(
-                    registry,
-                    widget.libraryWork,
-                    showTray: true,
-                    trailing: [SeenWorkActionButton(registry, work.ref)],
-                  ),
-                  if (widget.description.interactions.any(
-                    (a) =>
-                        a.scope == 'work' &&
-                        a.placement == 'inline' &&
-                        a.appliesTo(work.data),
-                  ))
-                    GalleryInteractionRow(registry, work, widget.description),
-                  const SizedBox(height: 16),
-                  if (setup != null)
-                    FilledButton.icon(
-                      key: const ValueKey('manga-reader-setup'),
-                      onPressed: () => context.push(
-                        '${sourcePath(work.instanceId)}/settings/$setup',
-                      ),
-                      icon: Icon(
-                        setup == 'connection'
-                            ? Icons.settings_outlined
-                            : Icons.login,
-                      ),
-                      label: Text(
-                        setup == 'connection'
-                            ? (_zh ? '配置原生连接' : 'Configure native access')
-                            : (_zh ? '登录后阅读' : 'Sign in to read'),
-                      ),
-                    )
-                  else if (webBook)
-                    FilledButton.icon(
-                      key: const ValueKey('manga-read-web'),
-                      onPressed: _loading == null && canRead
-                          ? _readOnline
-                          : null,
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: Text(_zh ? '打开网页版阅读' : 'Read on website'),
-                    )
-                  else
-                    FilledButton.icon(
-                      key: const ValueKey('manga-read'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 52),
-                      ),
-                      onPressed: !canRead || next == null || _loading != null
-                          ? null
-                          : () => _read(next),
-                      icon: const Icon(Icons.auto_stories_outlined),
-                      label: Text(
-                        next == null || !canRead
-                            ? (_zh ? '暂无可读章节' : 'No chapters available')
-                            : resume,
-                      ),
-                    ),
-                  if (recent != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        '${next!.title} · ${_zh ? "第" : "Page "}${_positions[recent]! + 1}${_zh ? " 页" : ""}',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  if (body.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 18),
-                      child: GalleryWorkBody(
-                        body,
-                        registry: registry,
-                        reference: work.ref,
-                        baseUrl: work.pageUrl,
-                      ),
-                    ),
-                  if (work.tags.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: widget.tags,
-                    ),
+                  heroContent,
                   const SizedBox(height: 20),
                   if (setup != null)
-                    Text(
-                      setup == 'connection'
-                          ? (_zh
-                                ? '此来源需要应用授权。配置连接后，请在账号与授权中登录。'
-                                : 'This source requires app authorization. Configure the connection, then sign in.')
-                          : (_zh
-                                ? '登录后即可加载目录，在本机继续阅读。'
-                                : 'Sign in to load chapters and continue reading here.'),
-                    )
+                    buildSetupNotice()
                   else if (webBook)
-                    Text(
-                      _zh
-                          ? '进度由网页保存。登录后可点右上角的书本图标返回本书。'
-                          : 'The website saves your place. After signing in, tap the book icon to return here.',
-                    )
+                    buildWebNotice()
                   else
                     Row(
                       children: [
@@ -635,35 +862,133 @@ class _MangaBookState extends State<_MangaBook> {
                 ],
               );
             }
-            final number = _descending ? chapters.length - index + 1 : index;
-            final chapter = chapters[number - 1];
-            final lastPage = _positions[chapter.id];
-            final label = [
-              if (lastPage != null)
-                _zh ? '读至第 ${lastPage + 1} 页' : 'Page ${lastPage + 1}',
-              if (chapter.count != null) _pages(chapter.count!),
-            ].join(' · ');
-            return ListTile(
-              key: ValueKey('manga-chapter-${chapter.id}'),
-              contentPadding: EdgeInsets.zero,
-              selected: chapter.id == recent,
-              leading: Text(
-                number.toString().padLeft(2, '0'),
-                style: theme.textTheme.labelLarge,
-              ),
-              title: Text(chapter.title),
-              subtitle: label.isEmpty ? null : Text(label),
-              trailing: chapter.id == _loading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right),
-              onTap: !canRead || _loading != null ? null : () => _read(chapter),
-            );
+            return buildChapterTile(index - 1);
           },
         ),
       ),
     );
   }
+}
+
+class _MangaSectionTabHeader extends SliverPersistentHeaderDelegate {
+  const _MangaSectionTabHeader({
+    required this.tabs,
+    required this.chapterCount,
+    required this.commentCount,
+    required this.isZh,
+    required this.showSort,
+    required this.descending,
+    required this.onToggleSort,
+    required this.textScale,
+    required this.tokens,
+    required this.disableAnimations,
+  });
+
+  final TabController tabs;
+  final int chapterCount;
+  final int? commentCount;
+  final bool isZh;
+  final bool showSort;
+  final bool descending;
+  final VoidCallback onToggleSort;
+  final double textScale;
+  final WowDesignTokens tokens;
+  final bool disableAnimations;
+
+  double get _height {
+    final scaled = 26.0 + 18.0 * textScale.clamp(1.0, 2.0);
+    return scaled > 46.0 ? scaled : 46.0;
+  }
+
+  @override
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final pinned = overlapsContent || shrinkOffset > 0;
+    final commentLabel = commentCount == null
+        ? hostLabel('评论')
+        : '${hostLabel('评论')} ${HostStrings.value(commentCount!)}';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.canvas,
+        border: Border(
+          bottom: BorderSide(
+            color: tokens.border.withValues(alpha: pinned ? 0.50 : 0.28),
+            width: 0.6,
+          ),
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: _mangaConstraints,
+          child: AnimatedPadding(
+            duration: disableAnimations
+                ? Duration.zero
+                : WowDesignTokens.fastMotion,
+            curve: WowDesignTokens.outQuintEnter,
+            padding: EdgeInsets.fromLTRB(pinned ? 64 : 18, 0, 12, 0),
+            child: ListenableBuilder(
+              listenable: tabs,
+              builder: (context, _) => Row(
+                children: [
+                  Expanded(
+                    child: WowEditorialTabStrip(
+                      key: const ValueKey('manga-section-tabs'),
+                      compact: true,
+                      padding: EdgeInsets.zero,
+                      items: [
+                        WowScopeItem(
+                          id: 'chapters',
+                          label: isZh
+                              ? '章节 · $chapterCount'
+                              : 'Chapters · $chapterCount',
+                        ),
+                        WowScopeItem(id: 'comments', label: commentLabel),
+                      ],
+                      selectedId: tabs.index == 1 ? 'comments' : 'chapters',
+                      onSelected: (id) =>
+                          tabs.animateTo(id == 'comments' ? 1 : 0),
+                    ),
+                  ),
+                  if (showSort && tabs.index == 0)
+                    IconButton(
+                      key: const ValueKey('manga-sort'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: descending
+                          ? (isZh ? '正序' : 'Oldest first')
+                          : (isZh ? '倒序' : 'Newest first'),
+                      onPressed: onToggleSort,
+                      icon: Icon(
+                        descending ? Icons.arrow_upward : Icons.arrow_downward,
+                        size: 20,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _MangaSectionTabHeader oldDelegate) =>
+      oldDelegate.tabs != tabs ||
+      oldDelegate.chapterCount != chapterCount ||
+      oldDelegate.commentCount != commentCount ||
+      oldDelegate.isZh != isZh ||
+      oldDelegate.showSort != showSort ||
+      oldDelegate.descending != descending ||
+      oldDelegate.textScale != textScale ||
+      oldDelegate.tokens != tokens ||
+      oldDelegate.disableAnimations != disableAnimations;
 }

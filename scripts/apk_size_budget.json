@@ -5,7 +5,7 @@
     "current_fat_baseline": {
       "description": "Size limits for the universal APK with three ABIs and uncompressed native libraries.",
       "max_total_bytes": 204472320,
-      "max_dex_bytes": 3145728,
+      "max_dex_bytes": 4456448,
       "max_assets_bytes": 3145728,
       "max_res_bytes": 2097152,
       "max_material_icons_bytes": 65536,
@@ -26,9 +26,9 @@
       "max_shaders_bytes": 81920
     },
     "split_arm64_with_mpv": {
-      "description": "Size limits for the arm64-v8a release APK with QuickJS and the libmpv fallback.",
+      "description": "Size limits for the arm64-v8a release APK with QuickJS, libmpv fallback, Steam Workshop, and Wallpaper Engine.",
       "max_total_bytes": 39845888,
-      "max_dex_bytes": 3145728,
+      "max_dex_bytes": 4456448,
       "max_assets_bytes": 2097152,
       "max_res_bytes": 1572864,
       "max_abi_count": 1,
@@ -52,9 +52,9 @@
       "max_shaders_bytes": 81920
     },
     "split_arm32_with_mpv": {
-      "description": "Size limits for the armeabi-v7a release APK with QuickJS and the libmpv fallback.",
-      "max_total_bytes": 44040192,
-      "max_dex_bytes": 3145728,
+      "description": "Size limits for the armeabi-v7a release APK with QuickJS, libmpv fallback, Steam Workshop, and Wallpaper Engine.",
+      "max_total_bytes": 47185920,
+      "max_dex_bytes": 4456448,
       "max_assets_bytes": 2097152,
       "max_res_bytes": 1572864,
       "max_abi_count": 1,

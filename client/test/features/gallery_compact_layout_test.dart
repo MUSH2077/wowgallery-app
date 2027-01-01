@@ -274,9 +274,10 @@ void main() {
     await tester.pumpAndSettle();
     final name = tester.getRect(find.text('作者').first);
     final follow = tester.getRect(find.widgetWithText(FilledButton, '关注'));
-    final deposit = tester.getRect(find.widgetWithText(FilledButton, '作者入库'));
+    final dock = find.byKey(const ValueKey('detail-library-dock'));
+    expect(dock, findsOneWidget);
     expect((name.center.dy - follow.center.dy).abs(), lessThan(12));
-    expect((deposit.center.dy - follow.center.dy).abs(), lessThan(2));
+    expect(tester.getRect(dock).top, greaterThan(follow.bottom));
     final tabs = tester.getRect(find.byType(TabBar));
     expect(tabs.height, lessThanOrEqualTo(64));
     expect(tester.takeException(), isNull);

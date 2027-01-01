@@ -231,13 +231,32 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
                         offsetY * viewport.height,
                       ),
                       child: Transform.scale(
-                        scale: scale,
+                        scaleX: clip.flipHorizontal ? -scale : scale,
+                        scaleY: scale,
                         child: Transform.rotate(
                           angle: clip.rotationDeg * math.pi / 180.0,
-                          child: _buildForeground(context, clip, viewport),
+                          child: _applyVisualEffects(
+                            clip,
+                            _buildForeground(context, clip, viewport),
+                          ),
                         ),
                       ),
                     ),
+                    if (clip.vignette > 0.005)
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              radius: 0.92,
+                              stops: const [0.35, 1.0],
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: clip.vignette),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     if (clip.dim > 0.005)
                       IgnorePointer(
                         child: ColoredBox(
@@ -264,6 +283,144 @@ class _WallpaperFramingPreviewState extends State<WallpaperFramingPreview> {
         ),
       ),
     );
+  }
+
+  Widget _applyVisualEffects(WallpaperClip clip, Widget child) {
+    Widget result = child;
+    if (_needsColorMatrix(clip)) {
+      result = ColorFiltered(
+        colorFilter: ColorFilter.matrix(_buildColorMatrix(clip)),
+        child: result,
+      );
+    }
+    if (clip.blur > 0.05) {
+      result = ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: clip.blur, sigmaY: clip.blur),
+        child: result,
+      );
+    }
+    return result;
+  }
+
+  bool _needsColorMatrix(WallpaperClip clip) =>
+      clip.exposure.abs() > 0.005 ||
+      (clip.contrast - 1.0).abs() > 0.005 ||
+      (clip.saturation - 1.0).abs() > 0.005 ||
+      clip.warmth.abs() > 0.005 ||
+      clip.tint.abs() > 0.005 ||
+      clip.hue.abs() > 0.1 ||
+      clip.invertColors;
+
+  List<double> _buildColorMatrix(WallpaperClip clip) {
+    var m = <double>[
+      1, 0, 0, 0, 0, //
+      0, 1, 0, 0, 0, //
+      0, 0, 1, 0, 0, //
+      0, 0, 0, 1, 0, //
+    ];
+
+    List<double> mul(List<double> a, List<double> b) {
+      final out = List<double>.filled(20, 0);
+      for (var r = 0; r < 4; r++) {
+        for (var c = 0; c < 4; c++) {
+          out[r * 5 + c] =
+              a[r * 5 + 0] * b[0 * 5 + c] +
+              a[r * 5 + 1] * b[1 * 5 + c] +
+              a[r * 5 + 2] * b[2 * 5 + c] +
+              a[r * 5 + 3] * b[3 * 5 + c];
+        }
+        out[r * 5 + 4] =
+            a[r * 5 + 0] * b[4] +
+            a[r * 5 + 1] * b[9] +
+            a[r * 5 + 2] * b[14] +
+            a[r * 5 + 3] * b[19] +
+            a[r * 5 + 4];
+      }
+      return out;
+    }
+
+    final exp = math.pow(2.0, clip.exposure.clamp(-1.0, 1.0)).toDouble();
+    if ((exp - 1.0).abs() > 0.001) {
+      m = mul([
+        exp, 0, 0, 0, 0, //
+        0, exp, 0, 0, 0, //
+        0, 0, exp, 0, 0, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+
+    final con = clip.contrast.clamp(0.6, 1.8);
+    if ((con - 1.0).abs() > 0.001) {
+      final t = (1.0 - con) * 127.5;
+      m = mul([
+        con, 0, 0, 0, t, //
+        0, con, 0, 0, t, //
+        0, 0, con, 0, t, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+
+    final sat = clip.saturation.clamp(0.0, 2.0);
+    if ((sat - 1.0).abs() > 0.001) {
+      const rw = 0.2126, gw = 0.7152, bw = 0.0722;
+      final sr = (1 - sat) * rw, sg = (1 - sat) * gw, sb = (1 - sat) * bw;
+      m = mul([
+        sr + sat, sg, sb, 0, 0, //
+        sr, sg + sat, sb, 0, 0, //
+        sr, sg, sb + sat, 0, 0, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+
+    final hueRad = clip.hue.clamp(-45.0, 45.0) * math.pi / 180.0;
+    if (hueRad.abs() > 0.001) {
+      final c = math.cos(hueRad), s = math.sin(hueRad);
+      const r = 0.213, g = 0.715, b = 0.072;
+      m = mul([
+        r + c * (1 - r) + s * (-r),
+        g + c * (-g) + s * (-g),
+        b + c * (-b) + s * (1 - b),
+        0,
+        0, //
+        r + c * (-r) + s * 0.143,
+        g + c * (1 - g) + s * 0.140,
+        b + c * (-b) + s * -0.283,
+        0,
+        0, //
+        r + c * (-r) + s * -(1 - r),
+        g + c * (-g) + s * g,
+        b + c * (1 - b) + s * b,
+        0,
+        0, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+
+    final w = clip.warmth.clamp(-1.0, 1.0);
+    final ti = clip.tint.clamp(-1.0, 1.0);
+    final rs = (1.0 + 0.22 * w + 0.10 * ti).clamp(0.55, 1.65);
+    final gs = (1.0 - 0.16 * ti).clamp(0.55, 1.65);
+    final bs = (1.0 - 0.24 * w + 0.05 * ti).clamp(0.55, 1.65);
+    if ((rs - 1.0).abs() > 0.001 ||
+        (gs - 1.0).abs() > 0.001 ||
+        (bs - 1.0).abs() > 0.001) {
+      m = mul([
+        rs, 0, 0, 0, 0, //
+        0, gs, 0, 0, 0, //
+        0, 0, bs, 0, 0, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+
+    if (clip.invertColors) {
+      m = mul([
+        -1, 0, 0, 0, 255, //
+        0, -1, 0, 0, 255, //
+        0, 0, -1, 0, 255, //
+        0, 0, 0, 1, 0, //
+      ], m);
+    }
+    return m;
   }
 
   Widget _buildBlurredBackdrop(String path, bool reduceMotion) {

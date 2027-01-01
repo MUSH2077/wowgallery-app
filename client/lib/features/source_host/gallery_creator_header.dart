@@ -200,23 +200,25 @@ class GalleryCreatorHeader extends StatelessWidget {
             if (hasAvatar)
               Positioned(
                 bottom: 0,
-                left: hasCover ? 16 : null,
-                right: hasCover ? null : 16,
-                child: Container(
-                  width: 88,
-                  height: 88,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ClipOval(
-                    child: _image(
-                      context,
-                      'avatar',
-                      avatar,
-                      onAvatarLongPress,
-                      onAvatarImageResult,
+                left: hasCover ? 16 : 0,
+                right: hasCover ? null : 0,
+                child: Center(
+                  child: Container(
+                    width: 88,
+                    height: 88,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(
+                      child: _image(
+                        context,
+                        'avatar',
+                        avatar,
+                        onAvatarLongPress,
+                        onAvatarImageResult,
+                      ),
                     ),
                   ),
                 ),

@@ -1,5 +1,7 @@
 package io.wowgallery.wowgallery.wallpaper
 
+import io.wowgallery.wowgallery.wallpaper.web.WebLibrary
+
 import android.app.WallpaperManager
 import android.content.Context
 import android.media.MediaCodecList
@@ -33,6 +35,8 @@ internal object VideoWallpaperStore {
     const val activeHome = "home"
     const val activeLock = "lock"
     const val timelineId = "timeline"
+    const val singleVideoSpecKey = "single-video-spec"
+    const val webPrefix = "web:"
     private const val pending = "pending"
     private const val beforeHome = "before-home"
     private const val beforeLock = "before-lock"
@@ -54,13 +58,14 @@ internal object VideoWallpaperStore {
         id?.takeIf(identifier::matches)?.let { File(directory(context), "$it.video") }?.takeIf { it.isFile }
 
     fun prepare(context: Context, input: WallpaperInput): File {
-        input.check(context, video = true)
-        return stage(context, input.uri)
+        val mime = input.check(context, video = true)
+        return stage(context, input.uri, explicitMime = mime)
     }
 
     /** A caller must first establish an authorized on-device read grant. */
-    fun stage(context: Context, uri: Uri): File {
-        require(context.contentResolver.getType(uri) in setOf("video/mp4", "video/webm", "video/x-matroska"))
+    fun stage(context: Context, uri: Uri, explicitMime: String? = null): File {
+        val mime = explicitMime ?: context.contentResolver.getType(uri)
+        require(mime in setOf("video/mp4", "video/webm", "video/x-matroska"))
         val dir = directory(context).apply { mkdirs() }
         collect(context)
         val remaining = storageBudget - dir.listFiles().orEmpty().sumOf { it.length() }
@@ -86,9 +91,56 @@ internal object VideoWallpaperStore {
         }
     }
 
-    fun isValidTarget(context: Context, id: String?): Boolean =
-        id == timelineId && WallpaperQueueRuntime.hasCommittedEntries(context) ||
-            file(context, id) != null
+    fun isValidTarget(context: Context, id: String?): Boolean = when {
+        id == timelineId -> WallpaperQueueRuntime.hasCommittedEntries(context)
+        id != null && id.startsWith(webPrefix) ->
+            WebLibrary(context)
+                .contains(id.removePrefix(webPrefix))
+        else -> file(context, id) != null
+    }
+
+    fun singleVideoSpec(context: Context): WallpaperClipSpec {
+        val raw = preferences(context).getString(singleVideoSpecKey, null)
+            ?: return WallpaperClipSpec.defaultSingleVideo
+        return runCatching {
+            WallpaperClipSpec.fromJson(org.json.JSONObject(raw))
+        }.getOrDefault(WallpaperClipSpec.defaultSingleVideo)
+    }
+
+    fun updateSingleVideoSpec(context: Context, spec: WallpaperClipSpec) {
+        check(
+            preferences(context)
+                .edit()
+                .putString(singleVideoSpecKey, spec.toJson().toString())
+                .commit(),
+        )
+    }
+
+    @Synchronized
+    fun activateWebOnLiveService(context: Context, webId: String): Boolean {
+        val targetId = "$webPrefix$webId"
+        if (!isServiceActive(context) || !isValidTarget(context, targetId)) {
+            return false
+        }
+        val manager = WallpaperManager.getInstance(context)
+        val store = preferences(context)
+        val editor = store.edit()
+        var updated = false
+        for (target in flags) {
+            val info = runCatching {
+                if (Build.VERSION.SDK_INT >= 34) manager.getWallpaperInfo(target)
+                else if (target == WallpaperManager.FLAG_SYSTEM) manager.wallpaperInfo
+                else null
+            }.getOrNull()
+            if (info != null && info.packageName == context.packageName &&
+                info.serviceName == WowPaperVideoService::class.java.name) {
+                editor.putString(if (target == WallpaperManager.FLAG_SYSTEM) activeHome else activeLock, targetId)
+                updated = true
+            }
+        }
+        if (updated) check(editor.commit())
+        return updated
+    }
 
     fun isServiceActive(context: Context): Boolean {
         val manager = WallpaperManager.getInstance(context)

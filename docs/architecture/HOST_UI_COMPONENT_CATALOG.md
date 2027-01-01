@@ -23,7 +23,8 @@
 | **作品网格/瀑布流卡片** | `GalleryCardView` & `GalleryCardSliver` | `client/lib/shared/widgets/gallery_card_view.dart` | `layout`: `masonry` / `grid` / `image` / `list` / `post` / `timeline` | 首页混排、来源浏览、本地图库、搜索结果、浏览体验编辑页 | 禁止另建自定义作品网格或重复卡片角标布局 |
 | **来源主题头像** | `SourceIdentityIcon` / `SourceIdentityIcon.branding` | `client/lib/features/source_host/source_identity_icon.dart` | `size`, `circular`, `enabled`（基于 `wowgallery_avatar.png` 256px 动态着色） | 悬浮球轨道、插件与仓库、设置页、来源标签 | 禁止硬编码静态图标替代来源身份头像 |
 | **来源身份/品牌标签** | `SourceIdentityTag`, `GallerySourceLabel` | `client/lib/features/source_host/source_branding.dart`, `client/lib/shared/widgets/gallery_source_label.dart` | `maxWidth`, `foreground`, `background` | `WowCreatorTile`、作品卡片、搜索结果 | 禁止手写无对比度校验的彩色 Chip |
-| **入库与关注按钮** | `AuthorLibraryButton`, `GalleryFollowButton` | `client/lib/features/source_host/creator_library_actions.dart`, `client/lib/features/source_host/gallery_catalog.dart` | `compact`, `enabled`, `settings` | `WowCreatorTile`、`GalleryCreatorHeader` | 禁止手写关注/收藏 RPC 按钮绕过 `InteractionJournal` |
+| **入库与关注按钮** | `AuthorLibraryButton`, `WorkLibraryActions`, `GalleryFollowButton` | `client/lib/features/source_host/creator_library_actions.dart`, `host_library_actions.dart`, `gallery_catalog.dart` | `compact`, `enabled`, `settings`, `WorkLibraryActionsVariant.floatingDock`, `AuthorLibraryButton(floatingDock: true)` | `WowCreatorTile`、`GalleryCreatorHeader`、各类详情页右下角悬浮本机图库栏 | 禁止手写关注/收藏 RPC 按钮绕过 `InteractionJournal`，禁止在详情页重复放置内联本机图库条 |
+| **声明式远端操作框** | `GalleryRemoteActionBox`（复用 `GalleryActionBar`） | `client/lib/features/source_host/gallery_remote_action_box.dart`, `gallery_action_bar.dart` | `iconBarActions`, `formActions`, `extraActions`, `busy`, `onFavoriteTap`, `onFavoriteLongPress`, `onFormActionTap` | 作品详情页、视频详情页、漫画详情页（只读模式自动折叠） | 禁止另建独立远端操作条或右下角远端悬浮按钮与本机悬浮栏冲突 |
 
 ---
 
@@ -32,10 +33,17 @@
 | Role | Canonical Component | File Path | Notes |
 | :--- | :--- | :--- | :--- |
 | **来源根页动态底栏** | `SourcePrimaryPages` + `SourceBottomBarResolver` | `client/lib/features/source_host/primary_navigation_pages.dart`, `source_bottom_bar_resolver.dart` | 解析 `1..5` 声明式槽位（`sec:` / `dst:` / `ent:`），自动隐藏空分区、仅 1 项隐藏底栏、无设置项时顶栏自动补 `⚙` |
-| **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、零锁死设置兜底按钮 |
+| **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、沉浸式左下/右下悬浮操作栏（`immersiveBottomLeft` / `immersiveBottomRight`）、零锁死设置兜底按钮 |
 | **全局悬浮来源切换球** | `SourceSwitchOverlay` (`FloatingSourceOrb`) | `client/lib/features/source_host/source_switcher.dart` | 62dp 环绕卫星圆球 + 56dp 中心球、一体化按住即拖换位磁吸 + 抖动 `×` 粉碎删除；禁止在顶栏自绘来源切换器 |
 | **顶栏胶囊搜索入口** | `WowPillSearchTrigger` | `client/lib/shared/widgets/wow_components.dart` | 携带 `heroTag`（全局 `kGlobalSearchHeroTag`、单源 `wow_source_search_<id>`），支持内嵌搜图入口 |
 | **实时搜索输入框** | `WowSearchBar` | `client/lib/shared/widgets/wow_components.dart` | 用于全局搜索、单源搜索顶栏（共享 Hero）及设置页内联过滤 |
+| **零浪费集成编辑栏** | `WowIntegratedScopeHeader` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | `SourceBrowser` L1+L2 自适应单行（`推荐 发现 │ 插画推荐 漫画推荐 推荐用户 +`，~38dp）及多频道/大字号自动双行回退，单一防锁死 `+` 管理入口 |
+| **编辑排版频道条** | `WowEditorialTabStrip` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 左对齐无框文字 Tab + 2D 弹簧底线指示条（支持横向擦划、紧跟末项的 `+`、声明式 Surface `tabs` 与未来长按抖动删改） |
+| **二级无框流体子轨** | `WowSubScopeRail` & `WowRailAddButton` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | L2 子栏目、快捷筛选与声明式 Surface `filter_bar`（柔和主题底丸、紧跟末项 `+`、支持 `compact` 与 `trailing`） |
+| **详情与作者页 TabBar** | `buildWowDetailTabBar` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 作品/漫画详情（作品/评论）与作者主页规范无分割线短胶囊底线 `TabBar`（兼容 `TabBarView` 跟手滑动） |
+| **紧凑分段药丸切换** | `WowSegmentedPillBar` | `client/lib/shared/widgets/wow_hierarchy_rails.dart` | 适用于少量独立切换选项组（左对齐紧凑版，不再作为 `SourceBrowser` 居中主头栏） |
+| **声明式浏览选项弹窗** | `GalleryOptionsButton.declarative` / `GalleryOptionsSpec` / `WowOptionSectionCard` | `client/lib/shared/widgets/gallery_options_sheet.dart` | 按页面模板声明式裁剪筛选/排序/显示页签（无筛选或无排序自动隐藏），卡片化分组容器提升显著度 |
+| **作品卡片动态取色** | `GalleryCardColorCache` / `harmonizeCardSurface` | `client/lib/shared/widgets/gallery_card_color.dart` | 纯 Flutter 256 项 LRU 缩略图主色提取，驱动 `cardStyle: dynamicColor` 与 `frostedOverlay` 模糊卡片 |
 
 ---
 
@@ -50,3 +58,27 @@
 | **2D 粉碎消散动效** | `WowShatterBurst` | `client/lib/shared/widgets/wow_motion_kit.dart` | 18 碎片 380ms 重力消散（纯 2D） |
 | **两段式浏览体验编辑器** | `BrowsingExperienceEditorScreen` → `CardCanvasEditorScreen` | `client/lib/features/source_host/browsing_experience_editor.dart` | 示例流双指缩放 + 双击卡片 Hero 进入单卡画布（捏合缩放 + 5 槽磁吸拖拽） |
 | **插件内部底栏编排器** | `SourceBottomBarEditor` | `client/lib/features/source_host/source_bottom_bar_editor.dart` | 实时模拟底栏 + 抖动删除 + 磁吸换位 + 底部可用入口库 |
+
+---
+
+## 5. Canonical Hero & Shared-Element Continuity Rules
+
+All Hero and shared-element flights MUST remain strictly 2D, honor `MediaQuery.disableAnimationsOf(context)`, and use unique scoped tags to prevent duplicate-tag crashes across stacked routes.
+
+### Already Implemented (Mandatory Reuse — Do Not Wrap With a Second `Hero`)
+
+| Transition Flow | Canonical Mechanism | File Path | Key Rules |
+| :--- | :--- | :--- | :--- |
+| **顶栏搜索胶囊 → 搜索页** | `WowSearchHero` (`kGlobalSearchHeroTag` / `sourceSearchHeroTag(instanceId)`) | `client/lib/shared/widgets/wow_components.dart` | 必须使用无交互 `flightShuttleBuilder` 占位，禁止把可编辑 `TextField`/`FocusNode` 同时挂进飞行 Overlay |
+| **作品卡片 → 作品详情页** | `GalleryDetailTransition` + `GalleryDetailTransitionSurface` | `client/lib/features/source_host/gallery_detail_transition.dart` | 禁止在 `GalleryCardView` 外再套一层 Flutter `Hero`；宿主转场负责裁剪比例连续像素、R-18 遮罩、代理与会话失效校验 |
+| **详情 / 作者图片 → 全屏查看器** | `GalleryViewerLink` + `GalleryViewerHandoff` | `client/lib/features/source_host/gallery_viewer_transition.dart` | 仅锚定被点击的单张媒体，排除邻近图片和 chrome |
+| **浏览体验编辑器 → 单卡画布** | `Hero` | `client/lib/features/source_host/browsing_experience_editor.dart` | 保持纯 2D 双向对称进入/返回 |
+
+### Standardized Hero Reuse Candidates (New / Updated Screens)
+
+1. **创作者头像 (`WowCreatorAvatar` → `GalleryCreatorHeader`)**: 适用于列表 / 搜索 / 作品详情 → `SourceCreator` / `MixedCreatorScreen`，tag 需按 `(instanceId, creatorId)` 或路由作用域唯一化。
+2. **来源身份图标 (`SourceIdentityIcon`)**: 适用于 `PluginManager` → `SourceSettings` → `SourceAppearanceSettings` 之间连续过渡。
+3. **声明式 2D Surface (`SourceDeclarativeSurfaceHost` / `SurfaceRenderer`)**: `search_header` 复用 `WowSearchHero` 语义；`media_card` / `hero_header` 在 `open_detail` / `navigate_surface` 场景走 `wowBidirectionalRoute` 并依赖稳定唯一的 `(surfaceId, itemId)` 共享元素交接。
+4. **以图搜图预览 (`ImageSearchHomeScreen` → `ImageSearchScreen` → `ImageSearchCropScreen`)**: 复用待搜索图片预览作为共享元素。
+5. **媒体 / 壁纸编辑器 (`SourceWorkDetail` / `SourceMediaViewer` → `SourceImageEditorScreen` / `WallpaperClipEditorScreen`)**: 复用当前媒体画幅连续过渡。
+6. **设置搜索 (`HostSettings` / `SourceSettings` → `SettingsSearchScreen`)**: 与顶栏胶囊搜索保持一致的 `WowSearchHero` 语义。

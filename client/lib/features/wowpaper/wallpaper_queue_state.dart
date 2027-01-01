@@ -42,6 +42,17 @@ class WallpaperClip {
     this.fitMode = 'cover',
     this.playbackSpeed = 1.0,
     this.transition = 'fade',
+    this.muted = true,
+    this.flipHorizontal = false,
+    this.blur = 0.0,
+    this.exposure = 0.0,
+    this.contrast = 1.0,
+    this.saturation = 1.0,
+    this.warmth = 0.0,
+    this.tint = 0.0,
+    this.hue = 0.0,
+    this.vignette = 0.0,
+    this.invertColors = false,
   });
 
   factory WallpaperClip.fromJson(Map<String, dynamic> row) {
@@ -79,6 +90,20 @@ class WallpaperClip {
         2.0,
       ),
       transition: row['transition'] == 'none' ? 'none' : 'fade',
+      muted: row['muted'] as bool? ?? true,
+      flipHorizontal: row['flipHorizontal'] as bool? ?? false,
+      blur: ((row['blur'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 24.0),
+      exposure: ((row['exposure'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+      contrast: ((row['contrast'] as num?)?.toDouble() ?? 1.0).clamp(0.6, 1.8),
+      saturation: ((row['saturation'] as num?)?.toDouble() ?? 1.0).clamp(
+        0.0,
+        2.0,
+      ),
+      warmth: ((row['warmth'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+      tint: ((row['tint'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+      hue: ((row['hue'] as num?)?.toDouble() ?? 0.0).clamp(-45.0, 45.0),
+      vignette: ((row['vignette'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 0.8),
+      invertColors: row['invertColors'] as bool? ?? false,
     );
   }
 
@@ -99,6 +124,17 @@ class WallpaperClip {
   final String fitMode;
   final double playbackSpeed;
   final String transition;
+  final bool muted;
+  final bool flipHorizontal;
+  final double blur;
+  final double exposure;
+  final double contrast;
+  final double saturation;
+  final double warmth;
+  final double tint;
+  final double hue;
+  final double vignette;
+  final bool invertColors;
 
   int get duration => math.max(1, end - start);
 
@@ -107,7 +143,20 @@ class WallpaperClip {
       offsetX.abs() > 0.002 ||
       offsetY.abs() > 0.002 ||
       rotationDeg.abs() > 0.1 ||
+      flipHorizontal ||
       fitMode != 'cover';
+
+  bool get hasVisualEffects =>
+      blur > 0.05 ||
+      dim > 0.005 ||
+      exposure.abs() > 0.005 ||
+      (contrast - 1.0).abs() > 0.005 ||
+      (saturation - 1.0).abs() > 0.005 ||
+      warmth.abs() > 0.005 ||
+      tint.abs() > 0.005 ||
+      hue.abs() > 0.1 ||
+      vignette > 0.005 ||
+      invertColors;
 
   WallpaperClip copyWith({
     String? title,
@@ -124,6 +173,17 @@ class WallpaperClip {
     String? fitMode,
     double? playbackSpeed,
     String? transition,
+    bool? muted,
+    bool? flipHorizontal,
+    double? blur,
+    double? exposure,
+    double? contrast,
+    double? saturation,
+    double? warmth,
+    double? tint,
+    double? hue,
+    double? vignette,
+    bool? invertColors,
   }) => WallpaperClip(
     id: id,
     asset: asset ?? this.asset,
@@ -142,6 +202,17 @@ class WallpaperClip {
     fitMode: fitMode ?? this.fitMode,
     playbackSpeed: (playbackSpeed ?? this.playbackSpeed).clamp(0.25, 2.0),
     transition: transition ?? this.transition,
+    muted: muted ?? this.muted,
+    flipHorizontal: flipHorizontal ?? this.flipHorizontal,
+    blur: (blur ?? this.blur).clamp(0.0, 24.0),
+    exposure: (exposure ?? this.exposure).clamp(-1.0, 1.0),
+    contrast: (contrast ?? this.contrast).clamp(0.6, 1.8),
+    saturation: (saturation ?? this.saturation).clamp(0.0, 2.0),
+    warmth: (warmth ?? this.warmth).clamp(-1.0, 1.0),
+    tint: (tint ?? this.tint).clamp(-1.0, 1.0),
+    hue: (hue ?? this.hue).clamp(-45.0, 45.0),
+    vignette: (vignette ?? this.vignette).clamp(0.0, 0.8),
+    invertColors: invertColors ?? this.invertColors,
   );
 
   Map<String, Object?> toUpdateArgs() => {
@@ -157,6 +228,17 @@ class WallpaperClip {
     'fitMode': fitMode,
     'playbackSpeed': playbackSpeed,
     'transition': transition,
+    'muted': muted,
+    'flipHorizontal': flipHorizontal,
+    'blur': blur,
+    'exposure': exposure,
+    'contrast': contrast,
+    'saturation': saturation,
+    'warmth': warmth,
+    'tint': tint,
+    'hue': hue,
+    'vignette': vignette,
+    'invertColors': invertColors,
   };
 
   ({int start, int end}) trim({required bool leading, required int delta}) {

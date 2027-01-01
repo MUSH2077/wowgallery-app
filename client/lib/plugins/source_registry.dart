@@ -76,6 +76,7 @@ import 'work_cover.dart';
 import '../library/host_database.dart';
 import 'saved_download_files.dart';
 import '../library/mixed_feed_cache.dart';
+import '../library/manga_detail_cache.dart';
 import '../library/library_migration.dart';
 import '../library/external_entity.dart';
 
@@ -429,6 +430,28 @@ class SourceRegistry
           throw error;
         })
       : null;
+
+  Future<MangaDetailCache>? _mangaDetailCache;
+
+  Future<MangaDetailCache>? get mangaDetailCache => useHostPersistence
+      ? _mangaDetailCache ??= hostDatabase
+            .then(MangaDetailCache.new)
+            .catchError((Object error) {
+              _mangaDetailCache = null;
+              throw error;
+            })
+      : null;
+
+  Future<void> _clearMangaDetailCacheInstance(String id) async {
+    if (_database == null) return;
+    try {
+      await (await mangaDetailCache)?.clearInstance(id);
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('Manga detail cache cleanup: ${error.runtimeType}');
+      }
+    }
+  }
 
   Future<String?> mixedFeedCacheScope(String id) async {
     final instance = store.metadata(id);
@@ -1586,6 +1609,7 @@ class SourceRegistry
         }
       } finally {
         await _clearMixedFeedInstance(instanceId);
+        await _clearMangaDetailCacheInstance(instanceId);
       }
     }
   }

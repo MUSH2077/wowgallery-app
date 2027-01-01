@@ -6,8 +6,8 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 PATHS = ("packages/source_plugin_sdk", "plugins/sdk", "PLUGIN_CONTRACT.md")
-VERSION = "1.24.0"
-EXPECTED = "f1f49847d9e7bd7ce357246baeaeeba0b844f261fe0689c5cc2c88aea882c1e0"
+VERSION = "1.25.0"
+EXPECTED = "0adf05c696466abe0d5e5573a5e94fc4dc7437a2a6dda4b70d1fedeeebea06ef"
 
 
 def snapshot(root):

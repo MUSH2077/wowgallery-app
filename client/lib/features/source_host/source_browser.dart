@@ -15,6 +15,7 @@ import '../../core/host_strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
@@ -33,7 +34,6 @@ import 'creator_selection_overlay.dart';
 import 'gallery_controls.dart';
 import 'gallery_grid.dart';
 import 'gallery_catalog.dart';
-import 'gallery_creator_display.dart';
 import 'gallery_actions.dart';
 import 'gallery_article.dart';
 import 'gallery_ordered_record.dart';
@@ -48,7 +48,7 @@ import 'primary_navigation.dart';
 import 'source_personal_hub.dart';
 import 'video_save_sheet.dart';
 import 'record_selection_preview.dart';
-import '../../shared/widgets/wow_alphabet_index_bar.dart';
+import '../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../shared/widgets/wow_selection_bar.dart';
 import '../../shared/widgets/wow_toast.dart';
 
@@ -75,6 +75,7 @@ class SourceBrowser extends ConsumerStatefulWidget {
     this.entryProgressKey,
     this.defaultEntry = false,
     this.personalSubpage = false,
+    this.excludedInlineFilterKeys = const {},
     super.key,
   });
   final String instanceId, operation;
@@ -94,14 +95,27 @@ class SourceBrowser extends ConsumerStatefulWidget {
   /// Renders a dedicated full-screen personal subpage pushed from
   /// [SourcePersonalHub], hiding the multi-tab strip and bottom nav bar.
   final bool personalSubpage;
+
+  /// Filter keys already rendered by a parent container (e.g. creator page
+  /// variants) so they are not duplicated in the inline quick-filter rail.
+  final Set<String> excludedInlineFilterKeys;
   @override
   ConsumerState<SourceBrowser> createState() => _SourceBrowserState();
 }
 
+enum _PartitionManageScope { destinations, entries }
+
 class _SourceBrowserState extends ConsumerState<SourceBrowser>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   final _creatorSelection = CreatorSelectionController();
   final _videoCapsuleKey = GlobalKey();
+  late final AnimationController _swipeOffsetCtrl =
+      AnimationController.unbounded(vsync: this, value: 0);
+  double _swipeDragDisplacement = 0;
+  int _transitionDirection = 0;
+  bool _subChromeCollapsed = false;
+  double _subChromeScrollTravel = 0;
+  int _seenPolicyRevision = -1;
   bool _selectingVideos = false;
   String? _videoSaveContext;
   final _selectedVideoRecords = <String, SourceVideoSaveTarget>{};
@@ -984,9 +998,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     }
   }
 
-  void _changeFilter(String key, dynamic value) {
+  void _changeFilter(String key, dynamic value, {int? direction}) {
     final loaded = _controls.isLoadedChange(key, value);
     setState(() {
+      if (direction != null) _transitionDirection = direction;
       if (!loaded &&
           key == 'sort' &&
           _description?.capabilities.queryLanguage == 'q') {
@@ -1033,8 +1048,22 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     unawaited(_saveNavigation().catchError(_errorMessage));
   }
 
-  Future<void> _selectEntry(String entry) async {
+  Future<void> _selectEntry(String entry, {int? direction}) async {
     if (_entry == entry) return;
+    final entryIds = _description?.navigation.destinations
+        .where((tab) => tab.id == _destination)
+        .firstOrNull
+        ?.entries;
+    final computedDirection =
+        direction ??
+        (() {
+          if (entryIds == null || _entry == null) return 0;
+          final oldIdx = entryIds.indexOf(_entry!);
+          final newIdx = entryIds.indexOf(entry);
+          if (oldIdx < 0 || newIdx < 0) return 0;
+          return (newIdx - oldIdx).sign;
+        })();
+    _transitionDirection = computedDirection;
     final generation = ++_navigationGeneration;
     _creatorSelection.reset();
     _waitForUserScroll = false;
@@ -1124,7 +1153,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           code: 'auth_changed',
         );
       }
+      _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
       _registry = registry;
+      _seenPolicyRevision = registry.capabilityPolicies.revision(
+        widget.instanceId,
+      );
+      registry.capabilityPolicies.addListener(_onPolicyChanged);
       _mutationVersion =
           registry.gallery.mutation(widget.instanceId)['version'] as int? ?? 0;
       registry.gallery.presentation.addListener(_galleryChanged);
@@ -1662,119 +1696,208 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     };
   }
 
-  Widget _options() => GalleryOptionsButton(
-    active: {..._filters, ..._hostFilters}.entries.any(
-      (e) => e.key != 'sort' && e.value != null && e.value != false,
-    ),
-    filterBuilder: (context, refresh) => Column(
-      children: [
-        GalleryScopedConditionSummary(
-          fields: _controls.filters,
-          values: _controls.normalize(_filters),
-          hostValues: _hostFilters,
-          onChanged: (key, value) {
-            _changeFilter(key, value);
-            refresh();
-          },
-          onHostChanged: (key, value) {
-            _changeHostFilter(key, value);
-            refresh();
-          },
-        ),
-        GalleryScopedFields(
-          key: ValueKey(_filterRevision),
-          fields: _controls.filters,
-          values: _controls.normalize(_filters),
-          onChanged: (key, value) {
-            _changeFilter(key, value);
-            refresh();
-          },
-          hostValues: _hostFilters,
-          onHostChanged:
-              _items.isNotEmpty ||
-                  _operation == 'series' ||
-                  _description?.isWorkPage(_operation, {'entry': _entry}) ==
-                      true
-              ? (key, value) {
-                  _changeHostFilter(key, value);
-                  refresh();
-                }
-              : null,
-        ),
-        TextButton(
-          onPressed: () {
-            final pending = _filterDebounce?.isActive == true;
-            _filterDebounce?.cancel();
-            final oldRemote = jsonEncode(_remoteFilters);
-            setState(() {
-              _filters = {
-                if (_filters.containsKey('sort')) 'sort': _filters['sort'],
-              };
-              _hostFilters.clear();
-              _filterRevision++;
-            });
-            if (pending ||
-                oldRemote != jsonEncode(_allControls.remoteValues(_filters))) {
-              _load();
-            }
-            unawaited(_saveNavigation().catchError(_errorMessage));
-            refresh();
-          },
-          child: Text(ht('hBrowseResetFilters')),
-        ),
-      ],
-    ),
-    sortBuilder: _controls.sorts.isEmpty
-        ? null
-        : (context, refresh) => Column(
-            children: [
-              TextButton(
-                onPressed: () {
-                  _changeFilter('sort', _allControls.defaults['sort']);
-                  refresh();
-                },
-                child: Text(ht('hBrowseResetSort')),
-              ),
-              for (final sort in _controls.sorts)
-                ListTile(
-                  title: Text('${sort['label']}'),
-                  subtitle: Text(
-                    BrowseControls.loaded(sort)
-                        ? ht('hSortLoadedResultsOnly279')
-                        : ht('hSortRemotelyBySource603'),
+  Widget _options() {
+    final isWorkPage =
+        _items.isNotEmpty ||
+        _operation == 'series' ||
+        _description?.isWorkPage(_operation, {'entry': _entry}) == true;
+    final hasVisibleSourceFilters = _controls.filters.any((f) {
+      if (f['hidden'] == true) return false;
+      if (f['type'] == 'group') {
+        return BrowseControls.leafFields(
+          jsonMaps(f['children']),
+        ).any((leaf) => leaf['hidden'] != true);
+      }
+      return true;
+    });
+    final hasFilters = hasVisibleSourceFilters || isWorkPage;
+    final hasSorts = _controls.sorts.isNotEmpty;
+    final activeFilterCount = {..._filters, ..._hostFilters}.entries
+        .where(
+          (e) =>
+              e.key != 'sort' &&
+              e.value != null &&
+              e.value != false &&
+              e.value != '',
+        )
+        .length;
+    final applicableDisplaySections = isWorkPage
+        ? const [
+            GalleryDisplaySection.layout,
+            GalleryDisplaySection.cards,
+            GalleryDisplaySection.preview,
+            GalleryDisplaySection.quality,
+          ]
+        : const [GalleryDisplaySection.layout, GalleryDisplaySection.cards];
+
+    return GalleryOptionsButton.declarative(
+      spec: GalleryOptionsSpec(
+        active: activeFilterCount > 0,
+        sections: [
+          if (hasFilters)
+            GalleryOptionsSectionSpec(
+              id: 'filter',
+              label: ht('rFilter404'),
+              icon: Icons.filter_alt_outlined,
+              badgeCount: activeFilterCount,
+              builder: (context, refresh) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GalleryScopedConditionSummary(
+                    fields: _controls.filters,
+                    values: _controls.normalize(_filters),
+                    hostValues: _hostFilters,
+                    onChanged: (key, value) {
+                      _changeFilter(key, value);
+                      refresh();
+                    },
+                    onHostChanged: (key, value) {
+                      _changeHostFilter(key, value);
+                      refresh();
+                    },
                   ),
-                  selected:
-                      (_filters['sort'] ?? _controls.defaults['sort']) ==
-                          sort['value'] ||
-                      sort['reverse'] != null &&
-                          _filters['sort'] == sort['reverse'],
-                  trailing: sort['reverse'] == null
-                      ? null
-                      : Icon(
-                          _filters['sort'] == sort['reverse']
-                              ? Icons.arrow_upward
-                              : Icons.arrow_downward,
+                  GalleryScopedFields(
+                    key: ValueKey(_filterRevision),
+                    fields: _controls.filters,
+                    values: _controls.normalize(_filters),
+                    onChanged: (key, value) {
+                      _changeFilter(key, value);
+                      refresh();
+                    },
+                    hostValues: _hostFilters,
+                    onHostChanged: isWorkPage
+                        ? (key, value) {
+                            _changeHostFilter(key, value);
+                            refresh();
+                          }
+                        : null,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        final pending = _filterDebounce?.isActive == true;
+                        _filterDebounce?.cancel();
+                        final oldRemote = jsonEncode(_remoteFilters);
+                        setState(() {
+                          _filters = {
+                            if (_filters.containsKey('sort'))
+                              'sort': _filters['sort'],
+                          };
+                          _hostFilters.clear();
+                          _filterRevision++;
+                        });
+                        if (pending ||
+                            oldRemote !=
+                                jsonEncode(
+                                  _allControls.remoteValues(_filters),
+                                )) {
+                          _load();
+                        }
+                        unawaited(_saveNavigation().catchError(_errorMessage));
+                        refresh();
+                      },
+                      icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                      label: Text(ht('hBrowseResetFilters')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (hasSorts)
+            GalleryOptionsSectionSpec(
+              id: 'sort',
+              label: ht('rSort333'),
+              icon: Icons.swap_vert_rounded,
+              builder: (context, refresh) {
+                final scheme = Theme.of(context).colorScheme;
+                return WowOptionSectionCard(
+                  title: ht('rSort333'),
+                  icon: Icons.swap_vert_rounded,
+                  action: TextButton(
+                    onPressed: () {
+                      _changeFilter('sort', _allControls.defaults['sort']);
+                      refresh();
+                    },
+                    child: Text(ht('hBrowseResetSort')),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final sort in _controls.sorts)
+                        Builder(
+                          builder: (_) {
+                            final currentSort =
+                                _filters['sort'] ?? _controls.defaults['sort'];
+                            final isSelected =
+                                currentSort == sort['value'] ||
+                                (sort['reverse'] != null &&
+                                    currentSort == sort['reverse']);
+                            return ListTile(
+                              dense: true,
+                              selected: isSelected,
+                              selectedTileColor: scheme.primary.withValues(
+                                alpha: 0.08,
+                              ),
+                              title: Text(
+                                '${sort['label']}',
+                                style: isSelected
+                                    ? const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      )
+                                    : null,
+                              ),
+                              subtitle: Text(
+                                BrowseControls.loaded(sort)
+                                    ? ht('hSortLoadedResultsOnly279')
+                                    : ht('hSortRemotelyBySource603'),
+                              ),
+                              trailing: sort['reverse'] == null
+                                  ? (isSelected
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            color: scheme.primary,
+                                          )
+                                        : null)
+                                  : Icon(
+                                      _filters['sort'] == sort['reverse']
+                                          ? Icons.arrow_upward_rounded
+                                          : Icons.arrow_downward_rounded,
+                                      color: isSelected ? scheme.primary : null,
+                                    ),
+                              onTap: () {
+                                _changeFilter(
+                                  'sort',
+                                  currentSort == sort['value'] &&
+                                          sort['reverse'] != null
+                                      ? sort['reverse']
+                                      : sort['value'],
+                                );
+                                refresh();
+                              },
+                            );
+                          },
                         ),
-                  onTap: () {
-                    final selected =
-                        _filters['sort'] ?? _controls.defaults['sort'];
-                    _changeFilter(
-                      'sort',
-                      selected == sort['value'] && sort['reverse'] != null
-                          ? sort['reverse']
-                          : sort['value'],
-                    );
-                    refresh();
-                  },
-                ),
-            ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          GalleryOptionsSectionSpec(
+            id: 'display',
+            label: ht('rDisplay566'),
+            icon: Icons.palette_outlined,
+            builder: (context, refresh) => GalleryBrowseDisplay(
+              _registry!,
+              widget.instanceId,
+              qualities: _description?.mediaQualities,
+              sections: applicableDisplaySections,
+            ),
           ),
-    displayBuilder: (context, refresh) => GalleryBrowseDisplay(
-      _registry!,
-      widget.instanceId,
-      qualities: _description?.mediaQualities,
-    ),
-  );
+        ],
+      ),
+    );
+  }
+
   List<Map<String, dynamic>> get _visibleItems {
     if (_items.isEmpty) return const [];
     final registry = _registry!;
@@ -1897,83 +2020,354 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  Widget _buildSwipeableTabs(
-    BuildContext context,
-    List<SourceDestination> groups,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    final motion = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : WowDesignTokens.fastMotion;
-    return Container(
-      key: const ValueKey('browse-swipeable-tabs'),
-      height: 44,
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.4),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: WowDesignTokens.space12,
-        ),
-        itemCount: groups.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
-        itemBuilder: (context, index) {
-          final group = groups[index];
-          final selected = group.id == _destination;
-          return Semantics(
-            selected: selected,
-            button: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                if (!selected) {
-                  unawaited(WowHaptics.selectionClick());
-                  unawaited(_selectDestination(group));
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnimatedDefaultTextStyle(
-                      duration: motion,
-                      style:
-                          (Theme.of(context).textTheme.titleSmall ??
-                                  const TextStyle(fontSize: 15))
-                              .copyWith(
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: selected
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
+  void _onPolicyChanged() {
+    final registry = _registry;
+    if (!mounted || registry == null) return;
+    final nextRev = registry.capabilityPolicies.revision(widget.instanceId);
+    if (nextRev == _seenPolicyRevision) return;
+    _seenPolicyRevision = nextRev;
+    unawaited(_refreshAfterPolicyChange());
+  }
+
+  Future<void> _refreshAfterPolicyChange() async {
+    final registry = _registry;
+    if (!mounted || registry == null) return;
+    try {
+      final nextDescription = await registry.specification(widget.instanceId);
+      if (!mounted) return;
+      final browseDests = nextDescription.navigation.destinations
+          .where((d) => d.kind == 'browse' && d.section == _section)
+          .toList();
+      final activeDest =
+          browseDests.where((d) => d.id == _destination).firstOrNull ??
+          browseDests.firstOrNull;
+      final nextEntry =
+          activeDest != null && activeDest.entries.contains(_entry)
+          ? _entry
+          : activeDest?.entries.firstOrNull;
+      final changedTarget =
+          activeDest?.id != _destination || nextEntry != _entry;
+      setState(() {
+        _description = nextDescription;
+        _subChromeCollapsed = false;
+        _subChromeScrollTravel = 0;
+      });
+      if (changedTarget && activeDest != null) {
+        if (activeDest.id != _destination) {
+          await _selectDestination(activeDest);
+        } else if (nextEntry != null) {
+          await _selectEntry(nextEntry, direction: 0);
+        }
+      }
+    } catch (_) {
+      // Keep the current description if policy refresh fails transiently.
+    }
+  }
+
+  Future<void> _openPartitionManager(
+    BuildContext context, {
+    required _PartitionManageScope scope,
+  }) async {
+    final registry = _registry;
+    if (registry == null || _description == null) return;
+    final raw =
+        registry.cachedRawDescription(widget.instanceId) ?? _description!;
+    final isZh = HostStrings.locale.languageCode == 'zh';
+    final sectionDestinations = raw.navigation.destinations
+        .where((d) => d.kind == 'browse' && d.section == _section)
+        .toList();
+    final targetDestinations = scope == _PartitionManageScope.destinations
+        ? sectionDestinations
+        : sectionDestinations.where((d) => d.id == _destination).toList();
+    final allSectionEntryIds = <String>{
+      for (final d in sectionDestinations) ...d.entries,
+    };
+    final entryLabels = <String, String>{
+      for (final entry in raw.capabilities.entries)
+        if ('${entry['id'] ?? ''}'.isNotEmpty)
+          '${entry['id']}': '${entry['label'] ?? entry['id']}',
+    };
+
+    await showWowActionSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final policy = registry.capabilityPolicies.policyFor(
+            widget.instanceId,
+          );
+          final disabledEntries = policy.disabledEntries;
+          final enabledSectionCount = allSectionEntryIds
+              .where((id) => !disabledEntries.contains(id))
+              .length;
+          final hasHiddenInScope = targetDestinations.any(
+            (d) => d.entries.any(disabledEntries.contains),
+          );
+
+          Future<void> toggleEntry(String entryId, bool enabled) async {
+            if (!enabled && enabledSectionCount <= 1) {
+              showWowToast(
+                sheetContext,
+                isZh ? '至少保留一个可见分区' : 'Keep at least one visible section',
+              );
+              return;
+            }
+            await registry.capabilityPolicies.setEntryEnabled(
+              widget.instanceId,
+              entryId,
+              enabled,
+            );
+            if (!sheetContext.mounted) return;
+            setSheetState(() {});
+          }
+
+          return SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.72,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            scope == _PartitionManageScope.destinations
+                                ? (isZh ? '管理频道与分区' : 'Manage sections')
+                                : (isZh ? '管理当前子栏目' : 'Manage sub-sections'),
+                            style: Theme.of(sheetContext).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        if (hasHiddenInScope)
+                          TextButton(
+                            key: const ValueKey('partition-manager-restore'),
+                            onPressed: () async {
+                              final nextDisabled = {...disabledEntries};
+                              for (final d in targetDestinations) {
+                                nextDisabled.removeAll(d.entries);
+                              }
+                              await registry.capabilityPolicies.setPolicy(
+                                widget.instanceId,
+                                policy.copyWith(disabledEntries: nextDisabled),
+                              );
+                              if (!sheetContext.mounted) return;
+                              setSheetState(() {});
+                            },
+                            child: Text(isZh ? '恢复默认' : 'Restore'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                      children: [
+                        for (final dest in targetDestinations) ...[
+                          if (scope == _PartitionManageScope.destinations)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                              child: Text(
+                                dest.label,
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        sheetContext,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
-                      child: Text(group.label),
+                            ),
+                          for (final entryId in dest.entries)
+                            Builder(
+                              builder: (_) {
+                                final enabled = !disabledEntries.contains(
+                                  entryId,
+                                );
+                                final label = entryLabels[entryId] ?? entryId;
+                                final active =
+                                    dest.id == _destination &&
+                                    entryId == _entry;
+                                return SwitchListTile(
+                                  key: ValueKey('partition-toggle:$entryId'),
+                                  dense: true,
+                                  title: Text(
+                                    label,
+                                    style: active
+                                        ? const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          )
+                                        : null,
+                                  ),
+                                  subtitle: active
+                                      ? Text(
+                                          isZh ? '当前显示' : 'Current',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(
+                                              sheetContext,
+                                            ).colorScheme.primary,
+                                          ),
+                                        )
+                                      : null,
+                                  value: enabled,
+                                  onChanged: (next) =>
+                                      unawaited(toggleEntry(entryId, next)),
+                                );
+                              },
+                            ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 5),
-                    AnimatedContainer(
-                      duration: motion,
-                      curve: WowDesignTokens.outQuintEnter,
-                      width: selected ? 20 : 0,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _springSwipeOffsetToZero() {
+    if (!mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _swipeOffsetCtrl.stop();
+      _swipeOffsetCtrl.value = 0;
+      return;
+    }
+    _swipeOffsetCtrl.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1.0, stiffness: 420.0, damping: 41.0),
+        _swipeOffsetCtrl.value,
+        0,
+        _swipeOffsetCtrl.velocity,
+      ),
+    );
+  }
+
+  bool _handleSubChromeScroll(ScrollNotification notification) {
+    if (widget.nested ||
+        widget.operation != 'browse' ||
+        widget.personalSubpage ||
+        notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical ||
+        _selectingVideos ||
+        _creatorSelection.active) {
+      return false;
+    }
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _subChromeScrollTravel = 0;
+    }
+    if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta == 0) return false;
+      final towardLater = notification.metrics.axisDirection == AxisDirection.up
+          ? -delta
+          : delta;
+      if (_subChromeScrollTravel.sign != towardLater.sign) {
+        _subChromeScrollTravel = 0;
+      }
+      _subChromeScrollTravel += towardLater;
+      if (notification.metrics.extentBefore <= 1 ||
+          _subChromeScrollTravel <= -14) {
+        if (_subChromeCollapsed) {
+          setState(() => _subChromeCollapsed = false);
+        }
+      } else if (_subChromeScrollTravel >= 14) {
+        if (!_subChromeCollapsed) {
+          setState(() => _subChromeCollapsed = true);
+        }
+      }
+    }
+    return false;
+  }
+
+  Widget _wrapDestinationSwipe(
+    BuildContext context,
+    Widget child,
+    List<SourceDestination> swipeableDestinations,
+  ) {
+    final canSwipe =
+        widget.operation == 'browse' &&
+        !widget.personalSubpage &&
+        swipeableDestinations.length > 1 &&
+        !_selectingVideos &&
+        !_creatorSelection.active;
+    if (!canSwipe) return child;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final isLtr = Directionality.of(context) == TextDirection.ltr;
+
+    return GestureDetector(
+      key: const ValueKey('browse-content-swipe-area'),
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) {
+        _swipeDragDisplacement = 0;
+        _swipeOffsetCtrl.stop();
+      },
+      onHorizontalDragUpdate: (details) {
+        _swipeDragDisplacement += details.delta.dx;
+        if (!reduced) {
+          _swipeOffsetCtrl.value = (_swipeDragDisplacement * 0.14).clamp(
+            -12.0,
+            12.0,
+          );
+        }
+      },
+      onHorizontalDragCancel: () {
+        _swipeDragDisplacement = 0;
+        _springSwipeOffsetToZero();
+      },
+      onHorizontalDragEnd: (details) {
+        final displacement = _swipeDragDisplacement;
+        _swipeDragDisplacement = 0;
+        final velocity = details.primaryVelocity ?? 0;
+        final absDisp = displacement.abs();
+        final absVel = velocity.abs();
+        if (absDisp < 56 && absVel < 360) {
+          _springSwipeOffsetToZero();
+          return;
+        }
+        final travel = absDisp >= 56 ? displacement : velocity;
+        // Swiping left (negative dx in LTR) advances to the next destination.
+        final delta = (travel * (isLtr ? 1 : -1)) < 0 ? 1 : -1;
+        final currentIndex = swipeableDestinations.indexWhere(
+          (d) => d.id == _destination,
+        );
+        if (currentIndex < 0) {
+          _springSwipeOffsetToZero();
+          return;
+        }
+        final targetIndex = currentIndex + delta;
+        if (targetIndex < 0 || targetIndex >= swipeableDestinations.length) {
+          _springSwipeOffsetToZero();
+          return;
+        }
+        _swipeOffsetCtrl.stop();
+        _swipeOffsetCtrl.value = 0;
+        unawaited(WowHaptics.selectionClick());
+        _transitionDirection = delta;
+        unawaited(_selectDestination(swipeableDestinations[targetIndex]));
+      },
+      child: AnimatedBuilder(
+        animation: _swipeOffsetCtrl,
+        child: child,
+        builder: (_, c) => reduced
+            ? c!
+            : Transform.translate(
+                offset: Offset(_swipeOffsetCtrl.value, 0),
+                child: c,
+              ),
       ),
     );
   }
@@ -1983,6 +2377,9 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final promoted = <Map<String, dynamic>>[];
     for (final field in _controls.leaves) {
       if (field['type'] != 'select' || field['hidden'] == true) continue;
+      if (widget.excludedInlineFilterKeys.contains('${field['key']}')) {
+        continue;
+      }
       if (field['placement'] == 'inline') {
         explicit.add(field);
         continue;
@@ -2007,57 +2404,33 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final selectedValue = normalized[key] ?? field['default'];
     final scheme = Theme.of(context).colorScheme;
     final showGridTrigger = options.length > 6;
-    return Padding(
+    final items = <WowScopeItem>[
+      for (final option in options)
+        WowScopeItem(
+          id: '${option['value'] ?? ''}',
+          label: '${option['label'] ?? option['value']}',
+        ),
+    ];
+    final selectedId = selectedValue == null ? '' : '$selectedValue';
+    return WowSubScopeRail(
       key: ValueKey(('inline-filter-rail', key)),
-      padding: const EdgeInsets.fromLTRB(
-        WowDesignTokens.space12,
-        WowDesignTokens.space8,
-        WowDesignTokens.space12,
-        WowDesignTokens.space4,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: options.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final option = options[index];
-                  final value = option['value'];
-                  final selected = value == selectedValue;
-                  return ChoiceChip(
-                    label: Text(
-                      '${option['label'] ?? value}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    selected: selected,
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    shape: const StadiumBorder(),
-                    onSelected: (_) {
-                      if (!selected) {
-                        unawaited(WowHaptics.selectionClick());
-                        _changeFilter(key, value);
-                      }
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-          if (showGridTrigger) ...[
-            const SizedBox(width: 6),
-            IconButton(
+      compact: true,
+      items: items,
+      selectedId: selectedId,
+      onSelected: (pickedId) {
+        final match = options
+            .where((option) => '${option['value'] ?? ''}' == pickedId)
+            .firstOrNull;
+        if (match == null) return;
+        final value = match['value'];
+        if (value == selectedValue) return;
+        final oldIdx = options.indexWhere((o) => o['value'] == selectedValue);
+        final newIdx = options.indexOf(match);
+        final dir = oldIdx >= 0 && newIdx >= 0 ? (newIdx - oldIdx).sign : 0;
+        _changeFilter(key, value, direction: dir);
+      },
+      trailing: showGridTrigger
+          ? IconButton(
               key: ValueKey(('inline-filter-all', key)),
               tooltip: '${field['label'] ?? ''}',
               visualDensity: VisualDensity.compact,
@@ -2137,10 +2510,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                   _changeFilter(key, picked);
                 }
               },
-            ),
-          ],
-        ],
-      ),
+            )
+          : null,
     );
   }
 
@@ -2397,9 +2768,11 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     ++_entryGeneration;
     _cancellation?.cancel();
     _filterDebounce?.cancel();
+    _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
     _registry?.gallery.presentation.removeListener(_galleryChanged);
     _session?.removeListener(_sessionChanged);
     unawaited(_saveNavigation().catchError(_errorMessage));
+    _swipeOffsetCtrl.dispose();
     _query.dispose();
     _scroll.dispose();
     super.dispose();
@@ -2452,7 +2825,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  Future<void> _selectDestination(SourceDestination tab) async {
+  Future<void> _selectDestination(
+    SourceDestination tab, {
+    int? direction,
+  }) async {
     if (tab.kind == 'history') {
       final generation = ++_navigationGeneration;
       await _saveNavigation();
@@ -2471,6 +2847,24 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         widget.parameters['collection'] == null) {
       return;
     }
+    final dests = _description!.navigation.destinations
+        .where(
+          (d) =>
+              (d.kind == 'browse' || d.kind == 'history') &&
+              d.section == _section,
+        )
+        .toList();
+    final computedDirection =
+        direction ??
+        (() {
+          final oldIdx = dests.indexWhere((d) => d.id == _destination);
+          final newIdx = dests.indexWhere((d) => d.id == tab.id);
+          if (oldIdx < 0 || newIdx < 0) return 0;
+          return (newIdx - oldIdx).sign;
+        })();
+    _transitionDirection = computedDirection;
+    _subChromeCollapsed = false;
+    _subChromeScrollTravel = 0;
     _waitForUserScroll = false;
     final generation = ++_navigationGeneration;
     // A cached column can restore entirely in microtasks. Let the pressed
@@ -2775,804 +3169,795 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                     settings: _openSettings,
                   ),
           )
-        : Column(
-            children: [
-              if (_isSinglePersonalInline)
-                SourcePersonalIdentityBanner(
-                  registry: registry,
-                  instanceId: widget.instanceId,
-                  description: _description!,
-                  onOpenSettings: _openSettings,
-                ),
-              if (widget.operation == 'browse' &&
+        : Builder(
+            builder: (context) {
+              final rawDescription =
+                  registry.cachedRawDescription(widget.instanceId) ??
+                  _description!;
+              final browseDestinations = _description!.navigation.destinations
+                  .where(
+                    (d) =>
+                        (d.kind == 'browse' || d.kind == 'history') &&
+                        d.section == _section,
+                  )
+                  .toList();
+              final swipeableBrowseDestinations = _description!
+                  .navigation
+                  .destinations
+                  .where((d) => d.kind == 'browse' && d.section == _section)
+                  .toList();
+              final rawDestinations = rawDescription.navigation.destinations
+                  .where(
+                    (d) =>
+                        (d.kind == 'browse' || d.kind == 'history') &&
+                        d.section == _section,
+                  )
+                  .toList();
+              final hiddenDestinationCount =
+                  rawDestinations.length - browseDestinations.length;
+              final activeDestination = _description!.navigation.destinations
+                  .where((tab) => tab.id == _destination)
+                  .firstOrNull;
+              final rawActiveDestination = rawDescription
+                  .navigation
+                  .destinations
+                  .where((tab) => tab.id == _destination)
+                  .firstOrNull;
+              final visibleEntryIds =
+                  activeDestination?.entries ?? const <String>[];
+              final rawEntryIds =
+                  rawActiveDestination?.entries ?? visibleEntryIds;
+              final hiddenEntryCount = rawEntryIds
+                  .where((id) => !visibleEntryIds.contains(id))
+                  .length;
+              final visibleEntries = [
+                for (final entry in _description!.capabilities.entries)
+                  if (visibleEntryIds.contains(entry['id'])) entry,
+              ];
+              final showDestinationBar =
+                  widget.operation == 'browse' &&
                   !widget.personalSubpage &&
-                  _description!.navigation.destinations
-                          .where(
-                            (d) =>
-                                (d.kind == 'browse' || d.kind == 'history') &&
-                                d.section == _section,
-                          )
-                          .length >
-                      1)
-                _description!.presentation.chrome.browseTabsStyle ==
-                        'swipeableTabs'
-                    ? _buildSwipeableTabs(
-                        context,
-                        _description!.navigation.destinations
-                            .where(
-                              (d) =>
-                                  (d.kind == 'browse' || d.kind == 'history') &&
-                                  d.section == _section,
-                            )
-                            .toList(),
-                      )
-                    : _description!.presentation.chrome.headerStyle ==
-                          'largeCollapsible'
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          WowDesignTokens.space16,
-                          WowDesignTokens.space4,
-                          WowDesignTokens.space16,
-                          WowDesignTokens.space8,
-                        ),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final group
-                                  in _description!.navigation.destinations
-                                      .where(
-                                        (d) =>
-                                            (d.kind == 'browse' ||
-                                                d.kind == 'history') &&
-                                            d.section == _section,
-                                      ))
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: WowDesignTokens.space8,
-                                  ),
-                                  child: ChoiceChip(
-                                    label: Text(group.label),
-                                    selected: group.id == _destination,
-                                    onSelected: (_) =>
-                                        _selectDestination(group),
-                                  ),
+                  (browseDestinations.length > 1 || hiddenDestinationCount > 0);
+              final showEntryRail =
+                  widget.operation == 'browse' &&
+                  (visibleEntries.length > 1 || hiddenEntryCount > 0);
+              final inlineFields = _inlineQuickFilterFields();
+              final reducedMotion = MediaQuery.disableAnimationsOf(context);
+              final isZh = HostStrings.locale.languageCode == 'zh';
+              final totalHiddenCount =
+                  (hiddenDestinationCount > 0 ? hiddenDestinationCount : 0) +
+                  hiddenEntryCount;
+
+              return Column(
+                children: [
+                  if (_isSinglePersonalInline)
+                    SourcePersonalIdentityBanner(
+                      registry: registry,
+                      instanceId: widget.instanceId,
+                      description: _description!,
+                      onOpenSettings: _openSettings,
+                    ),
+                  if (showDestinationBar || showEntryRail)
+                    WowIntegratedScopeHeader(
+                      primaryKey: const ValueKey('browse-destination-pill-bar'),
+                      secondaryKey: const ValueKey('browse-entry-rail'),
+                      primaryItems: showDestinationBar
+                          ? [
+                              for (final group in browseDestinations)
+                                WowScopeItem(id: group.id, label: group.label),
+                            ]
+                          : const [],
+                      selectedPrimaryId: _destination,
+                      onPrimarySelected: (id) {
+                        final target = browseDestinations
+                            .where((d) => d.id == id)
+                            .firstOrNull;
+                        if (target != null) {
+                          unawaited(_selectDestination(target));
+                        }
+                      },
+                      secondaryItems: showEntryRail
+                          ? [
+                              for (final entry in visibleEntries)
+                                WowScopeItem(
+                                  id: '${entry['id']}',
+                                  label: '${entry['label']}',
                                 ),
+                            ]
+                          : const [],
+                      selectedSecondaryId: _entry,
+                      secondaryEnabled: !_loading,
+                      secondaryCollapsed: _subChromeCollapsed,
+                      onSecondarySelected: showEntryRail
+                          ? (id) => unawaited(_selectEntry(id))
+                          : null,
+                      onAdd: widget.personalSubpage
+                          ? null
+                          : () => unawaited(
+                              _openPartitionManager(
+                                context,
+                                scope: showDestinationBar
+                                    ? _PartitionManageScope.destinations
+                                    : _PartitionManageScope.entries,
+                              ),
+                            ),
+                      addButtonKey: const ValueKey('browse-partitions-add'),
+                      addTooltip: isZh ? '管理频道与分区' : 'Manage sections',
+                      addBadgeCount: totalHiddenCount,
+                    ),
+                  if (!widget.nested && inlineFields.isNotEmpty)
+                    ClipRect(
+                      child: AnimatedAlign(
+                        alignment: Alignment.topCenter,
+                        heightFactor: _subChromeCollapsed ? 0.0 : 1.0,
+                        duration: reducedMotion
+                            ? Duration.zero
+                            : WowDesignTokens.standardMotion,
+                        curve: WowDesignTokens.emphasizedDecelerate,
+                        child: AnimatedOpacity(
+                          opacity: _subChromeCollapsed ? 0.0 : 1.0,
+                          duration: reducedMotion
+                              ? Duration.zero
+                              : WowDesignTokens.fastMotion,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Render explicit inline filters plus compact remote single-select
+                              // filters (2..4 options, e.g. public/private or illust/manga) so
+                              // high-frequency toggles stay one tap away without opening a sheet.
+                              for (final field in inlineFields)
+                                _buildInlineFilterRail(context, field),
                             ],
                           ),
                         ),
-                      )
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final group
-                                in _description!.navigation.destinations.where(
-                                  (d) =>
-                                      (d.kind == 'browse' ||
-                                          d.kind == 'history') &&
-                                      d.section == _section,
-                                ))
-                              Semantics(
-                                selected: group.id == _destination,
-                                child: TextButton(
-                                  onPressed: () => _selectDestination(group),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(80, 48),
-                                  ),
-                                  child: Text(
-                                    group.label,
-                                    style: group.id == _destination
-                                        ? const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          )
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
                       ),
-              if (widget.operation == 'browse' &&
-                  (_description!.navigation.destinations
-                              .where((tab) => tab.id == _destination)
-                              .firstOrNull
-                              ?.entries
-                              .length ??
-                          0) >
-                      1)
-                (_isSinglePersonalInline || widget.personalSubpage)
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          WowDesignTokens.space16,
-                          WowDesignTokens.space4,
-                          WowDesignTokens.space16,
-                          WowDesignTokens.space8,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (final entry
-                                    in _description!.capabilities.entries.where(
-                                      (entry) =>
-                                          _description!.navigation.destinations
-                                              .where(
-                                                (tab) => tab.id == _destination,
-                                              )
-                                              .firstOrNull
-                                              ?.entries
-                                              .contains(entry['id']) ==
-                                          true,
-                                    ))
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: WowDesignTokens.space8,
-                                    ),
-                                    child: ChoiceChip(
-                                      label: Text('${entry['label']}'),
-                                      selected: '${entry['id']}' == _entry,
-                                      onSelected: _loading
-                                          ? null
-                                          : (_) =>
-                                                _selectEntry('${entry['id']}'),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: DropdownButton<String>(
-                          value: _entry,
-                          isExpanded: true,
-                          items: [
-                            for (final entry
-                                in _description!.capabilities.entries.where(
-                                  (entry) =>
-                                      _description!.navigation.destinations
-                                          .where(
-                                            (tab) => tab.id == _destination,
-                                          )
-                                          .firstOrNull
-                                          ?.entries
-                                          .contains(entry['id']) ==
-                                      true,
-                                ))
-                              DropdownMenuItem(
-                                value: '${entry['id']}',
-                                child: Text(
-                                  '${entry['label']}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: _loading
-                              ? null
-                              : (value) {
-                                  if (value != null) _selectEntry(value);
-                                },
-                        ),
-                      ),
-              // Render explicit inline filters plus compact remote single-select
-              // filters (2..4 options, e.g. public/private or illust/manga) so
-              // high-frequency toggles stay one tap away without opening a sheet.
-              for (final field in _inlineQuickFilterFields())
-                _buildInlineFilterRail(context, field),
-              if (_records.any((record) => _videoTarget(record) != null))
-                _videoSelectionEntry(registry),
-              Expanded(
-                child:
-                    _error != null &&
-                        _items.isEmpty &&
-                        _creators.isEmpty &&
-                        _comments.isEmpty &&
-                        _records.isEmpty
-                    ? _failureBody(context)
-                    : CreatorImportSelectionHost(
-                        registry: _registry!,
-                        instanceId: widget.instanceId,
-                        creators: _visibleCreators,
-                        controller: _creatorSelection,
-                        contextKey:
-                            '$_pageKey/$_sessionQuery/${_registry!.accountVersion(widget.instanceId)}',
-                        scrollController: widget.nested ? null : _scroll,
-                        child: WorkSelectionHost(
-                          registry: _registry!,
-                          scopeKey:
-                              '${widget.instanceId}|$_pageKey|$_shownQuery|${_registry!.accountVersion(widget.instanceId)}',
-                          scrollController: widget.nested ? null : _scroll,
-                          allLoadedWorks: () => _visibleItems
-                              .map(
-                                (item) => SourceWork.fromJson(
-                                  widget.instanceId,
-                                  item,
-                                ),
-                              )
-                              .toList(growable: false),
-                          child: TimelinePinchScaleWrapper(
-                            grid:
-                                _visibleItems.isEmpty ||
-                                    _selectingVideos ||
-                                    _useMediaTimeline ||
-                                    _entryPresentation?.allowPinchDensity ==
-                                        false
-                                ? null
-                                : GridPinchConfig(
-                                    registry.gallery,
-                                    widget.instanceId,
-                                    _presetDisplayOverride(registry) ??
-                                        registry.gallery.display(
+                    ),
+                  if (_records.any((record) => _videoTarget(record) != null))
+                    _videoSelectionEntry(registry),
+                  Expanded(
+                    child: _wrapDestinationSwipe(
+                      context,
+                      _error != null &&
+                              _items.isEmpty &&
+                              _creators.isEmpty &&
+                              _comments.isEmpty &&
+                              _records.isEmpty
+                          ? _failureBody(context)
+                          : CreatorImportSelectionHost(
+                              registry: _registry!,
+                              instanceId: widget.instanceId,
+                              creators: _visibleCreators,
+                              controller: _creatorSelection,
+                              contextKey:
+                                  '$_pageKey/$_sessionQuery/${_registry!.accountVersion(widget.instanceId)}',
+                              scrollController: widget.nested ? null : _scroll,
+                              child: WorkSelectionHost(
+                                registry: _registry!,
+                                scopeKey:
+                                    '${widget.instanceId}|$_pageKey|$_shownQuery|${_registry!.accountVersion(widget.instanceId)}',
+                                scrollController: widget.nested
+                                    ? null
+                                    : _scroll,
+                                allLoadedWorks: () => _visibleItems
+                                    .map(
+                                      (item) => SourceWork.fromJson(
+                                        widget.instanceId,
+                                        item,
+                                      ),
+                                    )
+                                    .toList(growable: false),
+                                child: TimelinePinchScaleWrapper(
+                                  grid:
+                                      _visibleItems.isEmpty ||
+                                          _selectingVideos ||
+                                          _useMediaTimeline ||
+                                          _entryPresentation
+                                                  ?.allowPinchDensity ==
+                                              false
+                                      ? null
+                                      : GridPinchConfig(
+                                          registry.gallery,
                                           widget.instanceId,
-                                        ),
-                                  ),
-                            enabled:
-                                _useMediaTimeline &&
-                                _entryPresentation?.allowPinchDensity != false,
-                            columns: _resolvedTimelineColumns(context),
-                            baseColumns: _baseTimelineColumns,
-                            onColumnsChanged: _setTimelineColumns,
-                            child: NotificationListener<Notification>(
-                              onNotification: (notification) {
-                                if (notification is ScrollMetricsNotification &&
-                                    notification.depth == 0 &&
-                                    notification.metrics.axis ==
-                                        Axis.vertical) {
-                                  _applyPendingScrollRestore();
-                                }
-                                if (notification is! ScrollNotification) {
-                                  return false;
-                                }
-                                if (notification is UserScrollNotification &&
-                                    notification.direction !=
-                                        ScrollDirection.idle) {
-                                  _waitForUserScroll = false;
-                                }
-                                if (notification.depth == 0 &&
-                                    notification.metrics.axis ==
-                                        Axis.vertical) {
-                                  _lastOffset = notification.metrics.pixels;
-                                  if (widget.nested) _onScroll();
-                                }
-                                return false;
-                              },
-                              child: Builder(
-                                builder: (context) {
-                                  final creatorIndexList =
-                                      !widget.nested &&
-                                      _visibleCreators.length >= 4 &&
-                                      _visibleItems.isEmpty;
-                                  final collectionIndexList =
-                                      !widget.nested &&
-                                      !creatorIndexList &&
-                                      !_useAlbumGrid &&
-                                      _collections.length >= 4 &&
-                                      _visibleItems.isEmpty &&
-                                      _visibleCreators.isEmpty;
-                                  final indexMap = creatorIndexList
-                                      ? buildAlphabetIndexMap(
-                                          _visibleCreators,
-                                          galleryCreatorDisplayName,
-                                        )
-                                      : collectionIndexList
-                                      ? buildAlphabetIndexMap(
-                                          _collections,
-                                          (c) => '${c['name'] ?? ''}',
-                                        )
-                                      : const <String, int>{};
-                                  final listCount = creatorIndexList
-                                      ? _visibleCreators.length
-                                      : collectionIndexList
-                                      ? _collections.length
-                                      : 0;
-                                  final results = RefreshIndicator(
-                                    onRefresh: _load,
-                                    child: CustomScrollView(
-                                      key: PageStorageKey(_pageKey),
-                                      controller: widget.nested
-                                          ? null
-                                          : _scroll,
-                                      primary: widget.nested,
-                                      // Selection no longer adds a row to every card.
-                                      // Pull-to-refresh must work for short directories.
-                                      physics: _selectingVideos
-                                          ? const AlwaysScrollableScrollPhysics()
-                                          : null,
-                                      slivers: [
-                                        if (widget.nested)
-                                          GalleryScrollRestore(
-                                            _nestedOffset,
-                                            key: _positionKey,
-                                          )
-                                        else
-                                          SliverToBoxAdapter(
-                                            key: _positionKey,
-                                            child: const SizedBox.shrink(),
-                                          ),
-                                        if (widget.nested)
-                                          SliverOverlapInjector(
-                                            handle:
-                                                NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                                  context,
-                                                ),
-                                          ),
-                                        if (_article.isNotEmpty)
-                                          SliverToBoxAdapter(
-                                            child: GalleryArticle(
-                                              registry,
-                                              widget.instanceId,
-                                              _article,
-                                            ),
-                                          ),
-                                        if (_series.isNotEmpty)
-                                          SliverToBoxAdapter(
-                                            child: GallerySeriesCard(
-                                              registry,
-                                              widget.instanceId,
-                                              _series,
-                                              action:
-                                                  _description!.capabilities
-                                                      .supports('watchSeries')
-                                                  ? FilledButton.tonal(
-                                                      onPressed: _watching
-                                                          ? null
-                                                          : () async {
-                                                              setState(
-                                                                () =>
-                                                                    _watching =
-                                                                        true,
-                                                              );
-                                                              try {
-                                                                await registry.call(
-                                                                  widget
-                                                                      .instanceId,
-                                                                  'watchSeries',
-                                                                  {
-                                                                    'id':
-                                                                        _series['id'],
-                                                                    'value':
-                                                                        _series['isWatched'] !=
-                                                                        true,
-                                                                  },
-                                                                );
-                                                                await _load();
-                                                              } catch (error) {
-                                                                _errorMessage(
-                                                                  error,
-                                                                );
-                                                              } finally {
-                                                                if (mounted) {
-                                                                  setState(
-                                                                    () => _watching =
-                                                                        false,
-                                                                  );
-                                                                }
-                                                              }
-                                                            },
-                                                      child: Text(
-                                                        _series['isWatched'] ==
-                                                                true
-                                                            ? ht(
-                                                                'hStopFollowingUpdates399',
-                                                              )
-                                                            : ht(
-                                                                'hFollowUpdates673',
-                                                              ),
-                                                      ),
-                                                    )
-                                                  : null,
-                                            ),
-                                          ),
-                                        if (_filterTags)
-                                          SliverToBoxAdapter(
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(12),
-                                              child: TextField(
-                                                decoration: InputDecoration(
-                                                  labelText: ht(
-                                                    'hFilterLoadedFavoriteTags419',
-                                                  ),
-                                                  prefixIcon: Icon(
-                                                    Icons.filter_alt_outlined,
-                                                  ),
-                                                ),
-                                                onChanged: (v) => setState(
-                                                  () => _tagQuery = v,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        if (widget.header != null)
-                                          SliverToBoxAdapter(
-                                            child: widget.header,
-                                          ),
-                                        if (_creatorStrip.isNotEmpty)
-                                          SliverToBoxAdapter(
-                                            child: _buildCreatorStrip(
-                                              context,
-                                              registry,
-                                            ),
-                                          ),
-                                        if (_warning != null)
-                                          SliverToBoxAdapter(
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(12),
-                                              child: Text(_warning!),
-                                            ),
-                                          ),
-                                        if (_error != null)
-                                          SliverToBoxAdapter(
-                                            child: SourceFailure(
-                                              _error!,
-                                              retry: () =>
-                                                  _load(more: _failedMore),
-                                            ),
-                                          ),
-                                        if (_useAlbumGrid)
-                                          AlbumGridSliver(
-                                            registry: registry,
-                                            instanceId: widget.instanceId,
-                                            collections: _collections,
-                                            presentation: _entryPresentation!,
-                                            onTap: _openCollection,
-                                          ),
-                                        SliverList.list(
-                                          children: [
-                                            if (!_useAlbumGrid)
-                                              for (final collection
-                                                  in _collections)
-                                                ListTile(
-                                                  leading: const Icon(
-                                                    Icons.folder_outlined,
-                                                  ),
-                                                  title: Text(
-                                                    '${collection['name']}',
-                                                  ),
-                                                  trailing:
-                                                      collection['count'] ==
-                                                          null
-                                                      ? null
-                                                      : Text(
-                                                          HostStrings.value(
-                                                            collection['count'],
-                                                          ),
-                                                        ),
-                                                  onTap:
-                                                      _collection(collection) ==
-                                                          null
-                                                      ? null
-                                                      : () => _openCollection(
-                                                          collection,
-                                                        ),
-                                                ),
-                                            for (final creator
-                                                in _visibleCreators)
-                                              GalleryCreatorCard(
-                                                registry,
+                                          _presetDisplayOverride(registry) ??
+                                              registry.gallery.display(
                                                 widget.instanceId,
-                                                creator,
-                                                canFollow: _description!
-                                                    .canFollowCreator(creator),
-                                                followSettings:
-                                                    galleryLongPressAction(
-                                                      _description,
-                                                      'follow',
-                                                    ),
                                               ),
-                                            for (final comment in _comments)
-                                              ListTile(
-                                                title: Text(
-                                                  '${comment['author']?['name'] ?? ''}',
-                                                ),
-                                                subtitle: Text(
-                                                  '${comment['text'] ?? ''}',
-                                                ),
-                                                trailing:
-                                                    comment['hasReplies'] ==
-                                                            true &&
-                                                        _description != null &&
-                                                        SourceComments(
-                                                              _description!,
-                                                            ).replies !=
-                                                            null
-                                                    ? IconButton(
-                                                        tooltip: ht(
-                                                          'hViewReplies109',
-                                                        ),
-                                                        icon: const Icon(
-                                                          Icons.reply,
-                                                        ),
-                                                        onPressed: () => _open(
-                                                          SourceComments(
-                                                            _description!,
-                                                          ).replies!,
-                                                          {'id': comment['id']},
-                                                          ht('hReply250'),
-                                                        ),
-                                                      )
-                                                    : null,
-                                              ),
-                                            for (final record in _records)
-                                              if (GalleryOrderedRecord.supports(
-                                                record,
-                                              ))
-                                                _orderedRecord(registry, record)
-                                              else if (record['kind'] ==
-                                                  'article')
-                                                GalleryArticle(
-                                                  registry,
-                                                  widget.instanceId,
-                                                  record,
-                                                  onTap:
-                                                      _description!.capabilities
-                                                          .supports('article')
-                                                      ? () => _open('article', {
-                                                          'id': record['id'],
-                                                          ...jsonMap(
-                                                            record['parameters'],
-                                                          ),
-                                                        }, '${record['title']}')
-                                                      : null,
-                                                )
-                                              else if (record['browseOperation'] ==
-                                                  'series')
-                                                GallerySeriesCard(
-                                                  registry,
-                                                  widget.instanceId,
-                                                  record,
-                                                  onTap: () => _open('series', {
-                                                    'id': record['id'],
-                                                  }, '${record['title']}'),
+                                        ),
+                                  enabled:
+                                      _useMediaTimeline &&
+                                      _entryPresentation?.allowPinchDensity !=
+                                          false,
+                                  columns: _resolvedTimelineColumns(context),
+                                  baseColumns: _baseTimelineColumns,
+                                  onColumnsChanged: _setTimelineColumns,
+                                  child: NotificationListener<Notification>(
+                                    onNotification: (notification) {
+                                      if (notification
+                                              is ScrollMetricsNotification &&
+                                          notification.depth == 0 &&
+                                          notification.metrics.axis ==
+                                              Axis.vertical) {
+                                        _applyPendingScrollRestore();
+                                      }
+                                      if (notification is! ScrollNotification) {
+                                        return false;
+                                      }
+                                      _handleSubChromeScroll(notification);
+                                      if (notification
+                                              is UserScrollNotification &&
+                                          notification.direction !=
+                                              ScrollDirection.idle) {
+                                        _waitForUserScroll = false;
+                                      }
+                                      if (notification.depth == 0 &&
+                                          notification.metrics.axis ==
+                                              Axis.vertical) {
+                                        _lastOffset =
+                                            notification.metrics.pixels;
+                                        if (widget.nested) _onScroll();
+                                      }
+                                      return false;
+                                    },
+                                    child: Builder(
+                                      builder: (context) {
+                                        final results = RefreshIndicator(
+                                          onRefresh: _load,
+                                          child: CustomScrollView(
+                                            key: PageStorageKey(_pageKey),
+                                            controller: widget.nested
+                                                ? null
+                                                : _scroll,
+                                            primary: widget.nested,
+                                            // Selection no longer adds a row to every card.
+                                            // Pull-to-refresh must work for short directories.
+                                            physics: _selectingVideos
+                                                ? const AlwaysScrollableScrollPhysics()
+                                                : null,
+                                            slivers: [
+                                              if (widget.nested)
+                                                GalleryScrollRestore(
+                                                  _nestedOffset,
+                                                  key: _positionKey,
                                                 )
                                               else
-                                                ListTile(
-                                                  onTap:
-                                                      record['browseOperation'] !=
-                                                          null
-                                                      ? () => _open(
-                                                          '${record['browseOperation']}',
-                                                          {'id': record['id']},
-                                                          '${record['title']}',
-                                                        )
-                                                      : Uri.tryParse(
-                                                                  '${record['url']}',
-                                                                )?.scheme ==
-                                                                'https' ||
-                                                            Uri.tryParse(
-                                                                  '${record['url']}',
-                                                                )?.scheme ==
-                                                                'http'
-                                                      ? () => launchUrl(
-                                                          Uri.parse(
-                                                            '${record['url']}',
-                                                          ),
-                                                          mode: LaunchMode
-                                                              .externalApplication,
-                                                        )
-                                                      : null,
-                                                  title: Text(
-                                                    '${record['title'] ?? record['name'] ?? record['id']}',
-                                                  ),
-                                                  subtitle: Text(
-                                                    '${record['subtitle'] ?? record['status'] ?? ''}',
-                                                  ),
-                                                  trailing:
-                                                      _recordActions(
-                                                        record,
-                                                      ).isEmpty
-                                                      ? null
-                                                      : PopupMenuButton<
-                                                          Map<String, dynamic>
-                                                        >(
-                                                          onSelected:
-                                                              (action) =>
-                                                                  _recordAction(
-                                                                    record,
-                                                                    action,
-                                                                  ),
-                                                          itemBuilder: (context) => [
-                                                            for (final action
-                                                                in _recordActions(
-                                                                  record,
-                                                                ))
-                                                              PopupMenuItem(
-                                                                value: action,
-                                                                child: Text(
-                                                                  '${action['label']}',
-                                                                ),
-                                                              ),
-                                                          ],
-                                                        ),
+                                                SliverToBoxAdapter(
+                                                  key: _positionKey,
+                                                  child:
+                                                      const SizedBox.shrink(),
                                                 ),
-                                            for (final tag in _tags.where(
-                                              (v) =>
-                                                  !_filterTags ||
-                                                  '${v['label'] ?? v['name']}'
-                                                      .toLowerCase()
-                                                      .contains(
-                                                        _tagQuery.toLowerCase(),
+                                              if (widget.nested)
+                                                SliverOverlapInjector(
+                                                  handle:
+                                                      NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                                        context,
                                                       ),
-                                            ))
-                                              GalleryTagCard(
-                                                registry,
-                                                widget.instanceId,
-                                                tag,
-                                                onTap: _tagTap(tag),
-                                              ),
-                                          ],
-                                        ),
-                                        if (_usePresetMediaTimeline)
-                                          ...buildMediaTimelineSlivers(
-                                            context: context,
-                                            registry: registry,
-                                            instanceId: widget.instanceId,
-                                            items: _visibleItems,
-                                            presentation: _entryPresentation!,
-                                            columns: _resolvedTimelineColumns(
-                                              context,
-                                            ),
-                                            previewContext: _previewContext,
-                                            loadMore: _sequenceLoader(),
-                                            hasMore: () => _cursor != null,
-                                            continuation: _continuation,
-                                            resume: _sequenceResume(),
-                                            loadedRefs: _loadedSequenceRefs(),
-                                            loadedWorks: _sequenceWorks(),
-                                            isAllowed: (ref) =>
-                                                mounted &&
-                                                _visibleItems.any(
-                                                  (item) =>
-                                                      '${item['id']}' == ref.id,
                                                 ),
-                                          )
-                                        else
-                                          _workGrid(registry),
-                                        if (_waitingForFirstPage)
-                                          const SliverToBoxAdapter()
-                                        else if (_loading)
-                                          const SliverToBoxAdapter(
-                                            child: Padding(
-                                              padding: EdgeInsets.all(24),
-                                              child: Center(
-                                                child:
-                                                    CircularProgressIndicator(),
-                                              ),
-                                            ),
-                                          )
-                                        else if (_cursor != null)
-                                          SliverLayoutBuilder(
-                                            builder: (context, bounds) {
-                                              if (_error != null) {
-                                                return const SliverToBoxAdapter();
-                                              }
-                                              final manual =
-                                                  _creatorSelection.active ||
-                                                  _creatorSelection.running ||
-                                                  registry.dataSaver() ||
-                                                  _waitForUserScroll ||
-                                                  _emptyPageFills >=
-                                                      _emptyPageLimit ||
-                                                  bounds.precedingScrollExtent <=
-                                                      bounds
-                                                          .viewportMainAxisExtent;
-                                              if (!manual) {
-                                                return const SliverToBoxAdapter();
-                                              }
-                                              return SliverToBoxAdapter(
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    12,
+                                              if (_article.isNotEmpty)
+                                                SliverToBoxAdapter(
+                                                  child: GalleryArticle(
+                                                    registry,
+                                                    widget.instanceId,
+                                                    _article,
                                                   ),
-                                                  child: FilledButton.tonal(
-                                                    onPressed:
-                                                        _creatorSelection
-                                                            .running
-                                                        ? null
-                                                        : () =>
-                                                              _load(more: true),
-                                                    child: Text(
-                                                      _emptyPageFills >=
-                                                              _emptyPageLimit
-                                                          ? ht(
-                                                              'hFindMoreImages263',
+                                                ),
+                                              if (_series.isNotEmpty)
+                                                SliverToBoxAdapter(
+                                                  child: GallerySeriesCard(
+                                                    registry,
+                                                    widget.instanceId,
+                                                    _series,
+                                                    action:
+                                                        _description!
+                                                            .capabilities
+                                                            .supports(
+                                                              'watchSeries',
                                                             )
-                                                          : ht('hLoadMore266'),
+                                                        ? FilledButton.tonal(
+                                                            onPressed: _watching
+                                                                ? null
+                                                                : () async {
+                                                                    setState(
+                                                                      () => _watching =
+                                                                          true,
+                                                                    );
+                                                                    try {
+                                                                      await registry.call(
+                                                                        widget
+                                                                            .instanceId,
+                                                                        'watchSeries',
+                                                                        {
+                                                                          'id':
+                                                                              _series['id'],
+                                                                          'value':
+                                                                              _series['isWatched'] !=
+                                                                              true,
+                                                                        },
+                                                                      );
+                                                                      await _load();
+                                                                    } catch (
+                                                                      error
+                                                                    ) {
+                                                                      _errorMessage(
+                                                                        error,
+                                                                      );
+                                                                    } finally {
+                                                                      if (mounted) {
+                                                                        setState(
+                                                                          () => _watching =
+                                                                              false,
+                                                                        );
+                                                                      }
+                                                                    }
+                                                                  },
+                                                            child: Text(
+                                                              _series['isWatched'] ==
+                                                                      true
+                                                                  ? ht(
+                                                                      'hStopFollowingUpdates399',
+                                                                    )
+                                                                  : ht(
+                                                                      'hFollowUpdates673',
+                                                                    ),
+                                                            ),
+                                                          )
+                                                        : null,
+                                                  ),
+                                                ),
+                                              if (_filterTags)
+                                                SliverToBoxAdapter(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                          12,
+                                                        ),
+                                                    child: TextField(
+                                                      decoration: InputDecoration(
+                                                        labelText: ht(
+                                                          'hFilterLoadedFavoriteTags419',
+                                                        ),
+                                                        prefixIcon: Icon(
+                                                          Icons
+                                                              .filter_alt_outlined,
+                                                        ),
+                                                      ),
+                                                      onChanged: (v) =>
+                                                          setState(
+                                                            () => _tagQuery = v,
+                                                          ),
                                                     ),
                                                   ),
                                                 ),
-                                              );
-                                            },
-                                          )
-                                        else if (_items.isEmpty &&
-                                            _creators.isEmpty &&
-                                            _collections.isEmpty &&
-                                            _comments.isEmpty &&
-                                            _records.isEmpty &&
-                                            _tags.isEmpty)
-                                          SliverToBoxAdapter(
-                                            child: Padding(
-                                              padding: EdgeInsets.all(24),
-                                              child: Center(
-                                                child: Text(
-                                                  ht(
-                                                    'hNoContentMatchesTheseConditions159',
+                                              if (widget.header != null)
+                                                SliverToBoxAdapter(
+                                                  child: widget.header,
+                                                ),
+                                              if (widget.nested &&
+                                                  inlineFields.isNotEmpty)
+                                                SliverToBoxAdapter(
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      for (final field
+                                                          in inlineFields)
+                                                        _buildInlineFilterRail(
+                                                          context,
+                                                          field,
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              if (_creatorStrip.isNotEmpty)
+                                                SliverToBoxAdapter(
+                                                  child: _buildCreatorStrip(
+                                                    context,
+                                                    registry,
+                                                  ),
+                                                ),
+                                              if (_warning != null)
+                                                SliverToBoxAdapter(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                          12,
+                                                        ),
+                                                    child: Text(_warning!),
+                                                  ),
+                                                ),
+                                              if (_error != null)
+                                                SliverToBoxAdapter(
+                                                  child: SourceFailure(
+                                                    _error!,
+                                                    retry: () => _load(
+                                                      more: _failedMore,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (_useAlbumGrid)
+                                                AlbumGridSliver(
+                                                  registry: registry,
+                                                  instanceId: widget.instanceId,
+                                                  collections: _collections,
+                                                  presentation:
+                                                      _entryPresentation!,
+                                                  onTap: _openCollection,
+                                                ),
+                                              SliverList.list(
+                                                children: [
+                                                  if (!_useAlbumGrid)
+                                                    for (final collection
+                                                        in _collections)
+                                                      ListTile(
+                                                        leading: const Icon(
+                                                          Icons.folder_outlined,
+                                                        ),
+                                                        title: Text(
+                                                          '${collection['name']}',
+                                                        ),
+                                                        trailing:
+                                                            collection['count'] ==
+                                                                null
+                                                            ? null
+                                                            : Text(
+                                                                HostStrings.value(
+                                                                  collection['count'],
+                                                                ),
+                                                              ),
+                                                        onTap:
+                                                            _collection(
+                                                                  collection,
+                                                                ) ==
+                                                                null
+                                                            ? null
+                                                            : () =>
+                                                                  _openCollection(
+                                                                    collection,
+                                                                  ),
+                                                      ),
+                                                  for (final creator
+                                                      in _visibleCreators)
+                                                    GalleryCreatorCard(
+                                                      registry,
+                                                      widget.instanceId,
+                                                      creator,
+                                                      canFollow: _description!
+                                                          .canFollowCreator(
+                                                            creator,
+                                                          ),
+                                                      followSettings:
+                                                          galleryLongPressAction(
+                                                            _description,
+                                                            'follow',
+                                                          ),
+                                                    ),
+                                                  for (final comment
+                                                      in _comments)
+                                                    ListTile(
+                                                      title: Text(
+                                                        '${comment['author']?['name'] ?? ''}',
+                                                      ),
+                                                      subtitle: Text(
+                                                        '${comment['text'] ?? ''}',
+                                                      ),
+                                                      trailing:
+                                                          comment['hasReplies'] ==
+                                                                  true &&
+                                                              _description !=
+                                                                  null &&
+                                                              SourceComments(
+                                                                    _description!,
+                                                                  ).replies !=
+                                                                  null
+                                                          ? IconButton(
+                                                              tooltip: ht(
+                                                                'hViewReplies109',
+                                                              ),
+                                                              icon: const Icon(
+                                                                Icons.reply,
+                                                              ),
+                                                              onPressed: () => _open(
+                                                                SourceComments(
+                                                                  _description!,
+                                                                ).replies!,
+                                                                {
+                                                                  'id':
+                                                                      comment['id'],
+                                                                },
+                                                                ht('hReply250'),
+                                                              ),
+                                                            )
+                                                          : null,
+                                                    ),
+                                                  for (final record in _records)
+                                                    if (GalleryOrderedRecord.supports(
+                                                      record,
+                                                    ))
+                                                      _orderedRecord(
+                                                        registry,
+                                                        record,
+                                                      )
+                                                    else if (record['kind'] ==
+                                                        'article')
+                                                      GalleryArticle(
+                                                        registry,
+                                                        widget.instanceId,
+                                                        record,
+                                                        onTap:
+                                                            _description!
+                                                                .capabilities
+                                                                .supports(
+                                                                  'article',
+                                                                )
+                                                            ? () => _open(
+                                                                'article',
+                                                                {
+                                                                  'id':
+                                                                      record['id'],
+                                                                  ...jsonMap(
+                                                                    record['parameters'],
+                                                                  ),
+                                                                },
+                                                                '${record['title']}',
+                                                              )
+                                                            : null,
+                                                      )
+                                                    else if (record['browseOperation'] ==
+                                                        'series')
+                                                      GallerySeriesCard(
+                                                        registry,
+                                                        widget.instanceId,
+                                                        record,
+                                                        onTap: () => _open(
+                                                          'series',
+                                                          {'id': record['id']},
+                                                          '${record['title']}',
+                                                        ),
+                                                      )
+                                                    else
+                                                      ListTile(
+                                                        onTap:
+                                                            record['browseOperation'] !=
+                                                                null
+                                                            ? () => _open(
+                                                                '${record['browseOperation']}',
+                                                                {
+                                                                  'id':
+                                                                      record['id'],
+                                                                },
+                                                                '${record['title']}',
+                                                              )
+                                                            : Uri.tryParse(
+                                                                        '${record['url']}',
+                                                                      )?.scheme ==
+                                                                      'https' ||
+                                                                  Uri.tryParse(
+                                                                        '${record['url']}',
+                                                                      )?.scheme ==
+                                                                      'http'
+                                                            ? () => launchUrl(
+                                                                Uri.parse(
+                                                                  '${record['url']}',
+                                                                ),
+                                                                mode: LaunchMode
+                                                                    .externalApplication,
+                                                              )
+                                                            : null,
+                                                        title: Text(
+                                                          '${record['title'] ?? record['name'] ?? record['id']}',
+                                                        ),
+                                                        subtitle: Text(
+                                                          '${record['subtitle'] ?? record['status'] ?? ''}',
+                                                        ),
+                                                        trailing:
+                                                            _recordActions(
+                                                              record,
+                                                            ).isEmpty
+                                                            ? null
+                                                            : PopupMenuButton<
+                                                                Map<
+                                                                  String,
+                                                                  dynamic
+                                                                >
+                                                              >(
+                                                                onSelected:
+                                                                    (
+                                                                      action,
+                                                                    ) => _recordAction(
+                                                                      record,
+                                                                      action,
+                                                                    ),
+                                                                itemBuilder: (context) => [
+                                                                  for (final action
+                                                                      in _recordActions(
+                                                                        record,
+                                                                      ))
+                                                                    PopupMenuItem(
+                                                                      value:
+                                                                          action,
+                                                                      child: Text(
+                                                                        '${action['label']}',
+                                                                      ),
+                                                                    ),
+                                                                ],
+                                                              ),
+                                                      ),
+                                                  for (final tag in _tags.where(
+                                                    (v) =>
+                                                        !_filterTags ||
+                                                        '${v['label'] ?? v['name']}'
+                                                            .toLowerCase()
+                                                            .contains(
+                                                              _tagQuery
+                                                                  .toLowerCase(),
+                                                            ),
+                                                  ))
+                                                    GalleryTagCard(
+                                                      registry,
+                                                      widget.instanceId,
+                                                      tag,
+                                                      onTap: _tagTap(tag),
+                                                    ),
+                                                ],
+                                              ),
+                                              if (_usePresetMediaTimeline)
+                                                ...buildMediaTimelineSlivers(
+                                                  context: context,
+                                                  registry: registry,
+                                                  instanceId: widget.instanceId,
+                                                  items: _visibleItems,
+                                                  presentation:
+                                                      _entryPresentation!,
+                                                  columns:
+                                                      _resolvedTimelineColumns(
+                                                        context,
+                                                      ),
+                                                  previewContext:
+                                                      _previewContext,
+                                                  loadMore: _sequenceLoader(),
+                                                  hasMore: () =>
+                                                      _cursor != null,
+                                                  continuation: _continuation,
+                                                  resume: _sequenceResume(),
+                                                  loadedRefs:
+                                                      _loadedSequenceRefs(),
+                                                  loadedWorks: _sequenceWorks(),
+                                                  isAllowed: (ref) =>
+                                                      mounted &&
+                                                      _visibleItems.any(
+                                                        (item) =>
+                                                            '${item['id']}' ==
+                                                            ref.id,
+                                                      ),
+                                                )
+                                              else
+                                                _workGrid(registry),
+                                              if (_waitingForFirstPage)
+                                                const SliverToBoxAdapter()
+                                              else if (_loading)
+                                                const SliverToBoxAdapter(
+                                                  child: Padding(
+                                                    padding: EdgeInsets.all(24),
+                                                    child: Center(
+                                                      child:
+                                                          CircularProgressIndicator(),
+                                                    ),
+                                                  ),
+                                                )
+                                              else if (_cursor != null)
+                                                SliverLayoutBuilder(
+                                                  builder: (context, bounds) {
+                                                    if (_error != null) {
+                                                      return const SliverToBoxAdapter();
+                                                    }
+                                                    final manual =
+                                                        _creatorSelection
+                                                            .active ||
+                                                        _creatorSelection
+                                                            .running ||
+                                                        registry.dataSaver() ||
+                                                        _waitForUserScroll ||
+                                                        _emptyPageFills >=
+                                                            _emptyPageLimit ||
+                                                        bounds.precedingScrollExtent <=
+                                                            bounds
+                                                                .viewportMainAxisExtent;
+                                                    if (!manual) {
+                                                      return const SliverToBoxAdapter();
+                                                    }
+                                                    return SliverToBoxAdapter(
+                                                      child: Padding(
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              12,
+                                                            ),
+                                                        child: FilledButton.tonal(
+                                                          onPressed:
+                                                              _creatorSelection
+                                                                  .running
+                                                              ? null
+                                                              : () => _load(
+                                                                  more: true,
+                                                                ),
+                                                          child: Text(
+                                                            _emptyPageFills >=
+                                                                    _emptyPageLimit
+                                                                ? ht(
+                                                                    'hFindMoreImages263',
+                                                                  )
+                                                                : ht(
+                                                                    'hLoadMore266',
+                                                                  ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
+                                                )
+                                              else if (_items.isEmpty &&
+                                                  _creators.isEmpty &&
+                                                  _collections.isEmpty &&
+                                                  _comments.isEmpty &&
+                                                  _records.isEmpty &&
+                                                  _tags.isEmpty)
+                                                SliverToBoxAdapter(
+                                                  child: Padding(
+                                                    padding: EdgeInsets.all(24),
+                                                    child: Center(
+                                                      child: Text(
+                                                        ht(
+                                                          'hNoContentMatchesTheseConditions159',
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              SliverToBoxAdapter(
+                                                child: SizedBox(
+                                                  height: max(
+                                                    MediaQuery.paddingOf(
+                                                          context,
+                                                        ).bottom +
+                                                        24,
+                                                    MediaQuery.viewPaddingOf(
+                                                          context,
+                                                        ).bottom +
+                                                        88,
                                                   ),
                                                 ),
                                               ),
-                                            ),
+                                            ],
                                           ),
-                                        SliverToBoxAdapter(
-                                          child: SizedBox(
-                                            height: max(
-                                              MediaQuery.paddingOf(
-                                                    context,
-                                                  ).bottom +
-                                                  24,
-                                              MediaQuery.viewPaddingOf(
-                                                    context,
-                                                  ).bottom +
-                                                  88,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                        );
+                                        final scrollChild =
+                                            WowResultsTransition(
+                                              revision: (_pageKey, _shownQuery),
+                                              direction: _transitionDirection,
+                                              child: Stack(
+                                                fit: StackFit.expand,
+                                                children: [
+                                                  results,
+                                                  if (_visibleItems
+                                                          .isNotEmpty &&
+                                                      !widget.nested)
+                                                    WowGalleryEdges(
+                                                      tier: visualTier,
+                                                    ),
+                                                ],
+                                              ),
+                                            );
+                                        return scrollChild;
+                                      },
                                     ),
-                                  );
-                                  final scrollChild = WowResultsTransition(
-                                    revision: (_pageKey, _shownQuery),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        results,
-                                        if (_visibleItems.isNotEmpty)
-                                          WowGalleryEdges(tier: visualTier),
-                                      ],
-                                    ),
-                                  );
-                                  if (indexMap.isEmpty) return scrollChild;
-                                  return Stack(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 20,
-                                        ),
-                                        child: scrollChild,
-                                      ),
-                                      WowAlphabetIndexBar(
-                                        letterToIndex: indexMap,
-                                        onSelectIndex: (index) {
-                                          if (!_scroll.hasClients ||
-                                              listCount <= 0) {
-                                            return;
-                                          }
-                                          final maxOffset =
-                                              _scroll.position.maxScrollExtent;
-                                          final ratio = listCount <= 1
-                                              ? 0.0
-                                              : index / (listCount - 1);
-                                          _scroll.jumpTo(
-                                            (ratio * maxOffset).clamp(
-                                              0.0,
-                                              maxOffset,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                },
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
+                      swipeableBrowseDestinations,
+                    ),
+                  ),
+                ],
+              );
+            },
           );
   }
 

@@ -10,12 +10,13 @@ import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/core/host_strings.dart';
 import 'package:wowgallery/features/source_host/creator_library_screen.dart';
-import 'package:wowgallery/features/source_host/creator_account_picker.dart';
 import 'package:wowgallery/features/source_host/gallery_creator_header.dart';
 import 'package:wowgallery/features/source_host/gallery_viewer.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/core/theme.dart';
 import 'package:wowgallery/plugins/creator_library.dart';
+import 'package:wowgallery/plugins/source_capability_policy.dart';
+import 'package:wowgallery/features/source_host/source_detail.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 
@@ -100,6 +101,7 @@ Future<
 openLinkedCreator(
   WidgetTester tester, {
   bool useSqlite = false,
+  bool useSiteProfile = false,
   int accounts = 2,
   Completer<Map<String, dynamic>>? delayed,
   ThemeData? theme,
@@ -152,10 +154,17 @@ openLinkedCreator(
       ),
       GoRoute(
         path: '/sources/:instance/creators/:id',
-        builder: (context, state) => Scaffold(
-          appBar: AppBar(title: const Text('Site creator')),
-          body: Text(state.uri.toString()),
-        ),
+        builder: (context, state) => useSiteProfile
+            ? SourceCreator(
+                CreatorRef(
+                  state.pathParameters['instance']!,
+                  state.pathParameters['id']!,
+                ),
+              )
+            : Scaffold(
+                appBar: AppBar(title: const Text('Site creator')),
+                body: Text(state.uri.toString()),
+              ),
       ),
     ],
   );
@@ -336,6 +345,56 @@ void main() {
     },
   );
 
+  testWidgets('site orb stays scoped when changing accounts and capabilities', (
+    tester,
+  ) async {
+    final app = await openLinkedCreator(tester, useSiteProfile: true);
+    await tester.runAsync(() async {
+      final other = await app.library.add('Someone else');
+      await app.library.bind(
+        other.id,
+        CreatorAccount.fromJson({
+          'id': 'unrelated',
+          'instanceId': 'sample.two',
+          'creatorId': 'gamma',
+          'name': 'Other creator',
+        }),
+      );
+    });
+    final orb = find.byKey(const ValueKey('creator-site-orb'));
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    expect(find.text('Other creator'), findsNothing);
+    await tester.tap(find.text('Alpha account'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/sources/sample.one/creators/alpha');
+    final back = find.byKey(const ValueKey('detail-floating-back'));
+    expect(tester.getRect(back).top, tester.getRect(orb).top);
+    expect(
+      tester.getRect(find.byType(GalleryCreatorHeader)).top,
+      lessThan(tester.getRect(back).bottom),
+    );
+    await tester.tap(orb);
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha account'), findsNothing);
+    expect(find.text('Other creator'), findsNothing);
+    await tester.tap(find.text('Beta account'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/sources/sample.two/creators/beta');
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.path, '/sources/sample.one/creators/alpha');
+    await tester.runAsync(
+      () => app.registry.capabilityPolicies.setPolicy(
+        'sample.two',
+        const SourceCapabilityPolicy(disabledDomains: {'creator_profile'}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(orb, findsNothing);
+    expect(back.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('account and image source sheets show bound accounts only', (
     tester,
   ) async {
@@ -351,7 +410,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('混合'));
+    await tester.tap(find.byKey(const ValueKey('creator-site-orb')));
     await tester.pumpAndSettle();
     expect(find.text('Alpha account'), findsOneWidget);
     expect(find.text('Beta account'), findsOneWidget);
@@ -364,39 +423,40 @@ void main() {
     expect(app.library.find(app.creator.id)!.accounts, hasLength(3));
   });
 
-  testWidgets(
-    'host creator tabs center and stay below the fixed controls when collapsed',
-    (tester) async {
-      await openLinkedCreator(tester, accounts: 1);
-      Rect tabBounds() {
-        final tabs = find.descendant(
-          of: find.byType(TabBar),
-          matching: find.byType(Tab),
-        );
-        return tester
-            .getRect(tabs.first)
-            .expandToInclude(tester.getRect(tabs.last));
-      }
+  testWidgets('creator tabs collapse between the fixed round controls', (
+    tester,
+  ) async {
+    await openLinkedCreator(tester, accounts: 1);
+    Rect tabBounds() {
+      final tabs = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.byType(Tab),
+      );
+      return tester
+          .getRect(tabs.first)
+          .expandToInclude(tester.getRect(tabs.last));
+    }
 
-      expect(tabBounds().center.dx, closeTo(400, 1));
-      final switcher = find.byType(MixedCreatorSwitchButton);
-      final source = find.byTooltip('切换来源');
-      expect(tester.getSize(switcher).width, 112);
-      expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
-      expect(
-        tester.getRect(source).overlaps(tester.getRect(switcher)),
-        isFalse,
-      );
-      await tester.drag(find.byType(NestedScrollView), const Offset(0, -520));
-      await tester.pumpAndSettle();
-      expect(tabBounds().center.dx, closeTo(400, 1));
-      expect(
-        tabBounds().top,
-        greaterThanOrEqualTo(tester.getRect(switcher).bottom),
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(tabBounds().center.dx, closeTo(400, 1));
+    final switcher = find.byKey(const ValueKey('creator-site-orb'));
+    final source = find.byTooltip('切换来源');
+    final initial = tester.getRect(switcher);
+    expect(initial.size, const Size.square(48));
+    expect(initial.right, 788);
+    expect(
+      tester.getTopLeft(find.byType(GalleryCreatorHeader)).dy,
+      lessThan(initial.bottom),
+    );
+    expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
+    expect(tester.getRect(source).overlaps(tester.getRect(switcher)), isFalse);
+    await tester.drag(find.byType(NestedScrollView), const Offset(0, -520));
+    await tester.pumpAndSettle();
+    expect(tabBounds().center.dx, closeTo(400, 1));
+    expect(tester.getRect(switcher), initial);
+    expect(tabBounds().overlaps(initial), isFalse);
+    expect(tabBounds().top, lessThan(initial.bottom));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('same URL in a new image context rejects the old media result', (
     tester,
@@ -630,7 +690,7 @@ void main() {
       final setup = await openLinkedCreator(tester, accounts: 1);
       await tester.tap(find.text('资料'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('混合'));
+      await tester.tap(find.byKey(const ValueKey('creator-site-orb')));
       await tester.pumpAndSettle();
       final account = find.descendant(
         of: find.byType(BottomSheet),
@@ -642,7 +702,7 @@ void main() {
       expect(setup.router.state.uri.path, '/sources/sample.one/creators/alpha');
       setup.router.pop();
       await tester.pumpAndSettle();
-      expect(find.text('混合'), findsOneWidget);
+      expect(find.byKey(const ValueKey('creator-site-orb')), findsOneWidget);
       expect(find.text('本地修改记录'), findsOneWidget);
       expect(find.text('Creator site accounts'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -708,7 +768,7 @@ void main() {
   );
 
   testWidgets(
-    'an open panel disables a stopped source without losing its image preference',
+    'an open panel removes a stopped source without losing its image preference',
     (tester) async {
       final setup = await openLinkedCreator(tester);
       await tester.runAsync(
@@ -719,7 +779,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('混合'));
+      await tester.tap(find.byKey(const ValueKey('creator-site-orb')));
       await tester.pumpAndSettle();
       await tester.runAsync(
         () => setup.registry.store.save(
@@ -727,14 +787,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final tile = tester.widget<ListTile>(
-        find.ancestor(
-          of: find.text('Beta account'),
-          matching: find.byType(ListTile),
-        ),
-      );
-      expect(tile.enabled, isFalse);
-      expect(find.textContaining('来源停用或已移除，关联保留'), findsWidgets);
+      expect(find.text('Beta account'), findsNothing);
+      expect(find.text('Alpha account'), findsOneWidget);
       expect(setup.library.find(setup.creator.id)!.avatarAccountId, 'two');
       expect(tester.takeException(), isNull);
     },
@@ -787,8 +841,8 @@ void main() {
             'checkedAt': DateTime.now().toIso8601String(),
           }),
         );
-        final switcher = find.byType(MixedCreatorSwitchButton);
-        expect(tester.getSize(switcher).width, inInclusiveRange(112, 144));
+        final switcher = find.byKey(const ValueKey('creator-site-orb'));
+        expect(tester.getSize(switcher), const Size.square(48));
         expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
         await tester.drag(
           find.byType(NestedScrollView),
@@ -802,8 +856,8 @@ void main() {
         );
         expect(works.hitTestable(), findsOneWidget);
         expect(
-          tester.getRect(works).top,
-          greaterThanOrEqualTo(tester.getRect(switcher).bottom),
+          tester.getRect(works).overlaps(tester.getRect(switcher)),
+          isFalse,
         );
         final profile = find.descendant(
           of: tabs,
@@ -814,7 +868,7 @@ void main() {
         await tester.tap(profile);
         await tester.pumpAndSettle();
         expect(DefaultTabController.of(tester.element(tabs)).index, 2);
-        await tester.tap(find.text(english ? 'Mixed' : '混合'));
+        await tester.tap(find.byKey(const ValueKey('creator-site-orb')));
         await tester.pumpAndSettle();
         expect(
           find.text(english ? 'Creator site accounts' : '作者站点账号'),
@@ -848,9 +902,7 @@ void main() {
     );
   }
 
-  testWidgets('mixed creator switcher shows an empty account panel', (
-    tester,
-  ) async {
+  testWidgets('unmapped creator has no empty switcher', (tester) async {
     final directory = Directory.systemTemp.createTempSync('creator-switcher-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final library = CreatorLibraryStore(directory);
@@ -868,17 +920,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('混合'), findsOneWidget);
-    await tester.tap(find.text('混合'));
-    await tester.pumpAndSettle();
-    expect(find.text('作者站点账号'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text('尚未关联站点账号'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('creator-site-orb')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

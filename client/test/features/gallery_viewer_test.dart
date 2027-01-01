@@ -4,12 +4,14 @@ import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:wowgallery/shared/widgets/cover_backdrop.dart';
 import 'package:wowgallery/core/host_cache.dart';
 import 'package:wowgallery/core/host_strings.dart';
 import 'package:wowgallery/plugins/reader_progress.dart';
@@ -1443,4 +1445,100 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
     expect(find.text('1/3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'manga paged viewer omits CoverBackdrop, enables gaplessPlayback and keeps PageController on same-page resume',
+    (tester) async {
+      await registry.gallery.setDisplay('sample.one', 'readerMode', 'ltr');
+      final progress = ReaderProgressStore(registry.store.preferences);
+      await progress.save(
+        'sample.one',
+        'anonymous',
+        'work',
+        const ReaderPosition('0', 0, 0),
+      );
+      await open(
+        tester,
+        initial: 0,
+        pageCount: 3,
+        resume: true,
+        revealControls: false,
+        workType: 'manga',
+      );
+      expect(find.byType(CoverBackdrop), findsNothing);
+      final gallery = tester.widget<PhotoViewGallery>(
+        find.byType(PhotoViewGallery),
+      );
+      expect(gallery.gaplessPlayback, isTrue);
+      expect(gallery.pageController?.initialPage, 0);
+      final beforeController = gallery.pageController;
+      // Trigger another rebuild / frame to ensure controller identity stays stable.
+      await settleNativeImageFrames(tester, registry.file);
+      expect(
+        identical(
+          tester
+              .widget<PhotoViewGallery>(find.byType(PhotoViewGallery))
+              .pageController,
+          beforeController,
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'continuous manga reader enables gaplessPlayback and respects dataSaver scroll cache extent',
+    (tester) async {
+      await registry.gallery.setDisplay(
+        'sample.one',
+        'readerMode',
+        'continuous',
+      );
+      registry.saver = false;
+      await open(
+        tester,
+        initial: 0,
+        pageCount: 5,
+        revealControls: false,
+        workType: 'manga',
+      );
+      expect(find.byType(CoverBackdrop), findsNothing);
+      expect(
+        tester
+            .widget<PhotoView>(
+              find.descendant(
+                of: find.byType(GalleryContinuousImage).first,
+                matching: find.byType(PhotoView),
+              ),
+            )
+            .gaplessPlayback,
+        isTrue,
+      );
+      final normalList = tester.widget<ListView>(
+        find.byKey(const ValueKey('continuousReaderList')),
+      );
+      expect(
+        normalList.scrollCacheExtent,
+        const ScrollCacheExtent.viewport(0.75),
+      );
+
+      // Re-open with dataSaver enabled -> scroll cache extent drops to 0px.
+      await tester.pumpWidget(const SizedBox());
+      await settleNativeImageFrames(tester, registry.file);
+      registry.saver = true;
+      await open(
+        tester,
+        initial: 0,
+        pageCount: 5,
+        revealControls: false,
+        workType: 'manga',
+      );
+      final saverList = tester.widget<ListView>(
+        find.byKey(const ValueKey('continuousReaderList')),
+      );
+      expect(saverList.scrollCacheExtent, const ScrollCacheExtent.pixels(0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

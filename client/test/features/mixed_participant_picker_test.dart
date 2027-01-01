@@ -248,7 +248,9 @@ void main() {
       expect(selection.includesAccount('sample.two'), false);
       expect(saves, 1);
       expect(registry.pages, 0);
-      await tester.tap(find.byTooltip(ht('rCloseBrowsingOptions206')));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       expect(registry.pages, 1);
       expect(tester.takeException(), isNull);

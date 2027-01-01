@@ -1,5 +1,6 @@
 import 'video_player_controls.dart' show videoTime;
 import '../../plugins/gallery_preferences.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
@@ -236,38 +237,12 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
         : Semantics(
             label: '$label $value',
             excludeSemantics: true,
-            child: DecoratedBox(
+            child: WowCoverTag(
               key: duration
                   ? const ValueKey('video-card-duration-overlay')
                   : null,
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.64),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (field?.type != 'date' && !duration) ...[
-                      Icon(component.icon, size: 12, color: Colors.white),
-                      const SizedBox(width: 2),
-                    ],
-                    Flexible(
-                      child: Text(
-                        metric || duration ? value : text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              label: metric || duration ? value : text,
+              icon: field?.type != 'date' && !duration ? component.icon : null,
             ),
           );
     (items[slot] ??= []).add(

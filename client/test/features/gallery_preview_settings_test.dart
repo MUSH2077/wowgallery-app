@@ -1302,4 +1302,132 @@ void main() {
       expect(find.text('全屏默认画质'), findsOneWidget);
     },
   );
+
+  test('GalleryPreferences validates cardSlotDirections strictly', () {
+    expect(
+      GalleryPreferences.validate({
+        'cardSlotDirections': {
+          'topLeft': 'vertical',
+          'bottomRight': 'horizontal',
+        },
+      }),
+      {
+        'cardSlotDirections': {
+          'topLeft': 'vertical',
+          'bottomRight': 'horizontal',
+        },
+      },
+    );
+    expect(
+      () => GalleryPreferences.validate({
+        'cardSlotDirections': {'invalidSlot': 'vertical'},
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => GalleryPreferences.validate({
+        'cardSlotDirections': {'topLeft': 'diagonal'},
+      }),
+      throwsFormatException,
+    );
+  });
+
+  testWidgets(
+    'canvas editor toggles corner stacking direction between horizontal and vertical',
+    (tester) async {
+      const id = 'sample.one';
+      await registry.gallery.editCardComponent(
+        id,
+        'showVideoViews',
+        true,
+        slot: CardSnapSlot.bottomLeft,
+      );
+      await registry.gallery.editCardComponent(
+        id,
+        'showVideoDanmaku',
+        true,
+        slot: CardSnapSlot.bottomLeft,
+      );
+      final desc = SourceDescription.fromJson(const {
+        'operations': ['browse'],
+        'playback': {'detailPresentation': 'video'},
+      });
+      await tester.pumpWidget(
+        app(
+          registry,
+          CardCanvasEditorScreen(
+            registry: registry,
+            instanceId: id,
+            description: desc,
+            sampleIndex: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('canvas-slot-dir:bottomLeft'));
+      final bottomLeftSlot = find.byKey(
+        const ValueKey('canvas-slot:bottomLeft'),
+      );
+      expect(toggle, findsOneWidget);
+      expect(
+        find.descendant(of: bottomLeftSlot, matching: find.byType(Wrap)),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        cardSlotDirection(
+          registry.gallery.display(id),
+          CardSnapSlot.bottomLeft,
+        ),
+        CardSlotDirection.vertical,
+      );
+      expect(
+        find.descendant(of: bottomLeftSlot, matching: find.byType(Column)),
+        findsOneWidget,
+      );
+
+      // Verify GalleryCardView.withOverlays renders Column for vertical and Wrap for horizontal.
+      final work = SourceWork.fromJson(id, {
+        'id': 'dir-video',
+        'type': 'video',
+        'stats': {'views': 321, 'danmaku': 42},
+        'assets': [
+          {'id': 'part', 'mediaKind': 'video', 'durationMs': 103000},
+        ],
+      });
+      await tester.pumpWidget(
+        app(
+          registry,
+          Scaffold(
+            body: SizedBox(width: 220, child: SourceWorkCard(registry, work)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('card-slot:bottomLeft')),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget(find.byKey(const ValueKey('card-slot:bottomLeft'))),
+        isA<Column>(),
+      );
+
+      await registry.gallery.setCardSlotDirection(
+        id,
+        CardSnapSlot.bottomLeft,
+        CardSlotDirection.horizontal,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget(find.byKey(const ValueKey('card-slot:bottomLeft'))),
+        isA<Wrap>(),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

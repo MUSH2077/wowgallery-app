@@ -40,10 +40,60 @@ internal data class WallpaperClipSpec(
     val fitMode: String = "cover",
     val playbackSpeed: Float = 1f,
     val transition: String = "fade",
+    val muted: Boolean = true,
+    val flipHorizontal: Boolean = false,
+    val blur: Float = 0f,
+    val exposure: Float = 0f,
+    val contrast: Float = 1f,
+    val saturation: Float = 1f,
+    val warmth: Float = 0f,
+    val tint: Float = 0f,
+    val hue: Float = 0f,
+    val vignette: Float = 0f,
+    val invertColors: Boolean = false,
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(500L)
 
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("asset", asset)
+        .put("title", title)
+        .put("video", video)
+        .put("startMs", startMs)
+        .put("endMs", endMs)
+        .put("sourceDurationMs", sourceDurationMs)
+        .put("scale", scale.toDouble())
+        .put("offsetX", offsetX.toDouble())
+        .put("offsetY", offsetY.toDouble())
+        .put("rotationDeg", rotationDeg.toDouble())
+        .put("dim", dim.toDouble())
+        .put("blurBackdrop", blurBackdrop)
+        .put("fitMode", fitMode)
+        .put("playbackSpeed", playbackSpeed.toDouble())
+        .put("transition", transition)
+        .put("muted", muted)
+        .put("flipHorizontal", flipHorizontal)
+        .put("blur", blur.toDouble())
+        .put("exposure", exposure.toDouble())
+        .put("contrast", contrast.toDouble())
+        .put("saturation", saturation.toDouble())
+        .put("warmth", warmth.toDouble())
+        .put("tint", tint.toDouble())
+        .put("hue", hue.toDouble())
+        .put("vignette", vignette.toDouble())
+        .put("invertColors", invertColors)
+
     companion object {
+        val defaultSingleVideo: WallpaperClipSpec = WallpaperClipSpec(
+            id = "single-video",
+            asset = "single-video",
+            title = "",
+            video = true,
+            startMs = 0L,
+            endMs = 30_000L,
+            sourceDurationMs = 30_000L,
+        )
+
         fun fromJson(item: JSONObject): WallpaperClipSpec {
             val id = item.optString("id")
             val asset = item.optString("asset").ifEmpty { id }
@@ -69,6 +119,17 @@ internal data class WallpaperClipSpec(
                 fitMode = item.optString("fitMode", "cover").takeIf { it == "contain" } ?: "cover",
                 playbackSpeed = item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 2.0f),
                 transition = item.optString("transition", "fade").takeIf { it == "none" } ?: "fade",
+                muted = item.optBoolean("muted", true),
+                flipHorizontal = item.optBoolean("flipHorizontal", false),
+                blur = item.optDouble("blur", 0.0).toFloat().coerceIn(0f, 24f),
+                exposure = item.optDouble("exposure", 0.0).toFloat().coerceIn(-1f, 1f),
+                contrast = item.optDouble("contrast", 1.0).toFloat().coerceIn(0.6f, 1.8f),
+                saturation = item.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 2f),
+                warmth = item.optDouble("warmth", 0.0).toFloat().coerceIn(-1f, 1f),
+                tint = item.optDouble("tint", 0.0).toFloat().coerceIn(-1f, 1f),
+                hue = item.optDouble("hue", 0.0).toFloat().coerceIn(-45f, 45f),
+                vignette = item.optDouble("vignette", 0.0).toFloat().coerceIn(0f, 0.8f),
+                invertColors = item.optBoolean("invertColors", false),
             )
         }
     }

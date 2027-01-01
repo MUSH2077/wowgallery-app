@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
 import 'gallery_controls.dart';
@@ -12,14 +13,22 @@ class GalleryBrowseDisplay extends StatefulWidget {
     this.registry,
     this.instanceId, {
     this.qualities,
+    this.sections,
     super.key,
   }) : hostScope = null;
-  const GalleryBrowseDisplay.host(this.registry, this.hostScope, {super.key})
-    : instanceId = null,
-      qualities = null;
+  const GalleryBrowseDisplay.host(
+    this.registry,
+    this.hostScope, {
+    this.sections,
+    super.key,
+  }) : instanceId = null,
+       qualities = null;
   final SourceRegistry registry;
   final String? instanceId, hostScope;
   final List<String>? qualities;
+
+  /// Optional declarative subset of display sections relevant to this page.
+  final List<GalleryDisplaySection>? sections;
   @override
   State<GalleryBrowseDisplay> createState() => _GalleryBrowseDisplayState();
 }
@@ -28,21 +37,22 @@ class _GalleryBrowseDisplayState extends State<GalleryBrowseDisplay> {
   bool _savingWidth = false;
   bool get _host => widget.hostScope != null;
   String get _scope => widget.hostScope ?? widget.instanceId!;
-  List<GalleryDisplaySection> get _sections => [
-    GalleryDisplaySection.layout,
-    GalleryDisplaySection.cards,
-    if (!_host) GalleryDisplaySection.preview,
-    if (!_host) GalleryDisplaySection.quality,
-  ];
+  List<GalleryDisplaySection> get _sections =>
+      widget.sections ??
+      [
+        GalleryDisplaySection.layout,
+        GalleryDisplaySection.cards,
+        if (!_host) GalleryDisplaySection.preview,
+        if (!_host) GalleryDisplaySection.quality,
+      ];
   Set<String> get _resetKeys => {
-    ...galleryDisplaySectionKeys[GalleryDisplaySection.layout]!,
-    ...galleryDisplaySectionKeys[GalleryDisplaySection.cards]!.where(
-      (key) => !_host || key != 'restrictedMask',
-    ),
-    if (!_host) ...{
-      'previewQuality',
-      ...galleryDisplaySectionKeys[GalleryDisplaySection.preview]!,
-    },
+    for (final s in _sections)
+      if (s == GalleryDisplaySection.quality)
+        'previewQuality'
+      else
+        ...galleryDisplaySectionKeys[s]!.where(
+          (key) => !_host || key != 'restrictedMask',
+        ),
   };
 
   void _preview(String key, dynamic value) => widget.registry.gallery
@@ -90,8 +100,6 @@ class _GalleryBrowseDisplayState extends State<GalleryBrowseDisplay> {
 
   @override
   void dispose() {
-    // Notify after the route's teardown, when surviving gallery listeners can
-    // rebuild safely. Owner checks protect any newer session's preview.
     scheduleMicrotask(_clear);
     super.dispose();
   }
@@ -99,6 +107,7 @@ class _GalleryBrowseDisplayState extends State<GalleryBrowseDisplay> {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
+    final tokens = WowDesignTokens.of(context);
     return ListenableBuilder(
       listenable: widget.registry.gallery,
       builder: (context, _) {
@@ -109,35 +118,82 @@ class _GalleryBrowseDisplayState extends State<GalleryBrowseDisplay> {
             ? widget.registry.gallery.hostDisplayOverrides(_scope)
             : widget.registry.gallery.displayOverrides(_scope);
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(
-                ht(
-                  _host
-                      ? 'hCompactHostInheritanceHint'
-                      : 'hCompactInheritanceHint',
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Material(
+                color: tokens.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.cardRadius,
+                  ),
+                  side: BorderSide(
+                    color: tokens.border.withValues(alpha: 0.55),
+                    width: 0.6,
+                  ),
                 ),
-                style: Theme.of(context).textTheme.bodySmall,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(
+                              Icons.info_outline_rounded,
+                              size: 16,
+                              color: tokens.muted,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              ht(
+                                _host
+                                    ? 'hCompactHostInheritanceHint'
+                                    : 'hCompactInheritanceHint',
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: tokens.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: _savingWidth
+                              ? null
+                              : () async {
+                                  try {
+                                    await _reset(null);
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      showWowToast(
+                                        context,
+                                        ht(
+                                          'hCouldNotSaveDisplaySettingsTryAgain539',
+                                        ),
+                                        tone: WowToastTone.error,
+                                      );
+                                    }
+                                  }
+                                },
+                          icon: const Icon(Icons.restore_rounded, size: 16),
+                          label: Text(
+                            ht('hBrowseResetGroup'),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            ListTile(
-              title: Text(ht('hBrowseResetGroup')),
-              leading: const Icon(Icons.restore),
-              enabled: !_savingWidth,
-              onTap: () async {
-                try {
-                  await _reset(null);
-                } catch (_) {
-                  if (context.mounted) {
-                    showWowToast(
-                      context,
-                      ht('hCouldNotSaveDisplaySettingsTryAgain539'),
-                      tone: WowToastTone.error,
-                    );
-                  }
-                }
-              },
             ),
             for (final section in _sections)
               GalleryDisplayControls(

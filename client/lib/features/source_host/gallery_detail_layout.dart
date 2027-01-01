@@ -253,6 +253,8 @@ class _VideoDetailHeaderDelegate extends SliverPersistentHeaderDelegate {
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         child: Row(
                           children: [
+                            if (ModalRoute.canPopOf(context) == true)
+                              const SizedBox(width: 60),
                             Expanded(
                               child: InkWell(
                                 onTap: header.expand,

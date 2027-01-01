@@ -54,11 +54,15 @@ class _ViewerLayout {
 
   void restorePosition(ReaderPosition? saved) {
     if (saved != null) {
-      index = saved.resolve(work.assets);
+      final nextIndex = saved.resolve(work.assets);
+      final changedPage = nextIndex != index;
+      index = nextIndex;
       fraction = '${work.assets[index]['id']}' == saved.assetId
           ? saved.fraction
           : 0;
-      _replacePages();
+      if (changedPage) {
+        _replacePages();
+      }
     }
     continuousPages.anchor = ReaderAnchor(index, fraction);
   }

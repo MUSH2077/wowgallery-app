@@ -74,8 +74,9 @@ class _GalleryContinuousImageState extends State<GalleryContinuousImage> {
   Widget build(BuildContext context) => PhotoView(
     controller: _controller,
     imageProvider: widget.image,
+    gaplessPlayback: true,
     loadingBuilder: widget.loadingPlaceholder == null
-        ? null
+        ? (_, __) => ColoredBox(color: widget.background)
         : (_, __) => widget.loadingPlaceholder!,
     errorBuilder: widget.errorBuilder,
     backgroundDecoration: BoxDecoration(color: widget.background),
@@ -163,6 +164,7 @@ class GalleryContinuousReader extends StatefulWidget {
     required this.sizes,
     this.gap = 0,
     required this.fit,
+    this.preload = false,
     required this.controller,
     required this.pageBuilder,
     required this.onVisible,
@@ -172,6 +174,7 @@ class GalleryContinuousReader extends StatefulWidget {
   final List<Size?> sizes;
   final double gap;
   final String fit;
+  final bool preload;
   final ContinuousReaderController controller;
   final Widget Function(BuildContext, int, Size, Size) pageBuilder;
   final ValueChanged<Set<int>> onVisible;
@@ -240,24 +243,25 @@ class _GalleryContinuousReaderState extends State<GalleryContinuousReader> {
         gap: widget.gap,
       );
       final previous = _geometry;
+      final anchor = widget.controller.anchor;
       if (previous == null ||
           previous.viewport != next.viewport ||
           previous.gap != next.gap ||
           previous.heights.length != next.heights.length ||
-          !List.generate(
-            next.heights.length,
-            (index) => index,
-          ).every((index) => next.heights[index] == previous.heights[index])) {
-        final anchor = widget.controller.anchor;
+          (next.offsetFor(anchor) - previous.offsetFor(anchor)).abs() > 0.5) {
         _geometry = next;
         _restore(anchor);
+      } else {
+        _geometry = next;
       }
       return PhotoViewGestureDetectorScope(
         axis: Axis.vertical,
         child: ListView.builder(
           key: const ValueKey('continuousReaderList'),
           controller: _scroll,
-          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+          scrollCacheExtent: widget.preload
+              ? const ScrollCacheExtent.viewport(0.75)
+              : const ScrollCacheExtent.pixels(0),
           padding: EdgeInsets.only(
             bottom: math.max(0, next.viewport.height - next.heights.last),
           ),

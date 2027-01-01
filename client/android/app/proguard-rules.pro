@@ -58,3 +58,47 @@
 -keep class com.alexmercerind.media_kit_video.** { *; }
 -dontwarn com.alexmercerind.mediakitandroidhelper.**
 -dontwarn com.alexmercerind.media_kit_video.**
+
+# Steam Workshop client (narrow R8 rules; keep only reachable reflection & JNI entrypoints)
+-keepclasseswithmembernames class com.github.luben.zstd.** {
+    native <methods>;
+}
+-keep class com.github.luben.zstd.util.Native { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageV3 {
+    *** newBuilder();
+    *** getDefaultInstance();
+    *** parseFrom(...);
+    *** internalGetFieldAccessorTable();
+}
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessage {
+    *** newBuilder();
+    *** getDefaultInstance();
+    *** parseFrom(...);
+    *** internalGetFieldAccessorTable();
+}
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageV3$Builder {
+    *** internalGetFieldAccessorTable();
+}
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessage$Builder {
+    *** internalGetFieldAccessorTable();
+}
+-keepclassmembers class * extends in.dragonbra.javasteam.base.ISteamSerializable {
+    public <init>();
+}
+-keepclassmembers class * extends in.dragonbra.javasteam.base.ISteamSerializableHeader {
+    public <init>();
+}
+-keepclassmembers class * extends in.dragonbra.javasteam.base.ISteamSerializableMessage {
+    public <init>();
+}
+-keepclassmembers class * extends in.dragonbra.javasteam.steam.handlers.ClientMsgHandler {
+    public <init>();
+}
+-keep class org.spongycastle.jce.provider.BouncyCastleProvider { *; }
+-keepclassmembers class org.spongycastle.jcajce.provider.asymmetric.RSA$Mappings { *; }
+-dontwarn in.dragonbra.javasteam.**
+-dontwarn io.ktor.**
+-dontwarn okhttp3.**
+-dontwarn org.spongycastle.**
+-dontwarn org.tukaani.**
+-dontwarn com.github.luben.zstd.**

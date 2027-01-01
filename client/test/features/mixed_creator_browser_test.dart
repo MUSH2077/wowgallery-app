@@ -574,7 +574,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(jsonMap(library.settings['mixed/all'])['sort'], 'balanced');
       expect(registry.pages, reads);
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMixed(tester, registry, library);
@@ -1048,7 +1050,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(registry.pages, 2);
       expect(registry.gallery.hostDisplay('mixed/all')['layout'], 'grid');
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;

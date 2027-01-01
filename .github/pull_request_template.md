@@ -12,3 +12,4 @@
 
 - [ ] This PR only integrates source. Signing, tags, drafts, public releases and catalog changes each require explicit owner authorization.
 - [ ] Routine work keeps the app version unchanged. A release preparation PR identifies the requested channel, upgrade coverage and risks.
+- [ ] For major/minor releases or significant UI/architecture updates, reviewed and updated `README.md`, `README.en.md`, and `docs/assets/` as needed.

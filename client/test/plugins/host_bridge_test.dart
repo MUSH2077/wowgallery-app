@@ -407,4 +407,99 @@ void main() {
       );
     },
   );
+
+  test(
+    'crypto supports md5Batch, hmacSha256 RFC 4231 vector and randomHex',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final values = <String, String>{};
+      final store = SourceStore(
+        await SharedPreferences.getInstance(),
+        SourceSecrets(
+          read: (key) async => values[key],
+          write: (key, value) async => values[key] = value,
+          delete: (key) async => values.remove(key),
+        ),
+      );
+      final bridge = SourceHostBridge(
+        store,
+        http: Dio(),
+        platformCall: (instance, op, args, cancel) async => null,
+      );
+      final manifest = PluginManifest.fromJson({
+        'id': 'sample',
+        'name': 'Sample',
+        'version': '1.0.0',
+        'sdkMajor': 1,
+        'publisher': 'test',
+        'permissions': ['auth'],
+        'domains': [],
+      });
+      const instance = SourceInstance(id: 'a', pluginId: 'sample', name: 'A');
+
+      // RFC 4231 test case 2: key="Jefe", data="what do ya want for nothing?"
+      final mac =
+          await bridge.call(manifest, instance, 'crypto', {
+                'kind': 'hmacSha256',
+                'key': 'Jefe',
+                'message': 'what do ya want for nothing?',
+              }, CancelToken())
+              as Map;
+      expect(
+        mac['value'],
+        '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
+      );
+
+      final batch =
+          await bridge.call(manifest, instance, 'crypto', {
+                'kind': 'md5Batch',
+                'texts': ['a', 'b', 'abc'],
+              }, CancelToken())
+              as Map;
+      expect(batch['values'], [
+        '0cc175b9c0f1b6a831c399e269772661',
+        '92eb5ffee6ae2fec3ad71c777531578f',
+        '900150983cd24fb0d6963f7d28e17f72',
+      ]);
+
+      await expectLater(
+        bridge.call(manifest, instance, 'crypto', {
+          'kind': 'md5Batch',
+          'texts': List.filled(1001, 'x'),
+        }, CancelToken()),
+        throwsA(isA<PluginExecutionException>()),
+      );
+
+      final r1 =
+          await bridge.call(manifest, instance, 'crypto', {
+                'kind': 'randomHex',
+                'bytes': 16,
+              }, CancelToken())
+              as Map;
+      final r2 =
+          await bridge.call(manifest, instance, 'crypto', {
+                'kind': 'randomHex',
+                'bytes': 16,
+              }, CancelToken())
+              as Map;
+      expect(r1['value'], matches(r'^[0-9a-f]{32}$'));
+      expect(r1['value'], isNot(r2['value']));
+
+      // Invalid key length must not echo key contents.
+      await expectLater(
+        bridge.call(manifest, instance, 'crypto', {
+          'kind': 'hmacSha256',
+          'key': 'S' * 4097,
+          'message': 'm',
+        }, CancelToken()),
+        throwsA(
+          isA<PluginExecutionException>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains('SSSS')),
+          ),
+        ),
+      );
+    },
+  );
 }

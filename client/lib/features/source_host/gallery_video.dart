@@ -678,6 +678,8 @@ class _GalleryVideoState extends State<GalleryVideo>
         _manual = _manual || _windows?.listening.retains(_player) == true;
         _preserveOnActivation = !widget.active;
         _player!.addListener(_changed);
+        // A paused loan already has a decoded size and may send no more events.
+        _reportAspectRatio(_player!);
         setState(() {});
         return;
       }
@@ -996,6 +998,7 @@ class _GalleryVideoState extends State<GalleryVideo>
       if (!retryWithoutPreview) {
         _player = player;
         player.addListener(_changed);
+        _reportAspectRatio(player);
         setState(() {});
         if (_activePreview) {
           final lower = lowerId;
@@ -1171,16 +1174,10 @@ class _GalleryVideoState extends State<GalleryVideo>
     }
   }
 
-  void _changed() {
-    if (!mounted) return;
-    setState(() {});
-    _applyCommentSeek();
-    final player = _player;
-    _schedulePictureInPictureUpdate();
-    final playing = player?.value?.isPlaying == true;
-    final ratio = player?.value?.aspectRatio;
+  void _reportAspectRatio(VideoPlaybackController player) {
+    final ratio = player.value?.aspectRatio;
     if (widget.onAspectRatio != null &&
-        player?.videoSizeReady == true &&
+        player.videoSizeReady &&
         ratio != null &&
         ratio.isFinite &&
         ratio > 0 &&
@@ -1192,6 +1189,16 @@ class _GalleryVideoState extends State<GalleryVideo>
         }
       });
     }
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    _applyCommentSeek();
+    final player = _player;
+    _schedulePictureInPictureUpdate();
+    final playing = player?.value?.isPlaying == true;
+    if (player != null) _reportAspectRatio(player);
     if (player != null &&
         _ownsPlayback &&
         widget.detailControls &&
@@ -1415,7 +1422,12 @@ class _GalleryVideoState extends State<GalleryVideo>
             true) {
       widget.handle?._commentSeek = null;
       _cancelFormatPreparation(PluginCancellationReason.offscreen);
-      unawaited(_player?.stop(reason: VideoStopReason.inactive));
+      final player = _player;
+      if (player != null && widget.handle?._creatorVisit == player) {
+        unawaited(player.pause(reason: VideoStopReason.routeHidden));
+      } else {
+        unawaited(player?.stop(reason: VideoStopReason.inactive));
+      }
     }
     if (!old.active && _activePreview && _initialError == null) {
       if (_player == null && !_formatDismissed) {
@@ -1433,7 +1445,12 @@ class _GalleryVideoState extends State<GalleryVideo>
       widget.handle?._commentSeek = null;
       _cancelFormatPreparation(PluginCancellationReason.background);
       if (_ownsPlayback) {
-        unawaited(_player?.pause(reason: VideoStopReason.background));
+        final player = _player;
+        if (player != null && widget.handle?._creatorVisit == player) {
+          unawaited(player.stop(reason: VideoStopReason.background));
+        } else {
+          unawaited(player?.pause(reason: VideoStopReason.background));
+        }
       }
     } else if (_activePreview && _initialError == null) {
       // Returning to the app prepares the frame without restoring sound.

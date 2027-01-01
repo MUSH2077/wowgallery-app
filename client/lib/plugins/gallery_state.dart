@@ -295,6 +295,8 @@ class GalleryState extends ChangeNotifier {
       if (values['cardFields'] case final Map fields)
         'cardFields': jsonMap(fields),
       if (values['cardSlots'] case final Map slots) 'cardSlots': jsonMap(slots),
+      if (values['cardSlotDirections'] case final Map dirs)
+        'cardSlotDirections': jsonMap(dirs),
     };
   }
 
@@ -358,6 +360,11 @@ class GalleryState extends ChangeNotifier {
         'cardSlots': {
           ...jsonMap(defaults['cardSlots']),
           ...jsonMap(overrides['cardSlots']),
+        },
+      if (overrides.containsKey('cardSlotDirections'))
+        'cardSlotDirections': {
+          ...jsonMap(defaults['cardSlotDirections']),
+          ...jsonMap(overrides['cardSlotDirections']),
         },
       ..._preview(instanceId),
     };
@@ -443,6 +450,38 @@ class GalleryState extends ChangeNotifier {
   /// Updates a single card field without discarding other field selections.
   Future<void> setCardField(String id, String key, bool value) =>
       editCardComponent(id, 'field.$key', value);
+
+  Future<void> setCardSlotDirection(
+    String? id,
+    CardSnapSlot slot,
+    CardSlotDirection direction,
+  ) => _serialize(() async {
+    final values = id == null
+        ? _readDisplay(_defaultsKey)
+        : displayOverrides(id);
+    final updated = GalleryPreferences.validate({
+      ...values,
+      'cardSlotDirections': {
+        ...jsonMap(values['cardSlotDirections']),
+        slot.name: direction.name,
+      },
+    });
+    if (id == null) {
+      await _writeDisplay(_defaultsKey, updated);
+    } else {
+      final instance = store.find(id);
+      await _saveDisplay(
+        instance.copyWith(
+          navigation: {
+            ...instance.navigation,
+            'galleryVersion': 2,
+            'gallery': updated,
+          },
+        ),
+      );
+    }
+    notifyListeners();
+  });
 
   /// Restore exactly the fields on one settings page with one durable write.
   Future<void> resetDisplayKeys(String id, Iterable<String> keys) =>
@@ -745,6 +784,34 @@ class GalleryState extends ChangeNotifier {
     }
   }
 
+  // History already keeps the cover ID. Only use it as a playback hint for
+  // one complete, validated video part. The new detail must still match it.
+  String? _historyPlaybackPart(SourceWork work) {
+    if (work.type != 'video' ||
+        !work.mediaComplete ||
+        work.pageCount != 1 ||
+        work.assets.length != 1) {
+      return null;
+    }
+    try {
+      final id = work.playbackSequence?.assetIds.singleOrNull;
+      if (id == null ||
+          id != work.displayCover?['id'] ||
+          work.data.containsKey('initialPlaybackAssetId') &&
+              work.initialPlaybackAssetId != id) {
+        return null;
+      }
+      // A route hint has stricter syntax than a general asset ID.
+      return SourceWork.fromJson(work.instanceId, {
+        'id': work.id,
+        'type': 'video',
+        'initialPlaybackAssetId': id,
+      }).initialPlaybackAssetId;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> record(SourceWork work, {bool Function()? current}) async {
     if (isGlobalIncognitoEnabled(store.preferences)) return;
     var accepted = false;
@@ -764,6 +831,8 @@ class GalleryState extends ChangeNotifier {
                 'name': work.creator['name'],
               },
               'type': work.type,
+              if (_historyPlaybackPart(work) case final id?)
+                'initialPlaybackAssetId': id,
               'pageCount': work.pageCount,
               'rating': work.rating,
               'assets': [

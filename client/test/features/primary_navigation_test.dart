@@ -169,7 +169,7 @@ void main() {
       session.browserScroll(tester).position.jumpTo(120);
       await tester.pumpAndSettle();
       final reads = registry.reads.length;
-      await tester.tap(find.widgetWithText(TextButton, 'Image history'));
+      await tester.tap(find.text('Image history'));
       await tester.pumpAndSettle();
       expect(find.byType(GalleryLibrary), findsOneWidget);
       final navigation = registry.store.find('sample.one').navigation;
@@ -223,14 +223,14 @@ void main() {
   });
 
   testWidgets(
-    'reverse drag interrupts a cross-tab tap without starting middle pages',
+    'tab tap interrupts a cross-tab transition without starting middle pages',
     (tester) async {
       final opened = <int>[];
       await mountPager(tester, opened);
       await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 4'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
-      await tester.dragFrom(const Offset(200, 350), const Offset(500, 0));
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 0'));
       await tester.pumpAndSettle();
       expect(opened.toSet(), {0, 4});
       expect(selectedIndex(tester), 0);
@@ -240,45 +240,56 @@ void main() {
   );
 
   testWidgets(
-    'continuing a cross-tab tap follows the target logical neighbour',
+    'horizontal drag on content does not switch bottom navigation tabs',
     (tester) async {
       final opened = <int>[];
       await mountPager(tester, opened);
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 3'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 90));
-      await tester.dragFrom(const Offset(700, 350), const Offset(-900, 0));
+      await tester.dragFrom(const Offset(700, 350), const Offset(-600, 0));
       await tester.pumpAndSettle();
-      expect(opened.toSet(), {0, 3, 4});
-      expect(selectedIndex(tester), 4);
-      expect(find.text('Page 4').hitTestable(), findsOneWidget);
+      expect(opened.toSet(), {0});
+      expect(selectedIndex(tester), 0);
+      expect(find.text('Page 0').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('swiping root content changes section and retains browse state', (
-    tester,
-  ) async {
-    final (registry, _) = await session.mount(tester, localLibrary: true);
-    session.browserScroll(tester).position.jumpTo(120);
-    await tester.pumpAndSettle();
-    final reads = registry.reads.length;
+  testWidgets(
+    'root content drag switches browse destination without changing bottom section',
+    (tester) async {
+      final (registry, _) = await session.mount(tester, localLibrary: true);
+      session.browserScroll(tester).position.jumpTo(120);
+      await tester.pumpAndSettle();
+      final reads = registry.reads.length;
 
-    await tester.dragFrom(const Offset(650, 350), const Offset(-600, 0));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
-    );
+      // Dragging left switches the browse page's L1 destination (推荐 -> 发现),
+      // leaving bottom navigation pinned at index 0.
+      await tester.dragFrom(const Offset(650, 350), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      expect(find.byKey(const ValueKey('browse-entry-rail')), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(NavigationDestination, '浏览'));
-    await tester.pumpAndSettle();
-    expect(session.browserScroll(tester).position.pixels, 120);
-    expect(registry.reads.length, reads);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.widgetWithText(NavigationDestination, '本地'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
 
-  testWidgets('cancelled drag returns to its page and nested horizontal wins', (
+      await tester.tap(find.widgetWithText(NavigationDestination, '浏览'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('browse-entry-rail')), findsOneWidget);
+      await tester.tap(find.text('推荐'));
+      await tester.pumpAndSettle();
+      expect(session.browserScroll(tester).position.pixels, 120);
+      expect(registry.reads.length, reads + 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('nested horizontal strip scrolls without changing bottom tab', (
     tester,
   ) async {
     await mountPager(tester, [], horizontal: true);
@@ -313,6 +324,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(selectedIndex(tester), 4);
     await tester.dragFrom(const Offset(100, 350), const Offset(650, 0));
+    await tester.pumpAndSettle();
+    expect(selectedIndex(tester), 4);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 3'));
     await tester.pumpAndSettle();
     expect(selectedIndex(tester), 3);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Tab 0'));

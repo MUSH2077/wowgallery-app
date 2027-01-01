@@ -20,7 +20,6 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
 import 'creator_library_actions.dart';
 import 'creator_library_order.dart';
-import '../../shared/widgets/wow_alphabet_index_bar.dart';
 import '../../shared/widgets/host_action_theme.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
@@ -417,8 +416,6 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                       }).toList()
                     : group;
                 final items = order.arrange(matches);
-                final reserveIndex = order.byName && items.length >= 20;
-                final showIndex = reserveIndex && !_selectionController.active;
                 final selectable = [
                   for (final c in items) _toSelectable(c, library),
                 ];
@@ -681,46 +678,21 @@ class _CreatorLibraryScreenState extends ConsumerState<CreatorLibraryScreen> {
                                           : ht('hNoMatchingCreators340'),
                                     ),
                                   )
-                                : Stack(
-                                    children: [
-                                      ListView.builder(
-                                        controller: _scroll,
-                                        padding: wowScrollPadding(
-                                          context,
-                                          EdgeInsets.only(
-                                            bottom: 88,
-                                            right: reserveIndex ? 24 : 0,
-                                          ),
+                                : ListView.builder(
+                                    controller: _scroll,
+                                    padding: wowScrollPadding(
+                                      context,
+                                      const EdgeInsets.only(bottom: 88),
+                                    ),
+                                    itemCount: items.length,
+                                    itemBuilder: (context, index) =>
+                                        _CreatorLibraryTile(
+                                          key: ValueKey(items[index].id),
+                                          registry: registry,
+                                          service: service,
+                                          creator: items[index],
+                                          selectable: selectable[index],
                                         ),
-                                        itemCount: items.length,
-                                        itemBuilder: (context, index) =>
-                                            _CreatorLibraryTile(
-                                              key: ValueKey(items[index].id),
-                                              registry: registry,
-                                              service: service,
-                                              creator: items[index],
-                                              selectable: selectable[index],
-                                            ),
-                                      ),
-                                      if (showIndex)
-                                        WowAlphabetIndexBar(
-                                          letterToIndex: buildAlphabetIndexMap(
-                                            items,
-                                            (c) => c.name,
-                                          ),
-                                          onSelectIndex: (i) {
-                                            if (_scroll.hasClients) {
-                                              _scroll.jumpTo(
-                                                _scroll
-                                                        .position
-                                                        .maxScrollExtent *
-                                                    i /
-                                                    (items.length - 1),
-                                              );
-                                            }
-                                          },
-                                        ),
-                                    ],
                                   ),
                           ),
                         ],
@@ -998,26 +970,6 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
     super.dispose();
   }
 
-  Future<void> _openSiteAccount() async {
-    final service = _service!;
-    final choice = await showCreatorAccountPicker(
-      context,
-      service.library,
-      service.registry,
-      widget.id,
-    );
-    if (!mounted ||
-        choice?.account == null ||
-        ModalRoute.of(context)?.isCurrent == false) {
-      return;
-    }
-    if (!choice!.isCurrent(service.library, service.registry, widget.id)) {
-      throw FormatException(ht('hCreatorLinkChanged'));
-    }
-    final account = choice.account!;
-    await context.push(creatorPath(account.instanceId, account.creatorId));
-  }
-
   String _imageContext(CreatorAccount? account, CreatorImageKind kind) {
     final mediaKind = kind == CreatorImageKind.avatar ? 'avatar' : 'background';
     return jsonEncode([
@@ -1121,6 +1073,7 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
     if (service == null) {
       return SourceScaffold(
         title: ht('hCreator124'),
+        immersive: true,
         showNavigation: false,
         body: _error == null
             ? const Center(child: CircularProgressIndicator())
@@ -1132,10 +1085,17 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
       return SourceScaffold(
         title: ht('hCreatorRemoved706'),
         showNavigation: false,
+        immersive: true,
         body: Center(
-          child: FilledButton(
-            onPressed: () => context.go('/creator-library'),
-            child: Text(ht('hReturnToCreatorLibrary198')),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(ht('hCreatorRemoved706')),
+              FilledButton(
+                onPressed: () => context.go('/creator-library'),
+                child: Text(ht('hReturnToCreatorLibrary198')),
+              ),
+            ],
           ),
         ),
       );
@@ -1145,24 +1105,19 @@ class _MixedCreatorScreenState extends ConsumerState<MixedCreatorScreen> {
     final headerAccount = c.imageAccount(CreatorImageKind.header);
     final avatarContext = _imageContext(avatarAccount, CreatorImageKind.avatar);
     final headerContext = _imageContext(headerAccount, CreatorImageKind.header);
-    final switchWidth = MixedCreatorSwitchButton.widthFor(context);
     return SourceScaffold(
       title: c.name,
       immersive: true,
-      immersiveHeaderInFlow: true,
-      immersiveTrailing: SizedBox(
-        width: switchWidth,
-        height: kMinInteractiveDimension,
-        child: MixedCreatorSwitchButton(
-          onPressed: () => creatorUiAction(context, _openSiteAccount),
-        ),
+      immersiveTrailing: CreatorSiteSwitcher(
+        registry: service.registry,
+        library: service.library,
+        accounts: () => service.library.find(c.id)?.accounts ?? const [],
       ),
       resolveDescription: false,
       body: Stack(
         children: [
           GalleryCreatorPages(
             primary?.ref ?? CreatorRef('', c.id),
-            collapsedLeadingInset: 0,
             pages: [
               {'id': 'works', 'label': ht('hWork686')},
               {'id': 'sites', 'label': ht('hSite624')},

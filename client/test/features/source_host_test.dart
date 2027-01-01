@@ -546,11 +546,10 @@ void main() {
       expect(find.text('每日排行'), findsNothing);
       await tester.tap(find.text('发现'));
       await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<String>), findsNothing);
       expect(find.text('每日排行'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButton<String>));
-      await tester.pumpAndSettle();
       expect(find.text('热门标签'), findsOneWidget);
-      await tester.tap(find.text('每日排行').last);
+      await tester.tap(find.text('每日排行'));
       await tester.pumpAndSettle();
       expect(find.text('ranking Work 0'), findsOneWidget);
       await tester.tap(find.widgetWithText(NavigationDestination, '设置'));

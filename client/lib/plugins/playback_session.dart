@@ -31,6 +31,8 @@ abstract interface class VideoSurfaceTransport {
 
 /// Re-resolve through the registry, never by following an ungranted Location.
 typedef DashRecovery = Future<PlaybackSession> Function();
+typedef DashRedirectResolver =
+    Future<PlaybackSession> Function({required bool audio});
 
 class PlaybackSession
     implements
@@ -104,7 +106,7 @@ class PlaybackSession
     required bool Function() isCurrent,
     required void Function(Uri) checkUri,
     void Function()? onFailure,
-    DashRecovery? recoverRedirects,
+    DashRedirectResolver? recoverRedirects,
   }) => _openDash(
     http: http,
     media: media,
@@ -122,7 +124,7 @@ class PlaybackSession
     required bool Function() isCurrent,
     required void Function(Uri) checkUri,
     void Function()? onFailure,
-    DashRecovery? recoverRedirects,
+    DashRedirectResolver? recoverRedirects,
     bool inspection = false,
   }) async {
     await authorize();
@@ -206,13 +208,27 @@ class PlaybackSession
   Future<void> get closed => _closedSignal.future;
   Future<void> Function()? _onClose;
   void Function()? _onFailure;
-  DashRecovery? _recoverRedirects;
-  final _redirectsExhausted = Completer<DashRecovery>();
+  DashRedirectResolver? _recoverRedirects;
+  final _redirectsExhausted = Completer<String>();
 
   /// Only the initializing player races this signal. Once initialized, a
   /// later range request cannot switch the container of a playing session.
-  Future<DashRecovery>? get blockedDashStartup =>
-      _recoverRedirects == null ? null : _redirectsExhausted.future;
+  Future<DashRecovery>? get blockedDashStartup {
+    if (_dashMedia == null || _inspection) return null;
+    return _redirectsExhausted.future.then((role) {
+      final resolve = _recoverRedirects;
+      // Even the last attempt must interrupt decoder initialization. Otherwise
+      // a denied audio track looks like a decoder failure and lowers video quality.
+      if (resolve == null) {
+        throw PluginExecutionException(
+          role == 'audio' ? '音轨地址不可用，请重试' : '视频地址不可用，请重试',
+          code: 'permission',
+        );
+      }
+      return () => resolve(audio: role == 'audio');
+    });
+  }
+
   String? errorCode;
   @override
   String? errorMessage;
@@ -669,8 +685,7 @@ class PlaybackSession
             if (!useMirror()) {
               // Count only this GET's denied redirects. A missing Location,
               // HTTP error or interrupted request is not an authorization miss.
-              final recover = _recoverRedirects;
-              if (recover != null &&
+              if (track != null &&
                   request.method == 'GET' &&
                   deniedRedirects == trackResources.length &&
                   !_redirectsExhausted.isCompleted) {
@@ -679,7 +694,7 @@ class PlaybackSession
                   kind: role,
                   count: deniedRedirects,
                 );
-                _redirectsExhausted.complete(recover);
+                _redirectsExhausted.complete(role);
               }
               rethrow;
             }

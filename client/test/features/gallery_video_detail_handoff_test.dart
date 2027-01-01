@@ -131,7 +131,11 @@ class HandoffRegistry extends InlineRegistry {
 }
 
 class HandoffPlatform extends InlinePlatform {
-  HandoffPlatform({this.firstStartError});
+  HandoffPlatform({
+    this.firstStartError,
+    this.videoSize = const Size(640, 360),
+  });
+  final Size videoSize;
   final PlatformException? firstStartError;
   final events = <int, StreamController<VideoEvent>>{};
   final positions = <int, Duration>{};
@@ -149,7 +153,7 @@ class HandoffPlatform extends InlinePlatform {
         VideoEvent(
           eventType: VideoEventType.initialized,
           duration: const Duration(seconds: 22),
-          size: const Size(640, 360),
+          size: videoSize,
         ),
       );
     }
@@ -198,6 +202,7 @@ class HandoffHarness {
     bool supportsCommentTimeLinks = false,
     bool supportsDanmaku = false,
     bool directDetail = false,
+    Size videoSize = const Size(640, 360),
     List<SourceWork> episodes = const [],
     bool supportsVideoDetail = false,
     bool longCommentList = false,
@@ -210,7 +215,8 @@ class HandoffHarness {
       ..supportsDanmaku = supportsDanmaku
       ..supportsVideoDetail = supportsVideoDetail
       ..longCommentList = longCommentList;
-    final platform = HandoffPlatform(), previous = VideoPlayerPlatform.instance;
+    final platform = HandoffPlatform(videoSize: videoSize),
+        previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previous);
     final harness = HandoffHarness(
@@ -404,7 +410,131 @@ Future<void> finishVideo(WidgetTester tester, HandoffHarness h) async {
 }
 
 void main() {
-  for (final mode in ['playing', 'paused', 'unrelated', 'contextChanged']) {
+  for (final size in [
+    const Size(640, 480),
+    const Size(360, 640),
+    const Size(960, 400),
+  ]) {
+    testWidgets('detail follows decoded video size $size across rotation', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'ratio',
+        'title': 'Ratio',
+        'type': 'video',
+        'assets': [videoAsset()],
+      });
+      final h = await HandoffHarness.mount(
+        tester,
+        work: work,
+        response: Future.value(work.data),
+        supportsVideoDetail: true,
+        supportsComments: true,
+        videoSize: size,
+        directDetail: true,
+      );
+      try {
+        for (final viewport in [
+          const Size(360, 780),
+          const Size(800, 360),
+          const Size(920, 480),
+        ]) {
+          tester.view.physicalSize = viewport;
+          await settleVideo(tester);
+          final picture = tester.getRect(
+            find.byKey(const ValueKey('handoff-native-video-view')),
+          );
+          final frame = tester.getRect(
+            find.byKey(const ValueKey('video-gesture-surface')),
+          );
+          final header = tester.getRect(find.byType(GalleryDetailLayout));
+          final availableWidth = viewport.width >= 850
+              ? header.width * .6
+              : viewport.width > viewport.height
+              ? header.width - 24
+              : header.width;
+          final availableHeight = viewport.width >= 850
+              ? header.height
+              : viewport.width > viewport.height
+              ? header.height * 5 / 11 - 24
+              : header.height * .56;
+          final fitted = applyBoxFit(
+            BoxFit.contain,
+            size,
+            Size(availableWidth, availableHeight),
+          ).destination;
+          expect(picture.width, closeTo(fitted.width, 1));
+          expect(picture.height, closeTo(fitted.height, 1));
+          expect(picture.size.aspectRatio, closeTo(size.aspectRatio, .001));
+          expect(
+            picture.center.dx,
+            closeTo(
+              header.left + header.width * (viewport.width >= 850 ? .3 : .5),
+              1,
+            ),
+          );
+          expect(frame.height, closeTo(picture.height, 1));
+        }
+        h.oneLivePlayer();
+      } finally {
+        await finishVideo(tester, h);
+      }
+    });
+  }
+
+  testWidgets('back floats over a playing video and follows its controls', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(tester.view.reset);
+    final work = SourceWork.fromJson('sample.one', {
+      'id': 'overlay',
+      'title': 'Overlay',
+      'type': 'video',
+      'assets': [videoAsset()],
+    });
+    final h = await HandoffHarness.mount(
+      tester,
+      work: work,
+      supportsComments: true,
+      response: Future.value(work.data),
+      supportsVideoDetail: true,
+    );
+    try {
+      await h.open(tester);
+      final back = find.byKey(const ValueKey('detail-floating-back'));
+      final frame = find.byKey(const ValueKey('video-gesture-surface'));
+      expect(tester.getRect(frame).top, 0);
+      expect(tester.getRect(frame).contains(tester.getCenter(back)), isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(back.hitTestable(), findsNothing);
+      await tester.tap(frame);
+      // A single tap is confirmed after the double-tap window.
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(back.hitTestable(), findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(SourceWorkDetail), findsNothing);
+      h.oneLivePlayer();
+    } finally {
+      await finishVideo(tester, h);
+    }
+  });
+
+  for (final mode in [
+    'playing',
+    'paused',
+    'unrelated',
+    'contextChanged',
+    'background',
+    'evicted',
+  ]) {
     testWidgets('creator route return $mode', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(426, 900);
@@ -442,13 +572,43 @@ void main() {
           findsOneWidget,
         );
         expect(h.platform.playing, isEmpty);
+        if (mode == 'playing' || mode == 'paused') {
+          // A fresh resolution can return only unusable redirects for the
+          // audio track. The original player must still own the paused stream.
+          h.oneLivePlayer();
+        }
         if (mode == 'contextChanged') {
           h.registry.epoch++;
         }
+        if (mode == 'background') {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await settleVideo(tester);
+          expect(h.platform.released, {1});
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await settleVideo(tester);
+        }
+        if (mode == 'evicted') {
+          unawaited(p.stop());
+          await settleVideo(tester);
+          expect(h.platform.released, {1});
+        }
         await h.back(tester);
         await settleVideo(tester);
-        expect(h.platform.playing.length, mode == 'playing' ? 1 : 0);
-        if (mode == 'playing') {
+        expect(
+          h.platform.playing.length,
+          mode == 'playing' || mode == 'evicted' ? 1 : 0,
+        );
+        if (mode == 'evicted') {
+          expect(h.registry.opened, hasLength(2));
+          expect(controls(tester).value?.position, const Duration(seconds: 7));
+        }
+        if (mode == 'playing' || mode == 'paused') {
+          h.oneLivePlayer();
+          expect(controls(tester), same(p));
           expect(controls(tester).value?.position, const Duration(seconds: 7));
         }
       } finally {

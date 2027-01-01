@@ -2,6 +2,8 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 enum CardSnapSlot { topLeft, topRight, bottomLeft, bottomRight, footer }
 
+enum CardSlotDirection { horizontal, vertical }
+
 CardSnapSlot cardSlot(
   Map<String, dynamic> settings,
   String key,
@@ -13,10 +15,24 @@ CardSnapSlot cardSlot(
       fallback;
 }
 
+CardSlotDirection cardSlotDirection(
+  Map<String, dynamic> settings,
+  CardSnapSlot slot, {
+  CardSlotDirection fallback = CardSlotDirection.horizontal,
+}) {
+  final directions = settings['cardSlotDirections'];
+  final saved = directions is Map ? directions[slot.name] : null;
+  return CardSlotDirection.values
+          .where((item) => item.name == saved)
+          .firstOrNull ??
+      fallback;
+}
+
 /// Shared presentation defaults; source queries and credentials never belong here.
 class GalleryPreferences {
   static const cardKeys = {
     'layout',
+    'cardStyle',
     'showTitle',
     'showCreator',
     'showTime',
@@ -37,12 +53,14 @@ class GalleryPreferences {
     'spacingDp': 8,
     'tileRadius': 24,
     'cardPalette': 'inherit',
+    'cardStyle': 'standard',
     'showTitle': true,
     'showCreator': true,
     'showBadges': true,
     'showTime': false,
     'cardFields': <String, bool>{},
     'cardSlots': <String, String>{},
+    'cardSlotDirections': <String, String>{},
     'showVideoDuration': true,
     'showVideoViews': true,
     'showVideoDanmaku': true,
@@ -77,6 +95,7 @@ class GalleryPreferences {
   };
   static const choices = <String, List<String>>{
     'cardPalette': ['inherit', 'paper', 'darkroom'],
+    'cardStyle': ['standard', 'dynamicColor', 'frostedOverlay'],
     'layout': ['masonry', 'grid', 'image', 'list', 'post', 'timeline'],
     'densityPortrait': ['compact', 'balanced', 'comfortable'],
     'densityLandscape': ['compact', 'balanced', 'comfortable'],
@@ -112,6 +131,20 @@ class GalleryPreferences {
                   !CardSnapSlot.values.any((slot) => slot.name == field.value),
             )) {
           throw const FormatException('卡片位置无效');
+        }
+        continue;
+      }
+      if (entry.key == 'cardSlotDirections') {
+        if (value is! Map ||
+            value.length > CardSnapSlot.values.length ||
+            value.entries.any(
+              (field) =>
+                  !CardSnapSlot.values.any((slot) => slot.name == field.key) ||
+                  !CardSlotDirection.values.any(
+                    (dir) => dir.name == field.value,
+                  ),
+            )) {
+          throw const FormatException('卡片堆叠方向无效');
         }
         continue;
       }

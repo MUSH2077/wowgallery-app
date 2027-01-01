@@ -84,9 +84,14 @@ class WowResultsTransition extends StatefulWidget {
     super.key,
     required this.revision,
     required this.child,
+    this.direction = 0,
   });
   final Object? revision;
   final Widget child;
+
+  /// Pure 2D directional transition hint:
+  /// `-1` = previous/left, `+1` = next/right, `0` = neutral peer transition.
+  final int direction;
   @override
   State<WowResultsTransition> createState() => _WowResultsTransitionState();
 }
@@ -96,7 +101,7 @@ class _WowResultsTransitionState extends State<WowResultsTransition>
   late final _animation = AnimationController(
     vsync: this,
     value: 1,
-    duration: WowDesignTokens.standardMotion,
+    duration: const Duration(milliseconds: 120),
   );
   @override
   void didUpdateWidget(WowResultsTransition oldWidget) {
@@ -114,8 +119,19 @@ class _WowResultsTransitionState extends State<WowResultsTransition>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      wowPageTransition(context, _animation, widget.child);
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+    final curved = CurvedAnimation(
+      parent: _animation,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
+      child: widget.child,
+    );
+  }
 }
 
 /// Launcher-style direct-manipulation wrapper:

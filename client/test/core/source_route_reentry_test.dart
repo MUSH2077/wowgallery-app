@@ -271,7 +271,12 @@ void main() {
     final historyBounds = tester.getRect(history);
     await chooseSite(tester, 'Alpha account');
     expect(find.byType(SourceCreator), findsOneWidget);
-    await tester.tap(find.text('已入库'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('detail-library-dock')),
+        matching: find.byType(IconButton),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(MixedCreatorScreen), findsOneWidget);
     await chooseSite(tester, 'Alpha account');
@@ -348,7 +353,12 @@ void main() {
     (tester) async {
       final app = await mountReentryApp(tester);
       await chooseSite(tester, 'Alpha account');
-      await tester.tap(find.text('已入库'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('detail-library-dock')),
+          matching: find.byType(IconButton),
+        ),
+      );
       await tester.pumpAndSettle();
       await chooseSite(tester, 'Beta account');
       final before = app.registry.reads

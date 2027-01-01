@@ -61,6 +61,7 @@ Future<bool> showGalleryAction(
   Map<String, dynamic> action, {
   Map<String, dynamic> initialValues = const {},
   Map<String, dynamic>? entity,
+  ValueChanged<Map<String, dynamic>>? onReceipt,
 }) async {
   final session = registry.browseSessionContext(ref.instanceId);
   final description = registry.cachedDescription(ref.instanceId);
@@ -164,6 +165,9 @@ Future<bool> showGalleryAction(
       wasFavorite: bookmark.isFavorite,
       journaled: action['confirmedWrite'] == true,
     );
+  }
+  if (saved && receipt != null) {
+    onReceipt?.call(receipt!);
   }
   return saved;
 }

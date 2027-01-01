@@ -1106,7 +1106,10 @@ class _SourcePlaybackSessions {
     final canRecoverRedirects =
         maxHeight != null &&
         description.playback.data['dashRedirectRecovery'] == true;
-    if (dashRedirectsExhausted && !canRecoverRedirects) {
+    // If every locator redirects outside the grant, refresh the same tracks
+    // once. Only an opted-in automatic selection may switch to MP4 instead.
+    final recoverAsMp4 = dashRedirectsExhausted && canRecoverRedirects;
+    if (dashRedirectsExhausted && (selection == null || !hasDashAccess)) {
       throw const PluginExecutionException(
         '此插件尚未声明视频播放能力',
         code: 'unsupported',
@@ -1137,7 +1140,7 @@ class _SourcePlaybackSessions {
                 'purpose': 'playback',
                 if (selection != null) 'selection': selection.toJson(),
                 if (maxHeight != null) 'automaticMp4MaxHeight': maxHeight,
-                if (dashRedirectsExhausted) 'dashRedirectsExhausted': true,
+                if (recoverAsMp4) 'dashRedirectsExhausted': true,
                 if (selection?.video.profileId case final profile?)
                   'profileId': profile,
                 if (variantId ?? ref.variantId case final selected?)
@@ -1160,7 +1163,8 @@ class _SourcePlaybackSessions {
     }
 
     late final PlaybackSession session;
-    if (dashRedirectsExhausted && raw?['kind'] != 'http') {
+    if (dashRedirectsExhausted &&
+        raw?['kind'] != (recoverAsMp4 ? 'http' : 'dash')) {
       throw const PluginExecutionException('来源未返回所选分轨媒体', code: 'protocol');
     }
     if (prepared != null || raw?['kind'] == 'dash') {
@@ -1195,16 +1199,17 @@ class _SourcePlaybackSessions {
         isCurrent: current,
         checkUri: checkHttpUri,
         onFailure: rejectCached,
-        recoverRedirects: !canRecoverRedirects
+        recoverRedirects: selection == null || dashRedirectsExhausted
             ? null
-            : () {
+            : ({required bool audio}) {
+                // A blocked audio CDN says nothing about the video resolution.
+                // Refresh the same DASH selection without negotiating lower MP4.
                 // The original account, grant and catalog must still be current.
-                // Re-enter normal resolution for a fresh, independently checked MP4.
                 checkCurrent();
                 return openPlayback(
                   ref,
                   selection: selection,
-                  automatic: true,
+                  automatic: !audio && canRecoverRedirects,
                   dashRedirectsExhausted: true,
                   cancellation: cancellation,
                 );

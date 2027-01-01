@@ -178,7 +178,9 @@ void main() {
       await tester.tap(find.text('Capacity one').last);
       await tester.pumpAndSettle();
       final reads = store.snapshots;
-      await tester.tap(find.byTooltip('关闭浏览选项'));
+      Navigator.of(
+        tester.element(find.byType(SingleChildScrollView).last),
+      ).pop();
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const Key('library-group-count'))).data,

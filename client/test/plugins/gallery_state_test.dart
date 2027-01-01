@@ -47,6 +47,48 @@ void main() {
   );
 
   test(
+    'history can prepare a single verified video part without retaining URLs',
+    () async {
+      Future<String?> revisit(
+        List<String> ids, {
+        bool complete = true,
+        String? hint,
+      }) async {
+        final work = SourceWork.fromJson('one', {
+          'id': 'movie',
+          'type': 'video',
+          'pageCount': ids.length,
+          'mediaComplete': complete,
+          'assets': [
+            for (final id in ids)
+              {
+                'id': id,
+                'kind': 'http',
+                'mediaKind': 'video',
+                'formatCatalog': true,
+                'pageUrl': 'https://example.org/private',
+              },
+          ],
+          if (hint != null) 'initialPlaybackAssetId': hint,
+          'playbackSequence': {'assetIds': ids, 'autoAdvance': true},
+        });
+        await gallery.record(work);
+        final row = jsonMaps(gallery.local('one')['history']).single;
+        expect(row.toString(), isNot(contains('example.org')));
+        expect(row, isNot(contains('playbackSequence')));
+        return SourceWork.fromJson('one', row).initialPlaybackAssetId;
+      }
+
+      expect(await revisit(['123']), '123');
+      expect(await revisit(['123', '456']), isNull);
+      expect(await revisit(['123'], complete: false), isNull);
+      expect(await revisit(['123'], hint: '456'), isNull);
+      expect(await revisit(['123'], hint: '123'), '123');
+      expect(await revisit(['bad?code']), isNull);
+    },
+  );
+
+  test(
     'saving the active page twice does not re-notify every source',
     () async {
       var saves = 0;

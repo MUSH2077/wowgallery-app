@@ -3,13 +3,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../plugins/manga_performance_trace.dart';
+
 /// A presentation-only page layout. The original cache file is never rewritten.
 /// Include the layout in the framework cache key so a plain cover cannot reuse
 /// a processed chapter page, or vice versa.
 class MangaPageImage extends ImageProvider<MangaPageImage> {
-  const MangaPageImage(this.file, this.bands);
+  const MangaPageImage(this.file, this.bands, {this.targetWidth});
   final File file;
   final int bands;
+  final int? targetWidth;
 
   @override
   Future<MangaPageImage> obtainKey(ImageConfiguration configuration) =>
@@ -22,6 +25,7 @@ class MangaPageImage extends ImageProvider<MangaPageImage> {
   ) => OneFrameImageStreamCompleter(key._load());
 
   Future<ImageInfo> _load() async {
+    final watch = MangaPerformanceTrace.enabled ? (Stopwatch()..start()) : null;
     final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
@@ -33,11 +37,26 @@ class MangaPageImage extends ImageProvider<MangaPageImage> {
             'Page dimensions exceed the reader limit',
           );
         }
-        final codec = await descriptor.instantiateCodec();
+        final useWidth =
+            targetWidth != null &&
+                targetWidth! > 0 &&
+                targetWidth! < descriptor.width &&
+                (descriptor.height * targetWidth!) ~/ descriptor.width >= bands
+            ? targetWidth
+            : null;
+        final codec = await descriptor.instantiateCodec(targetWidth: useWidth);
         try {
           final frame = await codec.getNextFrame();
           try {
-            return ImageInfo(image: await arrangePageBands(frame.image, bands));
+            final arranged = await arrangePageBands(frame.image, bands);
+            if (watch != null) {
+              MangaPerformanceTrace.record(
+                'manga_first_page_decoded',
+                count: bands,
+                extraMs: watch.elapsedMilliseconds,
+              );
+            }
+            return ImageInfo(image: arranged);
           } finally {
             frame.image.dispose();
           }
@@ -56,9 +75,10 @@ class MangaPageImage extends ImageProvider<MangaPageImage> {
   bool operator ==(Object other) =>
       other is MangaPageImage &&
       file.path == other.file.path &&
-      bands == other.bands;
+      bands == other.bands &&
+      targetWidth == other.targetWidth;
   @override
-  int get hashCode => Object.hash(file.path, bands);
+  int get hashCode => Object.hash(file.path, bands, targetWidth);
 }
 
 /// The first displayed band includes any rows left over from integer division.

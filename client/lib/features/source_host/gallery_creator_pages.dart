@@ -1,4 +1,6 @@
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import '../../shared/widgets/wow_hierarchy_rails.dart';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'source_browser.dart';
@@ -13,7 +15,6 @@ class GalleryCreatorPages extends StatelessWidget {
     required this.profile,
     this.pageBodies,
     this.onVisiblePageChanged,
-    this.collapsedLeadingInset,
     super.key,
   });
   final CreatorRef creator;
@@ -24,19 +25,15 @@ class GalleryCreatorPages extends StatelessWidget {
   /// Empty when the route/app is hidden. IDs are independent of display labels.
   final ValueChanged<String>? onVisiblePageChanged;
 
-  /// Space for the host control while collapsed; null preserves source layout.
-  final double? collapsedLeadingInset;
-
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
     final extent = math.max(
-      56.0,
-      MediaQuery.textScalerOf(context).scale(16) + 24,
+      44.0,
+      MediaQuery.textScalerOf(context).scale(14) + 24,
     );
-    final tabs = TabBar(
-      isScrollable: true,
-      tabAlignment: TabAlignment.center,
+    final tabs = buildWowDetailTabBar(
+      context,
       tabs: [
         for (final page in pages) Tab(text: '${page['label']}'),
         Tab(text: ht('hProfile674')),
@@ -66,19 +63,14 @@ class GalleryCreatorPages extends StatelessWidget {
                     handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
                       context,
                     ),
-                    sliver: SliverLayoutBuilder(
-                      builder: (context, constraints) => SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _CreatorTabHeader(
-                          Theme.of(context).colorScheme.surface,
-                          innerScrolled ||
-                              (collapsedLeadingInset != null &&
-                                  constraints.remainingPaintExtent >=
-                                      constraints.viewportMainAxisExtent -
-                                          extent),
-                          extent,
-                          collapsedLeadingInset,
-                          tabs,
+                    sliver: SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _CreatorTabHeader(
+                        tokens: WowDesignTokens.of(context),
+                        extent: extent,
+                        tabs: tabs,
+                        disableAnimations: MediaQuery.disableAnimationsOf(
+                          context,
                         ),
                       ),
                     ),
@@ -228,48 +220,55 @@ class _CreatorBrowserState extends State<_CreatorBrowser>
       ...jsonMap(selected?['parameters']),
       'id': widget.creator.id,
     };
+    final excludedKeys = <String>{
+      for (final variant in variants) ...jsonMap(variant['parameters']).keys,
+    };
+    final selectedIndex = selected == null
+        ? 0
+        : variants.indexWhere(
+            (v) =>
+                identical(v, selected) ||
+                '${v['parameters']}' == '${selected['parameters']}',
+          );
+    final selectedId = '${selectedIndex < 0 ? 0 : selectedIndex}';
     return SourceBrowser(
       key: ValueKey('${widget.page['operation']}/$parameters'),
       nested: true,
       instanceId: widget.creator.instanceId,
       operation: '${widget.page['operation']}',
       parameters: parameters,
-      header: variants.isEmpty
+      excludedInlineFilterKeys: excludedKeys,
+      header: variants.length <= 1
           ? null
-          : Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  for (final variant in variants)
-                    ChoiceChip(
-                      label: Text('${variant['label']}'),
-                      selected:
-                          identical(variant, selected) ||
-                          '${variant['parameters']}' ==
-                              '${selected?['parameters']}',
-                      onSelected: (_) => setState(() => _variant = variant),
-                    ),
-                ],
-              ),
+          : WowSubScopeRail(
+              compact: true,
+              items: [
+                for (var i = 0; i < variants.length; i++)
+                  WowScopeItem(id: '$i', label: '${variants[i]['label']}'),
+              ],
+              selectedId: selectedId,
+              onSelected: (id) {
+                final idx = int.tryParse(id);
+                if (idx != null && idx >= 0 && idx < variants.length) {
+                  setState(() => _variant = variants[idx]);
+                }
+              },
             ),
     );
   }
 }
 
 class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
-  _CreatorTabHeader(
-    this.color,
-    this.reserveLeading,
-    this.extent,
-    this.collapsedLeadingInset,
-    this.tabs,
-  );
-  final Color color;
-  final bool reserveLeading;
+  _CreatorTabHeader({
+    required this.tokens,
+    required this.extent,
+    required this.tabs,
+    required this.disableAnimations,
+  });
+  final WowDesignTokens tokens;
   final double extent;
-  final double? collapsedLeadingInset;
   final TabBar tabs;
+  final bool disableAnimations;
   @override
   double get minExtent => extent;
   @override
@@ -281,14 +280,23 @@ class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     HostStrings.bind(context);
-    return ColoredBox(
-      color: color,
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: overlapsContent || reserveLeading
-              ? collapsedLeadingInset ?? 112
-              : 0,
+    final pinned = overlapsContent || shrinkOffset > 0;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.canvas,
+        border: Border(
+          bottom: BorderSide(
+            color: tokens.border.withValues(alpha: pinned ? 0.5 : 0.25),
+            width: 0.6,
+          ),
         ),
+      ),
+      child: AnimatedPadding(
+        duration: disableAnimations
+            ? Duration.zero
+            : WowDesignTokens.fastMotion,
+        curve: WowDesignTokens.outQuintEnter,
+        padding: EdgeInsets.symmetric(horizontal: pinned ? 64 : 12),
         child: Align(alignment: Alignment.center, child: tabs),
       ),
     );
@@ -296,9 +304,8 @@ class _CreatorTabHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_CreatorTabHeader old) =>
-      old.color != color ||
+      old.tokens != tokens ||
       old.tabs != tabs ||
       old.extent != extent ||
-      old.collapsedLeadingInset != collapsedLeadingInset ||
-      old.reserveLeading != reserveLeading;
+      old.disableAnimations != disableAnimations;
 }
