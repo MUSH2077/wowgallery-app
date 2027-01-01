@@ -9,7 +9,7 @@
   <a href="https://github.com/MUSH2077/wowgallery-app/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/MUSH2077/wowgallery-app/total?style=flat-square&amp;label=Downloads&amp;color=0d7493"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/releases/latest"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288?style=flat-square"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/actions/workflows/verify.yml"><img alt="Verify" src="https://img.shields.io/github/actions/workflow/status/MUSH2077/wowgallery-app/verify.yml?branch=main&amp;style=flat-square&amp;label=Verify"></a>
-  <a href="PLUGIN_CONTRACT.md"><img alt="Plugin SDK 1.24.0" src="https://img.shields.io/badge/Plugin%20SDK-1.24.0-0d9488?style=flat-square"></a>
+  <a href="PLUGIN_CONTRACT.md"><img alt="Plugin SDK 1.25.0" src="https://img.shields.io/badge/Plugin%20SDK-1.25.0-0d9488?style=flat-square"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2673c9?style=flat-square"></a>
 </p>
 
@@ -35,6 +35,7 @@
 | 能力模块 | 核心体验 |
 | --- | --- |
 | **统一存储与图库** | 将本机相册、系统选择器授权目录、WebDAV 与 SMB 共享整合进同一套瀑布流与时间线界面，支持星标、历史、屏蔽与跨站作者库 |
+| **浏览与漫画阅读** | 自定义卡片样式和分组导航，直接从详情页切换章节、继续阅读，或查看兼容来源提供的评论 |
 | **双轨插件沙箱** | 同时支持 `d4rt` 隔离 Worker 与新一代 QuickJS `js-0.1` 原生沙箱（32 MiB 堆上限），以及插件可选的 Layer 2 声明式 2D `SurfaceRenderer` 独立界面 |
 | **实例级能力策略** | 每个来源实例支持一键**只读模式**、10 个语义能力域与单操作/单分区开关；在投影层与执行层双重拦截，未授权入口自动隐藏 |
 | **双引擎媒体与编辑** | 集成 Media3 与 libmpv 双引擎视频播放（支持 DASH / MKV / ASS 弹幕字幕回退与音频隐私增强），并提供 Proof/Flow 图片编辑与壁纸裁剪 |

@@ -9,7 +9,7 @@
   <a href="https://github.com/MUSH2077/wowgallery-app/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/MUSH2077/wowgallery-app/total?style=flat-square&amp;label=Downloads&amp;color=0d7493"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/releases/latest"><img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-365288?style=flat-square"></a>
   <a href="https://github.com/MUSH2077/wowgallery-app/actions/workflows/verify.yml"><img alt="Verify" src="https://img.shields.io/github/actions/workflow/status/MUSH2077/wowgallery-app/verify.yml?branch=main&amp;style=flat-square&amp;label=Verify"></a>
-  <a href="PLUGIN_CONTRACT.md"><img alt="Plugin SDK 1.24.0" src="https://img.shields.io/badge/Plugin%20SDK-1.24.0-0d9488?style=flat-square"></a>
+  <a href="PLUGIN_CONTRACT.md"><img alt="Plugin SDK 1.25.0" src="https://img.shields.io/badge/Plugin%20SDK-1.25.0-0d9488?style=flat-square"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2673c9?style=flat-square"></a>
 </p>
 
@@ -35,6 +35,7 @@
 | Pillar | What You Get |
 | --- | --- |
 | **Unified Storage & Library** | Browse device photos, picker-granted folders, WebDAV, and SMB shares inside one masonry & timeline library with favorites, history, blocking, and a cross-source creator library |
+| **Browsing and manga** | Customize card styles and grouped navigation. Switch chapters, resume reading or view comments from a compatible source on the detail page |
 | **Dual-Track Plugin Sandbox** | Runs both `d4rt` isolated workers and the next-gen QuickJS `js-0.1` native sandbox (32 MiB heap ceiling), plus optional Layer 2 declarative 2D `SurfaceRenderer` screens |
 | **Per-Instance Capability Policy** | Toggle **Read-Only Mode**, 10 semantic capability domains, and individual operations/sections per instance; enforced at both UI projection and runtime execution layers |
 | **Dual-Engine Media & Editor** | Media3 and libmpv video playback (DASH / MKV / ASS danmaku & subtitle fallback plus audio privacy), alongside the Proof/Flow image editor and wallpaper clip studio |
