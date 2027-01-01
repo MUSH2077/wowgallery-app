@@ -422,6 +422,85 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'overflowing rail scrolls horizontally without scrubbing selection and editing disables scrub',
+      (tester) async {
+        var selected = 'item0';
+        final items = [
+          for (var i = 0; i < 12; i++)
+            WowScopeItem(id: 'item$i', label: '分区标签 $i'),
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                body: SizedBox(
+                  width: 240,
+                  child: WowEditorialTabStrip(
+                    items: items,
+                    selectedId: selected,
+                    onSelected: (id) => setState(() => selected = id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scroll = find.descendant(
+          of: find.byType(WowEditorialTabStrip),
+          matching: find.byType(Scrollable),
+        );
+        final beforeOffset = tester
+            .state<ScrollableState>(scroll)
+            .position
+            .pixels;
+        await tester.drag(scroll, const Offset(-160, 0));
+        await tester.pumpAndSettle();
+        final afterOffset = tester
+            .state<ScrollableState>(scroll)
+            .position
+            .pixels;
+        expect(afterOffset, greaterThan(beforeOffset));
+        expect(selected, 'item0');
+
+        // Editing mode disables horizontal drag scrubbing even when non-overflowing.
+        var editSelected = 'a';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                body: SizedBox(
+                  width: 400,
+                  child: WowEditorialTabStrip(
+                    items: const [
+                      WowScopeItem(id: 'a', label: '甲'),
+                      WowScopeItem(id: 'b', label: '乙'),
+                      WowScopeItem(id: 'c', label: '丙'),
+                    ],
+                    selectedId: editSelected,
+                    editing: true,
+                    onSelected: (id) => setState(() => editSelected = id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byType(WowEditorialTabStrip),
+          const Offset(120, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(editSelected, 'a');
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('SourceBrowser Integrated Editorial Ribbon integration', () {

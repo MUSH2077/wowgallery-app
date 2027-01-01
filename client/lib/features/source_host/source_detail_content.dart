@@ -685,16 +685,24 @@ class _WorkDetailContent {
       }
       final incognito = isGlobalIncognitoEnabled(registry.store.preferences);
       final cacheScope = registry.browseSessionContext(workRef.instanceId);
-      final detailCache = !incognito && isMangaCandidate
-          ? await registry.mangaDetailCache
-          : null;
-      var usedDetailCache = false;
       // Keep preview geometry in sync with the current layout declaration while
       // the fresh work loads. Comment reads still require the accepted work.
       bool currentRead() =>
           active() &&
           responseCurrent(sessionVersion) &&
           generation == _generation;
+      Future<MangaDetailCache?> resolveDetailCache() async {
+        try {
+          return await registry.mangaDetailCache;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      final detailCache = !incognito && isMangaCandidate
+          ? await resolveDetailCache()
+          : null;
+      var usedDetailCache = false;
       if (detailCache != null && currentRead()) {
         try {
           final cachedWork = await detailCache.read(
@@ -834,7 +842,7 @@ class _WorkDetailContent {
         if (!currentRead()) return;
       }
       startupTrace.mark('both_ready');
-      description = results[0] as SourceDescription;
+      final resolvedDescription = results[0] as SourceDescription;
       final resolvedWork = results[1] as SourceWork;
       if (resolvedWork.type == 'manga') {
         MangaPerformanceTrace.record(
@@ -844,20 +852,26 @@ class _WorkDetailContent {
           count: jsonMaps(resolvedWork.extensions['chapters']).length,
         );
         if (!incognito) {
-          final targetCache = detailCache ?? await registry.mangaDetailCache;
+          final targetCache = detailCache ?? await resolveDetailCache();
+          if (!currentRead()) return;
           if (targetCache != null) {
             if (registry.hidden(resolvedWork)) {
               unawaited(
-                targetCache.delete(workRef.instanceId, cacheScope, workRef.id),
+                targetCache
+                    .delete(workRef.instanceId, cacheScope, workRef.id)
+                    .catchError((Object _) {}),
               );
             } else {
               unawaited(
-                targetCache.write(workRef.instanceId, cacheScope, resolvedWork),
+                targetCache
+                    .write(workRef.instanceId, cacheScope, resolvedWork)
+                    .catchError((Object _) {}),
               );
             }
           }
         }
       }
+      description = resolvedDescription;
       preview = null;
       _previewDiscarded = true;
       work = resolvedWork;

@@ -162,8 +162,18 @@ mixin _SlidingRailThumbState<T extends StatefulWidget>
   );
 
   bool hasMeasuredThumb = false;
+  bool isOverflowing = false;
   double trackWidth = 0;
   final Map<String, ({double left, double width})> itemRects = {};
+
+  void syncOverflow() {
+    final overflowing =
+        scrollController.hasClients &&
+        scrollController.position.maxScrollExtent > 0.5;
+    if (overflowing != isOverflowing && mounted) {
+      setState(() => isOverflowing = overflowing);
+    }
+  }
 
   List<WowScopeItem> get railItems;
   String? get railSelectedId;
@@ -197,6 +207,7 @@ mixin _SlidingRailThumbState<T extends StatefulWidget>
     if (trackBox == null || !trackBox.hasSize || !trackBox.attached) return;
 
     trackWidth = trackBox.size.width;
+    syncOverflow();
     itemRects.clear();
     for (final item in railItems) {
       final ctx = itemKeys[item.id]?.currentContext;
@@ -434,19 +445,24 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
         ? math.max(34.0, 20.0 + 14.0 * textScale.clamp(1.0, 2.0))
         : math.max(36.0, 22.0 + 14.0 * textScale.clamp(1.0, 2.0));
 
+    final enableScrub = !widget.editing && (widget.inline || !isOverflowing);
     final strip = GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (details) {
-        if (widget.editing) return;
-        _lastScrubbedId = widget.selectedId;
-        _selectFromScrub(details.globalPosition);
-      },
-      onHorizontalDragUpdate: (details) {
-        if (widget.editing) return;
-        _selectFromScrub(details.globalPosition);
-      },
-      onHorizontalDragEnd: (_) => _lastScrubbedId = null,
-      onHorizontalDragCancel: () => _lastScrubbedId = null,
+      onHorizontalDragStart: !enableScrub
+          ? null
+          : (details) {
+              _lastScrubbedId = widget.selectedId;
+              _selectFromScrub(details.globalPosition);
+            },
+      onHorizontalDragUpdate: !enableScrub
+          ? null
+          : (details) {
+              _selectFromScrub(details.globalPosition);
+            },
+      onHorizontalDragEnd: !enableScrub ? null : (_) => _lastScrubbedId = null,
+      onHorizontalDragCancel: !enableScrub
+          ? null
+          : () => _lastScrubbedId = null,
       child: Stack(
         key: trackKey,
         children: [
@@ -523,10 +539,16 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
       padding: effectivePadding,
       child: Align(
         alignment: Alignment.centerLeft,
-        child: SingleChildScrollView(
-          controller: scrollController,
-          scrollDirection: Axis.horizontal,
-          child: strip,
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            syncOverflow();
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: scrollController,
+            scrollDirection: Axis.horizontal,
+            child: strip,
+          ),
         ),
       ),
     );
@@ -1248,113 +1270,125 @@ class _WowSegmentedPillBarState extends State<WowSegmentedPillBar>
       ),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: SingleChildScrollView(
-          controller: scrollController,
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.items.isNotEmpty)
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (details) {
-                    if (widget.editing) return;
-                    _lastScrubbedId = widget.selectedId;
-                    _selectFromScrub(details.globalPosition);
-                  },
-                  onHorizontalDragUpdate: (details) {
-                    if (widget.editing) return;
-                    _selectFromScrub(details.globalPosition);
-                  },
-                  onHorizontalDragEnd: (_) => _lastScrubbedId = null,
-                  onHorizontalDragCancel: () => _lastScrubbedId = null,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: tokens.subtle,
-                      borderRadius: BorderRadius.circular(
-                        WowDesignTokens.pillRadius,
-                      ),
-                      border: Border.all(
-                        color: tokens.border.withValues(alpha: 0.65),
-                        width: 0.5,
-                      ),
-                    ),
-                    child: Stack(
-                      key: trackKey,
-                      children: [
-                        if (hasMeasuredThumb)
-                          AnimatedBuilder(
-                            animation: Listenable.merge([
-                              thumbLeft,
-                              thumbWidth,
-                            ]),
-                            builder: (context, _) {
-                              final rect = resolvedThumbRect(context);
-                              if (rect.width <= 0) {
-                                return const SizedBox.shrink();
-                              }
-                              return Positioned(
-                                left: rect.left,
-                                top: 0,
-                                bottom: 0,
-                                width: rect.width,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: tokens.raised,
-                                    borderRadius: BorderRadius.circular(
-                                      WowDesignTokens.pillRadius,
-                                    ),
-                                    border: dark
-                                        ? Border.all(
-                                            color: tokens.glassBorder,
-                                            width: 0.5,
-                                          )
-                                        : null,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: dark ? 0.26 : 0.08,
-                                        ),
-                                        blurRadius: dark ? 8 : 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < widget.items.length; i++)
-                              _buildPillItem(
-                                context,
-                                widget.items[i],
-                                index: i,
-                                tokens: tokens,
-                                pillHeight: pillHeight,
-                                reduced: reduced,
-                              ),
-                          ],
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            syncOverflow();
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: scrollController,
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.items.isNotEmpty)
+                  GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragStart: (widget.editing || isOverflowing)
+                        ? null
+                        : (details) {
+                            _lastScrubbedId = widget.selectedId;
+                            _selectFromScrub(details.globalPosition);
+                          },
+                    onHorizontalDragUpdate: (widget.editing || isOverflowing)
+                        ? null
+                        : (details) {
+                            _selectFromScrub(details.globalPosition);
+                          },
+                    onHorizontalDragEnd: (widget.editing || isOverflowing)
+                        ? null
+                        : (_) => _lastScrubbedId = null,
+                    onHorizontalDragCancel: (widget.editing || isOverflowing)
+                        ? null
+                        : () => _lastScrubbedId = null,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: tokens.subtle,
+                        borderRadius: BorderRadius.circular(
+                          WowDesignTokens.pillRadius,
                         ),
-                      ],
+                        border: Border.all(
+                          color: tokens.border.withValues(alpha: 0.65),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Stack(
+                        key: trackKey,
+                        children: [
+                          if (hasMeasuredThumb)
+                            AnimatedBuilder(
+                              animation: Listenable.merge([
+                                thumbLeft,
+                                thumbWidth,
+                              ]),
+                              builder: (context, _) {
+                                final rect = resolvedThumbRect(context);
+                                if (rect.width <= 0) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Positioned(
+                                  left: rect.left,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: rect.width,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: tokens.raised,
+                                      borderRadius: BorderRadius.circular(
+                                        WowDesignTokens.pillRadius,
+                                      ),
+                                      border: dark
+                                          ? Border.all(
+                                              color: tokens.glassBorder,
+                                              width: 0.5,
+                                            )
+                                          : null,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: dark ? 0.26 : 0.08,
+                                          ),
+                                          blurRadius: dark ? 8 : 6,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < widget.items.length; i++)
+                                _buildPillItem(
+                                  context,
+                                  widget.items[i],
+                                  index: i,
+                                  tokens: tokens,
+                                  pillHeight: pillHeight,
+                                  reduced: reduced,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              if (widget.onAdd != null) ...[
-                const SizedBox(width: 4),
-                WowRailAddButton(
-                  key: widget.addButtonKey,
-                  onPressed: widget.onAdd,
-                  tooltip: widget.addTooltip,
-                  badgeCount: widget.addBadgeCount,
-                  inline: true,
-                ),
+                if (widget.onAdd != null) ...[
+                  const SizedBox(width: 4),
+                  WowRailAddButton(
+                    key: widget.addButtonKey,
+                    onPressed: widget.onAdd,
+                    tooltip: widget.addTooltip,
+                    badgeCount: widget.addBadgeCount,
+                    inline: true,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

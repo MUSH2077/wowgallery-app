@@ -32,14 +32,21 @@ internal class SteamWorkshopChannel(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val appContext = context.applicationContext
 
-    @Volatile private var authSession: SteamSession? = null
-    @Volatile private var activeAccountName: String = ""
-    @Volatile private var activeSteamId: String = ""
-    @Volatile private var ownsApp: Boolean? = null
+    private data class ScopedAuthSession(
+        val instanceId: String,
+        @Volatile var credentialRevision: String,
+        val session: SteamSession,
+        val accountName: String,
+        val steamId: String,
+        @Volatile var ownsApp: Boolean? = null,
+    )
+
+    private val authSessions = ConcurrentHashMap<String, ScopedAuthSession>()
     @Volatile private var anonymousSession: SteamSession? = null
 
     private data class PendingAuth(
         val id: String,
+        val instanceId: String,
         val session: SteamSession,
         @Volatile var status: String = "connecting",
         @Volatile var message: String = "",
@@ -53,6 +60,7 @@ internal class SteamWorkshopChannel(private val context: Context) {
 
     private data class ActiveDownload(
         val taskId: String,
+        val instanceId: String,
         val id: String,
         @Volatile var status: String = "running",
         @Volatile var message: String = "",
@@ -63,9 +71,14 @@ internal class SteamWorkshopChannel(private val context: Context) {
         @Volatile var job: Job? = null,
     )
 
+    private data class ScopedQuery(
+        val instanceId: String,
+        val job: Job,
+    )
+
     private val pendingAuths = ConcurrentHashMap<String, PendingAuth>()
     private val downloads = ConcurrentHashMap<String, ActiveDownload>()
-    private val activeQueries = ConcurrentHashMap<String, Job>()
+    private val activeQueries = ConcurrentHashMap<String, ScopedQuery>()
 
     private fun videoRoot(): File = File(appContext.filesDir, "wowpaper-workshop/video")
 
@@ -75,26 +88,35 @@ internal class SteamWorkshopChannel(private val context: Context) {
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         val action = call.argument<String>("action").orEmpty()
+        val instanceId = call.argument<String>("instanceId").orEmpty().trim()
+        val credentialRevision = call.argument<String>("credentialRevision").orEmpty().trim()
+        if (instanceId.isEmpty()) {
+            result.error("steam_scope", "Missing host instance scope", null)
+            return
+        }
         when (action) {
-            "authBeginQr" -> authBeginQr(result)
-            "authBeginPassword" -> authBeginPassword(call, result)
-            "authGuardCode" -> authGuardCode(call, result)
-            "authPoll" -> authPoll(call, result)
-            "authRestore" -> authRestore(call, result)
-            "authStatus" -> authStatus(call, result)
-            "authSignOut" -> authSignOut(result)
-            "query" -> queryWorkshop(call, result)
-            "details" -> getDetails(call, result)
+            "authBeginQr" -> authBeginQr(instanceId, result)
+            "authBeginPassword" -> authBeginPassword(instanceId, call, result)
+            "authGuardCode" -> authGuardCode(instanceId, call, result)
+            "authPoll" -> authPoll(instanceId, call, result)
+            "authRestore" -> authRestore(instanceId, credentialRevision, call, result)
+            "authStatus" -> authStatus(instanceId, credentialRevision, call, result)
+            "authSignOut" -> authSignOut(instanceId, result)
+            "query" -> queryWorkshop(instanceId, credentialRevision, call, result)
+            "details" -> getDetails(instanceId, credentialRevision, call, result)
             "cancelQuery" -> {
                 val requestId = call.argument<String>("requestId").orEmpty()
-                activeQueries.remove(requestId)?.cancel()
+                val scoped = activeQueries[requestId]
+                if (scoped != null && scoped.instanceId == instanceId) {
+                    activeQueries.remove(requestId)?.job?.cancel()
+                }
                 result.success(true)
             }
-            "download" -> startOrAwaitDownload(call, result)
+            "download" -> startOrAwaitDownload(instanceId, credentialRevision, call, result)
             "downloadStatus" -> {
                 val taskId = call.argument<String>("taskId").orEmpty()
                 val task = downloads[taskId]
-                if (task == null) {
+                if (task == null || task.instanceId != instanceId) {
                     result.success(mapOf("status" to "missing"))
                 } else {
                     result.success(taskSnapshot(task))
@@ -102,11 +124,16 @@ internal class SteamWorkshopChannel(private val context: Context) {
             }
             "downloadCancel" -> {
                 val taskId = call.argument<String>("taskId").orEmpty()
-                downloads.remove(taskId)?.let {
-                    it.status = "cancelled"
-                    it.job?.cancel()
+                val task = downloads[taskId]
+                if (task != null && task.instanceId == instanceId) {
+                    downloads.remove(taskId)?.let {
+                        it.status = "cancelled"
+                        it.job?.cancel()
+                    }
+                    result.success(true)
+                } else {
+                    result.success(false)
                 }
-                result.success(true)
             }
             "localStatus" -> {
                 val id = call.argument<String>("id").orEmpty()
@@ -131,7 +158,7 @@ internal class SteamWorkshopChannel(private val context: Context) {
         android.os.Handler(android.os.Looper.getMainLooper()).post { result.error(code, message, null) }
     }
 
-    private fun authBeginQr(result: MethodChannel.Result) {
+    private fun authBeginQr(instanceId: String, result: MethodChannel.Result) {
         val sessionId = UUID.randomUUID().toString()
         lateinit var pending: PendingAuth
         val session = SteamSession { status, message, challenge ->
@@ -139,13 +166,13 @@ internal class SteamWorkshopChannel(private val context: Context) {
             pending.message = message
             if (challenge.isNotEmpty()) pending.challengeUrl = challenge
         }
-        pending = PendingAuth(sessionId, session)
+        pending = PendingAuth(sessionId, instanceId, session)
         pendingAuths[sessionId] = pending
         pending.job = scope.launch {
             try {
                 val (account, token) = session.prepareLogin(name = null, password = null, saved = null)
                 session.completeLogin(account to token)
-                promoteAuthenticatedSession(session, account)
+                promoteAuthenticatedSession(instanceId, "pending_login", session, account)
                 pending.accountName = account
                 pending.refreshToken = token
                 pending.steamId = session.client.steamID?.convertToUInt64()?.toString().orEmpty()
@@ -163,7 +190,7 @@ internal class SteamWorkshopChannel(private val context: Context) {
         postSuccess(result, mapOf("sessionId" to sessionId, "status" to "connecting"))
     }
 
-    private fun authBeginPassword(call: MethodCall, result: MethodChannel.Result) {
+    private fun authBeginPassword(instanceId: String, call: MethodCall, result: MethodChannel.Result) {
         val username = call.argument<String>("username").orEmpty().trim()
         val password = call.argument<String>("password").orEmpty()
         if (username.isEmpty() || password.isEmpty()) {
@@ -177,13 +204,13 @@ internal class SteamWorkshopChannel(private val context: Context) {
             pending.message = message
             if (challenge.isNotEmpty()) pending.challengeUrl = challenge
         }
-        pending = PendingAuth(sessionId, session)
+        pending = PendingAuth(sessionId, instanceId, session)
         pendingAuths[sessionId] = pending
         pending.job = scope.launch {
             try {
                 val (account, token) = session.prepareLogin(username, password, saved = null)
                 session.completeLogin(account to token)
-                promoteAuthenticatedSession(session, account)
+                promoteAuthenticatedSession(instanceId, "pending_login", session, account)
                 pending.accountName = account
                 pending.refreshToken = token
                 pending.steamId = session.client.steamID?.convertToUInt64()?.toString().orEmpty()
@@ -201,11 +228,11 @@ internal class SteamWorkshopChannel(private val context: Context) {
         postSuccess(result, mapOf("sessionId" to sessionId, "status" to "connecting"))
     }
 
-    private fun authGuardCode(call: MethodCall, result: MethodChannel.Result) {
+    private fun authGuardCode(instanceId: String, call: MethodCall, result: MethodChannel.Result) {
         val sessionId = call.argument<String>("sessionId").orEmpty()
         val code = call.argument<String>("code").orEmpty().trim()
         val pending = pendingAuths[sessionId]
-        if (pending == null || code.isEmpty()) {
+        if (pending == null || pending.instanceId != instanceId || code.isEmpty()) {
             postSuccess(result, false)
             return
         }
@@ -213,10 +240,10 @@ internal class SteamWorkshopChannel(private val context: Context) {
         postSuccess(result, accepted)
     }
 
-    private fun authPoll(call: MethodCall, result: MethodChannel.Result) {
+    private fun authPoll(instanceId: String, call: MethodCall, result: MethodChannel.Result) {
         val sessionId = call.argument<String>("sessionId").orEmpty()
         val pending = pendingAuths[sessionId]
-        if (pending == null) {
+        if (pending == null || pending.instanceId != instanceId) {
             postSuccess(result, mapOf("status" to "expired", "message" to "登录会话已过期"))
             return
         }
@@ -230,7 +257,7 @@ internal class SteamWorkshopChannel(private val context: Context) {
             payload["accountName"] = pending.accountName
             payload["refreshToken"] = pending.refreshToken
             payload["steamId"] = pending.steamId
-            payload["ownsWallpaperEngine"] = ownsApp
+            payload["ownsWallpaperEngine"] = authSessions[instanceId]?.ownsApp
             pendingAuths.remove(sessionId)
         } else if (pending.status == "error" || pending.status == "cancelled") {
             payload["error"] = pending.error ?: pending.message
@@ -239,72 +266,106 @@ internal class SteamWorkshopChannel(private val context: Context) {
         postSuccess(result, payload)
     }
 
-    private fun promoteAuthenticatedSession(session: SteamSession, accountName: String) {
-        val old = authSession
-        authSession = session
-        activeAccountName = accountName
-        activeSteamId = session.client.steamID?.convertToUInt64()?.toString().orEmpty()
-        ownsApp = null
-        if (old != null && old !== session) {
-            runCatching { old.close() }
+    private fun promoteAuthenticatedSession(
+        instanceId: String,
+        credentialRevision: String,
+        session: SteamSession,
+        accountName: String,
+    ): ScopedAuthSession {
+        val scoped = ScopedAuthSession(
+            instanceId = instanceId,
+            credentialRevision = credentialRevision,
+            session = session,
+            accountName = accountName,
+            steamId = session.client.steamID?.convertToUInt64()?.toString().orEmpty(),
+            ownsApp = null,
+        )
+        val old = authSessions.put(instanceId, scoped)
+        if (old != null && old.session !== session) {
+            runCatching { old.session.close() }
         }
+        return scoped
     }
 
-    private fun ensureRestored(username: String, refreshToken: String): SteamSession {
-        val existing = authSession
-        if (existing != null && existing.ready && activeAccountName == username) {
+    private fun scopedAuthSession(
+        instanceId: String,
+        credentialRevision: String,
+        username: String,
+        refreshToken: String,
+    ): ScopedAuthSession? {
+        val existing = authSessions[instanceId] ?: return null
+        val validCreds = username.isNotBlank() && refreshToken.isNotBlank() && credentialRevision != "anon"
+        if (!validCreds) {
+            authSessions.remove(instanceId, existing)
+            runCatching { existing.session.close() }
+            return null
+        }
+        val revisionMatches = existing.credentialRevision == credentialRevision ||
+            existing.credentialRevision == "pending_login"
+        if (existing.session.ready && existing.accountName == username && revisionMatches) {
+            if (existing.credentialRevision == "pending_login") {
+                existing.credentialRevision = credentialRevision
+            }
             return existing
         }
-        error("Session not restored")
+        authSessions.remove(instanceId, existing)
+        runCatching { existing.session.close() }
+        return null
     }
 
-    private suspend fun restoreIfNeeded(username: String, refreshToken: String): SteamSession {
-        val existing = authSession
-        if (existing != null && existing.ready && (username.isEmpty() || activeAccountName == username)) {
-            return existing
-        }
-        if (username.isBlank() || refreshToken.isBlank()) {
+    private suspend fun restoreIfNeeded(
+        instanceId: String,
+        credentialRevision: String,
+        username: String,
+        refreshToken: String,
+    ): ScopedAuthSession {
+        scopedAuthSession(instanceId, credentialRevision, username, refreshToken)?.let { return it }
+        if (username.isBlank() || refreshToken.isBlank() || credentialRevision == "anon") {
             throw UserFailure("请先登录已拥有 Wallpaper Engine 的 Steam 账号")
         }
         val session = SteamSession()
         return try {
             val creds = session.prepareLogin(null, null, username to refreshToken)
             session.completeLogin(creds)
-            promoteAuthenticatedSession(session, creds.first)
-            session
+            promoteAuthenticatedSession(instanceId, credentialRevision, session, creds.first)
         } catch (e: Exception) {
             runCatching { session.close() }
             throw e
         }
     }
 
-    private suspend fun checkOwnership(session: SteamSession): Boolean {
-        ownsApp?.let { return it }
+    private suspend fun checkOwnership(scoped: ScopedAuthSession): Boolean {
+        scoped.ownsApp?.let { return it }
         return try {
-            val access = session.client.getHandler<SteamApps>()
+            val access = scoped.session.client.getHandler<SteamApps>()
                 ?.getDepotDecryptionKey(APP_ID, APP_ID)
                 ?.await()
             val owned = access?.result == EResult.OK
-            ownsApp = owned
+            scoped.ownsApp = owned
             owned
         } catch (_: Exception) {
             false
         }
     }
 
-    private fun authRestore(call: MethodCall, result: MethodChannel.Result) {
+    private fun authRestore(
+        instanceId: String,
+        credentialRevision: String,
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
         val username = call.argument<String>("username").orEmpty()
         val refreshToken = call.argument<String>("refreshToken").orEmpty()
         scope.launch {
             try {
-                val session = restoreIfNeeded(username, refreshToken)
-                val owned = checkOwnership(session)
+                val scoped = restoreIfNeeded(instanceId, credentialRevision, username, refreshToken)
+                val owned = checkOwnership(scoped)
                 postSuccess(
                     result,
                     mapOf(
                         "signedIn" to true,
-                        "accountName" to activeAccountName,
-                        "steamId" to activeSteamId,
+                        "accountName" to scoped.accountName,
+                        "steamId" to scoped.steamId,
                         "ownsWallpaperEngine" to owned,
                     ),
                 )
@@ -314,55 +375,83 @@ internal class SteamWorkshopChannel(private val context: Context) {
         }
     }
 
-    private fun authStatus(call: MethodCall, result: MethodChannel.Result) {
+    private fun authStatus(
+        instanceId: String,
+        credentialRevision: String,
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
         val username = call.argument<String>("username").orEmpty()
         val refreshToken = call.argument<String>("refreshToken").orEmpty()
-        val current = authSession
-        if (current != null && current.ready) {
+        if (username.isBlank() || refreshToken.isBlank() || credentialRevision == "anon") {
+            authSessions.remove(instanceId)?.let { runCatching { it.session.close() } }
+            postSuccess(
+                result,
+                mapOf(
+                    "signedIn" to false,
+                    "accountName" to "",
+                    "steamId" to "",
+                    "ownsWallpaperEngine" to false,
+                ),
+            )
+            return
+        }
+        val current = scopedAuthSession(instanceId, credentialRevision, username, refreshToken)
+        if (current != null) {
             scope.launch {
                 val owned = checkOwnership(current)
                 postSuccess(
                     result,
                     mapOf(
                         "signedIn" to true,
-                        "accountName" to activeAccountName,
-                        "steamId" to activeSteamId,
+                        "accountName" to current.accountName,
+                        "steamId" to current.steamId,
                         "ownsWallpaperEngine" to owned,
                     ),
                 )
             }
             return
         }
-        if (username.isNotBlank() && refreshToken.isNotBlank()) {
-            authRestore(call, result)
-            return
-        }
-        postSuccess(
-            result,
-            mapOf(
-                "signedIn" to false,
-                "accountName" to "",
-                "steamId" to "",
-                "ownsWallpaperEngine" to false,
-            ),
-        )
+        authRestore(instanceId, credentialRevision, call, result)
     }
 
-    private fun authSignOut(result: MethodChannel.Result) {
-        pendingAuths.values.forEach {
-            it.job?.cancel()
-            runCatching { it.session.close() }
+    private fun authSignOut(instanceId: String, result: MethodChannel.Result) {
+        pendingAuths.entries.removeIf { entry ->
+            if (entry.value.instanceId == instanceId) {
+                entry.value.job?.cancel()
+                runCatching { entry.value.session.close() }
+                true
+            } else {
+                false
+            }
         }
-        pendingAuths.clear()
-        authSession?.let { runCatching { it.close() } }
-        authSession = null
-        activeAccountName = ""
-        activeSteamId = ""
-        ownsApp = null
+        activeQueries.entries.removeIf { entry ->
+            if (entry.value.instanceId == instanceId) {
+                entry.value.job.cancel()
+                true
+            } else {
+                false
+            }
+        }
+        downloads.entries.removeIf { entry ->
+            if (entry.value.instanceId == instanceId) {
+                entry.value.status = "cancelled"
+                entry.value.job?.cancel()
+                true
+            } else {
+                false
+            }
+        }
+        authSessions.remove(instanceId)?.let { runCatching { it.session.close() } }
         postSuccess(result, true)
     }
 
-    private fun queryWorkshop(call: MethodCall, result: MethodChannel.Result) {
+    private fun queryWorkshop(
+        instanceId: String,
+        credentialRevision: String,
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
         val requestId = call.argument<String>("requestId") ?: UUID.randomUUID().toString()
         val text = call.argument<String>("query").orEmpty()
         val page = (call.argument<Number>("page")?.toInt() ?: 1).coerceAtLeast(1)
@@ -387,12 +476,9 @@ internal class SteamWorkshopChannel(private val context: Context) {
                     mobileOnly = mobileOnly,
                     perPage = perPage,
                 )
-                val active = authSession?.takeIf { it.ready }
-                val response = if (active != null) {
-                    active.queryWorkshop(request, anonymous = false)
-                } else if (username.isNotBlank() && refreshToken.isNotBlank()) {
-                    val restored = restoreIfNeeded(username, refreshToken)
-                    restored.queryWorkshop(request, anonymous = false)
+                val response = if (username.isNotBlank() && refreshToken.isNotBlank() && credentialRevision != "anon") {
+                    val scoped = restoreIfNeeded(instanceId, credentialRevision, username, refreshToken)
+                    scoped.session.queryWorkshop(request, anonymous = false)
                 } else {
                     val anon = anonymousSession?.takeIf { it.ready } ?: SteamSession().also {
                         anonymousSession = it
@@ -408,10 +494,15 @@ internal class SteamWorkshopChannel(private val context: Context) {
                 activeQueries.remove(requestId)
             }
         }
-        activeQueries[requestId] = job
+        activeQueries[requestId] = ScopedQuery(instanceId, job)
     }
 
-    private fun getDetails(call: MethodCall, result: MethodChannel.Result) {
+    private fun getDetails(
+        instanceId: String,
+        credentialRevision: String,
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
         val id = call.argument<String>("id").orEmpty()
         if (!isValidWorkshopId(id)) {
             postError(result, "steam_invalid_id", "工坊 ID 无效")
@@ -421,14 +512,13 @@ internal class SteamWorkshopChannel(private val context: Context) {
         val refreshToken = call.argument<String>("refreshToken").orEmpty()
         scope.launch {
             try {
-                val session = authSession?.takeIf { it.ready }
-                    ?: if (username.isNotBlank() && refreshToken.isNotBlank()) {
-                        restoreIfNeeded(username, refreshToken)
-                    } else {
-                        (anonymousSession?.takeIf { it.ready } ?: SteamSession().also {
-                            anonymousSession = it
-                        }).also { it.connectAnonymous() }
-                    }
+                val session = if (username.isNotBlank() && refreshToken.isNotBlank() && credentialRevision != "anon") {
+                    restoreIfNeeded(instanceId, credentialRevision, username, refreshToken).session
+                } else {
+                    (anonymousSession?.takeIf { it.ready } ?: SteamSession().also {
+                        anonymousSession = it
+                    }).also { it.connectAnonymous() }
+                }
                 val req = CPublishedFile_GetDetails_Request.newBuilder()
                     .setAppid(APP_ID)
                     .addPublishedfileids(id.toLong())
@@ -458,7 +548,12 @@ internal class SteamWorkshopChannel(private val context: Context) {
         }
     }
 
-    private fun startOrAwaitDownload(call: MethodCall, result: MethodChannel.Result) {
+    private fun startOrAwaitDownload(
+        instanceId: String,
+        credentialRevision: String,
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
         val id = call.argument<String>("id").orEmpty()
         if (!isValidWorkshopId(id)) {
             postError(result, "steam_invalid_id", "工坊 ID 无效")
@@ -468,14 +563,15 @@ internal class SteamWorkshopChannel(private val context: Context) {
         val kindHint = call.argument<String>("kind").orEmpty().lowercase()
         val username = call.argument<String>("username").orEmpty()
         val refreshToken = call.argument<String>("refreshToken").orEmpty()
-        val taskId = call.argument<String>("taskId") ?: "we-$id"
-        val task = ActiveDownload(taskId = taskId, id = id)
+        val taskId = call.argument<String>("taskId") ?: "we-$instanceId-$id"
+        val task = ActiveDownload(taskId = taskId, instanceId = instanceId, id = id)
         downloads[taskId] = task
 
         task.job = scope.launch {
             try {
-                val session = restoreIfNeeded(username, refreshToken)
-                val owned = checkOwnership(session)
+                val scoped = restoreIfNeeded(instanceId, credentialRevision, username, refreshToken)
+                val session = scoped.session
+                val owned = checkOwnership(scoped)
                 if (!owned) {
                     throw UserFailure("当前 Steam 账号未拥有《Wallpaper Engine：壁纸引擎》（AppID 431960）")
                 }
@@ -659,7 +755,7 @@ internal class SteamWorkshopChannel(private val context: Context) {
     }
 
     fun close() {
-        activeQueries.values.forEach { it.cancel() }
+        activeQueries.values.forEach { it.job.cancel() }
         activeQueries.clear()
         downloads.values.forEach { it.job?.cancel() }
         downloads.clear()
@@ -668,8 +764,8 @@ internal class SteamWorkshopChannel(private val context: Context) {
             runCatching { it.session.close() }
         }
         pendingAuths.clear()
-        authSession?.let { runCatching { it.close() } }
-        authSession = null
+        authSessions.values.forEach { runCatching { it.session.close() } }
+        authSessions.clear()
         anonymousSession?.let { runCatching { it.close() } }
         anonymousSession = null
         scope.cancel()

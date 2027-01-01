@@ -7,6 +7,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/gallery_comments.dart';
 import 'package:wowgallery/features/source_host/gallery_remote_action_box.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
+import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 
 import 'gallery_preview_settings_test.dart' show PreviewRegistry, app;
@@ -242,6 +243,64 @@ void main() {
         find.byKey(const ValueKey('detail-remote-action-box')),
         findsNothing,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '320dp wide bottom docks wrap without overlapping touch targets',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final work = SourceWork.fromJson('sample.one', {
+        'id': 'w-narrow',
+        'type': 'image',
+        'title': 'Narrow docks',
+        'pageUrl': 'https://example.invalid/w-narrow',
+        'assets': [
+          {'id': 'p1', 'kind': 'image', 'width': 800, 'height': 600},
+        ],
+      });
+      final desc = SourceDescription.fromJson({
+        'operations': ['getWork'],
+      });
+      final registry = _TestRegistry(
+        (await fixture()).store,
+        File('test/fixtures/gallery_preview.png'),
+        desc: desc,
+        item: work,
+      )..customWork = work;
+
+      await tester.pumpWidget(
+        app(
+          registry,
+          SourceScaffold(
+            title: null,
+            immersive: true,
+            immersiveBottomLeft: const SizedBox(
+              key: ValueKey('detail-link-dock'),
+              width: 156,
+              height: 48,
+            ),
+            immersiveBottomRight: const SizedBox(
+              key: ValueKey('detail-library-dock'),
+              width: 156,
+              height: 48,
+            ),
+            body: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final linkRect = tester.getRect(
+        find.byKey(const ValueKey('detail-link-dock')),
+      );
+      final libRect = tester.getRect(
+        find.byKey(const ValueKey('detail-library-dock')),
+      );
+      expect(linkRect.overlaps(libRect), isFalse);
       expect(tester.takeException(), isNull);
     },
   );

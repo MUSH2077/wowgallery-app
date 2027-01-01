@@ -335,6 +335,12 @@ Future<void> _jsPluginWorker(Map<String, dynamic> args) async {
       final c = pendingReply;
       pendingReply = null;
       c?.complete(message['replies'] as String);
+    } else if (message is Map && message['type'] == 'cancel') {
+      final c = pendingReply;
+      pendingReply = null;
+      c?.completeError(
+        const PluginExecutionException('插件请求已取消', code: 'cancelled'),
+      );
     }
   });
   parent.send({'type': 'ready', 'port': responses.sendPort});
@@ -732,6 +738,7 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
       }
     });
 
+    Timer? deadlineTimer;
     try {
       worker = await Isolate.spawn(_jsPluginWorker, {
         'port': messages.sendPort,
@@ -739,8 +746,22 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
         'memoryLimitBytes': memoryLimitBytes,
         'deadlineMs': deadline.inMilliseconds,
       }, onExit: workerExit.sendPort);
-      return await completion.future;
+      deadlineTimer = Timer(deadline, () {
+        if (!completion.isCompleted) {
+          completion.completeError(
+            const PluginExecutionException(
+              'JS 插件执行超时，已强制中断沙箱',
+              code: 'timeout',
+            ),
+          );
+        }
+      });
+      final pending = cancellation == null
+          ? completion.future
+          : cancellation.wait(completion.future);
+      return await pending;
     } finally {
+      deadlineTimer?.cancel();
       finished = true;
       if (totalWatch != null) {
         MangaPerformanceTrace.record(
@@ -750,14 +771,23 @@ class NativeFfiJsTransport implements JsRuntimeTransport {
           extraMs: totalWatch.elapsedMilliseconds,
         );
       }
-      worker?.kill(priority: Isolate.immediate);
       if (worker != null) {
+        replies?.send({'type': 'cancel'});
         await Zone.root.run(
           () => exited.future.timeout(
-            const Duration(seconds: 2),
+            const Duration(milliseconds: 150),
             onTimeout: () {},
           ),
         );
+        if (!exited.isCompleted) {
+          worker.kill(priority: Isolate.immediate);
+          await Zone.root.run(
+            () => exited.future.timeout(
+              const Duration(seconds: 2),
+              onTimeout: () {},
+            ),
+          );
+        }
       }
       await sub.cancel();
       messages.close();

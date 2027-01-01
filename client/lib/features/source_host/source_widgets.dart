@@ -341,14 +341,42 @@ class SourceScaffold extends ConsumerWidget {
                     top: 8,
                     child: _FloatingBack(visible: immersiveBackVisible),
                   ),
-                if (immersiveBottomLeft != null)
-                  Positioned(left: 12, bottom: 12, child: immersiveBottomLeft!),
-                if (immersiveBottomRight != null)
+                if (immersiveBottomLeft != null && immersiveBottomRight != null)
                   Positioned(
+                    left: 12,
                     right: 12,
                     bottom: 12,
-                    child: immersiveBottomRight!,
-                  ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SizedBox(
+                        width: constraints.maxWidth,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          runAlignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            immersiveBottomLeft!,
+                            immersiveBottomRight!,
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (immersiveBottomLeft != null)
+                    Positioned(
+                      left: 12,
+                      bottom: 12,
+                      child: immersiveBottomLeft!,
+                    ),
+                  if (immersiveBottomRight != null)
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: immersiveBottomRight!,
+                    ),
+                ],
                 if (immersiveTrailing != null)
                   Positioned(top: 8, right: 12, child: immersiveTrailing!),
               ],

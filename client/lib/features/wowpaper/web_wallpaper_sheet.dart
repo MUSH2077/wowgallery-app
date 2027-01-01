@@ -37,6 +37,7 @@ class _WebWallpaperSheetState extends State<WebWallpaperSheet> {
   Map<String, dynamic>? _config;
   bool _loading = true;
   bool _busy = false;
+  int _selectGeneration = 0;
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _WebWallpaperSheetState extends State<WebWallpaperSheet> {
   }
 
   Future<void> _load({String? focusId}) async {
+    _selectGeneration++;
     setState(() => _loading = true);
     try {
       final raw = await wallpaperChannel.invokeMethod<String>('webList');
@@ -92,8 +94,10 @@ class _WebWallpaperSheetState extends State<WebWallpaperSheet> {
   }
 
   Future<void> _select(String id) async {
+    final gen = ++_selectGeneration;
     setState(() {
       _selectedId = id;
+      _config = null;
       _busy = true;
     });
     try {
@@ -101,11 +105,13 @@ class _WebWallpaperSheetState extends State<WebWallpaperSheet> {
         'webGetConfig',
         {'id': id},
       );
-      if (mounted && cfgRaw != null) {
+      if (mounted && gen == _selectGeneration && cfgRaw != null) {
         setState(() => _config = jsonDecode(cfgRaw) as Map<String, dynamic>);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && gen == _selectGeneration) {
+        setState(() => _busy = false);
+      }
     }
   }
 

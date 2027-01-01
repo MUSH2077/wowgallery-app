@@ -20,6 +20,7 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/work_cover.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/manga_performance_trace.dart';
+import '../../library/manga_detail_cache.dart';
 import '../../plugins/video_playback_trace.dart';
 import 'source_widgets.dart';
 import 'web_manga.dart';

@@ -145,7 +145,11 @@ class GalleryCardColorCache {
     ui.Picture? picture;
     ui.Image? sampled;
     try {
-      codec = await ui.instantiateImageCodec(bytes);
+      codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: 16,
+        targetHeight: 16,
+      );
       final frame = await codec.getNextFrame();
       decoded = frame.image;
       final ui.Image target;

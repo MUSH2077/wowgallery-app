@@ -2,6 +2,7 @@ import 'dart:io';
 import '../core/host_cache.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:dart_smb2/dart_smb2.dart';
 import 'directory_file_order.dart';
 import 'package:dio/dio.dart';
@@ -611,24 +612,32 @@ class PlatformSourceBridge {
     if (itemId != null && !RegExp(r'^[1-9][0-9]{0,19}$').hasMatch('$itemId')) {
       throw const PluginExecutionException('工坊 ID 无效', code: 'query');
     }
-    if (const {
-      'authRestore',
-      'authStatus',
-      'query',
-      'details',
-      'download',
-    }.contains(action)) {
-      final username = await store.secrets.read(instance.id, 'username');
-      final refreshToken = await store.secrets.read(
-        instance.id,
-        'refreshToken',
-      );
-      if (username != null && username.isNotEmpty) {
-        payload['username'] = username;
-      }
-      if (refreshToken != null && refreshToken.isNotEmpty) {
-        payload['refreshToken'] = refreshToken;
-      }
+    final username = await store.secrets.read(instance.id, 'username');
+    final refreshToken = await store.secrets.read(instance.id, 'refreshToken');
+    final hasCredentials =
+        username != null &&
+        username.isNotEmpty &&
+        refreshToken != null &&
+        refreshToken.isNotEmpty;
+    final credentialRevision = hasCredentials
+        ? sha256.convert(utf8.encode('$username\u0000$refreshToken')).toString()
+        : 'anon';
+    if (action != 'authBeginPassword') {
+      payload.remove('username');
+      payload.remove('refreshToken');
+    }
+    payload['instanceId'] = instance.id;
+    payload['credentialRevision'] = credentialRevision;
+    if (hasCredentials &&
+        const {
+          'authRestore',
+          'authStatus',
+          'query',
+          'details',
+          'download',
+        }.contains(action)) {
+      payload['username'] = username;
+      payload['refreshToken'] = refreshToken;
     }
     final result = await sourcePlatformChannel.invokeMethod<Object?>(
       'steamWorkshop',
