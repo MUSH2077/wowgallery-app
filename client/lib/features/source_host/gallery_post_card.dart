@@ -14,6 +14,7 @@ import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_registry.dart';
 import '../../shared/widgets/gallery_card_color.dart';
 import '../../shared/widgets/gallery_panels.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'external_entity_actions.dart';
 import 'gallery_sequence.dart';
 import 'gallery_preview_origin.dart';
@@ -543,6 +544,23 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
       for (final e in cardData.entries) e.key: [...e.value],
     };
     final footerTags = <Widget>[];
+    if (_count > 1 &&
+        GalleryPreferences.badgeVisible(widget.settings, 'showPageCount')) {
+      final target = cardSlot(
+        widget.settings,
+        'showPageCount',
+        CardSnapSlot.topRight,
+      );
+      if (target == CardSnapSlot.footer) {
+        footerTags.add(
+          WowStatusBadge(label: '${_count}P', icon: Icons.layers_outlined),
+        );
+      } else {
+        (overlaySlots[target] ??= []).add(
+          WowCoverTag(label: '${_count}P', icon: Icons.layers_outlined),
+        );
+      }
+    }
     for (final entry in widget.cardTags.entries) {
       if (!GalleryPreferences.badgeVisible(widget.settings, entry.key)) {
         continue;

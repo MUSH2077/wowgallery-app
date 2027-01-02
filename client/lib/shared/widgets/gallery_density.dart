@@ -10,9 +10,26 @@ double galleryCardWidth(Map<String, dynamic> values, {bool landscape = false}) {
   final raw = (values['columnWidth'] as num? ?? 0).toDouble();
   if (raw > 0) return raw.clamp(120, 320);
   return switch (values[landscape ? 'densityLandscape' : 'densityPortrait']) {
-    'compact' => 150,
-    'comfortable' => 240,
+    'compact' => 120,
+    'comfortable' => 320,
     _ => 190,
+  };
+}
+
+double galleryEffectiveSpacing(
+  Map<String, dynamic> values, {
+  bool landscape = false,
+}) {
+  final gap = (values['spacingDp'] as num? ?? 8).toDouble();
+  final rawWidth = (values['columnWidth'] as num? ?? 0).toDouble();
+  final requested =
+      (values[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ?? 0)
+          .toInt();
+  if (rawWidth > 0 || requested > 0) return gap;
+  return switch (values[landscape ? 'densityLandscape' : 'densityPortrait']) {
+    'compact' => (gap * 0.65).clamp(4.0, 12.0),
+    'comfortable' => (gap * 1.35).clamp(10.0, 22.0),
+    _ => gap,
   };
 }
 
@@ -25,11 +42,14 @@ int galleryColumns(
   int requested, {
   required bool dense,
   bool resized = false,
-}) => (requested > 0 ? requested : (width / extent).ceil()).clamp(
+  bool compact = false,
+}) => (requested > 0 ? requested : (width / extent).round()).clamp(
   1,
   (width /
           (dense
               ? 72
+              : compact
+              ? 110
               : resized
               ? 120
               : 140))

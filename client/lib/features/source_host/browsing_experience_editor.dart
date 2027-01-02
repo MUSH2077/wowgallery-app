@@ -1065,7 +1065,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                           details.scale,
                         );
                         // Gentle magnetic snap at key density widths
-                        for (final snap in const [150.0, 190.0, 240.0]) {
+                        for (final snap in const [120.0, 190.0, 320.0]) {
                           if ((next - snap).abs() < 4.5) {
                             next = snap;
                             break;

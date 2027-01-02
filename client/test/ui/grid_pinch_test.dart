@@ -120,4 +120,48 @@ void main() {
       expect(refresh, 1);
     });
   }
+
+  test(
+    'compact, balanced, and comfortable densities yield distinct columns and spacing on phones',
+    () {
+      for (final width in const [360.0, 390.0, 412.0]) {
+        final compactCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'compact'}),
+          0,
+          dense: false,
+          compact: true,
+        );
+        final balancedCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'balanced'}),
+          0,
+          dense: false,
+        );
+        final comfortableCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'comfortable'}),
+          0,
+          dense: false,
+        );
+        expect(compactCols, 3, reason: 'compact cols at width=$width');
+        expect(balancedCols, 2, reason: 'balanced cols at width=$width');
+        expect(comfortableCols, 1, reason: 'comfortable cols at width=$width');
+      }
+      final compactGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'compact',
+        'spacingDp': 8,
+      });
+      final balancedGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'balanced',
+        'spacingDp': 8,
+      });
+      final comfortableGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'comfortable',
+        'spacingDp': 8,
+      });
+      expect(compactGap, lessThan(balancedGap));
+      expect(balancedGap, lessThan(comfortableGap));
+    },
+  );
 }

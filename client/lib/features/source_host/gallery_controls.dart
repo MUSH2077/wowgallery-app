@@ -923,11 +923,50 @@ class GalleryDisplayControls extends StatelessWidget {
                 'post': ht('hPostFeed'),
                 'timeline': ht('hTimelineLayout'),
               }),
-              textChoice(density, gallerySettingTitle('density'), {
-                'compact': ht('hCompact285'),
-                'balanced': ht('hBalanced292'),
-                'comfortable': ht('hRelaxed299'),
-              }),
+              setting(
+                density,
+                compact
+                    ? GalleryCompactChoice<String>(
+                        title: gallerySettingTitle('density'),
+                        value: '${values[density]}',
+                        options: {
+                          'compact': ht('hCompact285'),
+                          'balanced': ht('hBalanced292'),
+                          'comfortable': ht('hRelaxed299'),
+                        },
+                        overridden: overrides.containsKey(density),
+                        onChanged: (v) async {
+                          final colKey = density == 'densityLandscape'
+                              ? 'columnsLandscape'
+                              : 'columnsPortrait';
+                          await change(colKey, 0);
+                          await change('columnWidth', 0);
+                          await change(density, v);
+                        },
+                      )
+                    : Column(
+                        children: [
+                          GalleryOptionChoice<String>(
+                            title: gallerySettingTitle('density'),
+                            value: '${values[density]}',
+                            options: {
+                              'compact': ht('hCompact285'),
+                              'balanced': ht('hBalanced292'),
+                              'comfortable': ht('hRelaxed299'),
+                            },
+                            onChanged: (v) async {
+                              final colKey = density == 'densityLandscape'
+                                  ? 'columnsLandscape'
+                                  : 'columnsPortrait';
+                              await change(colKey, 0);
+                              await change('columnWidth', 0);
+                              await change(density, v);
+                            },
+                          ),
+                          inheritance(density),
+                        ],
+                      ),
+              ),
               choice<int>(
                 density == 'densityLandscape'
                     ? 'columnsLandscape'

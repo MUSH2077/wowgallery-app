@@ -12,6 +12,7 @@ import '../../core/host_strings.dart';
 import '../../library/library_providers.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/work_cover.dart';
+import '../../shared/widgets/gallery_density.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
@@ -20,6 +21,7 @@ import 'gallery_browse_display.dart';
 import 'gallery_controls.dart';
 import 'gallery_declarative_layouts.dart';
 import 'gallery_grid.dart';
+import 'gallery_pinch_config.dart';
 import 'source_local_scope.dart';
 import 'source_widgets.dart';
 import 'work_selection_overlay.dart';
@@ -539,39 +541,46 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                         unawaited(_recoverHistoryWork(ref));
                       }
                     },
-                    child: TimelinePinchScaleWrapper(
-                      enabled: historyDisplay['layout'] == 'timeline',
-                      columns: resolveTimelineColumns(
-                        context,
-                        _timelineColumns,
+                    child: GalleryPinch(
+                      config: gridPinchConfig(
+                        widget.registry.gallery,
+                        'history',
+                        historyDisplay,
+                        host: true,
                       ),
-                      baseColumns: _timelineColumns,
-                      onColumnsChanged: (next) =>
-                          setState(() => _timelineColumns = next),
-                      child: CustomScrollView(
-                        controller: _historyScroll,
-                        scrollCacheExtent: const ScrollCacheExtent.viewport(
-                          0.45,
+                      canStart: () => !_historySelection.showSelectionBar,
+                      child: TimelinePinchScaleWrapper(
+                        enabled: historyDisplay['layout'] == 'timeline',
+                        columns: resolveTimelineColumns(
+                          context,
+                          _timelineColumns,
                         ),
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                            sliver: SourceWorkSliver.mixed(
+                        baseColumns: _timelineColumns,
+                        onColumnsChanged: (next) =>
+                            setState(() => _timelineColumns = next),
+                        child: CustomScrollView(
+                          controller: _historyScroll,
+                          scrollCacheExtent: const ScrollCacheExtent.viewport(
+                            0.45,
+                          ),
+                          slivers: [
+                            SourceWorkSliver.mixed(
                               widget.registry,
                               historyWorks,
                               previewContext: previewContext,
                               displayOverride: historyDisplay,
                               chronological: true,
+                              preserveReadingPosition: true,
                               loadedWorks: () => historyWorks,
                             ),
-                          ),
-                          SliverPadding(
-                            padding: wowScrollPadding(
-                              context,
-                              const EdgeInsets.only(bottom: 16),
+                            SliverPadding(
+                              padding: wowScrollPadding(
+                                context,
+                                const EdgeInsets.only(bottom: 16),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

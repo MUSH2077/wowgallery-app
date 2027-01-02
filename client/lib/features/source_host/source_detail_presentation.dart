@@ -606,7 +606,12 @@ class _WorkDetailPresentation {
     final commentDuration = commentAsset?.durationMs;
     final strip = _swipeableDetailTabs(tabs, work: work);
     final pages = GalleryDetailPanel(
-      header: choices.isEmpty ? strip : Column(children: [...choices, strip]),
+      header: choices.isEmpty
+          ? strip
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...choices, strip],
+            ),
       body: TabBarView(
         controller: tabs,
         children: [

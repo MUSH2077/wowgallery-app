@@ -12,6 +12,7 @@ import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/gallery_panels.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
+import '../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'gallery_browse_display.dart';
 import 'gallery_catalog.dart' show galleryDate;
@@ -230,6 +231,10 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
   final List<SourceWork> _works = [];
   final Set<String> _workIds = {};
   final List<Map<String, dynamic>> _rawRecords = [];
+  List<Map<String, dynamic>> _sections = const [];
+  String? _selectedSectionId;
+  Map<String, dynamic> _activeSectionParams = const {};
+  final List<Map<String, dynamic>> _fallbackEntries = [];
   dynamic _cursor;
   bool _loading = false;
   bool _loadingMore = false;
@@ -280,16 +285,25 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
       widget.registry.browseSessionContext(widget.instanceId) ==
           _sessionContext;
 
-  Future<void> _load({bool more = false}) async {
+  Future<void> _load({
+    bool more = false,
+    String? sectionId,
+    Map<String, dynamic>? sectionParams,
+  }) async {
     if (more && (_cursor == null || _loadingMore || _loading)) return;
     _cancellation?.cancel();
     final token = _cancellation = PluginCancellation();
+    final effectiveParams = sectionParams ?? _activeSectionParams;
     setState(() {
       if (more) {
         _loadingMore = true;
       } else {
         _loading = true;
         _error = null;
+        if (sectionId != null) {
+          _selectedSectionId = sectionId;
+          _activeSectionParams = Map<String, dynamic>.from(effectiveParams);
+        }
       }
     });
     try {
@@ -300,35 +314,88 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
           if (!_sessionCurrent) return;
         }
       }
-      final result = await widget.registry.call(widget.instanceId, 'series', {
+      var result = await widget.registry.call(widget.instanceId, 'series', {
         'id': widget.seriesId,
+        ...effectiveParams,
         if (more) 'cursor': _cursor,
       }, cancellation: token);
       if (!_sessionCurrent || !identical(_cancellation, token)) return;
-      final presentedSeries = widget.registry.presentUi(
+      var presentedSeries = widget.registry.presentUi(
         widget.instanceId,
         jsonMap(result['series']),
       );
-      final rawItems = jsonMaps(result['items']);
-      final rawRecords = jsonMaps(result['records']);
+      var rawItems = jsonMaps(result['items']);
+      var rawRecords = jsonMaps(result['records']);
+      final sections = [
+        for (final record in rawRecords)
+          if (record['kind'] == 'orderedCollection')
+            widget.registry.presentUi(widget.instanceId, record),
+      ];
+      final initialWorkRecords = rawRecords
+          .where(
+            (r) => r['kind'] == 'orderedEntry' && r['contentType'] == 'work',
+          )
+          .toList();
       Map<String, dynamic> header = presentedSeries;
       if (header.isEmpty) {
         final orderedHeader = rawRecords
-            .where(
-              (r) =>
-                  r['kind'] == 'orderedHeader' ||
-                  r['kind'] == 'orderedCollection',
-            )
+            .where((r) => r['kind'] == 'orderedHeader')
             .firstOrNull;
         if (orderedHeader != null) {
           header = widget.registry.presentUi(widget.instanceId, orderedHeader);
         }
       }
 
+      // Two-stage ordered collections (e.g. Bilibili UGC seasons) return
+      // `orderedCollection` section descriptors on the initial call and only
+      // return episode works when called again with the section's parameters.
+      if (!more &&
+          sectionParams == null &&
+          rawItems.isEmpty &&
+          initialWorkRecords.isEmpty &&
+          sections.isNotEmpty) {
+        final firstSection = sections.first;
+        final nextSectionId = '${firstSection['id'] ?? ''}';
+        final nextParams = jsonMap(firstSection['parameters']);
+        _sections = sections;
+        _selectedSectionId = nextSectionId;
+        _activeSectionParams = Map<String, dynamic>.from(nextParams);
+        if (header.isEmpty) {
+          header = firstSection;
+        }
+        result = await widget.registry.call(widget.instanceId, 'series', {
+          'id': widget.seriesId,
+          ...nextParams,
+        }, cancellation: token);
+        if (!_sessionCurrent || !identical(_cancellation, token)) return;
+        presentedSeries = widget.registry.presentUi(
+          widget.instanceId,
+          jsonMap(result['series']),
+        );
+        if (presentedSeries.isNotEmpty) header = presentedSeries;
+        rawItems = jsonMaps(result['items']);
+        rawRecords = jsonMaps(result['records']);
+        if (header.isEmpty) {
+          final nextHeader = rawRecords
+              .where(
+                (r) =>
+                    r['kind'] == 'orderedHeader' ||
+                    r['kind'] == 'orderedCollection',
+              )
+              .firstOrNull;
+          if (nextHeader != null) {
+            header = widget.registry.presentUi(widget.instanceId, nextHeader);
+          }
+        }
+      } else if (!more && sectionParams == null && sections.isNotEmpty) {
+        _sections = sections;
+      }
+
       if (!more) {
         _works.clear();
         _workIds.clear();
         _rawRecords.clear();
+        _fallbackEntries.clear();
       }
       _rawRecords.addAll(rawRecords);
 
@@ -339,12 +406,17 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
         }
       }
       for (final record in rawRecords) {
-        if (record['kind'] == 'orderedEntry' &&
-            record['contentType'] == 'work') {
-          final workMap = jsonMap(record['work']);
-          final id = '${workMap['id'] ?? ''}';
-          if (id.isNotEmpty && _workIds.add(id)) {
-            _works.add(SourceWork.fromJson(widget.instanceId, workMap));
+        if (record['kind'] == 'orderedEntry') {
+          if (record['contentType'] == 'work') {
+            final workMap = jsonMap(record['work']);
+            final id = '${workMap['id'] ?? ''}';
+            if (id.isNotEmpty && _workIds.add(id)) {
+              _works.add(SourceWork.fromJson(widget.instanceId, workMap));
+            }
+          } else {
+            _fallbackEntries.add(
+              widget.registry.presentUi(widget.instanceId, record),
+            );
           }
         }
       }
@@ -615,6 +687,41 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
                   ),
                 ),
               ),
+            if (_sections.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: WowSubScopeRail(
+                    key: const ValueKey('series-section-rail'),
+                    compact: true,
+                    padding: EdgeInsets.zero,
+                    items: [
+                      for (final section in _sections)
+                        WowScopeItem(
+                          id: '${section['id'] ?? ''}',
+                          label: sourcePlainText(
+                            '${section['title'] ?? section['id'] ?? ''}',
+                          ).trim(),
+                        ),
+                    ],
+                    selectedId: _selectedSectionId,
+                    onSelected: (id) {
+                      if (id == _selectedSectionId) return;
+                      final target = _sections
+                          .where((s) => '${s['id'] ?? ''}' == id)
+                          .firstOrNull;
+                      if (target == null) return;
+                      unawaited(
+                        _load(
+                          sectionId: id,
+                          sectionParams: jsonMap(target['parameters']),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
             Divider(
               height: 0.6,
               thickness: 0.6,
@@ -623,12 +730,48 @@ class _GallerySeriesSheetState extends State<_GallerySeriesSheet> {
             Expanded(
               child: _loading && visibleWorks.isEmpty
                   ? const Center(child: CircularProgressIndicator())
-                  : _error != null && visibleWorks.isEmpty
+                  : _error != null &&
+                        visibleWorks.isEmpty &&
+                        _fallbackEntries.isEmpty
                   ? SourceFailure(_error!, retry: () => unawaited(_load()))
-                  : visibleWorks.isEmpty
+                  : visibleWorks.isEmpty && _fallbackEntries.isEmpty
                   ? WowEmptyState(
                       icon: Icons.collections_bookmark_outlined,
                       title: ht('hSeries522'),
+                    )
+                  : visibleWorks.isEmpty
+                  ? ListView.separated(
+                      controller: _scroll,
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        8,
+                        12,
+                        MediaQuery.paddingOf(context).bottom + 16,
+                      ),
+                      itemCount: _fallbackEntries.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (context, index) {
+                        final entry = _fallbackEntries[index];
+                        final entryTitle = sourcePlainText(
+                          '${entry['title'] ?? entry['id'] ?? ''}',
+                        ).trim();
+                        final notice = sourcePlainText(
+                          '${entry['notice'] ?? ''}',
+                        ).trim();
+                        return GalleryPanel(
+                          radius: WowDesignTokens.controlRadius,
+                          child: ListTile(
+                            title: Text(
+                              entryTitle.isEmpty
+                                  ? ht('hSeries522')
+                                  : entryTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: notice.isEmpty ? null : Text(notice),
+                          ),
+                        );
+                      },
                     )
                   : CustomScrollView(
                       controller: _scroll,

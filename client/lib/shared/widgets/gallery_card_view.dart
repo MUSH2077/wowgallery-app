@@ -721,7 +721,8 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     }
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final gap = (settings['spacingDp'] as num? ?? 8).toDouble();
+    final densityKey = landscape ? 'densityLandscape' : 'densityPortrait';
+    final gap = galleryEffectiveSpacing(settings, landscape: landscape);
     final dense = compactCards(settings);
     final extent = galleryCardWidth(settings, landscape: landscape);
     final requested =
@@ -729,7 +730,12 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         (settings[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ??
                 0)
             .toInt();
+    final isCompactDensity =
+        settings[densityKey] == 'compact' &&
+        requested == 0 &&
+        (settings['columnWidth'] as num? ?? 0) <= 0;
     int? cachedColumns;
+    double? cachedGap;
     Widget? cachedSliver;
     final sliver = SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -739,6 +745,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           extent,
           requested,
           dense: dense,
+          compact: isCompactDensity,
           resized:
               _pinchedColumns != null ||
               (settings['columnWidth'] as num? ?? 0) > 0 && requested > 0,
@@ -746,7 +753,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         // Scroll offsets change the constraints every frame. Reuse the child
         // while columns stay the same; render objects still receive new sizes.
         // A parent rebuild resets this cache for new items/settings/callbacks.
-        if (cachedColumns == columns) return cachedSliver!;
+        if (cachedColumns == columns && cachedGap == gap) return cachedSliver!;
         final mode = settings['layout'];
         final Widget child;
         if (widget.sliverBuilder case final build?) {
@@ -787,6 +794,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           );
         }
         cachedColumns = columns;
+        cachedGap = gap;
         return cachedSliver = SliverMainAxisGroup(
           slivers: [
             if (_restoreOffset != null) GalleryScrollRestore(_restoreOffset!),

@@ -1793,13 +1793,20 @@ TabBar buildWowDetailTabBar(
   BuildContext context, {
   required List<Widget> tabs,
   TabController? controller,
+  TabAlignment tabAlignment = TabAlignment.start,
+  EdgeInsetsGeometry? padding,
 }) {
   final tokens = WowDesignTokens.of(context);
   final scheme = Theme.of(context).colorScheme;
   return TabBar(
     controller: controller,
     isScrollable: true,
-    tabAlignment: TabAlignment.center,
+    tabAlignment: tabAlignment,
+    padding:
+        padding ??
+        (tabAlignment == TabAlignment.start
+            ? const EdgeInsets.symmetric(horizontal: 6)
+            : null),
     dividerHeight: 0,
     dividerColor: Colors.transparent,
     splashFactory: NoSplash.splashFactory,

@@ -39,7 +39,7 @@ class TimelineDateGroup {
 Object? _timelineDateValue(SourceWork work) =>
     work.data['timestampKind'] == 'unknown'
     ? null
-    : work.data['postedAt'] ?? work.data['savedAt'];
+    : work.data['visitedAt'] ?? work.data['postedAt'] ?? work.data['savedAt'];
 
 DateTime? _timelineTimestamp(SourceWork work) {
   final raw = _timelineDateValue(work);

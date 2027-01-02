@@ -101,6 +101,9 @@ class GalleryCardComponent {
     if (declaration != null) {
       return galleryCardFieldVisible(declaration, settings);
     }
+    if (GalleryPreferences.granularBadgeKeys.contains(prefKey)) {
+      return GalleryPreferences.badgeVisible(settings, prefKey);
+    }
     final raw = settings[prefKey];
     return raw is bool ? raw : defaultEnabled;
   }

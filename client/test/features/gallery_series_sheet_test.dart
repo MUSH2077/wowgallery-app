@@ -198,4 +198,100 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'showGallerySeriesSheet auto-loads first section of two-stage orderedCollection and switches sections',
+    (tester) async {
+      HostStrings.locale = const Locale('zh');
+      final (registry, _) = await _makeRegistry((args) async {
+        final sectionId = args['sectionId'];
+        if (sectionId == null) {
+          return {
+            'records': [
+              {
+                'id': 'ugc:99:BV1test',
+                'kind': 'orderedHeader',
+                'title': 'Two-Stage Season',
+              },
+              {
+                'id': 'sec1',
+                'kind': 'orderedCollection',
+                'title': 'Season One',
+                'parameters': {'sectionId': '101'},
+              },
+              {
+                'id': 'sec2',
+                'kind': 'orderedCollection',
+                'title': 'Extras',
+                'parameters': {'sectionId': '102'},
+              },
+            ],
+          };
+        }
+        if (sectionId == '101') {
+          return {
+            'records': [
+              {
+                'id': 'ep1',
+                'kind': 'orderedEntry',
+                'contentType': 'work',
+                'work': {'id': 'bv101', 'title': 'First Part', 'type': 'video'},
+              },
+            ],
+          };
+        }
+        return {
+          'records': [
+            {
+              'id': 'ep2',
+              'kind': 'orderedEntry',
+              'contentType': 'work',
+              'work': {'id': 'bv102', 'title': 'Bonus Clip', 'type': 'video'},
+            },
+          ],
+        };
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sourceRegistryProvider.overrideWith((_) async => registry),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('zh'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: 'sample.one',
+                    seriesId: 'ugc:99:BV1test',
+                  ),
+                  child: const Text('Open Two-Stage'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Two-Stage'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Two-Stage Season'), findsOneWidget);
+      expect(find.byKey(const ValueKey('series-section-rail')), findsOneWidget);
+      expect(find.text('First Part'), findsOneWidget);
+      expect(find.text('Bonus Clip'), findsNothing);
+
+      await tester.tap(find.text('Extras'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bonus Clip'), findsOneWidget);
+      expect(find.text('First Part'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

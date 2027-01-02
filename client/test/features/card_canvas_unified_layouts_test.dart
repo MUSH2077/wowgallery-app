@@ -10,6 +10,7 @@ import 'package:wowgallery/plugins/gallery_preferences.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
 import 'package:wowgallery/shared/widgets/wow_components.dart';
+import 'package:wowgallery/shared/widgets/wow_hierarchy_rails.dart';
 
 import 'source_host_test.dart' show FixtureRegistry;
 
@@ -463,4 +464,88 @@ void main() {
       expect(declaredKeys, isNot(contains('showVideoDanmaku')));
     },
   );
+
+  testWidgets(
+    'legacy showMediaBadges=false reconciles with explicit showPageCount=true and editCardComponent clears it',
+    (tester) async {
+      HostStrings.locale = const Locale('zh');
+      final resolved = GalleryPreferences.resolveGranularBadges(
+        const {
+          'showMediaBadges': false,
+          'showPageCount': true,
+          'showAiBadge': true,
+          'showRatingBadge': true,
+          'showAnimationBadge': false,
+          'showSeriesBadge': false,
+        },
+        const {
+          'showMediaBadges': false,
+          'showPageCount': true,
+          'showAiBadge': true,
+          'showRatingBadge': true,
+        },
+      );
+      expect(resolved['showMediaBadges'], isTrue);
+      expect(
+        GalleryPreferences.badgeVisible(resolved, 'showPageCount'),
+        isTrue,
+      );
+      expect(GalleryPreferences.badgeVisible(resolved, 'showAiBadge'), isTrue);
+      expect(
+        GalleryPreferences.badgeVisible(resolved, 'showAnimationBadge'),
+        isFalse,
+      );
+
+      final registry = await _makeRegistry();
+      await registry.gallery.setDefaultDisplay('showMediaBadges', false);
+      await registry.gallery.editCardComponent(null, 'showPageCount', true);
+      expect(registry.gallery.defaultDisplay['showMediaBadges'], isTrue);
+      expect(registry.gallery.defaultDisplay['showPageCount'], isTrue);
+      expect(registry.gallery.defaultDisplay['showAnimationBadge'], isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GalleryCardView(
+              settings: registry.gallery.defaultDisplay,
+              media: const ColoredBox(color: Colors.blueGrey),
+              title: 'Multi-page',
+              pageCount: 12,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('12P'), findsOneWidget);
+    },
+  );
+
+  testWidgets('buildWowDetailTabBar defaults to TabAlignment.start', (
+    tester,
+  ) async {
+    TabBar? captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) {
+                captured = buildWowDetailTabBar(
+                  context,
+                  tabs: const [
+                    Tab(text: '作品'),
+                    Tab(text: '评论'),
+                  ],
+                );
+                return captured!;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(captured?.tabAlignment, TabAlignment.start);
+  });
 }

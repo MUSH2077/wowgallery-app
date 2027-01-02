@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/core/host_strings.dart';
+import 'package:wowgallery/features/source_host/gallery_declarative_layouts.dart';
 import 'package:wowgallery/features/source_host/gallery_library.dart';
 import 'package:wowgallery/features/source_host/gallery_grid.dart';
 import 'package:wowgallery/features/source_host/primary_navigation_view.dart';
@@ -14,6 +15,7 @@ import 'package:wowgallery/l10n/app_localizations.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
+import 'package:wowgallery/shared/widgets/gallery_density.dart';
 import 'package:wowgallery/shared/widgets/gallery_options_sheet.dart';
 import 'package:wowgallery/shared/widgets/wow_hierarchy_rails.dart';
 
@@ -122,6 +124,14 @@ void main() {
       expect(find.byType(ThumbnailRecoveryScope), findsOneWidget);
       expect(find.byType(SourceWorkSliver), findsOneWidget);
       expect(find.byType(GalleryCardSliver), findsOneWidget);
+      expect(find.byType(GalleryPinch), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(SourceWorkSliver),
+          matching: find.byType(SliverPadding),
+        ),
+        findsNothing,
+      );
       expect(find.byType(GalleryCardView), findsOneWidget);
       expect(find.byIcon(Icons.close), findsNothing);
       expect(find.text('History Work One'), findsOneWidget);
@@ -202,4 +212,22 @@ void main() {
       );
     },
   );
+
+  test('timeline grouping prioritizes visitedAt over older postedAt', () {
+    final now = DateTime(2027, 1, 2, 12, 0);
+    final groups = groupWorksForTimeline(
+      [
+        SourceWork.fromJson('sample.one', {
+          'id': 'w1',
+          'title': 'Visited Today',
+          'visitedAt': DateTime(2027, 1, 2, 9, 0).toIso8601String(),
+          'postedAt': DateTime(2024, 5, 10, 0, 0).toIso8601String(),
+        }),
+      ],
+      groupBy: 'day',
+      now: now,
+    );
+    expect(groups, hasLength(1));
+    expect(groups.single.key, '2027-01-02');
+  });
 }

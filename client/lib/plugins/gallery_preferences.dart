@@ -94,9 +94,42 @@ class GalleryPreferences {
     'coverFit',
   };
 
+  static const granularBadgeKeys = {
+    'showPageCount',
+    'showRatingBadge',
+    'showAiBadge',
+    'showAnimationBadge',
+    'showSeriesBadge',
+  };
+
   /// Granular tag visibility respecting the legacy combined `showMediaBadges` switch.
   static bool badgeVisible(Map<String, dynamic> settings, String key) =>
       settings['showMediaBadges'] != false && settings[key] != false;
+
+  /// Reconciles legacy `showMediaBadges: false` with explicitly enabled
+  /// granular badge switches so user choices in the Card Canvas Editor are
+  /// never silently hidden on live cards.
+  static Map<String, dynamic> resolveGranularBadges(
+    Map<String, dynamic> merged,
+    Map<String, dynamic> explicitOverrides,
+  ) {
+    if (merged['showMediaBadges'] != false) return merged;
+    final hasExplicitOn = granularBadgeKeys.any(
+      (key) => explicitOverrides[key] == true,
+    );
+    if (!hasExplicitOn) return merged;
+    final next = Map<String, dynamic>.from(merged);
+    for (final key in granularBadgeKeys) {
+      if (explicitOverrides[key] == true) {
+        next[key] = true;
+      } else if (!explicitOverrides.containsKey(key)) {
+        next[key] = false;
+      }
+    }
+    next['showMediaBadges'] = true;
+    return next;
+  }
+
   static Map<String, dynamic> cardOverrides(Object? raw) =>
       normalize(raw)..removeWhere((key, _) => !cardKeys.contains(key));
   static const defaults = <String, dynamic>{
