@@ -5,6 +5,12 @@
 - **Check the Canonical UI Registry first**: Before creating or modifying any UI widget (creator rows, work cards, search bars, source icons, settings rows, dialogs, or direct-manipulation gestures), read [docs/architecture/HOST_UI_COMPONENT_CATALOG.md](docs/architecture/HOST_UI_COMPONENT_CATALOG.md). Always reuse or extend the canonical component (e.g. `WowCreatorTile` for every creator surface, `GalleryCardView` for works, `WowJiggleDeleteBadge`/`WowShatterBurst`/`wowBidirectionalRoute` for 2D direct-manipulation & symmetric motion) — **never hand-roll duplicate entity views inside individual screens**.
 - **Check the Host Capability & Declarative Spec first**: Before adding plugin capabilities, runtime hooks, navigation tabs, or plugin integrations, read [docs/architecture/HOST_CAPABILITY_AND_DECLARATIVE_SPEC.md](docs/architecture/HOST_CAPABILITY_AND_DECLARATIVE_SPEC.md) and [PLUGIN_CONTRACT.md](PLUGIN_CONTRACT.md). All frontend controls must project from the capability-filtered `SourceDescription` so per-instance Read-Only Mode, capability toggles, and declarative source bottom bars stay automatically synchronized.
 - **Keep the current Source Plugin SDK snapshot intact** during routine host work (source of truth: `packages/source_plugin_sdk/pubspec.yaml`; verify with `python -I scripts/check_sdk_snapshot.py --peer ../wowgallery-plugins`).
+- **Enforce Unified Media Pipeline, Creator Preview & Pagination Reuse**:
+  - All remote images MUST go through `SourceRegistry.media` / `SourceRegistry.peekCachedMediaSync` + `SourceImage` (with `gaplessPlayback: true`). Never use `Image.network`, `NetworkImage`, or parallel HTTP image fetchers in `client/lib/`.
+  - All creator avatars MUST key by `CreatorRef` first (`AssetRef(CreatorRef(instanceId, creatorId), 'avatar', quality: 'thumbnail')`), decode with `creatorAvatarDecodeWidth`, wrap Hero shuttles in `Material(type: MaterialType.transparency)` without interactive widgets (`InkWell`/`Tooltip`), and pass `CreatorRoutePreview.capture(...)` via route `extra` so `SourceCreator` renders frame 0 without a full-screen spinner.
+  - All new paginated media feeds MUST reuse `PagedMediaFeedController<T>` + `shouldPrefetchNextPage` (1.5-viewport lookahead, keep-previous data on refresh/pagination error) and `ScrollCacheExtent.viewport(1)`.
+  - Declarative surfaces MUST render covers and avatars via `SurfaceImageBuilder` backed by `SourceImage`.
+  - Guarded automatically by `client/test/architecture/reuse_guardrails_test.dart`.
 
 ## Workflow & Release Policy
 

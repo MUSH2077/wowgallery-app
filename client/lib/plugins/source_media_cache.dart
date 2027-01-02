@@ -216,6 +216,61 @@ class _SourceMediaCache {
   // Null means the plugin did not declare actual quality. SDK defaults and
   // requested/outer variant labels cannot prove which bytes were returned.
   final Map<String, String?> _cachedMediaQualities = {};
+  // Secondary index mapping mediaKey -> (locator -> cacheKey) so identical
+  // authorized resources requested under different refs (e.g. creator avatar
+  // via WorkRef vs CreatorRef) share one cached file without re-downloading.
+  final Map<String, Map<String, String>> _cachedByLocator = {};
+
+  void _indexCachedMedia(
+    String key,
+    String mediaKey,
+    String assetId,
+    _CachedMediaResource resource,
+  ) {
+    final locator = resource.locator;
+    if (assetId != 'avatar' || locator.isEmpty) return;
+    (_cachedByLocator[mediaKey] ??= <String, String>{})[locator] = key;
+  }
+
+  void _removeCachedMedia(String key) {
+    final context = _cachedMediaContexts.remove(key);
+    final resource = _cachedMediaResources.remove(key);
+    _cachedMedia.remove(key);
+    _cachedMediaQualities.remove(key);
+    if (context != null && resource != null && resource.locator.isNotEmpty) {
+      final byLocator = _cachedByLocator[context];
+      if (byLocator != null && byLocator[resource.locator] == key) {
+        byLocator.remove(resource.locator);
+        if (byLocator.isEmpty) _cachedByLocator.remove(context);
+      }
+    }
+  }
+
+  String _mediaCacheKey(AssetRef ref) =>
+      '${ref.work.instanceId}/${ref.work.id}/${ref.id}/${ref.quality}${ref.variantId == null ? '' : '/${ref.variantId}'}';
+
+  String? _locatorFromHint(Map<String, dynamic>? hint) {
+    if (hint == null) return null;
+    final locator = hint['locator'];
+    return locator is String && locator.isNotEmpty ? locator : null;
+  }
+
+  String? _lookupCachedKeyByLocator(
+    String mediaKey,
+    String assetId,
+    String? locator, {
+    String? expectedKind,
+  }) {
+    if (assetId != 'avatar' || locator == null || locator.isEmpty) return null;
+    final candidateKey = _cachedByLocator[mediaKey]?[locator];
+    if (candidateKey == null) return null;
+    final resource = _cachedMediaResources[candidateKey];
+    if (resource == null || resource.locator != locator) return null;
+    if (expectedKind != null && resource.kind != expectedKind) return null;
+    if (_cachedMediaContexts[candidateKey] != mediaKey) return null;
+    return candidateKey;
+  }
+
   final _fingerprintBindings = <String, String?>{};
   final _fingerprintGenerations = <String, int>{};
   final _fingerprintManifests =
@@ -454,11 +509,8 @@ class _SourceMediaCache {
         .map((e) => e.key)
         .toList();
     for (final key in keys) {
-      _cachedMedia.remove(key);
-      _cachedMediaContexts.remove(key);
-      _cachedMediaResources.remove(key);
+      _removeCachedMedia(key);
       _media.removeWhere((candidate, _) => candidate.startsWith('$key#'));
-      _cachedMediaQualities.remove(key);
     }
     PaintingBinding.instance.imageCache.evict(FileImage(File(path)));
   }
@@ -499,6 +551,7 @@ class _SourceMediaCache {
     _cachedMediaContexts.clear();
     _cachedMediaResources.clear();
     _cachedMediaQualities.clear();
+    _cachedByLocator.clear();
   }
 
   void invalidate(String instanceId) {
@@ -506,16 +559,69 @@ class _SourceMediaCache {
     _cards.clear(instanceId);
     _acceptedStates.remove(instanceId);
     _media.removeWhere((key, _) => key.startsWith('$instanceId/'));
-    _cachedMedia.removeWhere((key, _) => key.startsWith('$instanceId/'));
-    _cachedMediaContexts.removeWhere(
-      (key, _) => key.startsWith('$instanceId/'),
-    );
-    _cachedMediaQualities.removeWhere(
-      (key, _) => key.startsWith('$instanceId/'),
-    );
-    _cachedMediaResources.removeWhere(
-      (key, _) => key.startsWith('$instanceId/'),
-    );
+    final prefix = '$instanceId/';
+    final keys = _cachedMedia.keys
+        .where((key) => key.startsWith(prefix))
+        .toList();
+    for (final key in keys) {
+      _removeCachedMedia(key);
+    }
+    _cachedMediaContexts.removeWhere((key, _) => key.startsWith(prefix));
+    _cachedMediaQualities.removeWhere((key, _) => key.startsWith(prefix));
+    _cachedMediaResources.removeWhere((key, _) => key.startsWith(prefix));
+    _cachedByLocator.removeWhere((_, byLocator) {
+      byLocator.removeWhere((_, key) => key.startsWith(prefix));
+      return byLocator.isEmpty;
+    });
+  }
+
+  /// Synchronously returns a hot cached [File] matching [ref] (or its
+  /// authorized [hint] locator within the same execution `mediaKey`) when the
+  /// file exists on disk and the owning session snapshot is still valid.
+  File? peekCachedMediaSync(
+    AssetRef ref, {
+    Map<String, dynamic>? hint,
+    bool exactQuality = false,
+  }) {
+    if (_closed) return null;
+    final instance = _source.store.executionInstanceOrNull(ref.work.instanceId);
+    if (instance == null || !instance.enabled) return null;
+    final snapshot = _source._contexts.capture(instance);
+    final activationEpoch = _source.packages.activationEpoch(instance.pluginId);
+    final generation = _fingerprintGeneration(snapshot);
+    final directKey = _mediaCacheKey(ref);
+    final hintLocator = _locatorFromHint(hint);
+    final hintKind = hint?['kind'] is String ? hint!['kind'] as String : null;
+    final candidateKey = _cachedMedia.containsKey(directKey)
+        ? directKey
+        : _lookupCachedKeyByLocator(
+            snapshot.mediaKey,
+            ref.id,
+            hintLocator,
+            expectedKind: hintKind,
+          );
+    if (candidateKey == null) return null;
+    final file = _cachedMedia[candidateKey];
+    final resource = _cachedMediaResources[candidateKey];
+    final cachedContext = _cachedMediaContexts[candidateKey];
+    final cachedQuality = _cachedMediaQualities[candidateKey];
+    if (file == null ||
+        resource == null ||
+        cachedContext != snapshot.mediaKey ||
+        resource.activationEpoch != activationEpoch ||
+        resource.generation != generation ||
+        !_source._contexts.canAdvanceCredentials(resource.snapshot) ||
+        (exactQuality && cachedQuality != ref.quality) ||
+        !SourceMediaItem.fromJson({
+          'mimeType': resource.mimeType,
+        }).imageSupported) {
+      return null;
+    }
+    try {
+      return file.existsSync() ? file : null;
+    } on FileSystemException {
+      return null;
+    }
   }
 
   ({File file, String kind})? _coverCandidate(SourceWork work) {
@@ -744,16 +850,31 @@ class _SourceMediaCache {
         hint = null;
       }
     }
-    final key =
-        '${ref.work.instanceId}/${ref.work.id}/${ref.id}/${ref.quality}${ref.variantId == null ? '' : '/${ref.variantId}'}';
+    final key = _mediaCacheKey(ref);
     final futureKey = '$key#${sha256.convert(utf8.encode(snapshot.mediaKey))}';
     if (!fresh && expectedMimeType == null) {
       // Keep one immutable file/descriptor/context/quality pairing across awaits.
       // A concurrent fresh read can replace this key without changing account.
-      final cached = _cachedMedia[key];
-      final resource = _cachedMediaResources[key];
-      final cachedContext = _cachedMediaContexts[key];
-      final cachedQuality = _cachedMediaQualities[key];
+      final hintLocator = _locatorFromHint(hint);
+      final hintKind = hint?['kind'] is String ? hint!['kind'] as String : null;
+      final lookupKey = _cachedMedia.containsKey(key)
+          ? key
+          : _lookupCachedKeyByLocator(
+              snapshot.mediaKey,
+              ref.id,
+              hintLocator,
+              expectedKind: hintKind,
+            );
+      final cached = lookupKey == null ? null : _cachedMedia[lookupKey];
+      final resource = lookupKey == null
+          ? null
+          : _cachedMediaResources[lookupKey];
+      final cachedContext = lookupKey == null
+          ? null
+          : _cachedMediaContexts[lookupKey];
+      final cachedQuality = lookupKey == null
+          ? null
+          : _cachedMediaQualities[lookupKey];
       final exists = cached != null && await cached.exists();
       if (cached != null &&
           cachedContext == snapshot.mediaKey &&
@@ -779,15 +900,13 @@ class _SourceMediaCache {
       }
       // A quality mismatch is not a reusable strict hit, but the file can still
       // serve browsing and active leases. Re-resolve without deleting it.
-      if (cached != null &&
-          _cachedMedia[key] == cached &&
+      if (lookupKey != null &&
+          cached != null &&
+          _cachedMedia[lookupKey] == cached &&
           !exists &&
-          _cachedMediaContexts[key] == snapshot.mediaKey) {
-        _cachedMedia.remove(key);
-        _cachedMediaContexts.remove(key);
-        _cachedMediaResources.remove(key);
-        _cachedMediaQualities.remove(key);
-        _media.remove(futureKey);
+          _cachedMediaContexts[lookupKey] == snapshot.mediaKey) {
+        _removeCachedMedia(lookupKey);
+        if (lookupKey == key) _media.remove(futureKey);
       }
     }
     Future<File> load(CancelToken token) async {
@@ -935,10 +1054,22 @@ class _SourceMediaCache {
       waiting.check();
       checkCurrent();
       if (expectedMimeType == null) {
+        final previousContext = _cachedMediaContexts[key];
+        final previousResource = _cachedMediaResources[key];
+        if (previousContext != null &&
+            previousResource != null &&
+            previousResource.locator.isNotEmpty) {
+          final byLocator = _cachedByLocator[previousContext];
+          if (byLocator != null && byLocator[previousResource.locator] == key) {
+            byLocator.remove(previousResource.locator);
+            if (byLocator.isEmpty) _cachedByLocator.remove(previousContext);
+          }
+        }
         _cachedMedia[key] = file;
         _cachedMediaContexts[key] = snapshot.mediaKey;
         _cachedMediaResources[key] = resolved!;
         _cachedMediaQualities[key] = resolvedQuality;
+        _indexCachedMedia(key, snapshot.mediaKey, ref.id, resolved!);
       }
       onMimeType?.call(resolved!.declaredMimeType);
       return file;

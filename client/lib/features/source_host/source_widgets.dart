@@ -13,6 +13,7 @@ import 'work_selection_overlay.dart';
 import 'gallery_post_card.dart';
 import 'gallery_repost_context.dart';
 import 'cancellable_source_image.dart';
+import 'creator_route_preview.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../../plugins/plugin_runtime.dart' show PluginExecutionException;
@@ -777,6 +778,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  File? _syncFile;
   File? _resolvedFile;
   bool _slowThumbnail = false;
   Size? _size;
@@ -965,7 +967,22 @@ class _SourceImageState extends State<SourceImage> {
     _paused = _card && (!_live || (!_inView && hint == null));
     if (_paused) {
       _file = null;
+      _syncFile = null;
       return;
+    }
+    final syncHit = widget.acceptedWork == null
+        ? widget.registry.peekCachedMediaSync(widget.ref, hint: hint)
+        : null;
+    _syncFile = syncHit;
+    if (syncHit != null) {
+      _lease = widget.registry.retainMedia(syncHit);
+      _resolvedFile = syncHit;
+      if (widget.onFileReady != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || generation != _generation) return;
+          widget.onFileReady?.call(syncHit);
+        });
+      }
     }
     if (_card) {
       final asset = widget.ref;
@@ -1029,8 +1046,11 @@ class _SourceImageState extends State<SourceImage> {
                 widget.fadeSlowThumbnail &&
                 widget.ref.quality == 'thumbnail' &&
                 latency.elapsed > WowDesignTokens.badgeMotion;
+            final previousLease = _lease;
             _lease = widget.registry.retainMedia(file);
+            previousLease?.release();
             _resolvedFile = file;
+            _syncFile = file;
             widget.onFileReady?.call(file);
           }
           return file;
@@ -1137,10 +1157,11 @@ class _SourceImageState extends State<SourceImage> {
           if (state.hasData) _reportResult(null);
           return widget.retainedThumbnail!;
         }
-        if (!state.hasData) return _loading();
+        final resolvedFile = state.hasData ? state.data! : _syncFile;
+        if (resolvedFile == null) return _loading();
         if (widget.cancellation case final token?) {
           return CancellableSourceFileImage(
-            file: state.data!,
+            file: resolvedFile,
             cancellation: token,
             fadeIn: _slowThumbnail,
             fit: widget.fit,
@@ -1167,17 +1188,17 @@ class _SourceImageState extends State<SourceImage> {
           // Only a new decode of this same bound file may keep the old frame.
           key: widget.retainFrameOnResize
               ? ValueKey((
-                  state.data!.path,
+                  resolvedFile.path,
                   _generation,
                   widget.registry.browseSessionContext(
                     widget.ref.work.instanceId,
                   ),
                 ))
               : null,
-          gaplessPlayback: widget.retainFrameOnResize,
+          gaplessPlayback: true,
           image: widget.cacheHeight != null
               ? ResizeImage(
-                  FileImage(state.data!),
+                  FileImage(resolvedFile),
                   width: widget.cacheWidth,
                   height: widget.cacheHeight,
                   policy: ResizeImagePolicy.fit,
@@ -1186,7 +1207,7 @@ class _SourceImageState extends State<SourceImage> {
                   widget.cacheWidth ??
                       (widget.ref.quality == 'thumbnail' ? 600 : null),
                   null,
-                  FileImage(state.data!),
+                  FileImage(resolvedFile),
                 ),
           fit: widget.fit,
           frameBuilder: (context, child, frame, synchronous) {
@@ -2188,12 +2209,19 @@ class SourceWorkCard extends ConsumerWidget {
                         current.creator['lookupKey'] == null
                     ? null
                     : onCreatorTap ??
-                          () => context.push(
-                            creatorPath(
-                              current.instanceId,
-                              '${current.creator['lookupKey'] ?? current.creator['id']}',
-                            ),
-                          ),
+                          () {
+                            final creatorId =
+                                '${current.creator['lookupKey'] ?? current.creator['id']}';
+                            context.push(
+                              creatorPath(current.instanceId, creatorId),
+                              extra: CreatorRoutePreview.capture(
+                                registry: registry,
+                                ref: CreatorRef(current.instanceId, creatorId),
+                                creator: current.creator,
+                                fallbackWorkRef: current.ref,
+                              ),
+                            );
+                          },
               ),
             );
           }

@@ -4,6 +4,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
+import 'creator_route_preview.dart';
 import 'gallery_viewer.dart';
 import 'wow_creator_tile.dart' show CreatorAvatarHero, creatorAvatarHeroTag;
 
@@ -58,6 +59,56 @@ class GalleryCreatorHeader extends StatelessWidget {
   final bool enableAvatarHero;
   final Object? avatarHeroTag;
 
+  Widget _buildImageContent(
+    BuildContext context,
+    String kind,
+    GalleryCreatorImage image,
+    VoidCallback? onLongPress,
+    ValueChanged<Object?>? onImageResult,
+  ) {
+    final avatar = kind == 'avatar';
+    final hasMedia = image.hasMedia(kind);
+    final status =
+        image.status ?? ht(avatar ? 'hCreatorNoAvatar' : 'hCreatorNoHeader');
+    final source = image.ref;
+    final avatarPlaceholder = avatar
+        ? ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: const Center(child: Icon(Icons.person_outline, size: 40)),
+          )
+        : null;
+    if (!hasMedia) return _CreatorImagePlaceholder(avatar, status);
+    return SourceImage(
+      key: ValueKey(
+        jsonEncode([
+          source!.toJson(),
+          image.requestContext,
+          kind,
+          image.data['${kind}Url'],
+          image.data['${kind}Resource'],
+        ]),
+      ),
+      registry: registry,
+      ref: AssetRef(source, kind, quality: 'thumbnail'),
+      asset: {
+        'thumbnailUrl': image.data['${kind}Url'],
+        'thumbnailResource': image.data['${kind}Resource'],
+      },
+      fit: BoxFit.cover,
+      cacheWidth: avatar ? creatorAvatarDecodeWidth(context) : null,
+      fadeSlowThumbnail: !avatar,
+      loadingPlaceholder: avatarPlaceholder,
+      onImageResult: onImageResult,
+      failureBuilder: onLongPress == null
+          ? null
+          : (error) => _CreatorImagePlaceholder(
+              avatar,
+              creatorImageFailureReason(error),
+              failed: true,
+            ),
+    );
+  }
+
   Widget _image(
     BuildContext context,
     String kind,
@@ -100,34 +151,13 @@ class GalleryCreatorHeader extends StatelessWidget {
       if (image.sourceName != null) image.sourceName!,
       if (hint != null) hint,
     ].join(' · ');
-    final content = hasMedia
-        ? SourceImage(
-            key: ValueKey(
-              jsonEncode([
-                source!.toJson(),
-                image.requestContext,
-                kind,
-                image.data['${kind}Url'],
-                image.data['${kind}Resource'],
-              ]),
-            ),
-            registry: registry,
-            ref: AssetRef(source, kind, quality: 'thumbnail'),
-            asset: {
-              'thumbnailUrl': image.data['${kind}Url'],
-              'thumbnailResource': image.data['${kind}Resource'],
-            },
-            fit: BoxFit.cover,
-            onImageResult: onImageResult,
-            failureBuilder: onLongPress == null
-                ? null
-                : (error) => _CreatorImagePlaceholder(
-                    avatar,
-                    creatorImageFailureReason(error),
-                    failed: true,
-                  ),
-          )
-        : _CreatorImagePlaceholder(avatar, status);
+    final content = _buildImageContent(
+      context,
+      kind,
+      image,
+      onLongPress,
+      onImageResult,
+    );
     Widget interactive(Widget content, VoidCallback? onTap) => Semantics(
       label: label,
       value: image.sourceName,
@@ -241,6 +271,13 @@ class GalleryCreatorHeader extends StatelessWidget {
                           ? avatarChild
                           : CreatorAvatarHero(
                               tag: effectiveTag,
+                              shuttleChild: _buildImageContent(
+                                context,
+                                'avatar',
+                                avatar,
+                                null,
+                                null,
+                              ),
                               child: avatarChild,
                             );
                     }(),

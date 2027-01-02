@@ -1196,6 +1196,19 @@ class SourceRegistry
 
   File? cachedCover(SourceWork work) => _mediaCache.cachedCover(work);
 
+  /// Synchronously returns a hot cached [File] for [ref] (or its authorized
+  /// [hint] locator within the same execution session) so widgets such as
+  /// avatars and Hero targets can paint on frame 0 without flashing a spinner.
+  File? peekCachedMediaSync(
+    AssetRef ref, {
+    Map<String, dynamic>? hint,
+    bool exactQuality = false,
+  }) => _mediaCache.peekCachedMediaSync(
+    ref,
+    hint: hint,
+    exactQuality: exactQuality,
+  );
+
   @override
   int _storedAccountVersion(String id) => _accountEpoch[id] ?? 0;
   @override

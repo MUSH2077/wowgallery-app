@@ -74,13 +74,25 @@ All Hero and shared-element flights MUST remain strictly 2D, honor `MediaQuery.d
 | **作品卡片 → 作品详情页** | `GalleryDetailTransition` + `GalleryDetailTransitionSurface` | `client/lib/features/source_host/gallery_detail_transition.dart` | 禁止在 `GalleryCardView` 外再套一层 Flutter `Hero`；宿主转场负责裁剪比例连续像素、R-18 遮罩、代理与会话失效校验 |
 | **详情 / 作者图片 → 全屏查看器** | `GalleryViewerLink` + `GalleryViewerHandoff` | `client/lib/features/source_host/gallery_viewer_transition.dart` | 仅锚定被点击的单张媒体，排除邻近图片和 chrome |
 | **浏览体验编辑器 → 单卡画布** | `Hero` | `client/lib/features/source_host/browsing_experience_editor.dart` | 保持纯 2D 双向对称进入/返回 |
-| **创作者头像 → 作者主页头卡** | `CreatorAvatarHero` (`creatorAvatarHeroTag(instanceId, creatorId)`) | `client/lib/features/source_host/wow_creator_tile.dart`, `gallery_creator_header.dart` | 同路由防重 claim，飞行期全程 `ClipOval` 裁剪，尊重减动效 |
+| **创作者头像 → 作者主页头卡** | `CreatorAvatarHero` (`creatorAvatarHeroTag(instanceId, creatorId)`) + `CreatorRoutePreview` | `client/lib/features/source_host/wow_creator_tile.dart`, `gallery_creator_header.dart`, `creator_route_preview.dart`, `source_detail.dart`, `core/router.dart` | 同路由防重 claim；`AssetRef` 优先以 `CreatorRef` 建键并用 `creatorAvatarDecodeWidth` 解码；`shuttleChild` 仅含纯视觉节点并包在 `Material(type: MaterialType.transparency)` + `ClipOval` 中；导航通过 `extra` 透传 `CreatorRoutePreview.capture(...)` 使 `SourceCreator` 首帧零全屏转圈渲染，尊重减动效 |
 | **插件身份图标 → 插件设置 / 外观 / 账号** | `SourceIdentityIcon(heroTag: sourceIdentityHeroTag(instanceId))` | `client/lib/features/source_host/source_identity_icon.dart`, `plugin_manager.dart`, `source_settings.dart`, `source_appearance_settings.dart` | 同路由防重 claim，飞行期保留 `ClipOval`/`ClipRRect` 圆角 |
 | **设置内联搜索 → 设置搜索页** | `WowSearchHero` (`settingsSearchHeroTag` / `sourceSettingsSearchHeroTag(instanceId)`) | `client/lib/features/source_host/settings_search.dart`, `host_settings.dart`, `source_settings.dart` | 跳转统一走 `wowBidirectionalRoute` |
-| **声明式 2D Surface** | `SurfaceRenderer` / `SurfaceScreen` / `SourceDeclarativeSurfaceHost` | `client/lib/features/source_host/surface/surface_renderer.dart`, `surface_screen.dart`, `source_surface_host.dart` | `search_header` 复用 `WowSearchHero` + `WowSearchBar`；`media_card` 接入 `GalleryPreviewAnchor` 与可选 `onMediaAction`；`hero_header` 复用 `Hero` 且按钮 ≥48dp；页面跳转走 `wowBidirectionalRoute` |
+| **声明式 2D Surface** | `SurfaceRenderer` / `SurfaceScreen` / `SourceDeclarativeSurfaceHost` | `client/lib/features/source_host/surface/surface_renderer.dart`, `surface_screen.dart`, `source_surface_host.dart` | `search_header` 复用 `WowSearchHero` + `WowSearchBar`；`media_card` 与 `hero_header` 头像通过 `SurfaceImageBuilder` 绑定真实 `SourceImage` 并接入 `GalleryPreviewAnchor`；支持 1.5 屏自动预取（`shouldPrefetchNextPage`）、`ScrollCacheExtent.viewport(1)` 与刷新/翻页失败保留旧数据；`hero_header` 按钮 ≥48dp，跳转走 `wowBidirectionalRoute` |
 | **以图搜图预览 → 裁剪页** | `GalleryPreviewAnchor` + `GalleryMediaHandoff.openForResult` | `client/lib/features/image_search/image_search_screen.dart`, `image_search_crop_screen.dart`, `image_search_home_screen.dart` | 无预览图或减动效时平滑回退 `wowBidirectionalRoute` |
 
 ### Standardized Hero Reuse Candidates (New / Updated Screens)
 
 1. **壁纸编辑器及其他媒体二级入口 (`WallpaperClipEditorScreen` 等)**: 复用 `GalleryMediaHandoff` / `GalleryMediaHandoff.openForResult` 实现当前媒体画幅连续过渡（`SourceImageEditorScreen` 已接入）。
 2. **声明式 Surface 作品详情预览直通**: 当 `SourceWorkDetail` 支持仅凭 `GalleryPreviewOrigin` 的无预加载过渡时，直接消费 `SourceDeclarativeSurfaceHost.onOpenMediaDetail` 传入的 `origin`。
+
+---
+
+## 6. Canonical Media Pipeline & Pagination Primitives
+
+| Role | Canonical Primitive | File Path | Forbidden Pattern |
+| :--- | :--- | :--- | :--- |
+| **远端图片请求与渲染** | `SourceImage` + `SourceRegistry.media` / `SourceRegistry.peekCachedMediaSync` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/plugins/source_media_cache.dart` | 禁止使用 `Image.network`、`NetworkImage` 或绕过 `SourceRegistry` 的并行 HTTP 图片加载 |
+| **创作者路由首帧预览** | `CreatorRoutePreview` + `creatorAvatarDecodeWidth` | `client/lib/features/source_host/creator_route_preview.dart` | 禁止在 Hero 目标路由首帧只渲染全屏 `CircularProgressIndicator`，或以 `WorkRef` 抢占头像缓存键 |
+| **分页状态机与预取** | `PagedMediaFeedController<T>` + `shouldPrefetchNextPage` | `client/lib/core/paged_feed_controller.dart` | 禁止在业务页面手写零散游标/去重/空页节流循环，或刷新/翻页失败时清空已有列表 |
+| **滚动预渲染缓冲** | `ScrollCacheExtent.viewport(1)` | `source_browser.dart`, `surface_renderer.dart` | 禁止无缓冲或随意硬编码超大像素预缓存 |
+| **自动化护栏** | `reuse_guardrails_test.dart` | `client/test/architecture/reuse_guardrails_test.dart` | 禁止提交违反以上管线/Hero/文档去硬编码规则的改动 |

@@ -124,4 +124,97 @@ void main() {
       expect(mediaActions.first.$1.itemId, 'work-1');
     },
   );
+
+  testWidgets('SurfaceRenderer delegates cover and avatar to imageBuilder', (
+    tester,
+  ) async {
+    final requested = <String>[];
+    final controller = SurfaceController(
+      surfaceId: 'feed',
+      loader:
+          ({
+            required surfaceId,
+            required params,
+            required state,
+            required cancellation,
+          }) async => {
+            'schemaVersion': 1,
+            'surfaceId': 'feed',
+            'title': 'Feed',
+            'layout': {
+              'body': [
+                {
+                  'id': 'artist',
+                  'type': 'hero_header',
+                  'title': 'Painter',
+                  'avatar': {'url': 'https://example.test/artist.png'},
+                },
+                {
+                  'id': 'grid',
+                  'type': 'grid',
+                  'columns': 2,
+                  'items': [
+                    {
+                      'itemId': 'w-1',
+                      'title': 'Sunset',
+                      'cover': {
+                        'url': 'https://example.test/sunset.png',
+                        'aspectRatio': 1.0,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+      actionInvoker:
+          ({
+            required surfaceId,
+            required event,
+            required payload,
+            required state,
+            required cancellation,
+          }) async => {},
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SurfaceRenderer(
+            controller: controller,
+            onAction: (_) async {},
+            imageBuilder:
+                (
+                  context,
+                  image, {
+                  itemId,
+                  fit = BoxFit.cover,
+                  isAvatar = false,
+                }) {
+                  requested.add(
+                    '${isAvatar ? 'avatar' : 'cover'}:${image.url}',
+                  );
+                  return ColoredBox(
+                    key: ValueKey(
+                      'img:$itemId:${isAvatar ? 'avatar' : 'cover'}',
+                    ),
+                    color: isAvatar ? Colors.purple : Colors.orange,
+                  );
+                },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(requested, contains('avatar:https://example.test/artist.png'));
+    expect(requested, contains('cover:https://example.test/sunset.png'));
+    expect(find.byKey(const ValueKey('img:artist:avatar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('img:w-1:cover')), findsOneWidget);
+    expect(find.byIcon(Icons.photo_outlined), findsNothing);
+  });
 }

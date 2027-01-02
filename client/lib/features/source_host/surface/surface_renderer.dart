@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 import '../../../core/design_tokens.dart';
+import '../../../core/paged_feed_controller.dart';
 import '../../../core/visual_quality_tier.dart';
 import '../../../shared/widgets/motion/wow_motion.dart';
 import '../../../shared/widgets/wow_components.dart';
@@ -13,6 +14,7 @@ import '../../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../gallery_preview_origin.dart';
 import 'surface_controller.dart';
 import 'surface_spec.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 typedef SurfaceActionCallback = Future<void> Function(SurfaceActionSpec action);
 typedef SurfaceMediaActionCallback =
@@ -20,6 +22,14 @@ typedef SurfaceMediaActionCallback =
       SurfaceActionSpec action,
       GalleryPreviewOrigin? origin,
     );
+typedef SurfaceImageBuilder =
+    Widget Function(
+      BuildContext context,
+      SurfaceImageRef image, {
+      String? itemId,
+      BoxFit fit,
+      bool isAvatar,
+    });
 
 /// Virtualized Sliver renderer for plugin-declared 2D surfaces.
 /// Applies host theme tokens, dynamic color, and tier-aware 2D glass shaders.
@@ -29,6 +39,7 @@ class SurfaceRenderer extends StatelessWidget {
     required this.controller,
     required this.onAction,
     this.onMediaAction,
+    this.imageBuilder,
     this.tier = VisualQualityTier.tier2High,
     this.showDiagnostics = false,
   });
@@ -36,6 +47,7 @@ class SurfaceRenderer extends StatelessWidget {
   final SurfaceController controller;
   final SurfaceActionCallback onAction;
   final SurfaceMediaActionCallback? onMediaAction;
+  final SurfaceImageBuilder? imageBuilder;
   final VisualQualityTier tier;
   final bool showDiagnostics;
 
@@ -136,10 +148,44 @@ class SurfaceRenderer extends StatelessWidget {
           ),
         );
 
+        SurfaceNodeSpec? findPaginatedNode(List<SurfaceNodeSpec> nodes) {
+          for (final n in nodes) {
+            if (n.pagination?.hasMore == true) return n;
+            if (n.child != null) {
+              final nested = findPaginatedNode([n.child!]);
+              if (nested != null) return nested;
+            }
+          }
+          return null;
+        }
+
+        final paginatedNode = findPaginatedNode(view.body);
         Widget scrollView = CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.viewport(1),
           slivers: slivers,
         );
+        if (paginatedNode != null) {
+          scrollView = NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (!controller.isLoadingMore &&
+                  controller.paginationError == null &&
+                  shouldPrefetchNextPage(notification.metrics)) {
+                final page = paginatedNode.pagination!;
+                controller.dispatchEvent(
+                  page.event,
+                  payload: {
+                    'cursor': page.cursor,
+                    'targetId': paginatedNode.id,
+                  },
+                  isPagination: true,
+                );
+              }
+              return false;
+            },
+            child: scrollView,
+          );
+        }
         if (view.refreshable) {
           scrollView = RefreshIndicator(
             onRefresh: () => controller.load(keepPrevious: true),
@@ -343,7 +389,16 @@ class SurfaceRenderer extends StatelessWidget {
         final heroTag = rawHeroTag != null && rawHeroTag.isNotEmpty
             ? rawHeroTag
             : 'wow-surface-hero:${controller.surfaceId}:${node.id}';
-        final avatar = CircleAvatar(
+        final rawAvatar = node.raw['avatar'];
+        final avatarRef =
+            SurfaceImageRef.tryParse(rawAvatar) ??
+            (node.raw['avatarUrl'] is String &&
+                    (node.raw['avatarUrl'] as String).isNotEmpty
+                ? SurfaceImageRef(url: node.raw['avatarUrl'] as String)
+                : rawAvatar is String && rawAvatar.isNotEmpty
+                ? SurfaceImageRef(url: rawAvatar)
+                : null);
+        final avatarPlaceholder = CircleAvatar(
           radius: 26,
           backgroundColor: tokens.subtle,
           child: Text(
@@ -352,6 +407,20 @@ class SurfaceRenderer extends StatelessWidget {
                 .toString(),
           ),
         );
+        final avatar = avatarRef != null && imageBuilder != null
+            ? SizedBox.square(
+                dimension: 52,
+                child: ClipOval(
+                  child: imageBuilder!(
+                    context,
+                    avatarRef,
+                    itemId: node.raw['creatorId']?.toString() ?? node.id,
+                    fit: BoxFit.cover,
+                    isAvatar: true,
+                  ),
+                ),
+              )
+            : avatarPlaceholder;
         final disableAnimations = MediaQuery.disableAnimationsOf(context);
         return [
           SliverToBoxAdapter(
@@ -373,7 +442,10 @@ class SurfaceRenderer extends StatelessWidget {
                                   direction == HeroFlightDirection.push
                                   ? toCtx.widget as Hero
                                   : fromCtx.widget as Hero;
-                              return ClipOval(child: target.child);
+                              return Material(
+                                type: MaterialType.transparency,
+                                child: ClipOval(child: target.child),
+                              );
                             },
                         child: avatar,
                       ),
@@ -582,6 +654,7 @@ class SurfaceRenderer extends StatelessWidget {
   ) {
     final page = node.pagination;
     if (page == null || !page.hasMore) return const [];
+    final error = controller.paginationError;
     return [
       SliverToBoxAdapter(
         child: Padding(
@@ -602,7 +675,7 @@ class SurfaceRenderer extends StatelessWidget {
                       payload: {'cursor': page.cursor, 'targetId': node.id},
                       isPagination: true,
                     ),
-                    child: const Text('加载更多'),
+                    child: Text(error != null ? '加载失败，点击重试' : '加载更多'),
                   ),
           ),
         ),
@@ -616,17 +689,27 @@ class SurfaceRenderer extends StatelessWidget {
     WowDesignTokens tokens,
   ) {
     final aspectRatio = card.cover?.aspectRatio ?? 0.78;
+    final coverPlaceholder = DecoratedBox(
+      decoration: BoxDecoration(color: tokens.subtle),
+      child: Center(
+        child: Icon(Icons.photo_outlined, color: tokens.muted, size: 28),
+      ),
+    );
+    final coverContent = card.cover != null && imageBuilder != null
+        ? imageBuilder!(
+            context,
+            card.cover!,
+            itemId: card.itemId,
+            fit: BoxFit.cover,
+            isAvatar: false,
+          )
+        : coverPlaceholder;
     final media = AspectRatio(
       aspectRatio: aspectRatio,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(color: tokens.subtle),
-            child: Center(
-              child: Icon(Icons.photo_outlined, color: tokens.muted, size: 28),
-            ),
-          ),
+          coverContent,
           if (card.badge != null)
             Positioned(
               top: 8,

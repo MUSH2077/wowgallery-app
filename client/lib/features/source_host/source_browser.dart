@@ -15,7 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -3395,6 +3395,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                             physics: _selectingVideos
                                                 ? const AlwaysScrollableScrollPhysics()
                                                 : null,
+                                            scrollCacheExtent:
+                                                const ScrollCacheExtent.viewport(
+                                                  1,
+                                                ),
                                             slivers: [
                                               if (widget.nested)
                                                 GalleryScrollRestore(

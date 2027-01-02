@@ -33,6 +33,7 @@ class SurfaceScreen extends StatefulWidget {
     required this.onNavigateSurface,
     this.onOpenMediaDetail,
     this.onOpenWebAuth,
+    this.imageBuilder,
     this.tier = VisualQualityTier.tier2High,
     this.showDiagnostics = false,
   });
@@ -42,6 +43,7 @@ class SurfaceScreen extends StatefulWidget {
   final SurfaceOpenMediaDetailHandler? onOpenMediaDetail;
   final SurfaceNavigateHandler onNavigateSurface;
   final SurfaceWebAuthHandler? onOpenWebAuth;
+  final SurfaceImageBuilder? imageBuilder;
   final VisualQualityTier tier;
   final bool showDiagnostics;
 
@@ -167,6 +169,7 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
             onAction: _handleAction,
             onMediaAction: (action, origin) =>
                 _handleAction(action, origin: origin),
+            imageBuilder: widget.imageBuilder,
             tier: widget.tier,
             showDiagnostics: widget.showDiagnostics,
           ),

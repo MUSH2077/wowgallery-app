@@ -6,8 +6,11 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../../core/visual_quality_tier.dart';
 import '../../../plugins/source_registry.dart';
 import '../../../shared/widgets/wow_motion_kit.dart';
-import '../source_widgets.dart' show sourceNavigationIcon, workPath;
+import '../creator_route_preview.dart';
+import '../source_widgets.dart'
+    show SourceImage, sourceNavigationIcon, workPath;
 import 'surface_controller.dart';
+import 'surface_spec.dart';
 import 'surface_screen.dart';
 
 /// Metadata for one plugin-declared 2D surface resolved from a
@@ -346,9 +349,59 @@ class _SourceDeclarativeSurfaceHostState
   @override
   Widget build(BuildContext context) {
     final tier = effectiveVisualQualityTier(context, ref);
+    Widget buildSurfaceImage(
+      BuildContext context,
+      SurfaceImageRef image, {
+      String? itemId,
+      BoxFit fit = BoxFit.cover,
+      bool isAvatar = false,
+    }) {
+      final url = image.url.trim();
+      final hint = url.startsWith('http')
+          ? <String, dynamic>{
+              'kind': 'http',
+              'locator': url,
+              if (image.headers.isNotEmpty) 'headers': image.headers,
+            }
+          : null;
+      final placeholder = ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Center(
+          child: Icon(
+            isAvatar ? Icons.person_outline : Icons.photo_outlined,
+            size: isAvatar ? 24 : 28,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+      if (hint == null) return placeholder;
+      final ref = isAvatar
+          ? AssetRef(
+              CreatorRef(widget.instanceId, itemId ?? widget.surfaceId),
+              'avatar',
+              quality: 'thumbnail',
+            )
+          : AssetRef(
+              WorkRef(widget.instanceId, itemId ?? url),
+              'cover',
+              quality: 'thumbnail',
+            );
+      return SourceImage(
+        registry: widget.registry,
+        ref: ref,
+        asset: {'thumbnailUrl': url, 'thumbnailResource': hint},
+        fit: fit,
+        cacheWidth: isAvatar ? creatorAvatarDecodeWidth(context) : null,
+        fadeSlowThumbnail: !isAvatar,
+        loadingPlaceholder: placeholder,
+        failure: placeholder,
+      );
+    }
+
     return SurfaceScreen(
       controller: _controller,
       tier: tier,
+      imageBuilder: buildSurfaceImage,
       onOpenDetail: (itemId, {mediaType, title}) async {
         if (!mounted) return;
         await context.push(workPath(WorkRef(widget.instanceId, itemId)));

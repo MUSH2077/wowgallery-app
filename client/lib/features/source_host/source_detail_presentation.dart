@@ -1414,7 +1414,15 @@ class _WorkDetailPresentation {
           : () => GalleryInlineVideo.visitCreator(
               registry,
               work.ref,
-              () => context.push<void>(creatorPath(work.instanceId, creatorId)),
+              () => context.push<void>(
+                creatorPath(work.instanceId, creatorId),
+                extra: CreatorRoutePreview.capture(
+                  registry: registry,
+                  ref: CreatorRef(work.instanceId, creatorId),
+                  creator: work.creator,
+                  fallbackWorkRef: work.ref,
+                ),
+              ),
             ),
     );
   }

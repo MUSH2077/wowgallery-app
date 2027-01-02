@@ -8,6 +8,7 @@ import '../../plugins/source_registry.dart';
 import '../../shared/widgets/wow_components.dart';
 import 'creator_library_actions.dart';
 import 'creator_list_import.dart';
+import 'creator_route_preview.dart';
 import 'creator_selection_overlay.dart';
 import 'gallery_catalog.dart';
 import 'gallery_creator_display.dart';
@@ -46,10 +47,20 @@ final Expando<Map<Object, State>> _creatorHeroClaimsByRoute =
 /// claiming [tag] on the current [ModalRoute]. Prevents duplicate Hero tag
 /// assertions when the same creator appears multiple times on one route.
 class CreatorAvatarHero extends StatefulWidget {
-  const CreatorAvatarHero({required this.tag, required this.child, super.key});
+  const CreatorAvatarHero({
+    required this.tag,
+    required this.child,
+    this.shuttleChild,
+    super.key,
+  });
 
   final Object tag;
   final Widget child;
+
+  /// Pure visual clone used inside the `Overlay` during Hero flight so
+  /// interactive wrappers (`InkWell`, `Tooltip`, `GalleryViewerLink`) never
+  /// enter a `Material`-less flight overlay.
+  final Widget? shuttleChild;
 
   @override
   State<CreatorAvatarHero> createState() => _CreatorAvatarHeroState();
@@ -118,10 +129,23 @@ class _CreatorAvatarHeroState extends State<CreatorAvatarHero> {
             BuildContext fromHeroContext,
             BuildContext toHeroContext,
           ) {
-            final target = flightDirection == HeroFlightDirection.push
-                ? toHeroContext.widget as Hero
-                : fromHeroContext.widget as Hero;
-            return ClipOval(child: target.child);
+            final fromState = fromHeroContext
+                .findAncestorStateOfType<_CreatorAvatarHeroState>();
+            final toState = toHeroContext
+                .findAncestorStateOfType<_CreatorAvatarHeroState>();
+            final preferred = flightDirection == HeroFlightDirection.push
+                ? toState?.widget.shuttleChild ?? fromState?.widget.shuttleChild
+                : fromState?.widget.shuttleChild ??
+                      toState?.widget.shuttleChild;
+            final fallbackHero =
+                (flightDirection == HeroFlightDirection.push
+                        ? toHeroContext.widget
+                        : fromHeroContext.widget)
+                    as Hero;
+            return Material(
+              type: MaterialType.transparency,
+              child: ClipOval(child: preferred ?? fallbackHero.child),
+            );
           },
       child: widget.child,
     );
@@ -164,35 +188,59 @@ class WowCreatorAvatar extends StatelessWidget {
       final avatarResource = creator['avatarResource'];
       final hasImage =
           registry != null && (avatarUrl != null || avatarResource != null);
-      final ref = workRef != null
+      final creatorId = '${creator['lookupKey'] ?? creator['id'] ?? ''}';
+      final ref = creatorId.isNotEmpty
+          ? AssetRef(
+              CreatorRef(instanceId, creatorId),
+              'avatar',
+              quality: 'thumbnail',
+            )
+          : workRef != null
           ? AssetRef(workRef!, 'avatar', quality: 'thumbnail')
           : AssetRef(
               CreatorRef(instanceId, '${creator['id'] ?? ''}'),
               'avatar',
               quality: 'thumbnail',
             );
+      final decodeWidth = creatorAvatarDecodeWidth(context);
+      final placeholder = ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Icon(Icons.person_outline, size: size * 0.52),
+      );
+      final rawVisual = hasImage
+          ? SourceImage(
+              registry: registry!,
+              ref: ref,
+              asset: {
+                'thumbnailUrl': avatarUrl,
+                'thumbnailResource': avatarResource,
+              },
+              fit: BoxFit.cover,
+              cacheWidth: decodeWidth,
+              fadeSlowThumbnail: false,
+              loadingPlaceholder: placeholder,
+            )
+          : CircleAvatar(
+              radius: size / 2,
+              child: Icon(Icons.person_outline, size: size * 0.52),
+            );
       avatar = SizedBox.square(
         dimension: size,
-        child: ClipOval(
-          child: hasImage
-              ? SourceImage(
-                  registry: registry!,
-                  ref: ref,
-                  asset: {
-                    'thumbnailUrl': avatarUrl,
-                    'thumbnailResource': avatarResource,
-                  },
-                  fit: BoxFit.cover,
-                )
-              : CircleAvatar(
-                  radius: size / 2,
-                  child: Icon(Icons.person_outline, size: size * 0.52),
-                ),
-        ),
+        child: ClipOval(child: rawVisual),
+      );
+      if (heroTag == null) return avatar;
+      return CreatorAvatarHero(
+        tag: heroTag!,
+        shuttleChild: rawVisual,
+        child: avatar,
       );
     }
     if (heroTag == null) return avatar;
-    return CreatorAvatarHero(tag: heroTag!, child: avatar);
+    return CreatorAvatarHero(
+      tag: heroTag!,
+      shuttleChild: avatar,
+      child: avatar,
+    );
   }
 }
 
@@ -258,7 +306,13 @@ class _WowCreatorTileState extends State<WowCreatorTile> {
       return;
     }
     if (widget.registry == null || _creatorId.isEmpty) return;
-    context.push(creatorPath(widget.instanceId, _creatorId));
+    final preview = CreatorRoutePreview.capture(
+      registry: widget.registry,
+      ref: CreatorRef(widget.instanceId, _creatorId),
+      creator: widget.creator,
+      fallbackWorkRef: widget.workRef,
+    );
+    context.push(creatorPath(widget.instanceId, _creatorId), extra: preview);
   }
 
   Widget _buildMetricsStrip(

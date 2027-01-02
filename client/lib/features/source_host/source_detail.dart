@@ -7,6 +7,7 @@ import '../wowpaper/wallpaper_local_media.dart';
 import '../wowpaper/wallpaper_queue_screen.dart';
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import '../../core/paged_feed_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,7 @@ import '../../plugins/manga_performance_trace.dart';
 import '../../library/manga_detail_cache.dart';
 import '../../plugins/video_playback_trace.dart';
 import 'source_widgets.dart';
+import 'creator_route_preview.dart';
 import 'web_manga.dart';
 import 'source_settings.dart' show SourceLogin;
 import '../../plugins/source_auth.dart';
@@ -240,20 +242,72 @@ class RelatedWorks extends StatefulWidget {
 }
 
 class _RelatedWorksState extends State<RelatedWorks> {
-  final _items = <Map<String, dynamic>>[];
-  final _cursors = <String>{};
-  var _cancellation = PluginCancellation();
+  late PagedMediaFeedController<Map<String, dynamic>> _feed;
   late String _sessionContext;
-  int _generation = 0, _emptyPages = 0;
   ScrollPosition? _position;
-  Object? _cursor, _error;
-  Map<String, dynamic> _messages = {};
-  bool _loading = false, _requested = false, _visibilityScheduled = false;
+  bool _visibilityScheduled = false;
 
   @override
   void initState() {
     super.initState();
+    _feed = _createFeed();
     _listen();
+  }
+
+  PagedMediaFeedController<Map<String, dynamic>> _createFeed() {
+    final work = widget.work;
+    final registry = widget.registry;
+    final videos = widget.videos;
+    final sessionContext = registry.browseSessionContext(work.instanceId);
+    final controller = PagedMediaFeedController<Map<String, dynamic>>(
+      keyOf: (item) => item['id']?.toString(),
+      excludedKeys: {work.id},
+      fetchPage: (cursor, cancellation) async {
+        final result = await registry.call(work.instanceId, 'related', {
+          'id': work.id,
+          if (cursor != null) 'cursor': cursor,
+        }, cancellation: cancellation);
+        if (registry.browseSessionContext(work.instanceId) != sessionContext) {
+          cancellation.cancel(
+            reason: PluginCancellationReason.selectionChanged,
+          );
+          return const PagedFeedPage(items: []);
+        }
+        final filtered = jsonMaps(result['items'])
+            .where(
+              (item) =>
+                  item['id'] != null &&
+                  '${item['id']}'.isNotEmpty &&
+                  (!videos || item['type'] == 'video'),
+            )
+            .toList();
+        return PagedFeedPage(
+          items: filtered,
+          nextCursor: result['cursor'],
+          metadata: {
+            for (final key in [
+              'emptyMessage',
+              'emptyMessageKey',
+              'emptyMessageArgs',
+              'notice',
+              'noticeKey',
+              'noticeArgs',
+            ])
+              if (result.containsKey(key)) key: result[key],
+          },
+        );
+      },
+    );
+    controller.addListener(_onFeedChanged);
+    return controller;
+  }
+
+  void _onFeedChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_feed.loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoad());
+    }
   }
 
   void _listen() {
@@ -283,7 +337,8 @@ class _RelatedWorksState extends State<RelatedWorks> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.registry != widget.registry ||
         oldWidget.work.instanceId != widget.work.instanceId ||
-        oldWidget.work.id != widget.work.id) {
+        oldWidget.work.id != widget.work.id ||
+        oldWidget.videos != widget.videos) {
       _unlisten(oldWidget.registry);
       _listen();
       _restart();
@@ -292,18 +347,11 @@ class _RelatedWorksState extends State<RelatedWorks> {
   }
 
   void _restart() {
-    ++_generation;
-    _cancellation.cancel();
-    _cancellation = PluginCancellation();
-    setState(() {
-      _items.clear();
-      _cursors.clear();
-      _cursor = _error = null;
-      _messages = {};
-      _emptyPages = 0;
-      _loading = false;
-      _requested = false;
-    });
+    final oldFeed = _feed;
+    oldFeed.removeListener(_onFeedChanged);
+    oldFeed.dispose();
+    _feed = _createFeed();
+    setState(() {});
     _scheduleMaybeLoad();
   }
 
@@ -329,13 +377,7 @@ class _RelatedWorksState extends State<RelatedWorks> {
   }
 
   void _maybeLoad() {
-    if (!mounted ||
-        _loading ||
-        _error != null ||
-        (_requested && _cursor == null) ||
-        _emptyPages >= 3) {
-      return;
-    }
+    if (!mounted || !_feed.canAutoLoad) return;
     if (ModalRoute.isCurrentOf(context) == false) return;
     final screen = MediaQuery.sizeOf(context);
     final position = _position;
@@ -345,13 +387,13 @@ class _RelatedWorksState extends State<RelatedWorks> {
     }
     // Keep initial recommendations out of the primary image/text request path.
     // Once loaded, retain the existing pagination lookahead and page state.
-    final lookahead = _requested ? 500.0 : 128.0;
+    final lookahead = _feed.hasRequested ? 500.0 : 128.0;
     if (position == null) {
-      if (!_requested &&
+      if (!_feed.hasRequested &&
           (Offset.zero & screen)
               .inflate(lookahead)
               .contains(box.localToGlobal(Offset.zero))) {
-        unawaited(_load());
+        unawaited(_feed.loadNext());
       }
       return;
     }
@@ -360,77 +402,15 @@ class _RelatedWorksState extends State<RelatedWorks> {
     if (viewport != null &&
         viewport.getOffsetToReveal(box, 1).offset <=
             position.pixels + lookahead) {
-      unawaited(_load());
-    }
-  }
-
-  Future<void> _load() async {
-    if (_loading) return;
-    final cursor = _cursor;
-    final generation = _generation;
-    final work = widget.work;
-    final registry = widget.registry;
-    final sessionContext = _sessionContext;
-    bool current() =>
-        mounted &&
-        generation == _generation &&
-        registry.browseSessionContext(work.instanceId) == sessionContext;
-    setState(() {
-      _loading = true;
-      _requested = true;
-      _error = null;
-    });
-    try {
-      final result = await registry.call(work.instanceId, 'related', {
-        'id': work.id,
-        if (cursor != null) 'cursor': cursor,
-      }, cancellation: _cancellation);
-      if (!current()) return;
-      final known = {work.id, ..._items.map((item) => '${item['id']}')};
-      final added = jsonMaps(result['items'])
-          .where(
-            (item) =>
-                item['id'] != null &&
-                '${item['id']}'.isNotEmpty &&
-                (!widget.videos || item['type'] == 'video') &&
-                known.add('${item['id']}'),
-          )
-          .toList();
-      if (cursor != null) _cursors.add(jsonEncode(cursor));
-      final next = result['cursor'];
-      setState(() {
-        _items.addAll(added);
-        _messages = {
-          for (final key in [
-            'emptyMessage',
-            'emptyMessageKey',
-            'emptyMessageArgs',
-            'notice',
-            'noticeKey',
-            'noticeArgs',
-          ])
-            if (result.containsKey(key)) key: result[key],
-        };
-        _emptyPages = added.isEmpty ? _emptyPages + 1 : 0;
-        _cursor = next != null && !_cursors.contains(jsonEncode(next))
-            ? next
-            : null;
-      });
-    } catch (error) {
-      if (current()) setState(() => _error = error);
-    } finally {
-      if (current()) {
-        setState(() => _loading = false);
-        WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoad());
-      }
+      unawaited(_feed.loadNext());
     }
   }
 
   @override
   void dispose() {
-    ++_generation;
     _unlisten(widget.registry);
-    _cancellation.cancel();
+    _feed.removeListener(_onFeedChanged);
+    _feed.dispose();
     _position?.removeListener(_maybeLoad);
     super.dispose();
   }
@@ -443,10 +423,11 @@ class _RelatedWorksState extends State<RelatedWorks> {
 
   Widget _buildContent(BuildContext context) {
     HostStrings.bind(context);
+    final rawMessages = _feed.metadata;
     final messages =
-        _messages.isNotEmpty &&
+        rawMessages.isNotEmpty &&
             widget.registry.store.metadata(widget.work.instanceId) != null
-        ? widget.registry.presentUi(widget.work.instanceId, _messages)
+        ? widget.registry.presentUi(widget.work.instanceId, rawMessages)
         : const <String, dynamic>{};
     final emptyMessage = messages['emptyMessage'] is String
         ? (messages['emptyMessage'] as String).trim()
@@ -454,10 +435,11 @@ class _RelatedWorksState extends State<RelatedWorks> {
     final notice = messages['notice'] is String
         ? (messages['notice'] as String).trim()
         : '';
-    if (_items.isEmpty &&
-        !_loading &&
-        _error == null &&
-        _cursor == null &&
+    final items = _feed.items;
+    if (items.isEmpty &&
+        !_feed.loading &&
+        _feed.error == null &&
+        !_feed.hasMore &&
         emptyMessage.isEmpty &&
         notice.isEmpty) {
       return const SizedBox.shrink();
@@ -479,28 +461,29 @@ class _RelatedWorksState extends State<RelatedWorks> {
             SourceWorkSliver(
               widget.registry,
               widget.work.instanceId,
-              _items,
+              items,
               previewContext: _sessionContext,
             ),
           ],
         ),
-        if (_items.isEmpty &&
-            !_loading &&
-            _error == null &&
+        if (items.isEmpty &&
+            !_feed.loading &&
+            _feed.error == null &&
             emptyMessage.isNotEmpty)
           Text(emptyMessage),
-        if (!_loading && _error == null && notice.isNotEmpty) Text(notice),
-        if (_cursor != null && _emptyPages >= 3 && !_loading && _error == null)
+        if (!_feed.loading && _feed.error == null && notice.isNotEmpty)
+          Text(notice),
+        if (_feed.pausedOnEmptyPages && !_feed.loading && _feed.error == null)
           TextButton(
             onPressed: () {
-              _emptyPages = 0;
-              unawaited(_load());
+              _feed.resumeFromEmptyPages();
+              unawaited(_feed.loadNext());
             },
             child: Text(ht('hContinueLoading265')),
           ),
-        if (_loading) const LinearProgressIndicator(),
-        if (_error != null)
-          SourceFailure(_error!, retry: () => unawaited(_load())),
+        if (_feed.loading) const LinearProgressIndicator(),
+        if (_feed.error != null)
+          SourceFailure(_feed.error!, retry: () => unawaited(_feed.loadNext())),
       ],
     );
   }
@@ -546,8 +529,13 @@ class _RelatedVisibilityBox extends RenderProxyBox {
 }
 
 class SourceCreator extends ConsumerStatefulWidget {
-  const SourceCreator(this.creatorRef, {super.key});
+  const SourceCreator(this.creatorRef, {this.preview, super.key});
   final CreatorRef creatorRef;
+
+  /// Optional detached preview captured at navigation time so the target
+  /// `CreatorAvatarHero` and header render on push frame 0 instead of a
+  /// full-screen loading spinner.
+  final CreatorRoutePreview? preview;
   @override
   ConsumerState<SourceCreator> createState() => _SourceCreatorState();
 }
@@ -665,6 +653,124 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         }),
         extra: '${_creator!['displayName'] ?? _creator!['name']}',
       );
+
+  Widget _buildPreviewAvatar(
+    BuildContext context,
+    CreatorRoutePreview preview,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final placeholder = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: const Center(child: Icon(Icons.person_outline, size: 40)),
+    );
+    final file = preview.cachedAvatarFile;
+    final visual = file != null && file.existsSync()
+        ? Image.file(
+            file,
+            fit: BoxFit.cover,
+            cacheWidth: creatorAvatarDecodeWidth(context),
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => placeholder,
+          )
+        : placeholder;
+    final heroTag =
+        widget.creatorRef.instanceId.isNotEmpty &&
+            widget.creatorRef.id.isNotEmpty
+        ? creatorAvatarHeroTag(
+            widget.creatorRef.instanceId,
+            widget.creatorRef.id,
+          )
+        : null;
+    final avatarChild = ClipOval(child: visual);
+    return Container(
+      width: 88,
+      height: 88,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: colors.surface, shape: BoxShape.circle),
+      child: heroTag == null
+          ? avatarChild
+          : CreatorAvatarHero(
+              tag: heroTag,
+              shuttleChild: visual,
+              child: avatarChild,
+            ),
+    );
+  }
+
+  Widget _buildPreviewContent(
+    BuildContext context,
+    SourceRegistry? registry,
+    CreatorRoutePreview preview,
+  ) {
+    final hasCover = preview.hasBackground;
+    final hasAvatar = preview.hasAvatar || preview.cachedAvatarFile != null;
+    final header = registry != null
+        ? GalleryCreatorHeader(
+            registry,
+            widget.creatorRef,
+            preview.toPreviewCreatorMap(),
+          )
+        : (!hasCover && !hasAvatar)
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SizedBox(
+              height: hasCover ? (hasAvatar ? 224 : 192) : 88,
+              child: Stack(
+                children: [
+                  if (hasCover)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: hasAvatar ? 32 : 0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: ColoredBox(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                  if (hasAvatar)
+                    Positioned(
+                      bottom: 0,
+                      left: hasCover ? 16 : 0,
+                      right: hasCover ? null : 0,
+                      child: Center(
+                        child: _buildPreviewAvatar(context, preview),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          header,
+          if (preview.displayName != null)
+            Padding(
+              padding: hasCover || hasAvatar
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 48),
+              child: Text(
+                preview.displayName!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
@@ -685,6 +791,22 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
               .where((s) => s.operation == 'creatorWorks')
               .firstOrNull
         : null;
+    final liveRegistry =
+        _registry ?? ref.watch(sourceRegistryProvider).asData?.value;
+    final currentSession = liveRegistry?.browseSessionContext(
+      widget.creatorRef.instanceId,
+    );
+    final preview =
+        widget.preview != null &&
+            widget.preview!.matches(
+              widget.creatorRef,
+              currentSessionContext: currentSession,
+            )
+        ? widget.preview
+        : null;
+    Widget loadingOverlay() => preview != null
+        ? _buildPreviewContent(context, liveRegistry, preview)
+        : const Center(child: CircularProgressIndicator());
     // Mount the normal browser once, including its session, cursor, policy
     // and cancellation. Keep it hidden until the profile read succeeds.
     Widget page({
@@ -706,16 +828,15 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
               fit: StackFit.expand,
               children: [
                 Offstage(offstage: _creator == null, child: body),
-                if (_creator == null)
-                  const Center(child: CircularProgressIndicator()),
+                if (_creator == null) loadingOverlay(),
               ],
             ),
     );
     if (_creator == null) {
       return page(
-        title: ht('hCreator124'),
+        title: preview?.displayName ?? ht('hCreator124'),
         body: stream == null
-            ? const Center(child: CircularProgressIndicator())
+            ? loadingOverlay()
             : GalleryCreatorPages(
                 widget.creatorRef,
                 pages: descriptor!.creatorPages(
