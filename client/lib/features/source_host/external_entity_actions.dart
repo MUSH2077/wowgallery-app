@@ -185,7 +185,9 @@ class GalleryEntityMenuItems extends StatelessWidget {
             .where(
               (item) =>
                   item is! PopupMenuItem<String> ||
-                  item.value != 'multi-select',
+                  (item.value != 'multi-select' &&
+                      item.value != 'host-star' &&
+                      item.value != 'share'),
             )
             .toList(),
         includeOpenDetails: true,

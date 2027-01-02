@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/core/host_strings.dart';
 import 'package:wowgallery/features/source_host/gallery_library.dart';
+import 'package:wowgallery/features/source_host/gallery_grid.dart';
 import 'package:wowgallery/features/source_host/primary_navigation_view.dart';
 import 'package:wowgallery/features/source_host/source_local_screen.dart';
 import 'package:wowgallery/features/source_host/source_settings.dart';
+import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/l10n/app_localizations.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/source_store.dart';
@@ -117,8 +119,11 @@ void main() {
 
       expect(find.text(ht('hRecordBrowsingHistory258')), findsNothing);
       expect(find.byType(GalleryOptionsButton), findsOneWidget);
+      expect(find.byType(ThumbnailRecoveryScope), findsOneWidget);
+      expect(find.byType(SourceWorkSliver), findsOneWidget);
       expect(find.byType(GalleryCardSliver), findsOneWidget);
       expect(find.byType(GalleryCardView), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsNothing);
       expect(find.text('History Work One'), findsOneWidget);
 
       // Open confirm dialog and cancel -> history remains intact.

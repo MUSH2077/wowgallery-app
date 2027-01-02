@@ -27,6 +27,7 @@ import '../../plugins/source_downloads.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/gallery_continuation.dart';
 import 'source_widgets.dart';
+import 'creator_route_preview.dart';
 import 'source_session.dart';
 import 'creator_list_import.dart';
 import 'creator_selection_overlay.dart';
@@ -2587,10 +2588,13 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                 unawaited(WowHaptics.selectionClick());
                 _changeFilter(filterKey, selected ? '' : id);
               } else if (id.isNotEmpty) {
+                final targetId = '${creator['lookupKey'] ?? id}';
                 context.push(
-                  creatorPath(
-                    widget.instanceId,
-                    '${creator['lookupKey'] ?? id}',
+                  creatorPath(widget.instanceId, targetId),
+                  extra: CreatorRoutePreview.capture(
+                    registry: _registry,
+                    ref: CreatorRef(widget.instanceId, targetId),
+                    creator: creator,
                   ),
                 );
               }

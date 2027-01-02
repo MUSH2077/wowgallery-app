@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/host_strings.dart';
@@ -33,7 +32,7 @@ class GalleryCreatorImage {
 }
 
 /// Keep a supplied cover visible independently of the creator's work filters.
-class GalleryCreatorHeader extends StatelessWidget {
+class GalleryCreatorHeader extends StatefulWidget {
   const GalleryCreatorHeader(
     this.registry,
     this.creator,
@@ -59,6 +58,18 @@ class GalleryCreatorHeader extends StatelessWidget {
   final bool enableAvatarHero;
   final Object? avatarHeroTag;
 
+  @override
+  State<GalleryCreatorHeader> createState() => _GalleryCreatorHeaderState();
+}
+
+class _GalleryCreatorHeaderState extends State<GalleryCreatorHeader> {
+  // Stable GlobalKeys let Flutter reparent the exact live SourceImage Element
+  // and decoded GPU pixels when `preview` upgrades to a settled creator whose
+  // `mediaActions` wraps the image inside `GalleryViewerLink` — zero unmount,
+  // zero placeholder flash, zero Hero jump.
+  final GlobalKey _avatarImageKey = GlobalKey();
+  final GlobalKey _coverImageKey = GlobalKey();
+
   Widget _buildImageContent(
     BuildContext context,
     String kind,
@@ -78,14 +89,15 @@ class GalleryCreatorHeader extends StatelessWidget {
         : const _UnifiedCreatorBackdrop();
     if (!hasMedia) return _CreatorImagePlaceholder(avatar, status);
     return SourceImage(
-      key: ValueKey(jsonEncode([source!.toJson(), image.requestContext, kind])),
-      registry: registry,
-      ref: AssetRef(source, kind, quality: 'thumbnail'),
+      key: avatar ? _avatarImageKey : _coverImageKey,
+      registry: widget.registry,
+      ref: AssetRef(source!, kind, quality: 'thumbnail'),
       asset: {
         'thumbnailUrl': image.data['${kind}Url'],
         'thumbnailResource': image.data['${kind}Resource'],
       },
       fit: BoxFit.cover,
+      retainFrameOnResize: true,
       cacheWidth: avatar ? creatorAvatarDecodeWidth(context) : null,
       fadeSlowThumbnail: !avatar,
       loadingPlaceholder: avatarPlaceholder,
@@ -122,7 +134,7 @@ class GalleryCreatorHeader extends StatelessWidget {
         ? SourceWork.fromJson(source.instanceId, {
             'id': action is Map ? action['workId'] ?? source.id : source.id,
             'title':
-                '${image.data['name'] ?? data['name'] ?? ''} · ${ht(avatar ? 'rAvatar486' : 'rHeaderImage485')}',
+                '${image.data['name'] ?? widget.data['name'] ?? ''} · ${ht(avatar ? 'rAvatar486' : 'rHeaderImage485')}',
             'assets': [
               {'id': assetId},
             ],
@@ -174,7 +186,7 @@ class GalleryCreatorHeader extends StatelessWidget {
     );
     if (viewerWork == null) return interactive(content, null);
     return GalleryViewerLink(
-      registry: registry,
+      registry: widget.registry,
       work: viewerWork,
       index: 0,
       media: content,
@@ -186,17 +198,19 @@ class GalleryCreatorHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    final header = headerImage ?? GalleryCreatorImage(creator, data);
-    final avatar = avatarImage ?? GalleryCreatorImage(creator, data);
+    final header =
+        widget.headerImage ?? GalleryCreatorImage(widget.creator, widget.data);
+    final avatar =
+        widget.avatarImage ?? GalleryCreatorImage(widget.creator, widget.data);
     final hasCover =
         header.hasMedia('background') ||
-        preserveImageSpace ||
-        onHeaderLongPress != null ||
+        widget.preserveImageSpace ||
+        widget.onHeaderLongPress != null ||
         header.status != null;
     final hasAvatar =
         avatar.hasMedia('avatar') ||
-        preserveImageSpace ||
-        onAvatarLongPress != null ||
+        widget.preserveImageSpace ||
+        widget.onAvatarLongPress != null ||
         avatar.status != null;
     if (!hasCover && !hasAvatar) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -221,8 +235,8 @@ class GalleryCreatorHeader extends StatelessWidget {
                         context,
                         'background',
                         header,
-                        onHeaderLongPress,
-                        onHeaderImageResult,
+                        widget.onHeaderLongPress,
+                        widget.onHeaderImageResult,
                       )
                     : const _UnifiedCreatorBackdrop(),
               ),
@@ -245,13 +259,13 @@ class GalleryCreatorHeader extends StatelessWidget {
                         context,
                         'avatar',
                         avatar,
-                        onAvatarLongPress,
-                        onAvatarImageResult,
+                        widget.onAvatarLongPress,
+                        widget.onAvatarImageResult,
                       ),
                     );
-                    final heroRef = avatar.ref ?? creator;
-                    final effectiveTag = enableAvatarHero
-                        ? (avatarHeroTag ??
+                    final heroRef = avatar.ref ?? widget.creator;
+                    final effectiveTag = widget.enableAvatarHero
+                        ? (widget.avatarHeroTag ??
                               (heroRef.instanceId.isNotEmpty &&
                                       heroRef.id.isNotEmpty
                                   ? creatorAvatarHeroTag(
@@ -274,7 +288,7 @@ class GalleryCreatorHeader extends StatelessWidget {
                       tag: effectiveTag,
                       shuttleChild: buildCreatorAvatarShuttle(
                         context,
-                        registry: registry,
+                        registry: widget.registry,
                         ref: AssetRef(heroRef, 'avatar', quality: 'thumbnail'),
                         hint: avatarHint,
                         size: 80,

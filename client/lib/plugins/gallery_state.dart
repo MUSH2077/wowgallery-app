@@ -879,6 +879,9 @@ class GalleryState extends ChangeNotifier {
                     'id': asset['id'],
                     'width': asset['width'],
                     'height': asset['height'],
+                    if (asset['kind'] != null) 'kind': asset['kind'],
+                    if (asset['mimeType'] != null)
+                      'mimeType': asset['mimeType'],
                   },
               ],
               'visitedAt': DateTime.now().toUtc().toIso8601String(),

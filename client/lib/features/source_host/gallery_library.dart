@@ -1,25 +1,27 @@
 import 'dart:async';
-import '../../core/design_tokens.dart';
-import '../../shared/widgets/wow_containers.dart';
-import '../../core/host_strings.dart';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
+
+import '../../core/design_tokens.dart';
+import '../../core/host_strings.dart';
 import '../../library/library_providers.dart';
-import '../../plugins/gallery_preferences.dart';
 import '../../plugins/source_registry.dart';
-import 'source_widgets.dart';
-import '../../shared/widgets/gallery_card_view.dart';
+import '../../plugins/work_cover.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_components.dart';
-import 'gallery_browse_display.dart';
-import 'gallery_catalog.dart';
-import 'gallery_controls.dart';
-import 'gallery_detail_link.dart';
-import 'source_local_scope.dart';
-import 'work_selection_overlay.dart';
+import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_toast.dart';
+import 'gallery_browse_display.dart';
+import 'gallery_controls.dart';
+import 'gallery_grid.dart';
+import 'source_local_scope.dart';
+import 'source_widgets.dart';
+import 'work_selection_overlay.dart';
 
 enum GalleryLibrarySection { history, blocking, tags }
 
@@ -42,6 +44,78 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
   final _searchController = TextEditingController();
   final _historyScroll = ScrollController();
   final _historySelection = WorkSelectionController();
+
+  // Bounded session-scoped thumbnail recovery for browsing history records
+  // (which deliberately avoid storing expiring signed URLs).
+  String? _recoveryContext;
+  final Map<String, SourceWork> _recoveredWorks = {};
+  final Map<String, Future<SourceWork?>> _recovering = {};
+  final Set<String> _recoveryFailed = {};
+
+  void _syncRecoveryContext() {
+    final nextContext = widget.registry.browseSessionContext(widget.instanceId);
+    if (_recoveryContext == nextContext) return;
+    _recoveryContext = nextContext;
+    _recoveredWorks.clear();
+    _recovering.clear();
+    _recoveryFailed.clear();
+  }
+
+  Future<SourceWork?> _recoverHistoryWork(WorkRef ref) {
+    _syncRecoveryContext();
+    final existing = _recoveredWorks[ref.id];
+    if (existing != null) return Future.value(existing);
+    final pending = _recovering[ref.id];
+    if (pending != null) return pending;
+    if (_recoveryFailed.contains(ref.id)) return Future.value(null);
+    final session = _recoveryContext;
+    final future = () async {
+      try {
+        final full = await widget.registry.getWork(ref);
+        if (!mounted ||
+            session !=
+                widget.registry.browseSessionContext(widget.instanceId)) {
+          return null;
+        }
+        if (full.id != ref.id) {
+          _recoveryFailed.add(ref.id);
+          return null;
+        }
+        if (_recoveredWorks.length >= 256) {
+          _recoveredWorks.remove(_recoveredWorks.keys.first);
+        }
+        _recoveredWorks[ref.id] = full;
+        if (mounted) setState(() {});
+        return full;
+      } catch (_) {
+        if (mounted &&
+            session ==
+                widget.registry.browseSessionContext(widget.instanceId)) {
+          _recoveryFailed.add(ref.id);
+        }
+        return null;
+      } finally {
+        _recovering.remove(ref.id);
+      }
+    }();
+    _recovering[ref.id] = future;
+    return future;
+  }
+
+  Future<Map<String, dynamic>?> _lookupHistoryThumbnail(
+    AssetRef assetRef,
+    CancelToken cancellation,
+  ) async {
+    if (cancellation.isCancelled) return null;
+    final recovered = await _recoverHistoryWork(assetRef.work);
+    if (cancellation.isCancelled || recovered == null) return null;
+    final asset =
+        recovered.assets
+            .where((a) => '${a['id'] ?? ''}' == assetRef.id)
+            .firstOrNull ??
+        recovered.displayCover;
+    return asset == null ? null : sourceThumbnailHint(asset);
+  }
 
   @override
   void dispose() {
@@ -148,15 +222,6 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
     );
   }
 
-  double _historyAspectRatio(SourceWork work) {
-    final first = work.assets.firstOrNull;
-    final width = (first?['width'] as num?)?.toDouble() ?? 0;
-    final height = (first?['height'] as num?)?.toDouble() ?? 0;
-    final ratio = height > 0 ? width / height : 0;
-    if (ratio.isFinite && ratio > 0) return ratio.clamp(0.45, 2.4).toDouble();
-    return 0.78;
-  }
-
   Future<void> _confirmClearHistory(BuildContext context) async {
     final confirmed = await showWowConfirmDialog(
       context: context,
@@ -181,6 +246,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
     return ListenableBuilder(
       listenable: widget.registry.gallery,
       builder: (context, _) {
+        _syncRecoveryContext();
         final state = widget.registry.gallery.local(widget.instanceId);
         final history = jsonMaps(state['history'])
             .where(
@@ -304,6 +370,30 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
         final cardSettings = display['layout'] == 'timeline'
             ? <String, dynamic>{...display, 'layout': 'masonry'}
             : display;
+        final historyWorks = [
+          for (final item in history)
+            () {
+              final recovered = _recoveredWorks['${item['id']}'];
+              if (recovered == null) {
+                return widget.registry.gallery.present(
+                  SourceWork.fromJson(widget.instanceId, item),
+                );
+              }
+              return widget.registry.gallery.present(
+                SourceWork.fromJson(widget.instanceId, {
+                  ...item,
+                  ...recovered.data,
+                  if (recovered.title.isEmpty) 'title': item['title'],
+                  if (recovered.creator.isEmpty && item['creator'] != null)
+                    'creator': item['creator'],
+                  if (item['visitedAt'] != null) 'visitedAt': item['visitedAt'],
+                }),
+              );
+            }(),
+        ];
+        final previewContext = widget.registry.browseSessionContext(
+          widget.instanceId,
+        );
         return SourceScaffold(
           instanceId: widget.instanceId,
           title: ht('hBrowsingHistory329'),
@@ -341,7 +431,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
           ],
           showNavigation: inLocalScope,
           resolveDescription: inLocalScope,
-          body: history.isEmpty
+          body: historyWorks.isEmpty
               ? WowEmptyState(
                   icon: Icons.history_rounded,
                   title: ht('hNoBrowsingHistory338'),
@@ -351,12 +441,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                   controller: _historySelection,
                   scopeKey: 'history|${widget.instanceId}|$_query',
                   scrollController: _historyScroll,
-                  allLoadedWorks: () => [
-                    for (final item in history)
-                      widget.registry.gallery.present(
-                        SourceWork.fromJson(widget.instanceId, item),
-                      ),
-                  ],
+                  allLoadedWorks: () => historyWorks,
                   batchActionsBuilder: (ctx, selected) => [
                     WorkBatchAction(
                       icon: Icons.favorite_outline_rounded,
@@ -405,167 +490,38 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                       },
                     ),
                   ],
-                  child: CustomScrollView(
-                    controller: _historyScroll,
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                        sliver: GalleryCardSliver(
-                          settings: cardSettings,
-                          itemCount: history.length,
-                          itemKey: (index) => '${history[index]['id']}',
-                          cardBuilder: (context, index, fixed) {
-                            final item = history[index];
-                            final work = widget.registry.gallery.present(
-                              SourceWork.fromJson(widget.instanceId, item),
-                            );
-                            final creatorName = jsonMap(
-                              item['creator'],
-                            )['name']?.toString();
-                            final deleteButton = IconButton(
-                              tooltip: ht('hDeleteRecord423'),
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () => _change(
-                                (s) => {
-                                  ...s,
-                                  'history': jsonMaps(s['history'])
-                                      .where((v) => v['id'] != item['id'])
-                                      .toList(),
-                                },
-                              ),
-                            );
-                            return GalleryDetailLink(
-                              siblings: () => history.map(
-                                (w) =>
-                                    SourceWork.fromJson(widget.instanceId, w),
-                              ),
-                              selectable: true,
-                              key: ValueKey(item['id']),
-                              registry: widget.registry,
-                              work: work,
-                              media: _HistoryImage(
-                                widget.registry,
-                                widget.instanceId,
-                                item,
-                                key: ValueKey(item['id']),
-                              ),
-                              builder: (media, open) {
-                                final selection = WorkSelectionScope.readOf(
-                                  context,
-                                );
-                                final framedMedia = AspectRatio(
-                                  aspectRatio: fixed
-                                      ? 1
-                                      : _historyAspectRatio(work),
-                                  child: media,
-                                );
-                                return GalleryCardView(
-                                  settings: cardSettings,
-                                  media: framedMedia,
-                                  title: '${item['title'] ?? ''}',
-                                  pageCount: work.pageCount,
-                                  creatorName:
-                                      creatorName != null &&
-                                          creatorName.isNotEmpty
-                                      ? creatorName
-                                      : null,
-                                  timestamps: [
-                                    Text(
-                                      galleryDate(item['visitedAt']),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelSmall,
-                                    ),
-                                  ],
-                                  listTrailing: deleteButton,
-                                  cardData: cardSettings['layout'] == 'list'
-                                      ? const {}
-                                      : {
-                                          CardSnapSlot.topRight: [deleteButton],
-                                        },
-                                  onTap: () {
-                                    if (selection != null &&
-                                        selection.showSelectionBar) {
-                                      selection.toggle(work);
-                                      return;
-                                    }
-                                    open();
-                                  },
-                                  onLongPress: selection == null
-                                      ? null
-                                      : () => selection.startDragSelect(work),
-                                );
-                              },
-                            );
-                          },
+                  child: ThumbnailRecoveryScope(
+                    lookup: _lookupHistoryThumbnail,
+                    pending: (ref) => _recovering.containsKey(ref.id),
+                    request: (ref) {
+                      if (!widget.registry.dataSaver()) {
+                        unawaited(_recoverHistoryWork(ref));
+                      }
+                    },
+                    child: CustomScrollView(
+                      controller: _historyScroll,
+                      scrollCacheExtent: const ScrollCacheExtent.viewport(0.45),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          sliver: SourceWorkSliver.mixed(
+                            widget.registry,
+                            historyWorks,
+                            previewContext: previewContext,
+                            displayOverride: cardSettings,
+                            loadedWorks: () => historyWorks,
+                          ),
                         ),
-                      ),
-                      SliverPadding(
-                        padding: wowScrollPadding(
-                          context,
-                          const EdgeInsets.only(bottom: 16),
+                        SliverPadding(
+                          padding: wowScrollPadding(
+                            context,
+                            const EdgeInsets.only(bottom: 16),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-        );
-      },
-    );
-  }
-}
-
-class _HistoryImage extends StatefulWidget {
-  const _HistoryImage(this.registry, this.instanceId, this.item, {super.key});
-  final SourceRegistry registry;
-  final String instanceId;
-  final Map<String, dynamic> item;
-  @override
-  State<_HistoryImage> createState() => _HistoryImageState();
-}
-
-class _HistoryImageState extends State<_HistoryImage> {
-  late final Future<SourceWork> _work = _loadWork();
-
-  Future<SourceWork> _loadWork() async {
-    final saved = SourceWork.fromJson(widget.instanceId, widget.item);
-    final first = saved.assets.firstOrNull;
-    if (first == null) return widget.registry.getWork(saved.ref);
-    // History summaries can retain the work type without the asset media kind.
-    final video =
-        saved.type == 'video' ||
-        SourceMediaItem.fromJson(first).kind == SourceMediaKind.video;
-    return video && sourceThumbnailHint(first) == null
-        ? widget.registry.getWork(saved.ref)
-        : saved;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    HostStrings.bind(context);
-    return FutureBuilder<SourceWork>(
-      future: _work,
-      builder: (context, snapshot) {
-        final work = snapshot.data;
-        if (work == null || work.assets.isEmpty) {
-          return Center(
-            child: Icon(
-              snapshot.hasError
-                  ? Icons.broken_image_outlined
-                  : Icons.image_outlined,
-            ),
-          );
-        }
-        return GalleryRestrictedPreview(
-          widget.registry,
-          work,
-          child: SourceArtwork(
-            widget.registry,
-            work,
-            quality: 'thumbnail',
-            fixed: true,
-            showBadges: false,
-          ),
         );
       },
     );

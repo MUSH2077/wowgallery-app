@@ -10,6 +10,7 @@ import 'package:wowgallery/features/source_host/creator_route_preview.dart';
 import 'package:wowgallery/features/source_host/gallery_creator_header.dart';
 import 'package:wowgallery/features/source_host/gallery_creator_pages.dart';
 import 'package:wowgallery/features/source_host/source_detail.dart';
+import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/features/source_host/wow_creator_tile.dart';
 import 'package:wowgallery/plugins/host_bridge.dart';
 import 'package:wowgallery/plugins/platform_bridge.dart';
@@ -483,6 +484,147 @@ void main() {
         jsonMaps(shellPages.first['variants']).map((v) => v['label']).toList(),
         ['插画', '漫画'],
       );
+    },
+  );
+
+  testWidgets(
+    'GalleryCreatorHeader keeps same SourceImage State mounted when mediaActions arrives',
+    (tester) async {
+      late Directory dir;
+      late SourceRegistry registry;
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        dir = await Directory.systemTemp.createTemp('header-reparent-');
+        const paths = MethodChannel('plugins.flutter.io/path_provider');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+        final secrets = <String, String>{};
+        final store = SourceStore(
+          await SharedPreferences.getInstance(),
+          SourceSecrets(
+            read: (k) async => secrets[k],
+            write: (k, v) async => secrets[k] = v,
+            delete: (k) async => secrets.remove(k),
+          ),
+        );
+        registry = SourceRegistry(
+          store,
+          PluginPackages(
+            dir,
+            store.preferences,
+            validate: (_) async {},
+            bundled: const {},
+          ),
+          SourceHostBridge(
+            store,
+            platformCall: PlatformSourceBridge(store).call,
+          ),
+          PlatformSourceBridge(store),
+          useHostPersistence: false,
+        );
+      });
+
+      try {
+        const ref = CreatorRef('pixiv-1', '42');
+        const headerKey = ValueKey('stable-header');
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GalleryCreatorHeader(registry, ref, const {
+                'id': '42',
+                'name': 'Alice',
+                'avatarUrl': 'https://example.test/avatar.png',
+              }, key: headerKey),
+            ),
+          ),
+        );
+        await tester.pump();
+        final beforeState = tester.state(find.byType(SourceImage));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GalleryCreatorHeader(registry, ref, const {
+                'id': '42',
+                'name': 'Alice',
+                'avatarUrl': 'https://example.test/avatar.png',
+                'mediaActions': {
+                  'avatar': {'assetId': 'avatar-full', 'workId': '42'},
+                },
+              }, key: headerKey),
+            ),
+          ),
+        );
+        await tester.pump();
+        final afterState = tester.state(find.byType(SourceImage));
+        expect(identical(beforeState, afterState), isTrue);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 31));
+        await tester.runAsync(() async {
+          await registry.closePlayback();
+          await registry.disposeCache();
+          const paths = MethodChannel('plugins.flutter.io/path_provider');
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(paths, null);
+          if (dir.existsSync()) await dir.delete(recursive: true);
+        });
+      }
+    },
+  );
+
+  testWidgets(
+    'SourceCreator without preview renders GalleryCreatorPages shell on frame 0 instead of bare spinner',
+    (tester) async {
+      late Directory dir;
+      late SourceRegistry registry;
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        dir = await Directory.systemTemp.createTemp('creator-nopreview-');
+        const paths = MethodChannel('plugins.flutter.io/path_provider');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+        final secrets = <String, String>{};
+        final store = SourceStore(
+          await SharedPreferences.getInstance(),
+          SourceSecrets(
+            read: (k) async => secrets[k],
+            write: (k, v) async => secrets[k] = v,
+            delete: (k) async => secrets.remove(k),
+          ),
+        );
+        await store.save(
+          const SourceInstance(id: 'pixiv-1', pluginId: 'pixiv', name: 'Pixiv'),
+        );
+        registry = _StubCreatorRegistry(store, dir);
+      });
+
+      try {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sourceRegistryProvider.overrideWith((_) async => registry),
+            ],
+            child: const MaterialApp(
+              home: SourceCreator(CreatorRef('pixiv-1', '42')),
+            ),
+          ),
+        );
+        expect(find.byType(GalleryCreatorPages), findsOneWidget);
+        expect(find.byType(WowEditorialTabStrip), findsOneWidget);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          await registry.closePlayback();
+          await registry.disposeCache();
+          const paths = MethodChannel('plugins.flutter.io/path_provider');
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(paths, null);
+          if (dir.existsSync()) await dir.delete(recursive: true);
+        });
+      }
     },
   );
 }

@@ -2349,12 +2349,19 @@ class SourceWorkCard extends ConsumerWidget {
                 },
                 onCreatorTap:
                     onCreatorTap ??
-                    () => context.push(
-                      creatorPath(
-                        current.instanceId,
-                        '${current.creator['lookupKey'] ?? current.creator['id']}',
-                      ),
-                    ),
+                    () {
+                      final creatorId =
+                          '${current.creator['lookupKey'] ?? current.creator['id']}';
+                      context.push(
+                        creatorPath(current.instanceId, creatorId),
+                        extra: CreatorRoutePreview.capture(
+                          registry: registry,
+                          ref: CreatorRef(current.instanceId, creatorId),
+                          creator: current.creator,
+                          fallbackWorkRef: current.ref,
+                        ),
+                      );
+                    },
                 timestamps: timestamps,
                 localStates: localStates,
                 statuses: [

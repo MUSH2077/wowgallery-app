@@ -562,12 +562,21 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
   int _generation = 0;
   @override
   void clearSourceContent() {
+    final accessFailure = _registry?.accountAccessFailure(
+      widget.creatorRef.instanceId,
+    );
+    if (accessFailure == null && _registry != null) {
+      // Cross-instance session rotation without an actual auth failure:
+      // silently reload instead of flashing a spurious error screen.
+      unawaited(_load());
+      return;
+    }
     ++_generation;
     setState(() {
       _creator = null;
       _description = null;
       _error =
-          _registry?.accountAccessFailure(widget.creatorRef.instanceId) ??
+          accessFailure ??
           const PluginExecutionException('账号已变化，请重新加载', code: 'auth_changed');
     });
   }
@@ -887,13 +896,9 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       title: title,
       body: body,
     );
-    if (_creator == null || !_routeSettled) {
-      if (preview == null) {
-        return page(
-          title: ht('hCreator124'),
-          body: const Center(child: CircularProgressIndicator()),
-        );
-      }
+    if (_creator == null) {
+      final shellPreview =
+          preview ?? CreatorRoutePreview(ref: widget.creatorRef);
       final shellPages = _shellPages(descriptor);
       final canLoadWorksInParallel =
           _routeSettled &&
@@ -903,7 +908,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
               descriptor.capabilities.supports('creatorWorks')) &&
           shellPages.isNotEmpty;
       return page(
-        title: preview.displayName ?? ht('hCreator124'),
+        title: shellPreview.displayName ?? ht('hCreator124'),
         body: GalleryCreatorPages(
           widget.creatorRef,
           key: ValueKey(
@@ -911,7 +916,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
           ),
           pages: shellPages,
           tabBarStore: liveRegistry?.tabBars,
-          header: _buildPreviewHeader(context, liveRegistry, preview),
+          header: _buildPreviewHeader(context, liveRegistry, shellPreview),
           profile: const _CreatorShellLoadingBody(),
           pageBodies: canLoadWorksInParallel
               ? null
@@ -1000,6 +1005,9 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         ),
         pages: pages,
         tabBarStore: _registry!.tabBars,
+        pageBodies: _routeSettled
+            ? null
+            : [for (final _ in pages) const _CreatorShellLoadingBody()],
         header: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -1274,6 +1282,24 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
                                       creatorPath(
                                         target.instanceId,
                                         target.creatorId,
+                                      ),
+                                      extra: CreatorRoutePreview.capture(
+                                        registry: _registry,
+                                        ref: CreatorRef(
+                                          target.instanceId,
+                                          target.creatorId,
+                                        ),
+                                        creator: {
+                                          'id': target.creatorId,
+                                          'displayName':
+                                              account['displayName'] ??
+                                              account['name'],
+                                          'avatarUrl': account['avatarUrl'],
+                                          'avatarResource':
+                                              account['avatarResource'],
+                                          'backgroundUrl':
+                                              account['backgroundUrl'],
+                                        },
                                       ),
                                     );
                                   },
