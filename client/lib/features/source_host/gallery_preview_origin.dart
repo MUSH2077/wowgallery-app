@@ -792,9 +792,24 @@ class GalleryPreviewFlight extends CustomPainter {
   final BorderRadius startBorderRadius;
   final BorderRadius? _endBorderRadius;
   final BorderRadius Function()? _resolveEndBorderRadius;
+  Rect? _cachedTargetBounds;
+  BorderRadius? _cachedEndBorderRadius;
+
+  BorderRadius _resolveCachedEndBorderRadius(Rect targetBounds) {
+    if (_endBorderRadius != null) return _endBorderRadius;
+    if (_cachedTargetBounds == targetBounds && _cachedEndBorderRadius != null) {
+      return _cachedEndBorderRadius!;
+    }
+    _cachedTargetBounds = targetBounds;
+    return _cachedEndBorderRadius =
+        _resolveEndBorderRadius?.call() ?? BorderRadius.zero;
+  }
 
   BorderRadius get endBorderRadius =>
-      _endBorderRadius ?? _resolveEndBorderRadius?.call() ?? BorderRadius.zero;
+      _endBorderRadius ??
+      _cachedEndBorderRadius ??
+      _resolveEndBorderRadius?.call() ??
+      BorderRadius.zero;
 
   static double _maxRadius(BorderRadius radius) => [
     radius.topLeft.x,
@@ -858,7 +873,7 @@ class GalleryPreviewFlight extends CustomPainter {
     );
     final borderRadius = BorderRadius.lerp(
       startBorderRadius,
-      endBorderRadius,
+      _resolveCachedEndBorderRadius(g.end),
       value,
     )!;
     final hasClip = borderRadius != BorderRadius.zero;

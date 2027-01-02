@@ -229,9 +229,21 @@ class WowCreatorAvatar extends StatelessWidget {
         child: ClipOval(child: rawVisual),
       );
       if (heroTag == null) return avatar;
+      final avatarHint =
+          avatarResource is Map<String, dynamic> && avatarResource.isNotEmpty
+          ? avatarResource
+          : (avatarUrl is String && avatarUrl.startsWith('http')
+                ? {'kind': 'http', 'locator': avatarUrl}
+                : null);
       return CreatorAvatarHero(
         tag: heroTag!,
-        shuttleChild: rawVisual,
+        shuttleChild: buildCreatorAvatarShuttle(
+          context,
+          registry: registry,
+          ref: ref,
+          hint: avatarHint,
+          size: size,
+        ),
         child: avatar,
       );
     }

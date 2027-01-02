@@ -51,11 +51,19 @@ void main() {
       expect(surfaceHost, contains('imageBuilder:'));
       expect(surfaceHost, contains('SourceImage('));
 
+      final cacheExtentPattern = RegExp(
+        r'ScrollCacheExtent\.viewport\(\s*0\.45\s*,?\s*\)',
+      );
       final surfaceRenderer = File(
         'lib/features/source_host/surface/surface_renderer.dart',
       ).readAsStringSync();
       expect(surfaceRenderer, contains('shouldPrefetchNextPage'));
-      expect(surfaceRenderer, contains('ScrollCacheExtent.viewport(1)'));
+      expect(cacheExtentPattern.hasMatch(surfaceRenderer), isTrue);
+
+      final browser = File(
+        'lib/features/source_host/source_browser.dart',
+      ).readAsStringSync();
+      expect(cacheExtentPattern.hasMatch(browser), isTrue);
 
       final detail = File(
         'lib/features/source_host/source_detail.dart',

@@ -14,6 +14,37 @@ int creatorAvatarDecodeWidth(BuildContext context, {double size = 80}) {
   return (size * dpr).round().clamp(128, 384);
 }
 
+/// Builds a pure, stateless visual node for `CreatorAvatarHero` flight shuttles.
+///
+/// Never mounts a live `SourceImage`, `FutureBuilder`, `CacheLease`, or async
+/// RPC inside the Hero overlay — preventing mid-flight rebuilds and jank.
+Widget buildCreatorAvatarShuttle(
+  BuildContext context, {
+  required SourceRegistry? registry,
+  required AssetRef ref,
+  required Map<String, dynamic>? hint,
+  required double size,
+}) {
+  final cached = registry?.peekCachedMediaSync(ref, hint: hint);
+  final placeholder = ColoredBox(
+    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+    child: Center(child: Icon(Icons.person_outline, size: size * 0.52)),
+  );
+  if (cached == null) return RepaintBoundary(child: placeholder);
+  return RepaintBoundary(
+    child: Image(
+      image: ResizeImage.resizeIfNeeded(
+        creatorAvatarDecodeWidth(context),
+        null,
+        FileImage(cached),
+      ),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => placeholder,
+    ),
+  );
+}
+
 /// Detached, frame-0 snapshot handed from creator rows / cards to
 /// `SourceCreator` via route `extra` so the destination `CreatorAvatarHero`
 /// and header exist immediately on push frame 0 instead of flashing a spinner.

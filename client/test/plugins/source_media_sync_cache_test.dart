@@ -206,9 +206,20 @@ Future<dynamic> sourcePlugin(Map r) async {
     );
 
     await file.delete();
-    // Sync peek immediately sees the file is gone.
-    expect(registry.peekCachedMediaSync(workAvatar, hint: hint), isNull);
-    expect(registry.peekCachedMediaSync(creatorAvatar, hint: hint), isNull);
+    // Default pure-memory lookup stays O(1) without synchronous disk stat().
+    expect(
+      registry.peekCachedMediaSync(workAvatar, hint: hint)?.path,
+      equals(file.path),
+    );
+    // Explicit verifyDisk checks filesystem existence and rejects missing file.
+    expect(
+      registry.peekCachedMediaSync(workAvatar, hint: hint, verifyDisk: true),
+      isNull,
+    );
+    expect(
+      registry.peekCachedMediaSync(creatorAvatar, hint: hint, verifyDisk: true),
+      isNull,
+    );
 
     // Async read cleans up the stale entry and re-downloads cleanly.
     final refreshed = await registry.media(creatorAvatar, hint: hint);

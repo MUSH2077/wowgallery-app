@@ -577,11 +577,16 @@ class _SourceMediaCache {
 
   /// Synchronously returns a hot cached [File] matching [ref] (or its
   /// authorized [hint] locator within the same execution `mediaKey`) when the
-  /// file exists on disk and the owning session snapshot is still valid.
+  /// owning session snapshot is still valid.
+  ///
+  /// Defaults to O(1) pure in-memory lookup (`verifyDisk: false`) to avoid
+  /// synchronous disk `stat()` jank on the UI thread; callers that require
+  /// filesystem confirmation can pass `verifyDisk: true`.
   File? peekCachedMediaSync(
     AssetRef ref, {
     Map<String, dynamic>? hint,
     bool exactQuality = false,
+    bool verifyDisk = false,
   }) {
     if (_closed) return null;
     final instance = _source.store.executionInstanceOrNull(ref.work.instanceId);
@@ -617,6 +622,7 @@ class _SourceMediaCache {
         }).imageSupported) {
       return null;
     }
+    if (!verifyDisk) return file;
     try {
       return file.existsSync() ? file : null;
     } on FileSystemException {

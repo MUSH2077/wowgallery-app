@@ -74,7 +74,6 @@ class GalleryCreatorHeader extends StatelessWidget {
     final avatarPlaceholder = avatar
         ? ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: const Center(child: Icon(Icons.person_outline, size: 40)),
           )
         : null;
     if (!hasMedia) return _CreatorImagePlaceholder(avatar, status);
@@ -212,78 +211,113 @@ class GalleryCreatorHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SizedBox(
-        height: hasCover ? (hasAvatar ? 224 : 192) : 88,
+        // Always use the unified with-cover template whenever an avatar or
+        // cover is shown so creator avatar Hero flights land at one exact
+        // coordinate regardless of whether a plugin declares a header cover.
+        height: hasAvatar ? 224 : 192,
         child: Stack(
           children: [
-            if (hasCover)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: hasAvatar ? 32 : 0,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: _image(
-                    context,
-                    'background',
-                    header,
-                    onHeaderLongPress,
-                    onHeaderImageResult,
-                  ),
-                ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: hasAvatar ? 32 : 0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: hasCover
+                    ? _image(
+                        context,
+                        'background',
+                        header,
+                        onHeaderLongPress,
+                        onHeaderImageResult,
+                      )
+                    : const _UnifiedCreatorBackdrop(),
               ),
+            ),
             if (hasAvatar)
               Positioned(
                 bottom: 0,
-                left: hasCover ? 16 : 0,
-                right: hasCover ? null : 0,
-                child: Center(
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: () {
-                      final avatarChild = ClipOval(
-                        child: _image(
-                          context,
-                          'avatar',
-                          avatar,
-                          onAvatarLongPress,
-                          onAvatarImageResult,
-                        ),
-                      );
-                      final heroRef = avatar.ref ?? creator;
-                      final effectiveTag = enableAvatarHero
-                          ? (avatarHeroTag ??
-                                (heroRef.instanceId.isNotEmpty &&
-                                        heroRef.id.isNotEmpty
-                                    ? creatorAvatarHeroTag(
-                                        heroRef.instanceId,
-                                        heroRef.id,
-                                      )
-                                    : null))
-                          : null;
-                      return effectiveTag == null
-                          ? avatarChild
-                          : CreatorAvatarHero(
-                              tag: effectiveTag,
-                              shuttleChild: _buildImageContent(
-                                context,
-                                'avatar',
-                                avatar,
-                                null,
-                                null,
-                              ),
-                              child: avatarChild,
-                            );
-                    }(),
+                left: 16,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    shape: BoxShape.circle,
                   ),
+                  child: () {
+                    final avatarChild = ClipOval(
+                      child: _image(
+                        context,
+                        'avatar',
+                        avatar,
+                        onAvatarLongPress,
+                        onAvatarImageResult,
+                      ),
+                    );
+                    final heroRef = avatar.ref ?? creator;
+                    final effectiveTag = enableAvatarHero
+                        ? (avatarHeroTag ??
+                              (heroRef.instanceId.isNotEmpty &&
+                                      heroRef.id.isNotEmpty
+                                  ? creatorAvatarHeroTag(
+                                      heroRef.instanceId,
+                                      heroRef.id,
+                                    )
+                                  : null))
+                        : null;
+                    if (effectiveTag == null) return avatarChild;
+                    final avatarUrl = avatar.data['avatarUrl'];
+                    final avatarResource = jsonMap(
+                      avatar.data['avatarResource'],
+                    );
+                    final avatarHint = avatarResource.isNotEmpty
+                        ? avatarResource
+                        : (avatarUrl is String && avatarUrl.startsWith('http')
+                              ? {'kind': 'http', 'locator': avatarUrl}
+                              : null);
+                    return CreatorAvatarHero(
+                      tag: effectiveTag,
+                      shuttleChild: buildCreatorAvatarShuttle(
+                        context,
+                        registry: registry,
+                        ref: AssetRef(heroRef, 'avatar', quality: 'thumbnail'),
+                        hint: avatarHint,
+                        size: 80,
+                      ),
+                      child: avatarChild,
+                    );
+                  }(),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtle, error-free backdrop reserved for creators without a declared header
+/// cover so the header and avatar share one canonical position across plugins.
+class _UnifiedCreatorBackdrop extends StatelessWidget {
+  const _UnifiedCreatorBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              scheme.primaryContainer.withValues(alpha: 0.22),
+              scheme.surfaceContainerHighest,
+            ),
+            scheme.surfaceContainerLow,
           ],
         ),
       ),

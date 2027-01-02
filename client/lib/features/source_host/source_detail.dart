@@ -564,10 +564,40 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
   SourceDescription? _description;
   Object? _error;
   bool _busy = false;
+  Animation<double>? _routeAnimation;
+  bool _routeSettled = true;
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextAnimation = ModalRoute.of(context)?.animation;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (!identical(nextAnimation, _routeAnimation)) {
+      _routeAnimation?.removeStatusListener(_onRouteStatus);
+      _routeAnimation = nextAnimation;
+      if (_routeAnimation != null &&
+          !disableAnimations &&
+          !_routeAnimation!.isCompleted) {
+        _routeSettled = false;
+        _routeAnimation!.addStatusListener(_onRouteStatus);
+      } else {
+        _routeSettled = true;
+      }
+    } else if (disableAnimations && !_routeSettled) {
+      _routeSettled = true;
+    }
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && !_routeSettled && mounted) {
+      setState(() => _routeSettled = true);
+    }
   }
 
   void _changed() {
@@ -576,6 +606,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
     _registry?.gallery.removeListener(_changed);
     super.dispose();
   }
@@ -664,7 +695,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       child: const Center(child: Icon(Icons.person_outline, size: 40)),
     );
     final file = preview.cachedAvatarFile;
-    final visual = file != null && file.existsSync()
+    final visual = file != null
         ? Image.file(
             file,
             fit: BoxFit.cover,
@@ -691,7 +722,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
           ? avatarChild
           : CreatorAvatarHero(
               tag: heroTag,
-              shuttleChild: visual,
+              shuttleChild: RepaintBoundary(child: visual),
               child: avatarChild,
             ),
     );
@@ -704,6 +735,7 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
   ) {
     final hasCover = preview.hasBackground;
     final hasAvatar = preview.hasAvatar || preview.cachedAvatarFile != null;
+    final scheme = Theme.of(context).colorScheme;
     final header = registry != null
         ? GalleryCreatorHeader(
             registry,
@@ -715,59 +747,73 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         : Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: SizedBox(
-              height: hasCover ? (hasAvatar ? 224 : 192) : 88,
+              // Unified with-cover template keeps avatarHero at exact target
+              // coordinates before the registry or full profile resolves.
+              height: hasAvatar ? 224 : 192,
               child: Stack(
                 children: [
-                  if (hasCover)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: hasAvatar ? 32 : 0,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: ColoredBox(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: hasAvatar ? 32 : 0,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.alphaBlend(
+                                scheme.primaryContainer.withValues(alpha: 0.22),
+                                scheme.surfaceContainerHighest,
+                              ),
+                              scheme.surfaceContainerLow,
+                            ],
+                          ),
                         ),
                       ),
                     ),
+                  ),
                   if (hasAvatar)
                     Positioned(
                       bottom: 0,
-                      left: hasCover ? 16 : 0,
-                      right: hasCover ? null : 0,
-                      child: Center(
-                        child: _buildPreviewAvatar(context, preview),
-                      ),
+                      left: 16,
+                      child: _buildPreviewAvatar(context, preview),
                     ),
                 ],
               ),
             ),
           );
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          header,
-          if (preview.displayName != null)
-            Padding(
-              padding: hasCover || hasAvatar
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 48),
-              child: Text(
-                preview.displayName!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                if (preview.displayName != null)
+                  Padding(
+                    padding: hasCover || hasAvatar
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.symmetric(horizontal: 48),
+                    child: Text(
+                      preview.displayName!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
             ),
-          const SizedBox(height: 16),
-          const LinearProgressIndicator(minHeight: 2),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -785,14 +831,16 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         body: SourceFailure(_error!, retry: _load),
       );
     }
-    final descriptor = _description;
+    final liveRegistry =
+        _registry ?? ref.watch(sourceRegistryProvider).asData?.value;
+    final descriptor =
+        _description ??
+        liveRegistry?.cachedDescription(widget.creatorRef.instanceId);
     final stream = descriptor?.parallelCreatorWorks == true
         ? descriptor!.creatorStreams
               .where((s) => s.operation == 'creatorWorks')
               .firstOrNull
         : null;
-    final liveRegistry =
-        _registry ?? ref.watch(sourceRegistryProvider).asData?.value;
     final currentSession = liveRegistry?.browseSessionContext(
       widget.creatorRef.instanceId,
     );
@@ -804,14 +852,19 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
             )
         ? widget.preview
         : null;
-    Widget loadingOverlay() => preview != null
-        ? _buildPreviewContent(context, liveRegistry, preview)
-        : const Center(child: CircularProgressIndicator());
-    // Mount the normal browser once, including its session, cursor, policy
-    // and cancellation. Keep it hidden until the profile read succeeds.
+    Widget loadingOverlay() => KeyedSubtree(
+      key: const ValueKey('creator-loading-overlay'),
+      child: preview != null
+          ? _buildPreviewContent(context, liveRegistry, preview)
+          : const Center(child: CircularProgressIndicator()),
+    );
+    final showOverlay = _creator == null || !_routeSettled;
+    // Keep a constant Stack structure so the destination Hero is never
+    // reparented mid-flight. Defer heavy GalleryCreatorPages mounting until
+    // the route transition settles to prevent mid-flight UI jank.
     Widget page({
       required String title,
-      required Widget body,
+      required Widget? body,
       Widget? switcher,
       Widget? bottomRight,
     }) => SourceScaffold(
@@ -822,21 +875,20 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       description: descriptor,
       resolveDescription: false,
       title: title,
-      body: stream == null
-          ? body
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                Offstage(offstage: _creator == null, child: body),
-                if (_creator == null) loadingOverlay(),
-              ],
-            ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_routeSettled && body != null)
+            Offstage(offstage: _creator == null, child: body),
+          if (showOverlay) loadingOverlay(),
+        ],
+      ),
     );
-    if (_creator == null) {
+    if (_creator == null || !_routeSettled) {
       return page(
         title: preview?.displayName ?? ht('hCreator124'),
-        body: stream == null
-            ? loadingOverlay()
+        body: !_routeSettled || stream == null
+            ? null
             : GalleryCreatorPages(
                 widget.creatorRef,
                 pages: descriptor!.creatorPages(

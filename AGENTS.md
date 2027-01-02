@@ -8,7 +8,8 @@
 - **Enforce Unified Media Pipeline, Creator Preview & Pagination Reuse**:
   - All remote images MUST go through `SourceRegistry.media` / `SourceRegistry.peekCachedMediaSync` + `SourceImage` (with `gaplessPlayback: true`). Never use `Image.network`, `NetworkImage`, or parallel HTTP image fetchers in `client/lib/`.
   - All creator avatars MUST key by `CreatorRef` first (`AssetRef(CreatorRef(instanceId, creatorId), 'avatar', quality: 'thumbnail')`), decode with `creatorAvatarDecodeWidth`, wrap Hero shuttles in `Material(type: MaterialType.transparency)` without interactive widgets (`InkWell`/`Tooltip`), and pass `CreatorRoutePreview.capture(...)` via route `extra` so `SourceCreator` renders frame 0 without a full-screen spinner.
-  - All new paginated media feeds MUST reuse `PagedMediaFeedController<T>` + `shouldPrefetchNextPage` (1.5-viewport lookahead, keep-previous data on refresh/pagination error) and `ScrollCacheExtent.viewport(1)`.
+  - All new paginated media feeds MUST reuse `PagedMediaFeedController<T>` + `shouldPrefetchNextPage` (1.5-viewport lookahead, keep-previous data on refresh/pagination error) and `ScrollCacheExtent.viewport(0.45)`.
+  - `CreatorAvatarHero` shuttles MUST use pure stateless `buildCreatorAvatarShuttle` images (no live `SourceImage`/`FutureBuilder` inside the flight overlay), `PrimaryNavigationViewport` MUST keep a constant widget tree driving opacity in the render layer, and `peekCachedMediaSync` MUST remain pure O(1) RAM by default (`verifyDisk: false`).
   - Declarative surfaces MUST render covers and avatars via `SurfaceImageBuilder` backed by `SourceImage`.
   - Guarded automatically by `client/test/architecture/reuse_guardrails_test.dart`.
 

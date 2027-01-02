@@ -162,7 +162,7 @@ class SurfaceRenderer extends StatelessWidget {
         final paginatedNode = findPaginatedNode(view.body);
         Widget scrollView = CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+          scrollCacheExtent: const ScrollCacheExtent.viewport(0.45),
           slivers: slivers,
         );
         if (paginatedNode != null) {

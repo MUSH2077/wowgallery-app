@@ -82,33 +82,39 @@ void main() {
     },
   );
 
-  testWidgets('a supplied cover or avatar only reserves its own image region', (
-    tester,
-  ) async {
-    final registry = PreviewRegistry((await fixture()).store, File('unused'));
-    for (final kind in ['background', 'avatar']) {
-      await tester.pumpWidget(
-        app(
-          registry,
-          Scaffold(
-            body: GalleryCreatorHeader(
-              registry,
-              const CreatorRef('sample.one', 'artist'),
-              {'name': 'artist', '${kind}Url': 'https://example.test/image'},
+  testWidgets(
+    'a supplied cover or avatar uses the unified with-cover header geometry',
+    (tester) async {
+      final registry = PreviewRegistry((await fixture()).store, File('unused'));
+      for (final kind in ['background', 'avatar']) {
+        await tester.pumpWidget(
+          app(
+            registry,
+            Scaffold(
+              body: GalleryCreatorHeader(
+                registry,
+                const CreatorRef('sample.one', 'artist'),
+                {'name': 'artist', '${kind}Url': 'https://example.test/image'},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(SourceImage), findsOneWidget);
-      expect(find.byIcon(Icons.person_outline), findsNothing);
-      expect(
-        tester.getSize(find.byType(GalleryCreatorHeader)).height,
-        kind == 'background' ? 204 : 100,
-      );
-      expect(tester.takeException(), isNull);
-    }
-  });
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SourceImage), findsOneWidget);
+        expect(find.byIcon(Icons.person_outline), findsNothing);
+        expect(
+          tester.getSize(find.byType(GalleryCreatorHeader)).height,
+          kind == 'background' ? 204 : 236,
+        );
+        if (kind == 'avatar') {
+          // Avatar always lands on the left (16dp inset), never centered.
+          final avatarHeroRect = tester.getRect(find.byType(Hero));
+          expect(avatarHeroRect.left, closeTo(20, 1));
+        }
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets(
     'creator editing and failure states retain an image target without media',

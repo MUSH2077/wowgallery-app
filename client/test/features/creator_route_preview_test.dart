@@ -1,10 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/features/source_host/creator_route_preview.dart';
+import 'package:wowgallery/features/source_host/gallery_creator_header.dart';
 import 'package:wowgallery/features/source_host/wow_creator_tile.dart';
+import 'package:wowgallery/plugins/host_bridge.dart';
+import 'package:wowgallery/plugins/platform_bridge.dart';
+import 'package:wowgallery/plugins/plugin_packages.dart';
+import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:wowgallery/plugins/source_store.dart';
 
 void main() {
   test('CreatorRoutePreview captures detached fields and checks match', () {
@@ -148,6 +156,96 @@ void main() {
       expect(material.type, MaterialType.transparency);
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'GalleryCreatorHeader keeps exact avatar Rect with and without backgroundUrl',
+    (tester) async {
+      late Directory dir;
+      late SourceRegistry registry;
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        dir = await Directory.systemTemp.createTemp('header-rect-');
+        const paths = MethodChannel('plugins.flutter.io/path_provider');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+        final secrets = <String, String>{};
+        final store = SourceStore(
+          await SharedPreferences.getInstance(),
+          SourceSecrets(
+            read: (k) async => secrets[k],
+            write: (k, v) async => secrets[k] = v,
+            delete: (k) async => secrets.remove(k),
+          ),
+        );
+        registry = SourceRegistry(
+          store,
+          PluginPackages(
+            dir,
+            store.preferences,
+            validate: (_) async {},
+            bundled: const {},
+          ),
+          SourceHostBridge(
+            store,
+            platformCall: PlatformSourceBridge(store).call,
+          ),
+          PlatformSourceBridge(store),
+          useHostPersistence: false,
+        );
+      });
+
+      try {
+        const creatorRef = CreatorRef('pixiv-1', '42');
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: GalleryCreatorHeader(registry, creatorRef, const {
+                  'id': '42',
+                  'name': 'Artist',
+                  'avatarUrl': 'https://example.test/avatar.png',
+                }),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final rectWithoutCover = tester.getRect(find.byType(Hero));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: GalleryCreatorHeader(registry, creatorRef, const {
+                  'id': '42',
+                  'name': 'Artist',
+                  'avatarUrl': 'https://example.test/avatar.png',
+                  'backgroundUrl': 'https://example.test/banner.png',
+                }),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final rectWithCover = tester.getRect(find.byType(Hero));
+
+        expect(rectWithoutCover, equals(rectWithCover));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(() async {
+          await registry.closePlayback();
+          await registry.disposeCache();
+          const paths = MethodChannel('plugins.flutter.io/path_provider');
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(paths, null);
+          if (dir.existsSync()) await dir.delete(recursive: true);
+        });
+      }
     },
   );
 }

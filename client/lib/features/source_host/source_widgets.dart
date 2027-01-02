@@ -1223,6 +1223,10 @@ class _SourceImageState extends State<SourceImage> {
             return ThumbnailReveal(key: ValueKey(_generation), child: child);
           },
           errorBuilder: (context, error, stack) {
+            if (_syncFile != null && !state.hasData) {
+              // Evict stale sync hot-hit so the pending async read recovers cleanly.
+              _syncFile = null;
+            }
             final failure = SourceImageFailure(
               SourceImageFailurePhase.decode,
               error,

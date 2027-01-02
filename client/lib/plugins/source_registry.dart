@@ -1199,14 +1199,19 @@ class SourceRegistry
   /// Synchronously returns a hot cached [File] for [ref] (or its authorized
   /// [hint] locator within the same execution session) so widgets such as
   /// avatars and Hero targets can paint on frame 0 without flashing a spinner.
+  ///
+  /// Defaults to O(1) pure RAM lookup (`verifyDisk: false`) to avoid blocking
+  /// the UI thread with synchronous disk `stat()` calls.
   File? peekCachedMediaSync(
     AssetRef ref, {
     Map<String, dynamic>? hint,
     bool exactQuality = false,
+    bool verifyDisk = false,
   }) => _mediaCache.peekCachedMediaSync(
     ref,
     hint: hint,
     exactQuality: exactQuality,
+    verifyDisk: verifyDisk,
   );
 
   @override

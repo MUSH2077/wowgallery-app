@@ -3397,7 +3397,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                 : null,
                                             scrollCacheExtent:
                                                 const ScrollCacheExtent.viewport(
-                                                  1,
+                                                  0.45,
                                                 ),
                                             slivers: [
                                               if (widget.nested)
