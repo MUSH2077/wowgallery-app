@@ -80,6 +80,11 @@ class GalleryPreferences {
     'showCreator',
     'showTime',
     'showMediaBadges',
+    'showPageCount',
+    'showRatingBadge',
+    'showAiBadge',
+    'showAnimationBadge',
+    'showSeriesBadge',
     'showVideoDuration',
     'showVideoViews',
     'showVideoDanmaku',
@@ -88,6 +93,10 @@ class GalleryPreferences {
     'restrictedMask',
     'coverFit',
   };
+
+  /// Granular tag visibility respecting the legacy combined `showMediaBadges` switch.
+  static bool badgeVisible(Map<String, dynamic> settings, String key) =>
+      settings['showMediaBadges'] != false && settings[key] != false;
   static Map<String, dynamic> cardOverrides(Object? raw) =>
       normalize(raw)..removeWhere((key, _) => !cardKeys.contains(key));
   static const defaults = <String, dynamic>{
@@ -122,6 +131,11 @@ class GalleryPreferences {
     'fullscreenLayout': 'horizontal',
     'longPressSaveDirect': false,
     'showMediaBadges': true,
+    'showPageCount': true,
+    'showRatingBadge': true,
+    'showAiBadge': true,
+    'showAnimationBadge': true,
+    'showSeriesBadge': true,
     'showSourceBadge': true,
     'showLocalStatus': true,
     'coverFit': 'cover',

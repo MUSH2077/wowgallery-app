@@ -14,6 +14,8 @@ import 'wow_components.dart';
 BoxFit galleryCardMediaFit(bool fixed, BoxFit requested) =>
     fixed ? requested : BoxFit.cover;
 
+typedef GalleryCardTagWidgets = ({Widget cover, Widget footer});
+
 /// Presentation only: callers supply media, labels and already-resolved states.
 /// No registry, providers, requests or mutations are needed by the preview.
 class GalleryCardView extends StatelessWidget {
@@ -29,6 +31,7 @@ class GalleryCardView extends StatelessWidget {
     this.dynamicColor,
     this.enableBlur = true,
     this.cardData = const {},
+    this.cardTags = const {},
     this.listTrailing,
     this.listFooter,
     this.timestamps = const [],
@@ -49,6 +52,7 @@ class GalleryCardView extends StatelessWidget {
   final Color? dynamicColor;
   final bool enableBlur;
   final Map<CardSnapSlot, List<Widget>> cardData;
+  final Map<String, GalleryCardTagWidgets> cardTags;
   final Widget? listTrailing, listFooter;
   final List<Widget> timestamps, localStates, statuses;
   final VoidCallback? onTap, onLongPress, onCreatorTap;
@@ -195,9 +199,15 @@ class GalleryCardView extends StatelessWidget {
       for (final e in cardData.entries) e.key: [...e.value],
     };
     final compact = mode == 'list' || mode == 'post';
-    bool move(String key, Widget child) {
-      if (compact) return false;
-      final target = cardSlot(settings, key, CardSnapSlot.footer);
+    final isImage = mode == 'image';
+    bool badgeAllowed(String key) =>
+        settings['showMediaBadges'] != false && settings[key] != false;
+    bool move(
+      String key,
+      Widget child, {
+      CardSnapSlot fallback = CardSnapSlot.footer,
+    }) {
+      final target = cardSlot(settings, key, fallback);
       if (target == CardSnapSlot.footer) return false;
       (slots[target] ??= []).add(child);
       return true;
@@ -241,7 +251,8 @@ class GalleryCardView extends StatelessWidget {
       if (!movedTime) ...this.timestamps,
     ];
     final localStates = this.localStates;
-    final pages = settings['showMediaBadges'] != false && pageCount > 1
+    final footerTags = <Widget>[];
+    final pages = pageCount > 1 && badgeAllowed('showPageCount')
         ? (
             cover: WowCoverTag(
               label: '${pageCount}P',
@@ -255,45 +266,40 @@ class GalleryCardView extends StatelessWidget {
             ),
           )
         : null;
-    if (!compact && mode != 'image') {
-      if (localStates.isNotEmpty) {
-        final target = cardSlot(
-          settings,
-          'showLocalStatus',
-          CardSnapSlot.topLeft,
-        );
-        if (target == CardSnapSlot.footer) {
-          timestamps.add(Wrap(children: localStates));
-        } else {
-          (slots[target] ??= []).addAll(localStates);
+    if (localStates.isNotEmpty) {
+      final target = cardSlot(
+        settings,
+        'showLocalStatus',
+        compact ? CardSnapSlot.footer : CardSnapSlot.topLeft,
+      );
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) {
+          footerTags.add(
+            Wrap(spacing: 4, runSpacing: 4, children: localStates),
+          );
         }
-      }
-      if (pages != null) {
-        final target = cardSlot(
-          settings,
-          'showMediaBadges',
-          CardSnapSlot.topRight,
-        );
-        if (target == CardSnapSlot.footer) {
-          timestamps.add(pages.footer);
-        } else {
-          (slots[target] ??= []).add(pages.cover);
-        }
+      } else {
+        (slots[target] ??= []).addAll(localStates);
       }
     }
-    if (mode == 'image') {
-      (slots[CardSnapSlot.topLeft] ??= []).addAll([
-        if (!movedSource &&
-            settings['showSourceBadge'] != false &&
-            sourceBadge != null)
-          sourceBadge!,
-        ...timestamps,
-        ...localStates,
-      ]);
-      if (slots[CardSnapSlot.topLeft]!.isEmpty) {
-        slots.remove(CardSnapSlot.topLeft);
+    if (pages != null) {
+      final target = cardSlot(settings, 'showPageCount', CardSnapSlot.topRight);
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) footerTags.add(pages.footer);
+      } else {
+        (slots[target] ??= []).add(pages.cover);
       }
     }
+    for (final entry in cardTags.entries) {
+      if (!badgeAllowed(entry.key)) continue;
+      final target = cardSlot(settings, entry.key, CardSnapSlot.footer);
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) footerTags.add(entry.value.footer);
+      } else {
+        (slots[target] ??= []).add(entry.value.cover);
+      }
+    }
+    final combinedStatuses = [...footerTags, ...statuses];
     final slotDirections = <CardSnapSlot, CardSlotDirection>{
       for (final slot in const [
         CardSnapSlot.topLeft,
@@ -312,6 +318,7 @@ class GalleryCardView extends StatelessWidget {
     );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
+    final tileRadius = (settings['tileRadius'] as num? ?? 24).toDouble();
     final harmonized =
         settings['cardStyle'] == 'dynamicColor' && dynamicColor != null
         ? harmonizeCardSurface(
@@ -323,7 +330,7 @@ class GalleryCardView extends StatelessWidget {
     if (mode == 'post') {
       return wrapBadgeTheme(
         GalleryPanel(
-          radius: WowDesignTokens.controlRadius,
+          radius: tileRadius.clamp(10.0, 22.0),
           backgroundColor: harmonized?.surface,
           borderColor: harmonized?.border,
           animateColorDuration: settings['cardStyle'] == 'dynamicColor'
@@ -341,21 +348,21 @@ class GalleryCardView extends StatelessWidget {
                     ...timestamps,
                     if (showTitle)
                       Text(title, maxLines: 4, overflow: TextOverflow.ellipsis),
-                    Wrap(spacing: 4, runSpacing: 4, children: localStates),
-                    if (statuses.isNotEmpty)
+                    if (combinedStatuses.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.only(top: 6),
                         child: Wrap(
                           spacing: 4,
                           runSpacing: 4,
-                          children: statuses,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: combinedStatuses,
                         ),
                       ),
                   ],
                 ),
               ),
               media,
-              if (settings['showMediaBadges'] != false && pageCount > 1)
+              if (pageCount > 1 && badgeAllowed('showPageCount'))
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Text('1/$pageCount'),
@@ -372,9 +379,10 @@ class GalleryCardView extends StatelessWidget {
     if (mode == 'list') {
       // A measured row also accommodates 2x text without ListTile's fixed
       // leading/trailing allocations squeezing the author or source badge.
+      final listRadius = tileRadius.clamp(8.0, 20.0);
       return wrapBadgeTheme(
         GalleryPanel(
-          radius: WowDesignTokens.controlRadius,
+          radius: listRadius,
           backgroundColor: harmonized?.surface,
           borderColor: harmonized?.border,
           animateColorDuration: settings['cardStyle'] == 'dynamicColor'
@@ -403,7 +411,9 @@ class GalleryCardView extends StatelessWidget {
                             width: coverWidth,
                             height: coverWidth * 9 / 16,
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                (listRadius - 4).clamp(6.0, 14.0),
+                              ),
                               child: media,
                             ),
                           ),
@@ -420,10 +430,7 @@ class GalleryCardView extends StatelessWidget {
                                   ),
                                 if (creator != null) creator,
                                 ...timestamps,
-                                if (localStates.isNotEmpty)
-                                  Wrap(children: localStates),
-                                if (settings['showMediaBadges'] != false ||
-                                    statuses.isNotEmpty)
+                                if (combinedStatuses.isNotEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Wrap(
@@ -431,17 +438,7 @@ class GalleryCardView extends StatelessWidget {
                                       runSpacing: 4,
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
-                                      children: [
-                                        if (settings['showMediaBadges'] !=
-                                            false)
-                                          WowStatusBadge(
-                                            label: '${pageCount}P',
-                                            icon: pageCount > 1
-                                                ? Icons.layers_outlined
-                                                : null,
-                                          ),
-                                        ...statuses,
-                                      ],
+                                      children: combinedStatuses,
                                     ),
                                   ),
                               ],
@@ -467,7 +464,7 @@ class GalleryCardView extends StatelessWidget {
     }
     return wrapBadgeTheme(
       GalleryWorkCard(
-        radius: (settings['tileRadius'] as num? ?? 24).toDouble(),
+        radius: tileRadius,
         cardStyle: '${settings['cardStyle'] ?? 'standard'}',
         dynamicColor: dynamicColor,
         enableBlur: enableBlur,
@@ -476,7 +473,7 @@ class GalleryCardView extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         creator: creator,
-        statuses: statuses,
+        statuses: combinedStatuses,
         metadata: timestamps,
       ),
     );

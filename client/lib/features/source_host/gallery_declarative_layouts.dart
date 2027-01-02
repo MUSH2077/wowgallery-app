@@ -13,15 +13,12 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
-import '../../library/library_providers.dart';
 import '../../plugins/gallery_continuation.dart';
 import '../../plugins/source_registry.dart';
-import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'gallery_detail_preview.dart';
 import 'gallery_sequence.dart';
 import 'gallery_scroll_restore.dart';
-import 'source_branding.dart';
 import 'source_widgets.dart';
 
 part 'timeline_grid.dart';
@@ -211,7 +208,13 @@ List<TimelineDateGroup> _groupWorksForTimeline(
         key = '${local.year}-${local.month.toString().padLeft(2, '0')}';
         label =
             labels[key] ??
-            (monthFormat ??= DateFormat.yMMMM(locale)).format(local);
+            () {
+              try {
+                return (monthFormat ??= DateFormat.yMMMM(locale)).format(local);
+              } catch (_) {
+                return '${local.year}-${local.month.toString().padLeft(2, '0')}';
+              }
+            }();
       } else {
         final day = DateTime(local.year, local.month, local.day);
         key =
@@ -223,11 +226,25 @@ List<TimelineDateGroup> _groupWorksForTimeline(
         } else if (day.year == today.year) {
           label =
               labels[key] ??
-              (dayFormat ??= DateFormat.MMMd(locale)).format(local);
+              () {
+                try {
+                  return (dayFormat ??= DateFormat.MMMd(locale)).format(local);
+                } catch (_) {
+                  return '${local.month}/${local.day}';
+                }
+              }();
         } else {
           label =
               labels[key] ??
-              (fullFormat ??= DateFormat.yMMMd(locale)).format(local);
+              () {
+                try {
+                  return (fullFormat ??= DateFormat.yMMMd(
+                    locale,
+                  )).format(local);
+                } catch (_) {
+                  return key;
+                }
+              }();
         }
       }
     }
@@ -396,138 +413,36 @@ class _TimelineTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final brandColors = SourceBrandColors.resolve(
-      Theme.of(context),
-      ref.watch(sourceBrandingProvider(work.instanceId)).asData?.value,
-    );
-    final pillBackground = brandColors.background.withValues(alpha: 0.90);
-    final pillForeground = sourceContrast(
-      brandColors.background,
-      preferred: brandColors.foreground,
-    );
-    final pillBorder = brandColors.foreground.withValues(alpha: 0.55);
-    final firstMedia = work.mediaItems.firstOrNull;
-    final isVideo = firstMedia?.kind == SourceMediaKind.video;
     final settings = registry.gallery.display(work.instanceId);
-    final duration =
-        showDurationBadge &&
-            isVideo &&
-            settings['showVideoDuration'] != false &&
-            settings['showMediaBadges'] != false
-        ? formatMediaDuration(firstMedia?.durationMs)
-        : '';
-    final imported = ref
-        .watch(localFavoritesProvider)
-        .asData
-        ?.value
-        .find(work.ref);
-    final starred = imported?.starred == true;
+    final tileRadius = (settings['tileRadius'] as num? ?? 24).toDouble().clamp(
+      6.0,
+      18.0,
+    );
+    final displayOverride = <String, dynamic>{
+      ...settings,
+      'layout': 'image',
+      'coverFit': 'cover',
+      if (!showDurationBadge) 'showVideoDuration': false,
+    };
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(WowDesignTokens.tileRadius),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          SourceWorkCard(
-            registry,
-            work,
-            key: ValueKey((work.instanceId, work.id, 'timeline')),
-            fixed: true,
-            seen: seen,
-            sequence: sequence,
-            imageOverride: imageBuilder?.call(work, true),
-            onOpen: workTap == null ? null : () => workTap!(work),
-            onCreatorTap: creatorTap == null ? null : () => creatorTap!(work),
-            onMediaOpening: onOpening,
-            previewContext: previewContext,
-            displayOverride: const {
-              'layout': 'image',
-              'showTitle': false,
-              'showCreator': false,
-              'showSourceBadge': false,
-              'showLocalStatus': false,
-              'showMediaBadges': false,
-              'showTime': false,
-              'coverFit': 'cover',
-            },
-            onDetailNavigate: workNavigate == null
-                ? (data) => context.push(workPath(work.ref), extra: data)
-                : (data) => workNavigate!(work, data),
-          ),
-          if (starred)
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: IgnorePointer(
-                child: WowCardStatusIcon(
-                  Icons.star_rounded,
-                  color: brandColors.foreground,
-                  size: 14,
-                ),
-              ),
-            ),
-          if (isVideo && duration.isNotEmpty)
-            Positioned(
-              right: 5,
-              bottom: 5,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: pillBackground,
-                    border: Border.all(color: pillBorder),
-                    borderRadius: BorderRadius.circular(
-                      WowDesignTokens.pillRadius,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    child: Text(
-                      duration,
-                      style: TextStyle(
-                        color: pillForeground,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          else if (!isVideo && work.pageCount > 1)
-            Positioned(
-              right: 5,
-              top: 5,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: pillBackground,
-                    border: Border.all(color: pillBorder),
-                    borderRadius: BorderRadius.circular(
-                      WowDesignTokens.pillRadius,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    child: Text(
-                      '${work.pageCount}',
-                      style: TextStyle(
-                        color: pillForeground,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+      borderRadius: BorderRadius.circular(tileRadius),
+      child: SourceWorkCard(
+        registry,
+        work,
+        key: ValueKey((work.instanceId, work.id, 'timeline')),
+        fixed: true,
+        seen: seen,
+        sequence: sequence,
+        imageOverride: imageBuilder?.call(work, true),
+        onOpen: workTap == null ? null : () => workTap!(work),
+        onCreatorTap: creatorTap == null ? null : () => creatorTap!(work),
+        onMediaOpening: onOpening,
+        previewContext: previewContext,
+        displayOverride: displayOverride,
+        onDetailNavigate: workNavigate == null
+            ? (data) => context.push(workPath(work.ref), extra: data)
+            : (data) => workNavigate!(work, data),
       ),
     );
   }

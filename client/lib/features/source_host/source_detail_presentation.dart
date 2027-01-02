@@ -1673,64 +1673,61 @@ class _WorkDetailPresentation {
           if (pageActions.isNotEmpty || hasSeries)
             'series': Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final action in pageActions)
-                    WowPressScale(
-                      child: TextButton(
-                        style: subtlePillStyle,
-                        onPressed: () => _actions.page(
-                          SourceActionBinding(action).operation!,
-                          parameters: jsonMap(action['parameters']),
-                          label: action['label'] as String?,
-                        ),
-                        child: Text('${action['label']}'),
+                  if (hasSeries)
+                    GallerySeriesBannerBar(
+                      title: '${work.series['title'] ?? ht('hSeries522')}',
+                      icon: work.type == 'video'
+                          ? Icons.playlist_play_rounded
+                          : Icons.collections_bookmark_outlined,
+                      onTap: () => showGallerySeriesSheet(
+                        context,
+                        registry: registry,
+                        instanceId: work.instanceId,
+                        seriesId: '${work.series['id']}',
+                        title: '${work.series['title'] ?? ht('hSeries522')}',
+                        description: _content.description,
+                        currentWorkRef: work.ref,
+                        episodeDirectory: _content.episodeDirectory,
+                        onSelectWork: work.type == 'video'
+                            ? (selected) {
+                                if (selected.ref == work.ref ||
+                                    ModalRoute.of(context)?.isCurrent != true) {
+                                  return;
+                                }
+                                context.replace(
+                                  workPath(selected.ref),
+                                  extra: GalleryDetailRouteData(
+                                    episodeDirectory: _content.episodeDirectory,
+                                    playSelectedEpisode: true,
+                                  ),
+                                );
+                              }
+                            : null,
                       ),
                     ),
-                  if (hasSeries)
-                    WowPressScale(
-                      child: FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 42),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              WowDesignTokens.controlRadius,
-                            ),
-                            side: BorderSide(
-                              color: scheme.outlineVariant,
-                              width: 0.8,
-                            ),
-                          ),
-                        ),
-                        onPressed: () =>
-                            _actions.page('series', id: '${work.series['id']}'),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.collections_bookmark_outlined,
-                              size: 17,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                '${work.series['title'] ?? ht('hSeries522')}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                  if (pageActions.isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(top: hasSeries ? 8 : 0),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final action in pageActions)
+                            WowPressScale(
+                              child: TextButton(
+                                style: subtlePillStyle,
+                                onPressed: () => _actions.page(
+                                  SourceActionBinding(action).operation!,
+                                  parameters: jsonMap(action['parameters']),
+                                  label: action['label'] as String?,
+                                ),
+                                child: Text('${action['label']}'),
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
                 ],

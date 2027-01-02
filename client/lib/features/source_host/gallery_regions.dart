@@ -12,6 +12,7 @@ import 'gallery_actions.dart';
 import 'gallery_comments.dart';
 import 'gallery_detail_info.dart';
 import 'gallery_rich_text.dart';
+import 'gallery_series_sheet.dart';
 import 'gallery_viewer.dart';
 import 'gallery_video.dart';
 import 'gallery_inline_video.dart';
@@ -299,9 +300,20 @@ class _GalleryBlockState extends State<_GalleryBlock> {
         final series = jsonMap(value);
         return !available || series['id'] == null
             ? const SizedBox.shrink()
-            : TextButton(
-                onPressed: () => _browse(context, id: '${series['id']}'),
-                child: Text('${series['title'] ?? block.label}'),
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: GallerySeriesBannerBar(
+                  title: '${series['title'] ?? block.label}',
+                  onTap: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: reference.instanceId,
+                    seriesId: '${series['id']}',
+                    title: '${series['title'] ?? block.label}',
+                    description: description,
+                    currentWorkRef: reference,
+                  ),
+                ),
               );
       case 'comments':
         return reference is CreatorRef ||

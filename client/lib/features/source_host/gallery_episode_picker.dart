@@ -1,3 +1,4 @@
+import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_containers.dart';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
@@ -7,9 +8,11 @@ import '../../shared/widgets/gallery_panels.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
-import '../../plugins/work_cover.dart';
+import 'gallery_browse_display.dart';
+import 'gallery_controls.dart' show GalleryDisplaySection;
+import 'gallery_grid.dart';
+import 'gallery_series_sheet.dart' show GallerySeriesBannerBar;
 import 'gallery_video.dart' show galleryVideoAvailable;
-import 'gallery_declarative_layouts.dart' show formatMediaDuration;
 import 'source_widgets.dart';
 
 /// The accepted entries of one ordered season or section, bound to its source
@@ -498,21 +501,6 @@ class GalleryEpisodePicker extends StatefulWidget {
 }
 
 class _GalleryEpisodePickerState extends State<GalleryEpisodePicker> {
-  static const _episodeWidth = 156.0;
-  late final _scroll = ScrollController(
-    initialScrollOffset:
-        widget.episodes.indexWhere(
-          (episode) => episode.id == widget.current.id,
-        ) *
-        _episodeWidth,
-  );
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
   Future<void> _showAll() async {
     final registry = widget.registry;
     final directory = widget.directory;
@@ -523,7 +511,7 @@ class _GalleryEpisodePickerState extends State<GalleryEpisodePicker> {
       builder: (sheetContext) => ListenableBuilder(
         listenable: Listenable.merge([registry.store, registry.gallery]),
         builder: (sheetContext, _) => FractionallySizedBox(
-          heightFactor: .72,
+          heightFactor: .78,
           child: SafeArea(
             top: false,
             child: _EpisodeSheetBody(
@@ -542,234 +530,24 @@ class _GalleryEpisodePickerState extends State<GalleryEpisodePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final tokens = WowDesignTokens.of(context);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
     final currentPos = widget.episodes.indexWhere(
       (episode) => episode.id == widget.current.id,
     );
     final isZh = HostStrings.locale.languageCode == 'zh';
-    final cardWidth = _episodeWidth + (textScale - 1).clamp(0.0, 1.0) * 32;
+    final badge = currentPos >= 0
+        ? '${HostStrings.number(currentPos + 1)} / ${HostStrings.number(widget.episodes.length)}'
+        : HostStrings.number(widget.episodes.length);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: GalleryPanel(
-        radius: WowDesignTokens.cardRadius,
-        backgroundColor: tokens.surface,
-        borderColor: tokens.border.withValues(alpha: 0.65),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.playlist_play_rounded,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      ht('hVideoEpisodes'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(
-                        WowDesignTokens.pillRadius,
-                      ),
-                    ),
-                    child: Text(
-                      currentPos >= 0
-                          ? '${HostStrings.number(currentPos + 1)} / ${HostStrings.number(widget.episodes.length)}'
-                          : HostStrings.number(widget.episodes.length),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    key: const ValueKey('detail-episode-show-all'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      backgroundColor: tokens.subtle,
-                      shape: const StadiumBorder(),
-                    ),
-                    onPressed: _showAll,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isZh
-                              ? '全部 ${HostStrings.number(widget.episodes.length)}'
-                              : ht('hVideoAllEpisodes'),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: tokens.text,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 17,
-                          color: tokens.muted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 60 + (textScale - 1).clamp(0, 1.5) * 26,
-                child: ListView.separated(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: widget.episodes.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final episode = widget.episodes[index];
-                    final selected = episode.id == widget.current.id;
-                    final firstAsset = episode.assets.firstOrNull;
-                    final title = firstAsset?['title'];
-                    final duration = formatMediaDuration(
-                      firstAsset?['durationMs'] as num?,
-                    );
-                    final displayTitle = sourcePlainText(
-                      title is String && title.isNotEmpty
-                          ? title
-                          : episode.title,
-                    );
-                    final indexText = '${index + 1}'.padLeft(2, '0');
-                    return SizedBox(
-                      width: cardWidth,
-                      child: Tooltip(
-                        message: sourcePlainText(episode.title),
-                        child: Material(
-                          key: ValueKey(('detail-episode', episode.id)),
-                          color: selected
-                              ? scheme.primaryContainer.withValues(alpha: 0.48)
-                              : tokens.subtle,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              WowDesignTokens.controlRadius,
-                            ),
-                            side: BorderSide(
-                              color: selected
-                                  ? scheme.primary
-                                  : tokens.border.withValues(alpha: 0.6),
-                              width: selected ? 1.4 : 0.6,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () {
-                              if (!selected) widget.onSelect(episode.ref);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      if (selected) ...[
-                                        _PlayingEqualizerIcon(
-                                          color: scheme.primary,
-                                          size: 12,
-                                        ),
-                                        const SizedBox(width: 4),
-                                      ],
-                                      Text(
-                                        indexText,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: selected
-                                                  ? scheme.primary
-                                                  : tokens.muted,
-                                              fontWeight: FontWeight.w700,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                      ),
-                                      const Spacer(),
-                                      if (duration.isNotEmpty)
-                                        Text(
-                                          duration,
-                                          maxLines: 1,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                fontSize: 10,
-                                                color: selected
-                                                    ? scheme.primary.withValues(
-                                                        alpha: 0.85,
-                                                      )
-                                                    : tokens.muted,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                  Text(
-                                    displayTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          fontWeight: selected
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          color: selected
-                                              ? scheme.primary
-                                              : tokens.text,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+      child: GallerySeriesBannerBar(
+        leadingKey: const ValueKey('detail-episode-show-all'),
+        title: ht('hVideoEpisodes'),
+        badgeText: badge,
+        icon: Icons.playlist_play_rounded,
+        trailingLabel: isZh
+            ? '全部 ${HostStrings.number(widget.episodes.length)}'
+            : ht('hVideoAllEpisodes'),
+        onTap: _showAll,
       ),
     );
   }
@@ -791,12 +569,7 @@ class _EpisodeSheetBody extends StatefulWidget {
 }
 
 class _EpisodeSheetBodyState extends State<_EpisodeSheetBody> {
-  late final ScrollController _scrollController = ScrollController(
-    initialScrollOffset: () {
-      final idx = widget.episodes.indexWhere((e) => e.id == widget.current.id);
-      return idx > 2 ? (idx - 1) * 76.0 : 0.0;
-    }(),
-  );
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void dispose() {
@@ -812,6 +585,13 @@ class _EpisodeSheetBodyState extends State<_EpisodeSheetBody> {
     final isZh = HostStrings.locale.languageCode == 'zh';
     final episodes = widget.episodes;
     final currentIndex = episodes.indexWhere((e) => e.id == widget.current.id);
+    final hostOverrides = widget.registry.gallery.hostDisplayOverrides(
+      'series',
+    );
+    final seriesDisplay = {
+      ...widget.registry.gallery.hostDisplay('series'),
+      if (!hostOverrides.containsKey('layout')) 'layout': 'list',
+    };
     return Column(
       children: [
         Padding(
@@ -875,6 +655,36 @@ class _EpisodeSheetBodyState extends State<_EpisodeSheetBody> {
                   ],
                 ),
               ),
+              GalleryOptionsButton.declarative(
+                spec: GalleryOptionsSpec(
+                  sections: [
+                    GalleryOptionsSectionSpec(
+                      id: 'display',
+                      label: ht('rDisplay566'),
+                      icon: Icons.palette_outlined,
+                      builder: (_, _) => Column(
+                        children: [
+                          GalleryBrowseDisplay.host(
+                            widget.registry,
+                            'series',
+                            sections: const [
+                              GalleryDisplaySection.layout,
+                              GalleryDisplaySection.cards,
+                            ],
+                          ),
+                          ListTile(
+                            subtitle: Text(
+                              isZh
+                                  ? '合集与选集弹窗共用同一套布局偏好，默认列表模式'
+                                  : 'Episode and series sheets share the same layout preference (default list).',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               IconButton(
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -890,202 +700,43 @@ class _EpisodeSheetBodyState extends State<_EpisodeSheetBody> {
           color: tokens.border.withValues(alpha: 0.55),
         ),
         Expanded(
-          child: ListView.separated(
+          child: CustomScrollView(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-            itemCount: episodes.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
-            itemBuilder: (itemContext, index) {
-              final episode = episodes[index];
-              final selected = episode.id == widget.current.id;
-              final cover = episode.displayCover;
-              final duration = formatMediaDuration(
-                episode.assets.firstOrNull?['durationMs'] as num?,
-              );
-              final indexText = '${index + 1}'.padLeft(2, '0');
-              return Material(
-                key: ValueKey(('detail-episode-sheet-item', episode.id)),
-                color: selected
-                    ? scheme.primaryContainer.withValues(alpha: 0.42)
-                    : tokens.subtle.withValues(alpha: 0.55),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    WowDesignTokens.controlRadius,
-                  ),
-                  side: BorderSide(
-                    color: selected
-                        ? scheme.primary.withValues(alpha: 0.72)
-                        : tokens.border.withValues(alpha: 0.55),
-                    width: selected ? 1.2 : 0.6,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => Navigator.of(itemContext).pop(episode.ref),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        if (cover != null && cover.isNotEmpty)
-                          SizedBox(
-                            width: 92,
-                            height: 56,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    WowDesignTokens.tileRadius,
-                                  ),
-                                  child: SourceImage(
-                                    registry: widget.registry,
-                                    ref: AssetRef(
-                                      episode.ref,
-                                      '${cover['id'] ?? 'cover'}',
-                                      quality: 'thumbnail',
-                                    ),
-                                    asset: cover,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 4,
-                                  top: 4,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? scheme.primary
-                                          : const Color(0xBD121418),
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 5,
-                                        vertical: 1,
-                                      ),
-                                      child: Text(
-                                        indexText,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                          fontFeatures: [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
+            slivers: [
+              SourceWorkSliver.mixed(
+                widget.registry,
+                episodes,
+                displayOverride: seriesDisplay,
+                loadedWorks: () => episodes,
+                workTap: (episode) => Navigator.of(context).pop(episode.ref),
+                cardWrapper: (episode, child) {
+                  final selected = episode.id == widget.current.id;
+                  return KeyedSubtree(
+                    key: ValueKey(('detail-episode-sheet-item', episode.id)),
+                    child: selected
+                        ? DecoratedBox(
+                            position: DecorationPosition.foreground,
                             decoration: BoxDecoration(
-                              color: selected
-                                  ? scheme.primary.withValues(alpha: 0.16)
-                                  : tokens.surface,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                WowDesignTokens.controlRadius,
+                              ),
                               border: Border.all(
-                                color: selected
-                                    ? scheme.primary.withValues(alpha: 0.5)
-                                    : tokens.border.withValues(alpha: 0.6),
-                                width: 0.6,
+                                color: scheme.primary,
+                                width: 1.5,
                               ),
                             ),
-                            child: selected
-                                ? _PlayingEqualizerIcon(
-                                    color: scheme.primary,
-                                    size: 16,
-                                  )
-                                : Text(
-                                    indexText,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: tokens.muted,
-                                          fontWeight: FontWeight.w700,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                  ),
-                          ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                sourcePlainText(episode.title),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: selected
-                                      ? scheme.primary
-                                      : tokens.text,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  height: 1.3,
-                                ),
-                              ),
-                              if (duration.isNotEmpty || selected)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Row(
-                                    children: [
-                                      if (selected) ...[
-                                        _PlayingEqualizerIcon(
-                                          color: scheme.primary,
-                                          size: 12,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          isZh ? '播放中' : 'Playing',
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: scheme.primary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        if (duration.isNotEmpty)
-                                          const SizedBox(width: 8),
-                                      ],
-                                      if (duration.isNotEmpty)
-                                        Text(
-                                          duration,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: tokens.muted,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        if (!selected)
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: tokens.muted,
-                          ),
-                      ],
-                    ),
-                  ),
+                            child: child,
+                          )
+                        : child,
+                  );
+                },
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + 12,
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ],

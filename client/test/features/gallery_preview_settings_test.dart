@@ -349,7 +349,11 @@ void main() {
         of: key('card-canvas-palette'),
         matching: find.byType(Scrollable),
       );
-      await tester.drag(palette, const Offset(-600, 0));
+      await tester.scrollUntilVisible(
+        key('canvas-palette:field.likes'),
+        160,
+        scrollable: palette,
+      );
       await tester.pumpAndSettle();
       expect(key('canvas-palette:field.likes').hitTestable(), findsOneWidget);
       await tester.tap(key('canvas-palette:field.likes'));
@@ -571,6 +575,8 @@ void main() {
       'id': 'part',
       'width': 2,
       'height': 2,
+      'kind': 'http',
+      'mediaKind': 'video',
     });
 
     final cover = find.descendant(

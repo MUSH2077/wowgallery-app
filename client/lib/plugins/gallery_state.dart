@@ -886,6 +886,8 @@ class GalleryState extends ChangeNotifier {
                     'width': asset['width'],
                     'height': asset['height'],
                     if (asset['kind'] != null) 'kind': asset['kind'],
+                    if (asset['mediaKind'] != null)
+                      'mediaKind': asset['mediaKind'],
                     if (asset['mimeType'] != null)
                       'mimeType': asset['mimeType'],
                     if (asset['durationMs'] != null)

@@ -12,6 +12,7 @@ import 'source_switcher.dart';
 import 'work_selection_overlay.dart';
 import 'gallery_post_card.dart';
 import 'gallery_repost_context.dart';
+import 'gallery_series_sheet.dart';
 import 'cancellable_source_image.dart';
 import 'creator_route_preview.dart';
 import 'package:dio/dio.dart' show CancelToken;
@@ -2025,6 +2026,64 @@ class SourceWorkCard extends ConsumerWidget {
             );
           }
 
+          final badgeColor = galleryBadgeColor(
+            context,
+            ref,
+            current.instanceId,
+          );
+          final cardTags = <String, GalleryCardTagWidgets>{
+            if (current.isAiGenerated)
+              'showAiBadge': (
+                cover: const WowCoverTag(label: 'AI'),
+                footer: const WowStatusBadge(label: 'AI'),
+              ),
+            if (current.rating != null)
+              'showRatingBadge': (
+                cover: WowCoverTag(label: current.rating!.toUpperCase()),
+                footer: WowStatusBadge(label: current.rating!.toUpperCase()),
+              ),
+            if (current.type == 'ugoira' || current.type == 'animation')
+              'showAnimationBadge': (
+                cover: WowCoverTag(label: ht('hAnimation179')),
+                footer: WowStatusBadge(label: ht('hAnimation179')),
+              ),
+            if (current.series.isNotEmpty)
+              'showSeriesBadge': (
+                cover: GestureDetector(
+                  onTap: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: current.instanceId,
+                    seriesId: '${current.series['id']}',
+                    title: '${current.series['title'] ?? ''}',
+                    currentWorkRef: current.ref,
+                  ),
+                  child: WowCoverTag(
+                    label: '${current.series['title'] ?? ht('hSeries522')}',
+                    icon: Icons.collections_bookmark_outlined,
+                    accentColor: badgeColor,
+                  ),
+                ),
+                footer: InkWell(
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.pillRadius,
+                  ),
+                  onTap: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: current.instanceId,
+                    seriesId: '${current.series['id']}',
+                    title: '${current.series['title'] ?? ''}',
+                    currentWorkRef: current.ref,
+                  ),
+                  child: WowStatusBadge(
+                    label: ht('hSeries523', [current.series['title']]),
+                    icon: Icons.collections_bookmark_outlined,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+          };
           if (settings['layout'] == 'post') {
             final menuItems = buildMenuItems(ref);
             final session = registry.browseSessionContext(current.instanceId);
@@ -2095,11 +2154,6 @@ class SourceWorkCard extends ConsumerWidget {
                     ),
                   ),
             );
-            final badgeColor = galleryBadgeColor(
-              context,
-              ref,
-              current.instanceId,
-            );
             return WowBadgeColorScope(
               color: badgeColor,
               child: GalleryPostCard(
@@ -2107,6 +2161,8 @@ class SourceWorkCard extends ConsumerWidget {
                 registry: registry,
                 work: current,
                 settings: settings,
+                dynamicColor: sampledColor,
+                cardTags: cardTags,
                 unavailable: imported == null
                     ? null
                     : Card(
@@ -2147,17 +2203,7 @@ class SourceWorkCard extends ConsumerWidget {
                 ),
                 timestamps: timestamps,
                 cardFields: fields,
-                badges: [
-                  ...localStates,
-                  if (settings['showMediaBadges'] != false) ...[
-                    if (current.isAiGenerated)
-                      const WowStatusBadge(label: 'AI'),
-                    if (current.rating != null)
-                      WowStatusBadge(label: current.rating!.toUpperCase()),
-                    if (current.type == 'ugoira' || current.type == 'animation')
-                      WowStatusBadge(label: ht('hAnimation179')),
-                  ],
-                ],
+                badges: localStates,
                 actions: quick,
                 onAction: (value) {
                   if (valid()) unawaited(_action(context, ref, value));
@@ -2250,11 +2296,6 @@ class SourceWorkCard extends ConsumerWidget {
                 current.type == 'video' ||
                 current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
           );
-          final badgeColor = galleryBadgeColor(
-            context,
-            ref,
-            current.instanceId,
-          );
           return GalleryPreviewAnchor.withBounds(
             key: ValueKey((
               current.instanceId,
@@ -2310,6 +2351,7 @@ class SourceWorkCard extends ConsumerWidget {
                 badgeColor: badgeColor,
                 dynamicColor: sampledColor,
                 cardData: cardData,
+                cardTags: cardTags,
                 media: media,
                 title: current.title,
                 pageCount: current.pageCount,
@@ -2367,35 +2409,6 @@ class SourceWorkCard extends ConsumerWidget {
                 statuses: [
                   if (current.data['sourceUnavailable'] == true)
                     Text(ht('hSourceUnavailableRecordsRetained303')),
-                  if (current.isAiGenerated &&
-                      settings['showMediaBadges'] != false)
-                    const WowStatusBadge(label: 'AI'),
-                  if (current.rating != null &&
-                      settings['showMediaBadges'] != false)
-                    WowStatusBadge(label: current.rating!.toUpperCase()),
-                  if ((current.type == 'ugoira' ||
-                          current.type == 'animation') &&
-                      settings['showMediaBadges'] != false)
-                    WowStatusBadge(label: ht('hAnimation179')),
-                  if (current.series.isNotEmpty &&
-                      settings['showMediaBadges'] != false)
-                    InkWell(
-                      onTap: () => context.push(
-                        browsePath(current.instanceId, 'series', {
-                          'id': current.series['id'],
-                        }),
-                        extra: '${current.series['title']}',
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          ht('hSeries523', [current.series['title']]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: badgeColor),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),

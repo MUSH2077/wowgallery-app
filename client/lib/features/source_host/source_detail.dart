@@ -38,6 +38,7 @@ import '../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import 'gallery_inline_video.dart';
 import 'gallery_episode_picker.dart';
+import 'gallery_series_sheet.dart';
 import 'local_media_viewer.dart';
 import 'video_parts_picker.dart';
 import 'gallery_grid.dart';

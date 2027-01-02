@@ -37,6 +37,7 @@ import 'gallery_catalog.dart';
 import 'gallery_actions.dart';
 import 'gallery_article.dart';
 import 'gallery_ordered_record.dart';
+import 'gallery_series_sheet.dart';
 import 'gallery_episode_picker.dart';
 import 'gallery_scroll_restore.dart';
 import 'gallery_pinch_config.dart';
@@ -3838,11 +3839,20 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                         registry,
                                                         widget.instanceId,
                                                         record,
-                                                        onTap: () => _open(
-                                                          'series',
-                                                          {'id': record['id']},
-                                                          '${record['title']}',
-                                                        ),
+                                                        onTap: () =>
+                                                            showGallerySeriesSheet(
+                                                              context,
+                                                              registry:
+                                                                  registry,
+                                                              instanceId: widget
+                                                                  .instanceId,
+                                                              seriesId:
+                                                                  '${record['id']}',
+                                                              title:
+                                                                  '${record['title'] ?? ''}',
+                                                              description:
+                                                                  _description,
+                                                            ),
                                                       )
                                                     else
                                                       ListTile(

@@ -19,7 +19,13 @@ List<SourceBlock> galleryCardFields(SourceDescription? description) {
               block.data['enabled'] != false &&
               block.dataKey != null &&
               block.operation == null &&
-              const {'statistics', 'date'}.contains(block.type))
+              const {
+                'statistics',
+                'date',
+                'badge',
+                'tag',
+                'text',
+              }.contains(block.type))
             block,
     ];
   }
@@ -118,6 +124,128 @@ bool galleryVideoCardSource(SourceDescription? description) =>
     description?.playback.containers.any((type) => type.startsWith('video/')) ==
         true;
 
+/// Canonical built-in card elements shared by both the Card Canvas Editor
+/// and every live work card layout (`masonry`, `grid`, `image`, `list`, `post`,
+/// `timeline`).
+const List<GalleryCardComponent> kGalleryCoreCardComponents = [
+  GalleryCardComponent(
+    prefKey: 'showTitle',
+    zhLabel: '作品标题',
+    enLabel: 'Title',
+    icon: Icons.title_rounded,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showCreator',
+    zhLabel: '作者名',
+    enLabel: 'Creator',
+    icon: Icons.person_outline_rounded,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showSourceBadge',
+    zhLabel: '来源角标',
+    enLabel: 'Source',
+    icon: Icons.layers_outlined,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showLocalStatus',
+    zhLabel: '本地状态',
+    enLabel: 'Status',
+    icon: Icons.star_outline_rounded,
+    defaultSlot: CardSnapSlot.topLeft,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showTime',
+    zhLabel: '发布时间',
+    enLabel: 'Date',
+    icon: Icons.schedule_rounded,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: false,
+  ),
+  GalleryCardComponent(
+    prefKey: 'restrictedMask',
+    zhLabel: '敏感遮罩',
+    enLabel: 'R-18 Mask',
+    icon: Icons.visibility_off_outlined,
+    defaultSlot: CardSnapSlot.topRight,
+    defaultEnabled: false,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showPageCount',
+    zhLabel: '页数角标',
+    enLabel: 'Pages',
+    icon: Icons.filter_none_rounded,
+    defaultSlot: CardSnapSlot.topRight,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showRatingBadge',
+    zhLabel: '分级标签',
+    enLabel: 'Rating',
+    icon: Icons.shield_outlined,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showAiBadge',
+    zhLabel: 'AI 标识',
+    enLabel: 'AI Tag',
+    icon: Icons.auto_awesome_outlined,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showAnimationBadge',
+    zhLabel: '动图标识',
+    enLabel: 'Animation',
+    icon: Icons.motion_photos_on_outlined,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+  GalleryCardComponent(
+    prefKey: 'showSeriesBadge',
+    zhLabel: '系列标签',
+    enLabel: 'Series',
+    icon: Icons.collections_bookmark_outlined,
+    defaultSlot: CardSnapSlot.footer,
+    defaultEnabled: true,
+  ),
+];
+
+/// Complete ordered list of editable card components for a source instance
+/// (core host fields + granular work tags + plugin-declared `work.card` blocks).
+List<GalleryCardComponent> galleryCardAllComponents(
+  SourceDescription? description, {
+  required bool video,
+}) {
+  final fields = galleryCardFields(description);
+  final hasDeclaredDate = fields.any((f) => f.dataKey == 'postedAt');
+  return [
+    for (final component in kGalleryCoreCardComponents)
+      if (component.prefKey != 'showTime' || !hasDeclaredDate) component,
+    ...galleryCardDataComponents(fields, video: video),
+  ];
+}
+
+CardSnapSlot _declaredDefaultSlot(SourceBlock field, {required bool video}) {
+  final raw = field.data['defaultSlot'];
+  if (raw is String) {
+    final match = CardSnapSlot.values.where((s) => s.name == raw).firstOrNull;
+    if (match != null) return match;
+  }
+  const views = 'stats.views', danmaku = 'stats.danmaku';
+  if (video && {views, danmaku}.contains(field.dataKey)) {
+    return CardSnapSlot.bottomLeft;
+  }
+  return CardSnapSlot.footer;
+}
+
 List<GalleryCardComponent> galleryCardDataComponents(
   List<SourceBlock> fields, {
   required bool video,
@@ -131,15 +259,17 @@ List<GalleryCardComponent> galleryCardDataComponents(
         enLabel: field.label,
         field: field,
         dataKey: field.dataKey,
+        defaultEnabled: field.data['defaultVisible'] == true,
         icon: switch (field.dataKey) {
           views => Icons.play_arrow_rounded,
           danmaku => Icons.subtitles_outlined,
           _ when field.type == 'date' => Icons.schedule_rounded,
+          _ when field.type == 'badge' => Icons.label_important_outline_rounded,
+          _ when field.type == 'tag' => Icons.tag_rounded,
+          _ when field.type == 'text' => Icons.short_text_rounded,
           _ => Icons.bar_chart_rounded,
         },
-        defaultSlot: video && {views, danmaku}.contains(field.dataKey)
-            ? CardSnapSlot.bottomLeft
-            : CardSnapSlot.footer,
+        defaultSlot: _declaredDefaultSlot(field, video: video),
       ),
     if (video) ...[
       if (!fields.any((f) => f.dataKey == views))
@@ -207,9 +337,12 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
                 0;
       if (ms > 0) value = videoTime(Duration(milliseconds: ms));
     } else if (sample) {
-      value = field?.type == 'date'
-          ? HostStrings.date(DateTime(2026, 1, 6))
-          : '128';
+      value = switch (field?.type) {
+        'date' => HostStrings.date(DateTime(2026, 1, 6)),
+        'badge' || 'tag' => field!.label,
+        'text' => field!.label,
+        _ => '128',
+      };
     } else if (metric && video) {
       final raw = jsonMap(
         work.data['stats'],
@@ -229,14 +362,21 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
     }
     if (value == null) continue;
     final label = component.label(zh);
-    final text = duration || field?.type == 'date' ? value : '$label · $value';
+    final isDeclaredTag = field?.type == 'badge' || field?.type == 'tag';
+    final isDeclaredText = field?.type == 'text';
+    final text =
+        duration || field?.type == 'date' || isDeclaredTag || isDeclaredText
+        ? value
+        : '$label · $value';
     final item = !onCover
-        ? Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall,
-          )
+        ? (isDeclaredTag
+              ? WowStatusBadge(label: text, icon: component.icon)
+              : Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ))
         : Semantics(
             label: '$label $value',
             excludeSemantics: true,
@@ -264,6 +404,24 @@ String? _displayValue(SourceBlock field, SourceWork work) {
     if (work.data['timestampKind'] == 'indexed') return null;
     final date = value is String ? DateTime.tryParse(value) : null;
     return date == null ? null : HostStrings.date(date);
+  }
+  if (field.type == 'badge' || field.type == 'tag' || field.type == 'text') {
+    if (value == null) return null;
+    if (value is bool) return value ? field.label : null;
+    if (value is String) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+    if (value is num) return HostStrings.number(value);
+    if (value is List) {
+      final parts = value
+          .map((e) => '$e'.trim())
+          .where((e) => e.isNotEmpty)
+          .take(2)
+          .toList();
+      return parts.isEmpty ? null : parts.join(' · ');
+    }
+    return null;
   }
   final count = value is int
       ? value
