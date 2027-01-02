@@ -132,7 +132,7 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
       }
       if (mounted) setState(() {});
     },
-    onFileReady: _precachePage,
+    prepareImage: _precachePage,
     qualityFailed: (index) {
       if (mounted && index == _layout.index) {
         showWowToast(
@@ -144,14 +144,12 @@ class _SourceMediaViewerState extends ConsumerState<SourceMediaViewer> {
     },
   );
 
-  void _precachePage(int index, File file) {
+  Future<void> _precachePage(int index, File file) async {
     if (!mounted || _session.invalidated || _animation) return;
-    unawaited(
-      precacheImage(
-        _viewerPageImage(widget.work, file, index, handoff: widget.handoff),
-        context,
-        onError: (_, __) {},
-      ),
+    await precacheImage(
+      _viewerPageImage(widget.work, file, index, handoff: widget.handoff),
+      context,
+      onError: (_, __) {},
     );
   }
 

@@ -491,6 +491,19 @@ class _RelatedWorksState extends State<RelatedWorks> {
 
 /// Observe natural composition, including retained layers moving after a sibling
 /// changes size. This adds no layer, schedules no frame and changes no scroll state.
+class _CreatorShellLoadingBody extends StatelessWidget {
+  const _CreatorShellLoadingBody();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: SizedBox(
+      width: 24,
+      height: 24,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    ),
+  );
+}
+
 class _RelatedVisibility extends SingleChildRenderObjectWidget {
   const _RelatedVisibility({required this.onComposite, required super.child});
   final VoidCallback onComposite;
@@ -728,7 +741,47 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
     );
   }
 
-  Widget _buildPreviewContent(
+  List<Map<String, dynamic>> _shellPages(SourceDescription? descriptor) {
+    if (descriptor != null) {
+      final streams = descriptor.creatorStreams;
+      if (streams.isNotEmpty) {
+        return descriptor.creatorPages(
+          {
+            'pages': [
+              for (final s in streams)
+                {
+                  'operation': s.operation,
+                  'label': s.label,
+                  'parameters': s.parameters,
+                },
+            ],
+          },
+          works: ht('hWork686'),
+          bookmarks: ht('hFavorite449'),
+        );
+      }
+      if (descriptor.capabilities.supports('creatorWorks')) {
+        return descriptor.creatorPages(
+          {
+            'pages': [
+              {
+                'operation': 'creatorWorks',
+                'label': ht('hWork686'),
+                'parameters': const <String, dynamic>{},
+              },
+            ],
+          },
+          works: ht('hWork686'),
+          bookmarks: ht('hFavorite449'),
+        );
+      }
+    }
+    return [
+      {'id': 'works', 'operation': 'creatorWorks', 'label': ht('hWork686')},
+    ];
+  }
+
+  Widget _buildPreviewHeader(
     BuildContext context,
     SourceRegistry? registry,
     CreatorRoutePreview preview,
@@ -786,34 +839,26 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
               ),
             ),
           );
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                header,
-                if (preview.displayName != null)
-                  Padding(
-                    padding: hasCover || hasAvatar
-                        ? EdgeInsets.zero
-                        : const EdgeInsets.symmetric(horizontal: 48),
-                    child: Text(
-                      preview.displayName!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                const LinearProgressIndicator(minHeight: 2),
-              ],
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          if (preview.displayName != null)
+            Padding(
+              padding: hasCover || hasAvatar
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 48),
+              child: Text(
+                preview.displayName!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -836,11 +881,6 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
     final descriptor =
         _description ??
         liveRegistry?.cachedDescription(widget.creatorRef.instanceId);
-    final stream = descriptor?.parallelCreatorWorks == true
-        ? descriptor!.creatorStreams
-              .where((s) => s.operation == 'creatorWorks')
-              .firstOrNull
-        : null;
     final currentSession = liveRegistry?.browseSessionContext(
       widget.creatorRef.instanceId,
     );
@@ -852,19 +892,13 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
             )
         ? widget.preview
         : null;
-    Widget loadingOverlay() => KeyedSubtree(
-      key: const ValueKey('creator-loading-overlay'),
-      child: preview != null
-          ? _buildPreviewContent(context, liveRegistry, preview)
-          : const Center(child: CircularProgressIndicator()),
-    );
-    final showOverlay = _creator == null || !_routeSettled;
-    // Keep a constant Stack structure so the destination Hero is never
-    // reparented mid-flight. Defer heavy GalleryCreatorPages mounting until
-    // the route transition settles to prevent mid-flight UI jank.
+    // Render one unified GalleryCreatorPages shell from frame 0 when a preview
+    // is available (no separate standalone loading screen). Defer live
+    // SourceBrowser mounting until the route transition settles, then fetch
+    // creatorWorks in parallel with the creator profile RPC.
     Widget page({
       required String title,
-      required Widget? body,
+      required Widget body,
       Widget? switcher,
       Widget? bottomRight,
     }) => SourceScaffold(
@@ -875,38 +909,34 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       description: descriptor,
       resolveDescription: false,
       title: title,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_routeSettled && body != null)
-            Offstage(offstage: _creator == null, child: body),
-          if (showOverlay) loadingOverlay(),
-        ],
-      ),
+      body: body,
     );
     if (_creator == null || !_routeSettled) {
+      if (preview == null) {
+        return page(
+          title: ht('hCreator124'),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      final shellPages = _shellPages(descriptor);
+      final canLoadWorksInParallel =
+          _routeSettled &&
+          liveRegistry != null &&
+          descriptor != null &&
+          (descriptor.parallelCreatorWorks ||
+              descriptor.capabilities.supports('creatorWorks')) &&
+          shellPages.isNotEmpty;
       return page(
-        title: preview?.displayName ?? ht('hCreator124'),
-        body: !_routeSettled || stream == null
-            ? null
-            : GalleryCreatorPages(
-                widget.creatorRef,
-                pages: descriptor!.creatorPages(
-                  {
-                    'pages': [
-                      {
-                        'operation': 'creatorWorks',
-                        'label': stream.label,
-                        'parameters': stream.parameters,
-                      },
-                    ],
-                  },
-                  works: ht('hWork686'),
-                  bookmarks: ht('hFavorite449'),
-                ),
-                header: const SizedBox.shrink(),
-                profile: const SizedBox.shrink(),
-              ),
+        title: preview.displayName ?? ht('hCreator124'),
+        body: GalleryCreatorPages(
+          widget.creatorRef,
+          pages: shellPages,
+          header: _buildPreviewHeader(context, liveRegistry, preview),
+          profile: const _CreatorShellLoadingBody(),
+          pageBodies: canLoadWorksInParallel
+              ? null
+              : [for (final _ in shellPages) const _CreatorShellLoadingBody()],
+        ),
       );
     }
     final value = _registry!.presentUi(

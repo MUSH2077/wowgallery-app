@@ -40,6 +40,7 @@ class GalleryCreatorPages extends StatelessWidget {
       ],
     );
     return DefaultTabController(
+      key: ValueKey('creator-tabs:${pages.length}'),
       length: pages.length + 1,
       child: _CreatorPageVisibility(
         ids: [

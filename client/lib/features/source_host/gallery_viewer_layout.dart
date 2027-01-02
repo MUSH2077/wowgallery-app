@@ -61,7 +61,11 @@ class _ViewerLayout {
           ? saved.fraction
           : 0;
       if (changedPage) {
-        _replacePages();
+        if (pages.hasClients) {
+          pages.jumpToPage(index);
+        } else {
+          _replacePages();
+        }
       }
     }
     continuousPages.anchor = ReaderAnchor(index, fraction);
