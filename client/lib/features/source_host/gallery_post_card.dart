@@ -526,12 +526,17 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
     final asset =
         _work.assets.elementAtOrNull(_page) ?? widget.work.assets.firstOrNull;
     final activeMedia = asset == null ? null : SourceMediaItem.fromJson(asset);
+    final activeVideo = activeMedia?.kind == SourceMediaKind.video;
     final cardData = galleryCardMetadata(
       context,
       widget.work,
       widget.cardFields,
       widget.settings,
-      video: activeMedia?.kind == SourceMediaKind.video,
+      video: activeVideo,
+      includeFallbackVideoMetrics: galleryIncludeFallbackVideoMetrics(
+        widget.registry.cachedDescription(widget.work.instanceId),
+        video: activeVideo,
+      ),
       activeMedia: activeMedia,
     );
     final overlaySlots = <CardSnapSlot, List<Widget>>{

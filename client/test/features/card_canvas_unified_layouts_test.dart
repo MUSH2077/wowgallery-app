@@ -251,4 +251,216 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'CardCanvasEditorScreen lays out all 4 corners truly horizontally and toggles vertically',
+    (tester) async {
+      HostStrings.locale = const Locale('zh');
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      for (final slot in const [
+        CardSnapSlot.topLeft,
+        CardSnapSlot.topRight,
+        CardSnapSlot.bottomLeft,
+        CardSnapSlot.bottomRight,
+      ]) {
+        final registry = await _makeRegistry();
+        await registry.gallery.editCardComponent(
+          'sample.one',
+          'showLocalStatus',
+          true,
+          slot: slot,
+        );
+        await registry.gallery.editCardComponent(
+          'sample.one',
+          'showPageCount',
+          true,
+          slot: slot,
+        );
+        await registry.gallery.setCardSlotDirection(
+          'sample.one',
+          slot,
+          CardSlotDirection.horizontal,
+        );
+        for (final layout in const ['masonry', 'list']) {
+          await registry.gallery.setDisplay('sample.one', 'layout', layout);
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('zh'),
+              home: CardCanvasEditorScreen(
+                registry: registry,
+                instanceId: 'sample.one',
+                description: SourceDescription.fromJson(const {
+                  'operations': ['browse'],
+                }),
+                sampleIndex: 0,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final a = tester.getCenter(
+            find.byKey(const ValueKey('canvas-el:showLocalStatus')),
+          );
+          final b = tester.getCenter(
+            find.byKey(const ValueKey('canvas-el:showPageCount')),
+          );
+          expect(
+            (a.dy - b.dy).abs(),
+            lessThan(1.0),
+            reason: 'Expected horizontal row in ${slot.name} ($layout)',
+          );
+          expect(
+            (a.dx - b.dx).abs(),
+            greaterThan(10.0),
+            reason: 'Expected separated chips in ${slot.name} ($layout)',
+          );
+          expect(tester.takeException(), isNull);
+        }
+
+        await registry.gallery.setCardSlotDirection(
+          'sample.one',
+          slot,
+          CardSlotDirection.vertical,
+        );
+        await tester.pumpAndSettle();
+        final va = tester.getCenter(
+          find.byKey(const ValueKey('canvas-el:showLocalStatus')),
+        );
+        final vb = tester.getCenter(
+          find.byKey(const ValueKey('canvas-el:showPageCount')),
+        );
+        expect(
+          (va.dy - vb.dy).abs(),
+          greaterThan(10.0),
+          reason: 'Expected vertical stack in ${slot.name}',
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'GalleryCardView.withOverlays keeps horizontal tags on one row across all 4 corners on narrow cards',
+    (tester) async {
+      for (final slot in const [
+        CardSnapSlot.topLeft,
+        CardSnapSlot.topRight,
+        CardSnapSlot.bottomLeft,
+        CardSnapSlot.bottomRight,
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 160,
+                height: 120,
+                child: GalleryCardView.withOverlays(
+                  const ColoredBox(color: Colors.blueGrey),
+                  {
+                    slot: const [
+                      WowCoverTag(label: 'LongTagAlpha'),
+                      WowCoverTag(label: 'LongTagBeta'),
+                    ],
+                  },
+                  directions: {slot: CardSlotDirection.horizontal},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final a = tester.getCenter(find.text('LongTagAlpha'));
+        final b = tester.getCenter(find.text('LongTagBeta'));
+        expect(
+          (a.dy - b.dy).abs(),
+          lessThan(1.0),
+          reason: 'Expected single horizontal row in ${slot.name}',
+        );
+        expect(
+          (a.dx - b.dx).abs(),
+          greaterThan(10.0),
+          reason: 'Expected distinct horizontal positions in ${slot.name}',
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  test(
+    'galleryCardFields deduplicates pageCount and suppresses fallback video stats on local/declared sources',
+    () {
+      final legacyManga = SourceDescription.fromJson({
+        'operations': ['browse'],
+        'presentation': {
+          'work.card': {
+            'blocks': [
+              {
+                'id': 'pages',
+                'type': 'statistics',
+                'dataKey': 'pageCount',
+                'label': '正文',
+              },
+              {
+                'id': 'replies',
+                'type': 'statistics',
+                'dataKey': 'stats.replies',
+                'label': '评论数',
+              },
+            ],
+          },
+        },
+      });
+      expect(
+        galleryCardFields(legacyManga).map((b) => b.dataKey),
+        equals(['stats.replies']),
+      );
+
+      final localContainersOnly = SourceDescription.fromJson({
+        'operations': ['browse'],
+        'playback': {
+          'containers': ['video/mp4', 'video/webm'],
+        },
+      });
+      final localKeys = galleryCardAllComponents(
+        localContainersOnly,
+        video: galleryVideoCardSource(localContainersOnly),
+      ).map((c) => c.prefKey);
+      expect(localKeys, contains('showVideoDuration'));
+      expect(localKeys, isNot(contains('showVideoViews')));
+      expect(localKeys, isNot(contains('showVideoDanmaku')));
+
+      final declaredVideo = SourceDescription.fromJson({
+        'operations': ['browse'],
+        'playback': {
+          'containers': ['video/mp4'],
+          'detailPresentation': 'video',
+        },
+        'presentation': {
+          'work.card': {
+            'blocks': [
+              {
+                'id': 'workshopType',
+                'type': 'badge',
+                'dataKey': 'extensions.workshopType',
+                'label': '壁纸类型',
+              },
+            ],
+          },
+        },
+      });
+      final declaredKeys = galleryCardAllComponents(
+        declaredVideo,
+        video: galleryVideoCardSource(declaredVideo),
+      ).map((c) => c.prefKey);
+      expect(declaredKeys, contains('field.workshopType'));
+      expect(declaredKeys, contains('showVideoDuration'));
+      expect(declaredKeys, isNot(contains('showVideoViews')));
+      expect(declaredKeys, isNot(contains('showVideoDanmaku')));
+    },
+  );
 }

@@ -149,12 +149,21 @@ class GalleryCardView extends StatelessWidget {
                   ],
                 ],
               )
-            : Wrap(
-                key: ValueKey('card-slot:${slot.name}'),
-                spacing: 3,
-                runSpacing: 3,
-                alignment: trailing ? WrapAlignment.end : WrapAlignment.start,
-                children: children,
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: trailing
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Row(
+                  key: ValueKey('card-slot:${slot.name}'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < children.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 3),
+                      children[i],
+                    ],
+                  ],
+                ),
               ),
       );
     }
@@ -173,15 +182,19 @@ class GalleryCardView extends StatelessWidget {
               top: top ? 6 : null,
               bottom: top ? null : 6,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment:
+                    slots.containsKey(left) && slots.containsKey(right)
+                    ? MainAxisAlignment.spaceBetween
+                    : slots.containsKey(left)
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.end,
                 crossAxisAlignment: top
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.end,
                 children: [
-                  if (slots.containsKey(left))
-                    corner(left, false)
-                  else
-                    const SizedBox.shrink(),
+                  if (slots.containsKey(left)) corner(left, false),
+                  if (slots.containsKey(left) && slots.containsKey(right))
+                    const SizedBox(width: 4),
                   if (slots.containsKey(right)) corner(right, true),
                 ],
               ),

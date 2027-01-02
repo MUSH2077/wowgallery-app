@@ -18,6 +18,7 @@ List<SourceBlock> galleryCardFields(SourceDescription? description) {
           if (block.id == id &&
               block.data['enabled'] != false &&
               block.dataKey != null &&
+              block.dataKey != 'pageCount' &&
               block.operation == null &&
               const {
                 'statistics',
@@ -124,6 +125,20 @@ bool galleryVideoCardSource(SourceDescription? description) =>
     description?.playback.containers.any((type) => type.startsWith('video/')) ==
         true;
 
+/// Synthesize fallback `showVideoViews` / `showVideoDanmaku` only for legacy
+/// video-presentation plugins that have not declared explicit `work.card`
+/// blocks. Local `playback.containers`-only sources (`device`, `smb`, `webdav`)
+/// and sources with explicit `work.card` (such as `wallpaper-engine`) only show
+/// duration plus their real declared fields.
+bool galleryIncludeFallbackVideoMetrics(
+  SourceDescription? description, {
+  required bool video,
+}) =>
+    video &&
+    (description == null ||
+        (description.playback.videoDetailPresentation &&
+            !description.presentation.data.containsKey('work.card')));
+
 /// Canonical built-in card elements shared by both the Card Canvas Editor
 /// and every live work card layout (`masonry`, `grid`, `image`, `list`, `post`,
 /// `timeline`).
@@ -229,7 +244,14 @@ List<GalleryCardComponent> galleryCardAllComponents(
   return [
     for (final component in kGalleryCoreCardComponents)
       if (component.prefKey != 'showTime' || !hasDeclaredDate) component,
-    ...galleryCardDataComponents(fields, video: video),
+    ...galleryCardDataComponents(
+      fields,
+      video: video,
+      includeFallbackVideoMetrics: galleryIncludeFallbackVideoMetrics(
+        description,
+        video: video,
+      ),
+    ),
   ];
 }
 
@@ -249,6 +271,7 @@ CardSnapSlot _declaredDefaultSlot(SourceBlock field, {required bool video}) {
 List<GalleryCardComponent> galleryCardDataComponents(
   List<SourceBlock> fields, {
   required bool video,
+  bool includeFallbackVideoMetrics = true,
 }) {
   const views = 'stats.views', danmaku = 'stats.danmaku';
   return [
@@ -272,7 +295,7 @@ List<GalleryCardComponent> galleryCardDataComponents(
         defaultSlot: _declaredDefaultSlot(field, video: video),
       ),
     if (video) ...[
-      if (!fields.any((f) => f.dataKey == views))
+      if (includeFallbackVideoMetrics && !fields.any((f) => f.dataKey == views))
         const GalleryCardComponent(
           prefKey: 'showVideoViews',
           zhLabel: '播放量',
@@ -281,7 +304,8 @@ List<GalleryCardComponent> galleryCardDataComponents(
           icon: Icons.play_arrow_rounded,
           defaultSlot: CardSnapSlot.bottomLeft,
         ),
-      if (!fields.any((f) => f.dataKey == danmaku))
+      if (includeFallbackVideoMetrics &&
+          !fields.any((f) => f.dataKey == danmaku))
         const GalleryCardComponent(
           prefKey: 'showVideoDanmaku',
           zhLabel: '弹幕数',
@@ -308,12 +332,17 @@ Map<CardSnapSlot, List<Widget>> galleryCardMetadata(
   List<SourceBlock> fields,
   Map<String, dynamic> settings, {
   required bool video,
+  bool includeFallbackVideoMetrics = true,
   SourceMediaItem? activeMedia,
 }) {
   final items = <CardSnapSlot, List<Widget>>{};
   final sample = work == null;
   final zh = HostStrings.locale.languageCode == 'zh';
-  for (final component in galleryCardDataComponents(fields, video: video)) {
+  for (final component in galleryCardDataComponents(
+    fields,
+    video: video,
+    includeFallbackVideoMetrics: includeFallbackVideoMetrics,
+  )) {
     if (!component.enabled(settings)) continue;
     final key = component.dataKey;
     final duration = key == 'durationMs';

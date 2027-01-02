@@ -2287,14 +2287,19 @@ class SourceWorkCard extends ConsumerWidget {
               ),
             );
           }
+          final isVideoCard =
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video;
           final cardData = galleryCardMetadata(
             context,
             current,
             fields,
             settings,
-            video:
-                current.type == 'video' ||
-                current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
+            video: isVideoCard,
+            includeFallbackVideoMetrics: galleryIncludeFallbackVideoMetrics(
+              registry.cachedDescription(current.instanceId),
+              video: isVideoCard,
+            ),
           );
           return GalleryPreviewAnchor.withBounds(
             key: ValueKey((

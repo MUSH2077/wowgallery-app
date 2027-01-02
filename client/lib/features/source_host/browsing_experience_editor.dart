@@ -310,6 +310,12 @@ class _BrowsingExperienceEditorScreenState
                                           video:
                                               video &&
                                               (_defaults ? index.isOdd : true),
+                                          includeFallbackVideoMetrics:
+                                              _defaults ||
+                                              galleryIncludeFallbackVideoMetrics(
+                                                description,
+                                                video: video,
+                                              ),
                                         ),
                                         badgeColor: colors.primary,
                                         media: AspectRatio(
@@ -882,10 +888,62 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
           direction: CardSlotDirection.horizontal,
           trailing: false,
         );
-        Widget buildCoverCanvas({
-          required double cornerWidth,
-          required double aspectRatio,
-        }) => AspectRatio(
+        Widget buildEdgeRow({
+          required bool top,
+          required CardSnapSlot left,
+          required CardSnapSlot right,
+        }) {
+          final showLeft =
+              placedIn(left).isNotEmpty ||
+              _draggingElement ||
+              _shatters.any((s) => s.slot == left);
+          final showRight =
+              placedIn(right).isNotEmpty ||
+              _draggingElement ||
+              _shatters.any((s) => s.slot == right);
+          if (!showLeft && !showRight) return const SizedBox.shrink();
+          return Row(
+            crossAxisAlignment: top
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.end,
+            mainAxisAlignment: showLeft && showRight
+                ? MainAxisAlignment.spaceBetween
+                : showLeft
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.end,
+            children: [
+              if (showLeft)
+                Flexible(
+                  child: _buildSnapSlot(
+                    context,
+                    left,
+                    top
+                        ? (isZh ? '左上吸附' : 'Top-Left')
+                        : (isZh ? '左下吸附' : 'Bottom-Left'),
+                    placedIn(left),
+                    direction: cardSlotDirection(values, left),
+                    trailing: false,
+                  ),
+                ),
+              if (showLeft && showRight) const SizedBox(width: 6),
+              if (showRight)
+                Flexible(
+                  child: _buildSnapSlot(
+                    context,
+                    right,
+                    top
+                        ? (isZh ? '右上吸附' : 'Top-Right')
+                        : (isZh ? '右下吸附' : 'Bottom-Right'),
+                    placedIn(right),
+                    direction: cardSlotDirection(values, right),
+                    trailing: true,
+                  ),
+                ),
+            ],
+          );
+        }
+
+        Widget buildCoverCanvas({required double aspectRatio}) => AspectRatio(
           aspectRatio: aspectRatio,
           child: Stack(
             fit: StackFit.expand,
@@ -907,57 +965,22 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                 ),
               Positioned(
                 left: 8,
-                top: 8,
-                child: _buildSnapSlot(
-                  context,
-                  CardSnapSlot.topLeft,
-                  isZh ? '左上吸附' : 'Top-Left',
-                  placedIn(CardSnapSlot.topLeft),
-                  cornerWidth: cornerWidth,
-                  direction: cardSlotDirection(values, CardSnapSlot.topLeft),
-                  trailing: false,
-                ),
-              ),
-              Positioned(
                 right: 8,
                 top: 8,
-                child: _buildSnapSlot(
-                  context,
-                  CardSnapSlot.topRight,
-                  isZh ? '右上吸附' : 'Top-Right',
-                  placedIn(CardSnapSlot.topRight),
-                  cornerWidth: cornerWidth,
-                  direction: cardSlotDirection(values, CardSnapSlot.topRight),
-                  trailing: true,
+                child: buildEdgeRow(
+                  top: true,
+                  left: CardSnapSlot.topLeft,
+                  right: CardSnapSlot.topRight,
                 ),
               ),
               Positioned(
                 left: 8,
-                bottom: isFrosted && showFooter ? 56 : 8,
-                child: _buildSnapSlot(
-                  context,
-                  CardSnapSlot.bottomLeft,
-                  isZh ? '左下吸附' : 'Bottom-Left',
-                  placedIn(CardSnapSlot.bottomLeft),
-                  cornerWidth: cornerWidth,
-                  direction: cardSlotDirection(values, CardSnapSlot.bottomLeft),
-                  trailing: false,
-                ),
-              ),
-              Positioned(
                 right: 8,
                 bottom: isFrosted && showFooter ? 56 : 8,
-                child: _buildSnapSlot(
-                  context,
-                  CardSnapSlot.bottomRight,
-                  isZh ? '右下吸附' : 'Bottom-Right',
-                  placedIn(CardSnapSlot.bottomRight),
-                  cornerWidth: cornerWidth,
-                  direction: cardSlotDirection(
-                    values,
-                    CardSnapSlot.bottomRight,
-                  ),
-                  trailing: true,
+                child: buildEdgeRow(
+                  top: false,
+                  left: CardSnapSlot.bottomLeft,
+                  right: CardSnapSlot.bottomRight,
                 ),
               ),
               if (isFrosted && showFooter)
@@ -1212,14 +1235,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                               .clamp(6.0, 14.0),
                                                         ),
                                                     child: buildCoverCanvas(
-                                                      cornerWidth:
-                                                          ((maxCardW * 0.42)
-                                                                  .clamp(
-                                                                    112.0,
-                                                                    168.0,
-                                                                  ) -
-                                                              20) /
-                                                          2,
                                                       aspectRatio: 16 / 9,
                                                     ),
                                                   ),
@@ -1242,8 +1257,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                 child: footerWidget,
                                               ),
                                               buildCoverCanvas(
-                                                cornerWidth:
-                                                    (maxCardW - 24) / 2,
                                                 aspectRatio: sample.ratio.clamp(
                                                   0.85,
                                                   1.6,
@@ -1293,8 +1306,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                                 CrossAxisAlignment.stretch,
                                             children: [
                                               buildCoverCanvas(
-                                                cornerWidth:
-                                                    (renderedWidth - 24) / 2,
                                                 aspectRatio:
                                                     layout == 'grid' ||
                                                         layout == 'timeline'
@@ -1700,7 +1711,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     List<GalleryCardComponent> items, {
     bool isFooter = false,
     bool frosted = false,
-    double? cornerWidth,
     CardSlotDirection direction = CardSlotDirection.horizontal,
     bool trailing = false,
   }) {
@@ -1729,7 +1739,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             AnimatedContainer(
               duration: WowDesignTokens.fastMotion,
               constraints: BoxConstraints(
-                maxWidth: cornerWidth ?? double.infinity,
                 minWidth: isFooter ? double.infinity : 54,
                 minHeight: isFooter ? 38 : 28,
               ),
@@ -1785,7 +1794,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                         ],
                       ],
                     )
-                  : Wrap(
+                  : isFooter
+                  ? Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       alignment: trailing
@@ -1803,6 +1813,30 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                             frosted: frosted,
                           ),
                       ],
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: trailing
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            _buildPlacedChip(
+                              context,
+                              items[i],
+                              slot,
+                              isZh,
+                              phase: i * 0.8,
+                              isFooter: isFooter,
+                              frosted: frosted,
+                              unboundedWidth: true,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
             ),
             for (final burst in slotShatters)
@@ -1832,9 +1866,22 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     required double phase,
     required bool isFooter,
     bool frosted = false,
+    bool unboundedWidth = false,
   }) {
     final tokens = WowDesignTokens.of(context);
     final useLightText = !isFooter || frosted;
+    final labelText = Text(
+      spec.label(isZh),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: useLightText
+            ? Colors.white
+            : Theme.of(context).colorScheme.onSurface,
+      ),
+    );
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1858,20 +1905,13 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             color: isFooter && !frosted ? tokens.accent : Colors.white,
           ),
           const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              spec.label(isZh),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: useLightText
-                    ? Colors.white
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
+          if (unboundedWidth)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: labelText,
+            )
+          else
+            Flexible(child: labelText),
         ],
       ),
     );
