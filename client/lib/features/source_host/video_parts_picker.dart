@@ -6,6 +6,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
+import '../../shared/widgets/gallery_panels.dart';
 import 'gallery_declarative_layouts.dart' show formatMediaDuration;
 import 'source_widgets.dart';
 
@@ -335,82 +336,114 @@ class _VideoPartsPickerState extends State<VideoPartsPicker> {
       container: true,
       explicitChildNodes: true,
       child: Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Text(
-                    ht('hVideoParts'),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(
-                        WowDesignTokens.pillRadius,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        'P${HostStrings.number(activeOrder)} / ${HostStrings.number(total)}',
-                        style: theme.textTheme.labelSmall?.copyWith(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: GalleryPanel(
+          radius: WowDesignTokens.cardRadius,
+          backgroundColor: tokens.surface,
+          borderColor: tokens.border.withValues(alpha: 0.65),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.video_library_outlined,
+                          size: 15,
                           color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    key: const ValueKey('detail-parts-show-all'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                    ),
-                    onPressed: _showAllParts,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isZh
-                              ? '全部 ${HostStrings.number(total)}'
-                              : 'All ${HostStrings.number(total)}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: tokens.muted,
-                            fontWeight: FontWeight.w600,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          ht('hVideoParts'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: tokens.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            WowDesignTokens.pillRadius,
+                          ),
                         ),
-                      ],
-                    ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            'P${HostStrings.number(activeOrder)} / ${HostStrings.number(total)}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        key: const ValueKey('detail-parts-show-all'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                          backgroundColor: tokens.subtle,
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: _showAllParts,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isZh
+                                  ? '全部 ${HostStrings.number(total)}'
+                                  : 'All ${HostStrings.number(total)}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: tokens.text,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 17,
+                              color: tokens.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                if (total <= 4)
+                  _buildGridStrip(context)
+                else
+                  _buildHorizontalStrip(context),
+              ],
             ),
-            const SizedBox(height: 2),
-            if (total <= 4)
-              _buildGridStrip(context)
-            else
-              _buildHorizontalStrip(context),
-          ],
+          ),
         ),
       ),
     );
@@ -516,9 +549,11 @@ class _AllVideoPartsSheetState extends State<_AllVideoPartsSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final tokens = WowDesignTokens.of(context);
-    return ListView.builder(
+    return ListView.separated(
       key: const ValueKey('detail-parts-sheet-list'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
       itemCount: widget.parts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
       itemBuilder: (itemContext, index) {
         final assetIndex = widget.parts[index];
         final id = _partId(assetIndex);
@@ -527,61 +562,107 @@ class _AllVideoPartsSheetState extends State<_AllVideoPartsSheet> {
         final title = _partTitle(assetIndex);
         final duration = _partDuration(assetIndex);
         final number = 'P${HostStrings.number(index + 1)}';
-        return ListTile(
+        return Material(
           key: ValueKey(('detail-video-part-sheet-item', id)),
-          selected: isSelected,
-          selectedTileColor: scheme.primaryContainer.withValues(alpha: 0.35),
-          leading: SizedBox(
-            width: 36,
-            child: Center(
-              child: isSelected
-                  ? Icon(
-                      Icons.equalizer_rounded,
-                      size: 18,
-                      color: scheme.primary,
-                    )
-                  : Text(
-                      number,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: tokens.muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+          color: isSelected
+              ? scheme.primaryContainer.withValues(alpha: 0.42)
+              : tokens.subtle.withValues(alpha: 0.55),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(WowDesignTokens.controlRadius),
+            side: BorderSide(
+              color: isSelected
+                  ? scheme.primary.withValues(alpha: 0.72)
+                  : tokens.border.withValues(alpha: 0.55),
+              width: isSelected ? 1.2 : 0.6,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(itemContext).pop(id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 38,
+                      minHeight: 32,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? scheme.primary.withValues(alpha: 0.16)
+                          : tokens.surface,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: isSelected
+                            ? scheme.primary.withValues(alpha: 0.5)
+                            : tokens.border.withValues(alpha: 0.6),
+                        width: 0.6,
                       ),
                     ),
-            ),
-          ),
-          title: Text(
-            title.isEmpty ? number : title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isSelected ? scheme.primary : scheme.onSurface,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-          trailing: (isOffline || duration.isNotEmpty)
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isOffline) ...[
-                      Icon(
-                        Icons.offline_pin_rounded,
-                        size: 16,
-                        color: tokens.success,
+                    child: isSelected
+                        ? Icon(
+                            Icons.equalizer_rounded,
+                            size: 16,
+                            color: scheme.primary,
+                          )
+                        : Text(
+                            number,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: tokens.muted,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title.isEmpty ? number : title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: isSelected ? scheme.primary : tokens.text,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
-                      if (duration.isNotEmpty) const SizedBox(width: 6),
-                    ],
-                    if (duration.isNotEmpty)
-                      Text(
-                        duration,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: tokens.muted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
+                    ),
+                  ),
+                  if (isOffline || duration.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isOffline) ...[
+                          Icon(
+                            Icons.offline_pin_rounded,
+                            size: 16,
+                            color: tokens.success,
+                          ),
+                          if (duration.isNotEmpty) const SizedBox(width: 6),
+                        ],
+                        if (duration.isNotEmpty)
+                          Text(
+                            duration,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: tokens.muted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
-                )
-              : null,
-          onTap: () => Navigator.of(itemContext).pop(id),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );

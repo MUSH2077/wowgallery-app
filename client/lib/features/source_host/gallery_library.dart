@@ -18,6 +18,7 @@ import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'gallery_browse_display.dart';
 import 'gallery_controls.dart';
+import 'gallery_declarative_layouts.dart';
 import 'gallery_grid.dart';
 import 'source_local_scope.dart';
 import 'source_widgets.dart';
@@ -44,6 +45,8 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
   final _searchController = TextEditingController();
   final _historyScroll = ScrollController();
   final _historySelection = WorkSelectionController();
+  int _timelineColumns = 4;
+  String? _warmedContext;
 
   // Bounded session-scoped thumbnail recovery for browsing history records
   // (which deliberately avoid storing expiring signed URLs).
@@ -59,6 +62,28 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
     _recoveredWorks.clear();
     _recovering.clear();
     _recoveryFailed.clear();
+    if (_warmedContext != nextContext &&
+        widget.section == GalleryLibrarySection.history &&
+        widget.registry.cachedDescription(widget.instanceId) == null) {
+      _warmedContext = nextContext;
+      final source = widget.registry.store.findOrNull(widget.instanceId);
+      if (source != null) {
+        unawaited(
+          widget.registry
+              .describe(source)
+              .then((_) {
+                if (mounted &&
+                    _warmedContext ==
+                        widget.registry.browseSessionContext(
+                          widget.instanceId,
+                        )) {
+                  setState(() {});
+                }
+              })
+              .catchError((_) {}),
+        );
+      }
+    }
   }
 
   Future<SourceWork?> _recoverHistoryWork(WorkRef ref) {
@@ -366,17 +391,18 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
             ),
           );
         }
-        final display = widget.registry.gallery.display(widget.instanceId);
-        final cardSettings = display['layout'] == 'timeline'
-            ? <String, dynamic>{...display, 'layout': 'masonry'}
-            : display;
+        final historyDisplay = widget.registry.gallery.hostDisplay('history');
         final historyWorks = [
           for (final item in history)
             () {
               final recovered = _recoveredWorks['${item['id']}'];
+              final fallbackDate = item['postedAt'] ?? item['visitedAt'];
               if (recovered == null) {
                 return widget.registry.gallery.present(
-                  SourceWork.fromJson(widget.instanceId, item),
+                  SourceWork.fromJson(widget.instanceId, {
+                    ...item,
+                    if (fallbackDate != null) 'postedAt': fallbackDate,
+                  }),
                 );
               }
               return widget.registry.gallery.present(
@@ -386,6 +412,9 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                   if (recovered.title.isEmpty) 'title': item['title'],
                   if (recovered.creator.isEmpty && item['creator'] != null)
                     'creator': item['creator'],
+                  if (recovered.data['postedAt'] == null &&
+                      fallbackDate != null)
+                    'postedAt': fallbackDate,
                   if (item['visitedAt'] != null) 'visitedAt': item['visitedAt'],
                 }),
               );
@@ -394,6 +423,7 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
         final previewContext = widget.registry.browseSessionContext(
           widget.instanceId,
         );
+        final isZh = HostStrings.locale.languageCode == 'zh';
         return SourceScaffold(
           instanceId: widget.instanceId,
           title: ht('hBrowsingHistory329'),
@@ -408,14 +438,25 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                 sections: [
                   GalleryOptionsSectionSpec(
                     id: 'display',
-                    label: ht('hDisplay420'),
-                    icon: Icons.grid_view_outlined,
-                    builder: (_, _) => GalleryBrowseDisplay(
-                      widget.registry,
-                      widget.instanceId,
-                      sections: const [
-                        GalleryDisplaySection.layout,
-                        GalleryDisplaySection.cards,
+                    label: ht('rDisplay566'),
+                    icon: Icons.palette_outlined,
+                    builder: (_, _) => Column(
+                      children: [
+                        GalleryBrowseDisplay.host(
+                          widget.registry,
+                          'history',
+                          sections: const [
+                            GalleryDisplaySection.layout,
+                            GalleryDisplaySection.cards,
+                          ],
+                        ),
+                        ListTile(
+                          subtitle: Text(
+                            isZh
+                                ? '浏览历史的布局独立保存，不会影响站点浏览页'
+                                : 'Browsing history layout is saved separately from source browse pages.',
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -498,27 +539,40 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                         unawaited(_recoverHistoryWork(ref));
                       }
                     },
-                    child: CustomScrollView(
-                      controller: _historyScroll,
-                      scrollCacheExtent: const ScrollCacheExtent.viewport(0.45),
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                          sliver: SourceWorkSliver.mixed(
-                            widget.registry,
-                            historyWorks,
-                            previewContext: previewContext,
-                            displayOverride: cardSettings,
-                            loadedWorks: () => historyWorks,
-                          ),
+                    child: TimelinePinchScaleWrapper(
+                      enabled: historyDisplay['layout'] == 'timeline',
+                      columns: resolveTimelineColumns(
+                        context,
+                        _timelineColumns,
+                      ),
+                      baseColumns: _timelineColumns,
+                      onColumnsChanged: (next) =>
+                          setState(() => _timelineColumns = next),
+                      child: CustomScrollView(
+                        controller: _historyScroll,
+                        scrollCacheExtent: const ScrollCacheExtent.viewport(
+                          0.45,
                         ),
-                        SliverPadding(
-                          padding: wowScrollPadding(
-                            context,
-                            const EdgeInsets.only(bottom: 16),
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                            sliver: SourceWorkSliver.mixed(
+                              widget.registry,
+                              historyWorks,
+                              previewContext: previewContext,
+                              displayOverride: historyDisplay,
+                              chronological: true,
+                              loadedWorks: () => historyWorks,
+                            ),
                           ),
-                        ),
-                      ],
+                          SliverPadding(
+                            padding: wowScrollPadding(
+                              context,
+                              const EdgeInsets.only(bottom: 16),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -190,7 +190,7 @@ class GalleryEntityMenuItems extends StatelessWidget {
                       item.value != 'share'),
             )
             .toList(),
-        includeOpenDetails: true,
+        includeOpenDetails: false,
       );
       final resolved = ActionSurfaceResolver.resolvePeek(
         items: entries,

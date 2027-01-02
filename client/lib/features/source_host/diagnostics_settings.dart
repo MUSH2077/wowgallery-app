@@ -207,7 +207,7 @@ class _DiagnosticsBodyState extends State<_DiagnosticsBody>
           children: [
             FilledButton.tonalIcon(
               icon: const Icon(Icons.copy_rounded, size: 18),
-              label: Text(ht('hCopyLink26')),
+              label: Text(ht('hCopyLink209')),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: details));
                 if (sheet.mounted) Navigator.pop(sheet);

@@ -754,24 +754,29 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
           _author = value == '*' ? null : '$value';
       }
     });
-    return Column(
-      children: [
-        ListTile(title: Text(ht('hBrowseLibraryScope'))),
-        GalleryConditionSummary(
-          fields: fields,
-          values: values,
-          onChanged: change,
-        ),
-        GalleryFields(fields: fields, values: values, onChanged: change),
-        TextButton(
-          onPressed: () => _changed(refresh, () {
-            _starred = 'ignore';
-            _source = _author = null;
-            _categories.clear();
-          }),
-          child: Text(ht('hBrowseResetFilters')),
-        ),
-      ],
+    return WowOptionSectionCard(
+      title: ht('hBrowseLibraryScope'),
+      icon: Icons.filter_alt_outlined,
+      action: TextButton.icon(
+        onPressed: () => _changed(refresh, () {
+          _starred = 'ignore';
+          _source = _author = null;
+          _categories.clear();
+        }),
+        icon: const Icon(Icons.restart_alt_rounded, size: 17),
+        label: Text(ht('hBrowseResetFilters')),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GalleryConditionSummary(
+            fields: fields,
+            values: values,
+            onChanged: change,
+          ),
+          GalleryFields(fields: fields, values: values, onChanged: change),
+        ],
+      ),
     );
   }
 
@@ -1151,7 +1156,7 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
                     sections: [
                       GalleryOptionsSectionSpec(
                         id: 'filter',
-                        label: ht('hFilter638'),
+                        label: ht('rFilter404'),
                         icon: Icons.filter_alt_outlined,
                         badgeCount:
                             (_starred != 'ignore' ? 1 : 0) +
@@ -1167,24 +1172,27 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
                       GalleryOptionsSectionSpec(
                         id: 'sort',
                         label: ht('rSort333'),
-                        icon: Icons.sort_rounded,
-                        builder: (context, refresh) =>
-                            GalleryOptionChoice<String>(
-                              title: ht('hCollectionTime453'),
-                              value: _sort,
-                              options: {
-                                'newest': ht('hNewestCollectedFirst683'),
-                                'oldest': ht('hOldestCollectedFirst685'),
-                                'title': ht('hTitle67'),
-                              },
-                              onChanged: (v) =>
-                                  _changed(refresh, () => _sort = v),
-                            ),
+                        icon: Icons.swap_vert_rounded,
+                        builder: (context, refresh) => WowOptionSectionCard(
+                          title: ht('rSort333'),
+                          icon: Icons.swap_vert_rounded,
+                          child: GalleryOptionChoice<String>(
+                            title: ht('hCollectionTime453'),
+                            value: _sort,
+                            options: {
+                              'newest': ht('hNewestCollectedFirst683'),
+                              'oldest': ht('hOldestCollectedFirst685'),
+                              'title': ht('hTitle67'),
+                            },
+                            onChanged: (v) =>
+                                _changed(refresh, () => _sort = v),
+                          ),
+                        ),
                       ),
                       GalleryOptionsSectionSpec(
                         id: 'display',
-                        label: ht('hDisplay420'),
-                        icon: Icons.grid_view_outlined,
+                        label: ht('rDisplay566'),
+                        icon: Icons.palette_outlined,
                         builder: (context, refresh) => Column(
                           children: [
                             GalleryBrowseDisplay.host(registry, 'library'),

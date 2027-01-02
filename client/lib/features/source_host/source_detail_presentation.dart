@@ -1691,12 +1691,45 @@ class _WorkDetailPresentation {
                     ),
                   if (hasSeries)
                     WowPressScale(
-                      child: TextButton(
-                        style: subtlePillStyle,
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 42),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              WowDesignTokens.controlRadius,
+                            ),
+                            side: BorderSide(
+                              color: scheme.outlineVariant,
+                              width: 0.8,
+                            ),
+                          ),
+                        ),
                         onPressed: () =>
                             _actions.page('series', id: '${work.series['id']}'),
-                        child: Text(
-                          '${work.series['title'] ?? ht('hSeries522')}',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.collections_bookmark_outlined,
+                              size: 17,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                '${work.series['title'] ?? ht('hSeries522')}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
                         ),
                       ),
                     ),

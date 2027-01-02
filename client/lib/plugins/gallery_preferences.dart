@@ -71,12 +71,21 @@ class GalleryPreferences {
   static const cardKeys = {
     'layout',
     'cardStyle',
+    'tileRadius',
+    'spacingDp',
+    'cardPalette',
+    'cardSlots',
+    'cardSlotDirections',
     'showTitle',
     'showCreator',
     'showTime',
     'showMediaBadges',
+    'showVideoDuration',
+    'showVideoViews',
+    'showVideoDanmaku',
     'showSourceBadge',
     'showLocalStatus',
+    'restrictedMask',
     'coverFit',
   };
   static Map<String, dynamic> cardOverrides(Object? raw) =>

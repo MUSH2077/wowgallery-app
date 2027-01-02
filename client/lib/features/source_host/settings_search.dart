@@ -369,7 +369,7 @@ class _SettingsInlineSearchBodyState
         children: [
           WowEmptyState(
             icon: Icons.search_off_rounded,
-            title: ht('hOpsNoMatch'),
+            title: ht('hSettingsSearchEmpty'),
             subtitle: ht('hOpsSearchHint'),
           ),
         ],

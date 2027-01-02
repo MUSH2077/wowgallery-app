@@ -873,6 +873,12 @@ class GalleryState extends ChangeNotifier {
                 'initialPlaybackAssetId': id,
               'pageCount': work.pageCount,
               'rating': work.rating,
+              if (work.data['postedAt'] != null)
+                'postedAt': work.data['postedAt'],
+              if (work.declaredMangaCover case final cover?
+                  when cover['id'] is String &&
+                      (cover['id'] as String).isNotEmpty)
+                'extensions': {'coverAssetId': cover['id']},
               'assets': [
                 if (work.displayCover case final asset?)
                   {
@@ -882,6 +888,8 @@ class GalleryState extends ChangeNotifier {
                     if (asset['kind'] != null) 'kind': asset['kind'],
                     if (asset['mimeType'] != null)
                       'mimeType': asset['mimeType'],
+                    if (asset['durationMs'] != null)
+                      'durationMs': asset['durationMs'],
                   },
               ],
               'visitedAt': DateTime.now().toUtc().toIso8601String(),

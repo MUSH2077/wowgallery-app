@@ -182,7 +182,7 @@ void main() {
           ),
         );
         expect(find.text('Editable heading'), findsOneWidget);
-        final button = find.widgetWithText(TextButton, 'Mark entry');
+        final button = find.widgetWithText(OutlinedButton, 'Mark entry');
         if (mode == 'supported') {
           expect(button, findsOneWidget);
           await tester.tap(button);
@@ -284,7 +284,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Content is hidden'), findsOneWidget);
     expect(find.text('Revealed true'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'Reveal spoiler content'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Reveal spoiler content'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Revealed true'), findsOneWidget);
   });

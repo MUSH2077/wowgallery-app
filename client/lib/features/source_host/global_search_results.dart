@@ -272,130 +272,206 @@ class _GlobalSearchResultsState extends State<GlobalSearchResults> {
     setState(() {});
   }
 
-  Widget _options() => GalleryOptionsButton(
-    filterBuilder: (context, refresh) => Column(
-      children: [
-        GalleryScopedConditionSummary(
-          hiddenKeys: const {'resultType'},
-          fields: _controls.filters,
-          values: _controls.normalize({
-            ...group.parameters(widget.controller.query),
-            ...group.loadedConditions,
-            ...?_pendingConditions,
-            ..._local,
-          }),
-          hostValues: _hostLocal,
-          onChanged: (key, value) {
-            _condition(key, value);
-            refresh();
-          },
-          onHostChanged: (key, value) {
-            setState(() => _hostLocal[key] = value);
-            refresh();
-          },
-        ),
-        GalleryScopedFields(
-          fields: _controls.filters,
-          hiddenKeys: const {'resultType'},
-          values: {
-            ...group.parameters(widget.controller.query),
-            ...group.loadedConditions,
-            ...?_pendingConditions,
-            ..._local,
-          },
-          onChanged: (k, v) {
-            _condition(k, v);
-            refresh();
-          },
-          hostValues: _hostLocal,
-          onHostChanged: (k, v) {
-            setState(() => _hostLocal[k] = v);
-            refresh();
-          },
-        ),
-        TextButton(
-          onPressed: () {
-            _debounce?.cancel();
-            _pendingConditions = null;
-            final sort =
-                _local['sort'] ??
-                group.loadedConditions['sort'] ??
-                group.conditions['sort'];
-            setState(() {
-              _local.clear();
-              _hostLocal.clear();
-            });
-            final values = {
-              if (sort != null && !_controls.isLoadedChange('sort', sort))
-                'sort': sort,
-            };
-            if (sort != null && _controls.isLoadedChange('sort', sort)) {
-              _local['sort'] = sort;
-            }
-            widget.controller.updateLoadedConditions(group.id, {
-              if (sort != null && _controls.isLoadedChange('sort', sort))
-                'sort': sort,
-            });
-            widget.controller.updateConditions(group.id, values);
-            widget.onConditionsChanged?.call(values);
-            refresh();
-          },
-          child: Text(ht('hBrowseResetFilters')),
-        ),
-      ],
-    ),
-    sortBuilder: _controls.sorts.isEmpty
-        ? null
-        : (context, refresh) => Column(
-            children: [
-              TextButton(
+  Widget _options() {
+    final activeValues = {
+      ...group.parameters(widget.controller.query),
+      ...group.loadedConditions,
+      ...?_pendingConditions,
+      ..._local,
+      ..._hostLocal,
+    };
+    final activeFilterCount = activeValues.entries
+        .where(
+          (e) =>
+              e.key != 'sort' &&
+              e.key != 'resultType' &&
+              e.key != 'query' &&
+              e.key != 'entry' &&
+              e.key != 'collection' &&
+              e.value != null &&
+              e.value != false &&
+              e.value != '' &&
+              e.value != '*',
+        )
+        .length;
+    return GalleryOptionsButton.declarative(
+      spec: GalleryOptionsSpec(
+        active: activeFilterCount > 0,
+        sections: [
+          GalleryOptionsSectionSpec(
+            id: 'filter',
+            label: ht('rFilter404'),
+            icon: Icons.filter_alt_outlined,
+            badgeCount: activeFilterCount,
+            builder: (context, refresh) => WowOptionSectionCard(
+              title: ht('rFilter404'),
+              icon: Icons.filter_alt_outlined,
+              action: TextButton.icon(
                 onPressed: () {
-                  _condition('sort', _controls.defaults['sort']);
+                  _debounce?.cancel();
+                  _pendingConditions = null;
+                  final sort =
+                      _local['sort'] ??
+                      group.loadedConditions['sort'] ??
+                      group.conditions['sort'];
+                  setState(() {
+                    _local.clear();
+                    _hostLocal.clear();
+                  });
+                  final values = {
+                    if (sort != null && !_controls.isLoadedChange('sort', sort))
+                      'sort': sort,
+                  };
+                  if (sort != null && _controls.isLoadedChange('sort', sort)) {
+                    _local['sort'] = sort;
+                  }
+                  widget.controller.updateLoadedConditions(group.id, {
+                    if (sort != null && _controls.isLoadedChange('sort', sort))
+                      'sort': sort,
+                  });
+                  widget.controller.updateConditions(group.id, values);
+                  widget.onConditionsChanged?.call(values);
                   refresh();
                 },
-                child: Text(ht('hBrowseResetSort')),
+                icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                label: Text(ht('hBrowseResetFilters')),
               ),
-              for (final sort in _controls.sorts)
-                ListTile(
-                  title: Text('${sort['label']}'),
-                  subtitle: Text(
-                    BrowseControls.loaded(sort)
-                        ? ht('hSortLoadedResultsOnly279')
-                        : ht('hSortRemotelyBySource603'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GalleryScopedConditionSummary(
+                    hiddenKeys: const {'resultType'},
+                    fields: _controls.filters,
+                    values: _controls.normalize({
+                      ...group.parameters(widget.controller.query),
+                      ...group.loadedConditions,
+                      ...?_pendingConditions,
+                      ..._local,
+                    }),
+                    hostValues: _hostLocal,
+                    onChanged: (key, value) {
+                      _condition(key, value);
+                      refresh();
+                    },
+                    onHostChanged: (key, value) {
+                      setState(() => _hostLocal[key] = value);
+                      refresh();
+                    },
                   ),
-                  selected:
-                      [
-                        sort['value'],
-                        if (sort['reverse'] != null) sort['reverse'],
-                      ].contains(
-                        _local['sort'] ??
-                            group.loadedConditions['sort'] ??
-                            _pendingConditions?['sort'] ??
-                            group.parameters(widget.controller.query)['sort'],
-                      ),
-                  onTap: () {
-                    final selected =
-                        _local['sort'] ??
-                        group.loadedConditions['sort'] ??
-                        _pendingConditions?['sort'] ??
-                        group.parameters(widget.controller.query)['sort'];
-                    _condition(
-                      'sort',
-                      selected == sort['value'] && sort['reverse'] != null
-                          ? sort['reverse']
-                          : sort['value'],
-                    );
+                  GalleryScopedFields(
+                    fields: _controls.filters,
+                    hiddenKeys: const {'resultType'},
+                    values: {
+                      ...group.parameters(widget.controller.query),
+                      ...group.loadedConditions,
+                      ...?_pendingConditions,
+                      ..._local,
+                    },
+                    onChanged: (k, v) {
+                      _condition(k, v);
+                      refresh();
+                    },
+                    hostValues: _hostLocal,
+                    onHostChanged: (k, v) {
+                      setState(() => _hostLocal[k] = v);
+                      refresh();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_controls.sorts.isNotEmpty)
+            GalleryOptionsSectionSpec(
+              id: 'sort',
+              label: ht('rSort333'),
+              icon: Icons.swap_vert_rounded,
+              builder: (context, refresh) => WowOptionSectionCard(
+                title: ht('rSort333'),
+                icon: Icons.swap_vert_rounded,
+                action: TextButton(
+                  onPressed: () {
+                    _condition('sort', _controls.defaults['sort']);
                     refresh();
                   },
+                  child: Text(ht('hBrowseResetSort')),
                 ),
-            ],
+                child: Column(
+                  children: [
+                    for (final sort in _controls.sorts)
+                      Builder(
+                        builder: (context) {
+                          final scheme = Theme.of(context).colorScheme;
+                          final selected =
+                              _local['sort'] ??
+                              group.loadedConditions['sort'] ??
+                              _pendingConditions?['sort'] ??
+                              group.parameters(widget.controller.query)['sort'];
+                          final isSelected =
+                              selected == sort['value'] ||
+                              (sort['reverse'] != null &&
+                                  selected == sort['reverse']);
+                          return ListTile(
+                            dense: true,
+                            selected: isSelected,
+                            selectedTileColor: scheme.primary.withValues(
+                              alpha: 0.08,
+                            ),
+                            title: Text(
+                              '${sort['label']}',
+                              style: isSelected
+                                  ? const TextStyle(fontWeight: FontWeight.w700)
+                                  : null,
+                            ),
+                            subtitle: Text(
+                              BrowseControls.loaded(sort)
+                                  ? ht('hSortLoadedResultsOnly279')
+                                  : ht('hSortRemotelyBySource603'),
+                            ),
+                            trailing: sort['reverse'] == null
+                                ? (isSelected
+                                      ? Icon(
+                                          Icons.check_rounded,
+                                          color: scheme.primary,
+                                        )
+                                      : null)
+                                : Icon(
+                                    selected == sort['reverse']
+                                        ? Icons.arrow_upward_rounded
+                                        : Icons.arrow_downward_rounded,
+                                    color: isSelected ? scheme.primary : null,
+                                  ),
+                            onTap: () {
+                              _condition(
+                                'sort',
+                                selected == sort['value'] &&
+                                        sort['reverse'] != null
+                                    ? sort['reverse']
+                                    : sort['value'],
+                              );
+                              refresh();
+                            },
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          GalleryOptionsSectionSpec(
+            id: 'display',
+            label: ht('rDisplay566'),
+            icon: Icons.palette_outlined,
+            builder: (context, refresh) => GalleryBrowseDisplay(
+              widget.registry,
+              group.id,
+              qualities: _description.mediaQualities,
+            ),
           ),
-    displayBuilder: (context, refresh) => GalleryBrowseDisplay(
-      widget.registry,
-      group.id,
-      qualities: _description.mediaQualities,
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   void _flushConditions() {
     if (_pendingConditions != null) {

@@ -106,7 +106,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        expect(find.byIcon(Icons.open_in_new), findsNothing);
+        expect(find.byKey(const Key('card-preview-open')), findsNothing);
         expect(find.byIcon(Icons.photo_library_outlined), findsOneWidget);
         expect(find.byIcon(Icons.download_outlined), findsOneWidget);
         expect(find.byIcon(Icons.star_outline), findsNothing);

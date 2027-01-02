@@ -398,7 +398,7 @@ void main() {
       expect(find.byKey(const Key('selection-stack-preview')), findsOneWidget);
       expect(find.byKey(const Key('selection_stack_capsule')), findsNothing);
       expect(find.byType(Dialog), findsNothing);
-      expect(find.byKey(const Key('card-preview-open')), findsOneWidget);
+      expect(find.byKey(const Key('card-preview-open')), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.tap(
         find.byKey(const Key('selection_preview_continue_multi')),
@@ -430,7 +430,7 @@ void main() {
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 800);
       await tester.pumpAndSettle();
       expect(find.text('2 / 3 P'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('card-preview-open')));
+      await tester.tap(find.byType(PageView));
       await tester.pumpAndSettle();
       expect(opened?.initialAssetId, 'p1');
       expect(find.byKey(const Key('selection_stack_capsule')), findsNothing);
@@ -736,7 +736,8 @@ void main() {
       await tester.pump();
       expect(find.text('1 / 2 P'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      final action = find.byKey(const Key('card-preview-open'));
+      expect(find.byKey(const Key('card-preview-open')), findsNothing);
+      final action = find.byKey(const Key('selection_preview_continue_multi'));
       expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(48));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

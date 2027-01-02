@@ -795,19 +795,24 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
     Color accentColor, {
     required bool isExpanded,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final orbFill = isDark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.10), tokens.raised)
+        : tokens.surface;
+    final iconColor = sourceContrast(orbFill, preferred: accentColor);
+    final borderColor = isExpanded
+        ? iconColor
+        : iconColor.withValues(alpha: isDark ? 0.78 : 0.65);
     return Container(
       width: _orbSize,
       height: _orbSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: tokens.glassFill,
-        border: Border.all(
-          color: isExpanded ? accentColor : accentColor.withValues(alpha: 0.65),
-          width: isExpanded ? 2.2 : 1.6,
-        ),
+        color: isDark ? orbFill : tokens.glassFill,
+        border: Border.all(color: borderColor, width: isExpanded ? 2.2 : 1.6),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isExpanded ? 0.34 : 0.24),
+            color: Colors.black.withValues(alpha: isExpanded ? 0.42 : 0.28),
             blurRadius: isExpanded ? 18 : 12,
             offset: const Offset(0, 4),
           ),
@@ -821,12 +826,12 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
                 circular: true,
               )
             : Container(
-                color: tokens.surface,
+                color: orbFill,
                 alignment: Alignment.center,
                 child: Icon(
                   isExpanded ? Icons.close_rounded : Icons.layers_rounded,
                   size: 24,
-                  color: accentColor,
+                  color: iconColor,
                 ),
               ),
       ),
@@ -864,7 +869,7 @@ class _SourceSwitchOverlayState extends ConsumerState<SourceSwitchOverlay>
         ? null
         : ref.watch(sourceBrandingProvider(widget.instanceId!)).asData?.value;
     final accentColor = brand != null
-        ? SourceBrandColors.resolve(Theme.of(context), brand).background
+        ? SourceBrandColors.resolve(Theme.of(context), brand).foreground
         : tokens.accent;
 
     final expandedOrbCenterY = (dockedTop + _orbSize / 2).clamp(
@@ -1736,24 +1741,36 @@ class _RadialSatelliteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAction = item.sourceId == null;
+    final orbFill = isDark
+        ? Color.alphaBlend(
+            Colors.white.withValues(alpha: isAction ? 0.14 : 0.08),
+            tokens.raised,
+          )
+        : tokens.surface;
+    final iconColor = sourceContrast(orbFill, preferred: accentColor);
+    final borderColor = lifted || item.selected
+        ? iconColor
+        : isDark
+        ? Colors.white.withValues(alpha: isAction ? 0.42 : 0.32)
+        : tokens.border;
     final orbCircle = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: tokens.surface,
+        color: orbFill,
         border: Border.all(
-          color: lifted || item.selected
-              ? accentColor
-              : Colors.white.withValues(alpha: 0.28),
-          width: lifted ? 2.8 : (item.selected ? 2.2 : 1.3),
+          color: borderColor,
+          width: lifted ? 2.8 : (item.selected ? 2.2 : 1.4),
         ),
         boxShadow: [
           BoxShadow(
             color: lifted
-                ? accentColor.withValues(alpha: 0.34)
-                : Colors.black.withValues(alpha: 0.36),
-            blurRadius: lifted ? 24 : 12,
+                ? iconColor.withValues(alpha: 0.34)
+                : Colors.black.withValues(alpha: isDark ? 0.48 : 0.32),
+            blurRadius: lifted ? 24 : 14,
             spreadRadius: lifted ? 2 : 0,
             offset: Offset(0, lifted ? 8 : 4),
           ),
@@ -1766,7 +1783,7 @@ class _RadialSatelliteButton extends StatelessWidget {
                 child: Icon(
                   item.icon ?? Icons.extension_outlined,
                   size: 26,
-                  color: accentColor,
+                  color: iconColor,
                 ),
               ),
       ),
@@ -1804,13 +1821,15 @@ class _RadialSatelliteButton extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xD6121418),
+                  color: isDark
+                      ? const Color(0xEB222834)
+                      : const Color(0xE0141820),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: lifted || item.selected
-                        ? accentColor.withValues(alpha: 0.8)
-                        : Colors.white.withValues(alpha: 0.16),
-                    width: 0.8,
+                        ? iconColor.withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: isDark ? 0.30 : 0.18),
+                    width: 0.9,
                   ),
                 ),
                 child: Text(

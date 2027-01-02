@@ -735,65 +735,94 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
       ],
     ),
   );
-  Widget _options() => GalleryOptionsButton(
-    filterBuilder: (context, refresh) => ListenableBuilder(
-      listenable: Listenable.merge([_search!, _preferences!]),
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _sources(),
-          const SizedBox(height: WowDesignTokens.space12),
-          SettingsGroup(
-            ht('hRecordSearchHistory259'),
-            children: [
-              settingsSwitchTile(
-                title: Text(ht('hRecordSearchHistory259')),
-                value: _preferences!.recordHistory,
-                onChanged: (v) => _save(_preferences!.set('recordHistory', v)),
-              ),
-              if (_preferences!.history.isNotEmpty)
-                ClearSearchHistoryTile(
-                  store: _preferences!,
-                  title: ht('hClearSearchHistory384'),
+  Widget _options() => GalleryOptionsButton.declarative(
+    spec: GalleryOptionsSpec(
+      sections: [
+        GalleryOptionsSectionSpec(
+          id: 'filter',
+          label: ht('rFilter404'),
+          icon: Icons.filter_alt_outlined,
+          builder: (context, refresh) => ListenableBuilder(
+            listenable: Listenable.merge([_search!, _preferences!]),
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sources(),
+                const SizedBox(height: WowDesignTokens.space12),
+                SettingsGroup(
+                  ht('hRecordSearchHistory259'),
+                  children: [
+                    settingsSwitchTile(
+                      title: Text(ht('hRecordSearchHistory259')),
+                      value: _preferences!.recordHistory,
+                      onChanged: (v) =>
+                          _save(_preferences!.set('recordHistory', v)),
+                    ),
+                    if (_preferences!.history.isNotEmpty)
+                      ClearSearchHistoryTile(
+                        store: _preferences!,
+                        title: ht('hClearSearchHistory384'),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ],
-      ),
-    ),
-    sortBuilder: (context, refresh) => GalleryOptionChoice(
-      title: ht('hOrderOfSourceGroups306'),
-      value: _preferences!.order,
-      options: {
-        'sources': ht('hOrderInSourceCenter313'),
-        'name': ht('hSourceName309'),
-      },
-      onChanged: (value) {
-        _save(_preferences!.set('order', value));
-        refresh();
-      },
-    ),
-    displayBuilder: (context, refresh) => ListenableBuilder(
-      listenable: _preferences!,
-      builder: (context, _) => Column(
-        children: [
-          settingsSwitchTile(
-            title: Text(ht('hShowPreviewInformation541')),
-            value: _preferences!.showInformation,
-            onChanged: (v) => _save(_preferences!.set('showInformation', v)),
-          ),
-          settingsSwitchTile(
-            title: Text(ht('hShowEmptyGroups538')),
-            value: _preferences!.showEmpty,
-            onChanged: (v) => _save(_preferences!.set('showEmpty', v)),
-          ),
-          ListTile(
-            subtitle: Text(
-              ht('hAdjustCompactPreviewsHereCompleteResultsUse645'),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        GalleryOptionsSectionSpec(
+          id: 'sort',
+          label: ht('rSort333'),
+          icon: Icons.swap_vert_rounded,
+          builder: (context, refresh) => WowOptionSectionCard(
+            title: ht('rSort333'),
+            icon: Icons.swap_vert_rounded,
+            child: GalleryOptionChoice(
+              title: ht('hOrderOfSourceGroups306'),
+              value: _preferences!.order,
+              options: {
+                'sources': ht('hOrderInSourceCenter313'),
+                'name': ht('hSourceName309'),
+              },
+              onChanged: (value) {
+                _save(_preferences!.set('order', value));
+                refresh();
+              },
+            ),
+          ),
+        ),
+        GalleryOptionsSectionSpec(
+          id: 'display',
+          label: ht('rDisplay566'),
+          icon: Icons.palette_outlined,
+          builder: (context, refresh) => ListenableBuilder(
+            listenable: _preferences!,
+            builder: (context, _) => WowOptionSectionCard(
+              title: ht('rDisplay566'),
+              icon: Icons.palette_outlined,
+              child: Column(
+                children: [
+                  settingsSwitchTile(
+                    title: Text(ht('hShowPreviewInformation541')),
+                    value: _preferences!.showInformation,
+                    onChanged: (v) =>
+                        _save(_preferences!.set('showInformation', v)),
+                  ),
+                  settingsSwitchTile(
+                    title: Text(ht('hShowEmptyGroups538')),
+                    value: _preferences!.showEmpty,
+                    onChanged: (v) => _save(_preferences!.set('showEmpty', v)),
+                  ),
+                  ListTile(
+                    subtitle: Text(
+                      ht('hAdjustCompactPreviewsHereCompleteResultsUse645'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     ),
   );
 

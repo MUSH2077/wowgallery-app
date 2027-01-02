@@ -126,6 +126,15 @@ void main() {
       expect(find.byIcon(Icons.close), findsNothing);
       expect(find.text('History Work One'), findsOneWidget);
 
+      // Open history browse-options sheet and verify localized label and isolated scope.
+      await tester.tap(find.byType(GalleryOptionsButton));
+      await tester.pumpAndSettle();
+      expect(find.text('hDisplay420'), findsNothing);
+      expect(find.text('浏览历史的布局独立保存，不会影响站点浏览页'), findsOneWidget);
+      expect(registry.gallery.displayOverrides('sample.one'), isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
       // Open confirm dialog and cancel -> history remains intact.
       await tester.tap(find.byKey(const ValueKey('history-clear-button')));
       await tester.pumpAndSettle();

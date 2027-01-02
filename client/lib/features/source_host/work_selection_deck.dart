@@ -1257,12 +1257,8 @@ class _SelectionStackPreviewOverlayState
     final tokens = WowDesignTokens.of(context);
     final blocked = _obscured(work);
     final usePeek = peek != null && !blocked;
-    final showOpenFallback =
-        !usePeek &&
-        !blocked &&
-        widget.controller.openDetailCallback(work.ref) != null;
     final showBatchActions = !widget.singleQuickMode && !_expanded && !blocked;
-    final hasLeft = usePeek || showOpenFallback;
+    final hasLeft = usePeek;
     final hasRight =
         widget.singleQuickMode ||
         (showBatchActions && widget.batchActions.isNotEmpty) ||
@@ -1296,13 +1292,6 @@ class _SelectionStackPreviewOverlayState
                       await peek.onExternalAction(choice);
                     }
                   },
-                ),
-              if (showOpenFallback)
-                IconButton(
-                  key: const Key('card-preview-open'),
-                  tooltip: ht('hCardPreviewOpen'),
-                  onPressed: () => _activate(work, details: true),
-                  icon: const Icon(Icons.open_in_new),
                 ),
               if (hasLeft && hasRight)
                 Padding(
@@ -1343,7 +1332,8 @@ class _SelectionStackPreviewOverlayState
                 FilledButton.tonalIcon(
                   key: const Key('selection_preview_continue_multi'),
                   style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   onPressed: () =>
