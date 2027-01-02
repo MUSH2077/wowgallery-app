@@ -1342,7 +1342,10 @@ class _SourcePlaybackSessions {
           'hasAudio': false,
       });
       _checkSelectedTracks(selection, media);
-      for (final track in [media.video, if (media.audio != null) media.audio!]) {
+      for (final track in [
+        media.video,
+        if (media.audio != null) media.audio!,
+      ]) {
         for (final resource in [track.resource, ...track.backupResources]) {
           checkUri(Uri.parse(resource.locator));
         }

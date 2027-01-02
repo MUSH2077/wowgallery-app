@@ -465,14 +465,20 @@ dynamic sourcePlugin(Map request) {
 }
 ''',
       );
-      final source = await registry(fixture.description(), sourcePackage: package);
+      final source = await registry(
+        fixture.description(),
+        sourcePackage: package,
+      );
       addTearDown(source.disposeCache);
       final selection = SourceMediaSelection.choose(
         await source.mediaCatalog(ref),
         videoId: '80-avc',
         audioId: '30280-aac',
       );
-      final session = await source.openSelectedPlayback(selection, automatic: true);
+      final session = await source.openSelectedPlayback(
+        selection,
+        automatic: true,
+      );
       addTearDown(session.close);
       expect(session.automaticMp4Height, 720);
     },
