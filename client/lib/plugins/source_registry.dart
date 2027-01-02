@@ -2155,6 +2155,72 @@ final sourceRegistryProvider = FutureProvider<SourceRegistry>((ref) async {
   return registry;
 });
 
+/// Validates structural package admission invariants on top of role checks
+/// without altering runtime tolerance for already-installed legacy packages.
+void validateSourcePackageAdmission(
+  SourcePluginRole role,
+  SourceDescription description, {
+  Map<String, dynamic>? rawDescription,
+}) {
+  if (description.capabilities.operations.isEmpty) {
+    throw const FormatException('插件缺少能力说明');
+  }
+  if (role == SourcePluginRole.imageSearch) {
+    return;
+  }
+  final declaredEntryIds = <String>{
+    for (final entry in description.capabilities.entries)
+      if (entry['enabled'] != false &&
+          entry['id'] is String &&
+          (entry['id'] as String).trim().isNotEmpty)
+        (entry['id'] as String).trim(),
+  };
+  // Inspect raw navigation JSON when provided because SourceNavigation.fromJson
+  // silently strips unknown entry references for runtime backward compatibility.
+  final rawNav = rawDescription?['navigation'];
+  final rawDestinations = rawNav is Map ? rawNav['destinations'] : null;
+  if (rawDestinations is List) {
+    for (final rawDest in rawDestinations) {
+      if (rawDest is! Map || rawDest['enabled'] == false) continue;
+      final kind = rawDest['kind']?.toString() ?? 'browse';
+      final rawEntries = rawDest['entries'];
+      if (kind != 'browse' || rawEntries is! List || rawEntries.isEmpty) {
+        continue;
+      }
+      final hasValidEntry = rawEntries.any(
+        (id) => id is String && declaredEntryIds.contains(id.trim()),
+      );
+      if (!hasValidEntry) {
+        throw const FormatException('插件导航引用了不存在的入口');
+      }
+    }
+  } else {
+    for (final destination in description.navigation.destinations) {
+      if (destination.kind != 'browse' || destination.entries.isEmpty) continue;
+      final hasValidEntry = destination.entries.any(
+        (id) => declaredEntryIds.contains(id.trim()),
+      );
+      if (!hasValidEntry) {
+        throw const FormatException('插件导航引用了不存在的入口');
+      }
+    }
+  }
+  if (description.presentation.data.containsKey('surfaces')) {
+    final rawSurfaces = description.presentation.data['surfaces'];
+    if (rawSurfaces != null) {
+      if (rawSurfaces is! Map) {
+        throw const FormatException('插件声明式页面映射无效');
+      }
+      for (final value in rawSurfaces.values) {
+        if (value == null) continue;
+        if (value is! String || value.trim().isEmpty) {
+          throw const FormatException('插件声明式页面映射无效');
+        }
+      }
+    }
+  }
+}
+
 /// Load the package using offline metadata before any activation pointer moves.
 Future<void> validateSourcePackage(SourcePackage package) async {
   final result = await const PluginRuntime().execute(
@@ -2168,15 +2234,18 @@ Future<void> validateSourcePackage(SourcePackage package) async {
     },
     host: (operation, arguments) async => {},
   );
-  final description = SourceDescription.fromJson(jsonMap(result));
+  final raw = jsonMap(result);
+  final description = SourceDescription.fromJson(raw);
   SourceInstanceDirectory.validateDescription(
     package.manifest.role,
     description,
     manifest: package.manifest,
   );
-  if (description.capabilities.operations.isEmpty) {
-    throw const FormatException('插件缺少能力说明');
-  }
+  validateSourcePackageAdmission(
+    package.manifest.role,
+    description,
+    rawDescription: raw,
+  );
 }
 
 /// Provider selection is host-only. Each screen validates its own search

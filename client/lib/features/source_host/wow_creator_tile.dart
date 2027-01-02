@@ -34,6 +34,100 @@ enum WowCreatorTileVariant {
   compactCard,
 }
 
+/// Scoped Hero tag for circular creator avatars shared between creator lists,
+/// work detail author bars, and creator profile headers.
+String creatorAvatarHeroTag(String instanceId, String creatorId) =>
+    'wow-creator-avatar:$instanceId:$creatorId';
+
+final Expando<Map<Object, State>> _creatorHeroClaimsByRoute =
+    Expando<Map<Object, State>>('creatorHeroClaimsByRoute');
+
+/// Wraps [child] in a circular [Hero] only for the first mounted widget
+/// claiming [tag] on the current [ModalRoute]. Prevents duplicate Hero tag
+/// assertions when the same creator appears multiple times on one route.
+class CreatorAvatarHero extends StatefulWidget {
+  const CreatorAvatarHero({required this.tag, required this.child, super.key});
+
+  final Object tag;
+  final Widget child;
+
+  @override
+  State<CreatorAvatarHero> createState() => _CreatorAvatarHeroState();
+}
+
+class _CreatorAvatarHeroState extends State<CreatorAvatarHero> {
+  ModalRoute<dynamic>? _route;
+  Object? _claimedTag;
+
+  void _release() {
+    final route = _route;
+    final tag = _claimedTag;
+    if (route != null && tag != null) {
+      final claims = _creatorHeroClaimsByRoute[route];
+      if (identical(claims?[tag], this)) {
+        claims!.remove(tag);
+      }
+    }
+    _route = null;
+    _claimedTag = null;
+  }
+
+  bool _ensureClaim(ModalRoute<dynamic>? route, Object tag) {
+    if (route == null) {
+      _release();
+      return false;
+    }
+    if (identical(_route, route) && _claimedTag == tag) {
+      final claims = _creatorHeroClaimsByRoute[route];
+      if (identical(claims?[tag], this)) return true;
+    }
+    _release();
+    final claims = _creatorHeroClaimsByRoute[route] ??= <Object, State>{};
+    final existing = claims[tag];
+    if (existing == null || !existing.mounted) {
+      claims[tag] = this;
+      _route = route;
+      _claimedTag = tag;
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _release();
+      return widget.child;
+    }
+    final route = ModalRoute.of(context);
+    final claimed = _ensureClaim(route, widget.tag);
+    if (!claimed) return widget.child;
+    return Hero(
+      tag: widget.tag,
+      flightShuttleBuilder:
+          (
+            BuildContext flightContext,
+            Animation<double> animation,
+            HeroFlightDirection flightDirection,
+            BuildContext fromHeroContext,
+            BuildContext toHeroContext,
+          ) {
+            final target = flightDirection == HeroFlightDirection.push
+                ? toHeroContext.widget as Hero
+                : fromHeroContext.widget as Hero;
+            return ClipOval(child: target.child);
+          },
+      child: widget.child,
+    );
+  }
+}
+
 /// Canonical circular creator avatar shared across all creator surfaces
 /// (list cards, work detail rows, search previews, and video overlays).
 class WowCreatorAvatar extends StatelessWidget {
@@ -44,6 +138,7 @@ class WowCreatorAvatar extends StatelessWidget {
     this.workRef,
     this.size = 48,
     this.selectable,
+    this.heroTag,
     super.key,
   });
 
@@ -53,46 +148,51 @@ class WowCreatorAvatar extends StatelessWidget {
   final WorkRef? workRef;
   final double size;
   final SelectableCreator? selectable;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
+    Widget avatar;
     if (registry != null && selectable != null) {
-      return SelectableCreatorAvatar(
+      avatar = SelectableCreatorAvatar(
         registry: registry!,
         creator: selectable!,
         size: size,
       );
+    } else {
+      final avatarUrl = creator['avatarUrl'];
+      final avatarResource = creator['avatarResource'];
+      final hasImage =
+          registry != null && (avatarUrl != null || avatarResource != null);
+      final ref = workRef != null
+          ? AssetRef(workRef!, 'avatar', quality: 'thumbnail')
+          : AssetRef(
+              CreatorRef(instanceId, '${creator['id'] ?? ''}'),
+              'avatar',
+              quality: 'thumbnail',
+            );
+      avatar = SizedBox.square(
+        dimension: size,
+        child: ClipOval(
+          child: hasImage
+              ? SourceImage(
+                  registry: registry!,
+                  ref: ref,
+                  asset: {
+                    'thumbnailUrl': avatarUrl,
+                    'thumbnailResource': avatarResource,
+                  },
+                  fit: BoxFit.cover,
+                )
+              : CircleAvatar(
+                  radius: size / 2,
+                  child: Icon(Icons.person_outline, size: size * 0.52),
+                ),
+        ),
+      );
     }
-    final avatarUrl = creator['avatarUrl'];
-    final avatarResource = creator['avatarResource'];
-    final hasImage =
-        registry != null && (avatarUrl != null || avatarResource != null);
-    final ref = workRef != null
-        ? AssetRef(workRef!, 'avatar', quality: 'thumbnail')
-        : AssetRef(
-            CreatorRef(instanceId, '${creator['id'] ?? ''}'),
-            'avatar',
-            quality: 'thumbnail',
-          );
-    return SizedBox.square(
-      dimension: size,
-      child: ClipOval(
-        child: hasImage
-            ? SourceImage(
-                registry: registry!,
-                ref: ref,
-                asset: {
-                  'thumbnailUrl': avatarUrl,
-                  'thumbnailResource': avatarResource,
-                },
-                fit: BoxFit.cover,
-              )
-            : CircleAvatar(
-                radius: size / 2,
-                child: Icon(Icons.person_outline, size: size * 0.52),
-              ),
-      ),
-    );
+    if (heroTag == null) return avatar;
+    return CreatorAvatarHero(tag: heroTag!, child: avatar);
   }
 }
 
@@ -137,6 +237,11 @@ class _WowCreatorTileState extends State<WowCreatorTile> {
 
   String get _creatorId =>
       '${widget.creator['lookupKey'] ?? widget.creator['id'] ?? ''}';
+
+  Object? get _avatarHeroTag =>
+      widget.instanceId.isNotEmpty && _creatorId.isNotEmpty
+      ? creatorAvatarHeroTag(widget.instanceId, _creatorId)
+      : null;
 
   String? _pluginId() {
     final registry = widget.registry;
@@ -325,6 +430,7 @@ class _WowCreatorTileState extends State<WowCreatorTile> {
               creator: creator,
               workRef: widget.workRef,
               size: 48,
+              heroTag: _avatarHeroTag,
             ),
           ),
           const SizedBox(width: 12),
@@ -409,6 +515,7 @@ class _WowCreatorTileState extends State<WowCreatorTile> {
             instanceId: instanceId,
             creator: creator,
             size: textScale > 1.35 ? 48 : 56,
+            heroTag: _avatarHeroTag,
           ),
           const SizedBox(height: 6),
           Text(
@@ -569,6 +676,7 @@ class _WowCreatorTileState extends State<WowCreatorTile> {
                             creator: creator,
                             selectable: selectable,
                             size: 48,
+                            heroTag: _avatarHeroTag,
                           ),
                         ),
                         const SizedBox(width: 12),

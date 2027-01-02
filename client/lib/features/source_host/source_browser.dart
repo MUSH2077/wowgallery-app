@@ -1,4 +1,3 @@
-import '../../shared/widgets/gallery_density.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../../core/visual_quality_tier.dart';
 import '../../core/haptics.dart';
@@ -15,7 +14,6 @@ import '../../core/host_strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
@@ -39,6 +37,7 @@ import 'gallery_article.dart';
 import 'gallery_ordered_record.dart';
 import 'gallery_episode_picker.dart';
 import 'gallery_scroll_restore.dart';
+import 'gallery_pinch_config.dart';
 import 'gallery_interactions.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -106,11 +105,9 @@ class SourceBrowser extends ConsumerStatefulWidget {
 enum _PartitionManageScope { destinations, entries }
 
 class _SourceBrowserState extends ConsumerState<SourceBrowser>
-    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
+    with AutomaticKeepAliveClientMixin {
   final _creatorSelection = CreatorSelectionController();
   final _videoCapsuleKey = GlobalKey();
-  late final AnimationController _swipeOffsetCtrl =
-      AnimationController.unbounded(vsync: this, value: 0);
   double _swipeDragDisplacement = 0;
   int _transitionDirection = 0;
   bool _subChromeCollapsed = false;
@@ -843,6 +840,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   Map<String, dynamic> _filters = {}, _rawSeries = {}, _rawArticle = {};
   Map<String, dynamic> _remoteFilters = {};
   String? _entry, _destination;
+  String? _configuredStartSurface;
   String _section = 'browse';
   Map<String, dynamic> _warningSource = {};
   String? get _warning =>
@@ -1070,6 +1068,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     await _saveNavigation();
     if (!mounted || generation != _navigationGeneration) return;
     _entry = entry;
+    _configuredStartSurface = null;
     _activeQuery = '';
     final saved = _registry!.gallery.page(widget.instanceId, _pageKey);
     _query.text = '${saved['query'] ?? ''}';
@@ -1177,13 +1176,25 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           .where((tab) => tab.entries.contains(widget.parameters['entry']))
           .firstOrNull
           ?.id;
-      final configuredStart = instance.config['startDestination'] as String?;
+      final isDefaultRoot =
+          widget.operation == 'browse' &&
+          widget.parameters['destination'] == null &&
+          widget.parameters['entry'] == null &&
+          widget.parameters['collection'] == null;
+      final startHome = isDefaultRoot
+          ? resolveStartHome(
+              description,
+              SourceStartHomeConfig.fromInstanceConfig(instance.config),
+            )
+          : const ResolvedStartHome();
+      final configuredStart = startHome.destinationId;
       final validConfiguredStart =
           configuredStart != null &&
               configuredStart.isNotEmpty &&
               tabs.any((tab) => tab.id == configuredStart)
           ? configuredStart
           : null;
+      _configuredStartSurface = startHome.surfaceId;
       final savedDestination =
           widget.parameters['destination'] ??
           explicitEntry ??
@@ -1263,7 +1274,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           : restoreLegacy
           ? instance.navigation
           : <String, dynamic>{};
-      final saved = '${widget.parameters['entry'] ?? restored['entry'] ?? ''}';
+      final saved =
+          '${widget.parameters['entry'] ?? startHome.entryId ?? restored['entry'] ?? ''}';
       final allowedEntries =
           tabs.where((tab) => tab.id == _destination).firstOrNull?.entries ??
           entries.map((e) => '${e['id']}').toList();
@@ -1272,7 +1284,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           : allowedEntries.firstOrNull;
       // A personal root is not its first child. Never hydrate a saved child
       // query or issue the child page's network read for the overview.
-      if (_entry == null || _isPersonalHub) {
+      if ((_entry == null && _configuredStartSurface == null) ||
+          _isPersonalHub) {
         if (eager) {
           unawaited(
             _finishEntryDescription(
@@ -2237,23 +2250,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  void _springSwipeOffsetToZero() {
-    if (!mounted) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _swipeOffsetCtrl.stop();
-      _swipeOffsetCtrl.value = 0;
-      return;
-    }
-    _swipeOffsetCtrl.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1.0, stiffness: 420.0, damping: 41.0),
-        _swipeOffsetCtrl.value,
-        0,
-        _swipeOffsetCtrl.velocity,
-      ),
-    );
-  }
-
   bool _handleSubChromeScroll(ScrollNotification notification) {
     if (widget.nested ||
         widget.operation != 'browse' ||
@@ -2305,7 +2301,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         !_selectingVideos &&
         !_creatorSelection.active;
     if (!canSwipe) return child;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     final isLtr = Directionality.of(context) == TextDirection.ltr;
 
     return GestureDetector(
@@ -2313,20 +2308,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: (_) {
         _swipeDragDisplacement = 0;
-        _swipeOffsetCtrl.stop();
       },
       onHorizontalDragUpdate: (details) {
         _swipeDragDisplacement += details.delta.dx;
-        if (!reduced) {
-          _swipeOffsetCtrl.value = (_swipeDragDisplacement * 0.14).clamp(
-            -12.0,
-            12.0,
-          );
-        }
       },
       onHorizontalDragCancel: () {
         _swipeDragDisplacement = 0;
-        _springSwipeOffsetToZero();
       },
       onHorizontalDragEnd: (details) {
         final displacement = _swipeDragDisplacement;
@@ -2335,7 +2322,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         final absDisp = displacement.abs();
         final absVel = velocity.abs();
         if (absDisp < 56 && absVel < 360) {
-          _springSwipeOffsetToZero();
           return;
         }
         final travel = absDisp >= 56 ? displacement : velocity;
@@ -2345,30 +2331,17 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           (d) => d.id == _destination,
         );
         if (currentIndex < 0) {
-          _springSwipeOffsetToZero();
           return;
         }
         final targetIndex = currentIndex + delta;
         if (targetIndex < 0 || targetIndex >= swipeableDestinations.length) {
-          _springSwipeOffsetToZero();
           return;
         }
-        _swipeOffsetCtrl.stop();
-        _swipeOffsetCtrl.value = 0;
         unawaited(WowHaptics.selectionClick());
         _transitionDirection = delta;
         unawaited(_selectDestination(swipeableDestinations[targetIndex]));
       },
-      child: AnimatedBuilder(
-        animation: _swipeOffsetCtrl,
-        child: child,
-        builder: (_, c) => reduced
-            ? c!
-            : Transform.translate(
-                offset: Offset(_swipeOffsetCtrl.value, 0),
-                child: c,
-              ),
-      ),
+      child: child,
     );
   }
 
@@ -2772,7 +2745,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     _registry?.gallery.presentation.removeListener(_galleryChanged);
     _session?.removeListener(_sessionChanged);
     unawaited(_saveNavigation().catchError(_errorMessage));
-    _swipeOffsetCtrl.dispose();
     _query.dispose();
     _scroll.dispose();
     super.dispose();
@@ -2905,6 +2877,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final section = jsonMap(jsonMap(settings.navigation['sections'])[tab.id]);
     _destination = tab.id;
     _section = tab.section;
+    _configuredStartSurface = null;
     _entry = tab.entries.contains(section['entry'])
         ? '${section['entry']}'
         : tab.entries.firstOrNull;
@@ -2941,6 +2914,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   }
 
   Future<void> _selectSection(String section) async {
+    _configuredStartSurface = null;
     if (section == 'local' || section == 'settings') {
       await _saveNavigation();
       if (mounted) context.go('${sourcePath(widget.instanceId)}/$section');
@@ -3084,10 +3058,18 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  String? get _declaredSurfaceId =>
-      widget.operation != 'browse' || _isPersonalHub || _entry == null
-      ? null
-      : resolveDeclaredSurfaceId(_description, entryId: _entry);
+  String? get _declaredSurfaceId {
+    if (widget.operation != 'browse' || _isPersonalHub) return null;
+    final configured = _configuredStartSurface;
+    if (configured != null &&
+        resolveDeclaredSurfaces(
+          _description,
+        ).any((s) => s.surfaceId == configured)) {
+      return configured;
+    }
+    if (_entry == null) return null;
+    return resolveDeclaredSurfaceId(_description, entryId: _entry);
+  }
 
   bool get _waitingForFirstPage =>
       !widget.nested &&
@@ -3355,7 +3337,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                   ?.allowPinchDensity ==
                                               false
                                       ? null
-                                      : GridPinchConfig(
+                                      : gridPinchConfig(
                                           registry.gallery,
                                           widget.instanceId,
                                           _presetDisplayOverride(registry) ??

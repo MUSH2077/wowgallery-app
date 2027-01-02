@@ -10,7 +10,7 @@
 1. **One Entity → One Canonical Widget**: Every recurring business entity (Creator, Work Card, Source Identity, Search Bar, Settings Group, Dialog, Toast) has exactly one canonical implementation. If a new screen needs a tighter or fuller presentation, **add a declarative `variant` enum value to the canonical widget** rather than writing a private `_buildXxx()` helper inside a screen.
 2. **All UI Controls Must Honor Effective `SourceDescription`**: Never read raw plugin JSON directly in business views; always bind buttons/tabs/actions to the capability-projected `SourceDescription` so per-instance Read-Only Mode & capability switches automatically hide disabled controls.
 3. **Direct Manipulation Over Modal Menus**: Reordering, removing, and resizing declarative UI items (source switcher orbs, card canvas elements, source bottom bar tabs) MUST use launcher-style long-press jiggle + top-right red `×` delete with confirmation + 2D shatter (`WowJiggleDeleteBadge` + `WowShatterBurst`) and magnetic drag-snap — never modal popup action sheets.
-4. **2D Symmetric Motion Only**: Do NOT introduce 3D transforms/perspective animations. All route and overlay transitions MUST use symmetric enter/return motion (`wowBidirectionalRoute` / `WowDesignTokens.standardMotion` + `standardReverseMotion`).
+4. **2D Calm Symmetric Motion Only**: Do NOT introduce 3D transforms/perspective animations or exaggerated slide/bounce-back motions. Peer root switches use calm crossfade (`PrimaryNavigationViewport`), and pushed routes use short, subtle symmetric transitions (`wowBidirectionalRoute`).
 
 ---
 
@@ -32,7 +32,8 @@
 
 | Role | Canonical Component | File Path | Notes |
 | :--- | :--- | :--- | :--- |
-| **来源根页动态底栏** | `SourcePrimaryPages` + `SourceBottomBarResolver` | `client/lib/features/source_host/primary_navigation_pages.dart`, `source_bottom_bar_resolver.dart` | 解析 `1..5` 声明式槽位（`sec:` / `dst:` / `ent:`），自动隐藏空分区、仅 1 项隐藏底栏、无设置项时顶栏自动补 `⚙` |
+| **来源根页动态底栏** | `SourcePrimaryPages` + `SourceBottomBarResolver` + `PrimaryNavigationViewport` | `client/lib/features/source_host/primary_navigation_pages.dart`, `source_bottom_bar_resolver.dart`, `primary_navigation_view.dart` | 解析 `1..5` 声明式槽位（`sec:` / `dst:` / `ent:`），自动隐藏空分区、仅 1 项隐藏底栏、无设置项时顶栏自动补 `⚙`；根页切换复用克制淡入淡出 `PrimaryNavigationViewport` |
+| **本地四子页导航与分页** | `SourceLocalScope` + `SourceLocalScreen` | `client/lib/features/source_host/source_local_scope.dart`, `source_local_screen.dart` | `SourceLocalScope.tabs()` 复用 `WowEditorialTabStrip`；`SourceLocalScreen` 复用 `PrimaryNavigationViewport` 懒加载并隔离四子页 |
 | **宿主/来源统一脚手架** | `SourceScaffold` & `WowNavigationScaffold` | `client/lib/features/source_host/source_widgets.dart`, `client/lib/shared/widgets/wow_navigation_bar.dart` | 统一 AppBar、悬浮/贴底导航栏、沉浸式左下/右下悬浮操作栏（`immersiveBottomLeft` / `immersiveBottomRight`）、零锁死设置兜底按钮 |
 | **全局悬浮来源切换球** | `SourceSwitchOverlay` (`FloatingSourceOrb`) | `client/lib/features/source_host/source_switcher.dart` | 62dp 环绕卫星圆球 + 56dp 中心球、一体化按住即拖换位磁吸 + 抖动 `×` 粉碎删除；禁止在顶栏自绘来源切换器 |
 | **顶栏胶囊搜索入口** | `WowPillSearchTrigger` | `client/lib/shared/widgets/wow_components.dart` | 携带 `heroTag`（全局 `kGlobalSearchHeroTag`、单源 `wow_source_search_<id>`），支持内嵌搜图入口 |
@@ -53,7 +54,7 @@
 | :--- | :--- | :--- | :--- |
 | **设置分组与条目** | `SettingsPageBody`, `SettingsGroup`, `SettingsMenuTile`, `SettingsValueRow`, `SettingsStatusBanner` | `client/lib/features/source_host/settings_template.dart` | 宿主设置与单源设置统一风格；所有搜索可达项包裹 `SettingAnchor` |
 | **通用视觉组件** | `WowSurfaceCard`, `WowStatusBadge`, `WowEmptyState`, `showWowConfirmDialog`, `showWowToast` | `client/lib/shared/widgets/wow_components.dart`, `wow_toast.dart` | 统一卡片圆角、边框、空态、确认弹窗与 Toast 反馈 |
-| **双向对称 2D 路由** | `wowBidirectionalRoute<T>` | `client/lib/shared/widgets/wow_motion_kit.dart` | 对称进入 `260ms easeOutCubic` / 返回 `240ms easeInCubic`，尊重减动效 |
+| **双向对称 2D 路由** | `wowBidirectionalRoute<T>` | `client/lib/shared/widgets/wow_motion_kit.dart` | 克制轻快进入 `180ms easeOutCubic` / 返回 `160ms easeInCubic`（peer 仅淡入淡出，push 仅微幅 `0.025` 位移），尊重减动效 |
 | **桌面级抖动删除徽章** | `WowJiggleDeleteBadge` | `client/lib/shared/widgets/wow_motion_kit.dart` | 2D 微摆 + 右上角完整可点击红色 `×` 徽章（用于悬浮球、卡片画布、底栏编排） |
 | **2D 粉碎消散动效** | `WowShatterBurst` | `client/lib/shared/widgets/wow_motion_kit.dart` | 18 碎片 380ms 重力消散（纯 2D） |
 | **两段式浏览体验编辑器** | `BrowsingExperienceEditorScreen` → `CardCanvasEditorScreen` | `client/lib/features/source_host/browsing_experience_editor.dart` | 示例流双指缩放 + 双击卡片 Hero 进入单卡画布（捏合缩放 + 5 槽磁吸拖拽） |
@@ -73,12 +74,13 @@ All Hero and shared-element flights MUST remain strictly 2D, honor `MediaQuery.d
 | **作品卡片 → 作品详情页** | `GalleryDetailTransition` + `GalleryDetailTransitionSurface` | `client/lib/features/source_host/gallery_detail_transition.dart` | 禁止在 `GalleryCardView` 外再套一层 Flutter `Hero`；宿主转场负责裁剪比例连续像素、R-18 遮罩、代理与会话失效校验 |
 | **详情 / 作者图片 → 全屏查看器** | `GalleryViewerLink` + `GalleryViewerHandoff` | `client/lib/features/source_host/gallery_viewer_transition.dart` | 仅锚定被点击的单张媒体，排除邻近图片和 chrome |
 | **浏览体验编辑器 → 单卡画布** | `Hero` | `client/lib/features/source_host/browsing_experience_editor.dart` | 保持纯 2D 双向对称进入/返回 |
+| **创作者头像 → 作者主页头卡** | `CreatorAvatarHero` (`creatorAvatarHeroTag(instanceId, creatorId)`) | `client/lib/features/source_host/wow_creator_tile.dart`, `gallery_creator_header.dart` | 同路由防重 claim，飞行期全程 `ClipOval` 裁剪，尊重减动效 |
+| **插件身份图标 → 插件设置 / 外观 / 账号** | `SourceIdentityIcon(heroTag: sourceIdentityHeroTag(instanceId))` | `client/lib/features/source_host/source_identity_icon.dart`, `plugin_manager.dart`, `source_settings.dart`, `source_appearance_settings.dart` | 同路由防重 claim，飞行期保留 `ClipOval`/`ClipRRect` 圆角 |
+| **设置内联搜索 → 设置搜索页** | `WowSearchHero` (`settingsSearchHeroTag` / `sourceSettingsSearchHeroTag(instanceId)`) | `client/lib/features/source_host/settings_search.dart`, `host_settings.dart`, `source_settings.dart` | 跳转统一走 `wowBidirectionalRoute` |
+| **声明式 2D Surface** | `SurfaceRenderer` / `SurfaceScreen` / `SourceDeclarativeSurfaceHost` | `client/lib/features/source_host/surface/surface_renderer.dart`, `surface_screen.dart`, `source_surface_host.dart` | `search_header` 复用 `WowSearchHero` + `WowSearchBar`；`media_card` 接入 `GalleryPreviewAnchor` 与可选 `onMediaAction`；`hero_header` 复用 `Hero` 且按钮 ≥48dp；页面跳转走 `wowBidirectionalRoute` |
+| **以图搜图预览 → 裁剪页** | `GalleryPreviewAnchor` + `GalleryMediaHandoff.openForResult` | `client/lib/features/image_search/image_search_screen.dart`, `image_search_crop_screen.dart`, `image_search_home_screen.dart` | 无预览图或减动效时平滑回退 `wowBidirectionalRoute` |
 
 ### Standardized Hero Reuse Candidates (New / Updated Screens)
 
-1. **创作者头像 (`WowCreatorAvatar` → `GalleryCreatorHeader`)**: 适用于列表 / 搜索 / 作品详情 → `SourceCreator` / `MixedCreatorScreen`，tag 需按 `(instanceId, creatorId)` 或路由作用域唯一化。
-2. **来源身份图标 (`SourceIdentityIcon`)**: 适用于 `PluginManager` → `SourceSettings` → `SourceAppearanceSettings` 之间连续过渡。
-3. **声明式 2D Surface (`SourceDeclarativeSurfaceHost` / `SurfaceRenderer`)**: `search_header` 复用 `WowSearchHero` 语义；`media_card` / `hero_header` 在 `open_detail` / `navigate_surface` 场景走 `wowBidirectionalRoute` 并依赖稳定唯一的 `(surfaceId, itemId)` 共享元素交接。
-4. **以图搜图预览 (`ImageSearchHomeScreen` → `ImageSearchScreen` → `ImageSearchCropScreen`)**: 复用待搜索图片预览作为共享元素。
-5. **媒体 / 壁纸编辑器 (`SourceWorkDetail` / `SourceMediaViewer` → `SourceImageEditorScreen` / `WallpaperClipEditorScreen`)**: 复用当前媒体画幅连续过渡。
-6. **设置搜索 (`HostSettings` / `SourceSettings` → `SettingsSearchScreen`)**: 与顶栏胶囊搜索保持一致的 `WowSearchHero` 语义。
+1. **壁纸编辑器及其他媒体二级入口 (`WallpaperClipEditorScreen` 等)**: 复用 `GalleryMediaHandoff` / `GalleryMediaHandoff.openForResult` 实现当前媒体画幅连续过渡（`SourceImageEditorScreen` 已接入）。
+2. **声明式 Surface 作品详情预览直通**: 当 `SourceWorkDetail` 支持仅凭 `GalleryPreviewOrigin` 的无预加载过渡时，直接消费 `SourceDeclarativeSurfaceHost.onOpenMediaDetail` 传入的 `origin`。

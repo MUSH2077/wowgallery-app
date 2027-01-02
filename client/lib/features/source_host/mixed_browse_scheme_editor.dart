@@ -4,7 +4,7 @@ import '../../core/host_strings.dart';
 import '../../plugins/creator_library.dart';
 import '../../plugins/mixed_browse_scheme.dart';
 import '../../plugins/mixed_participation.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import 'mixed_participant_picker.dart';
 import 'settings_summary.dart';
 

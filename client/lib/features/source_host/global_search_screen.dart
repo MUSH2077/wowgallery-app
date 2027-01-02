@@ -28,7 +28,7 @@ import 'saved_search_editor.dart';
 import 'saved_search_library.dart';
 import 'settings_template.dart';
 import '../../plugins/saved_search.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import 'work_selection_overlay.dart';
 import '../../shared/widgets/wow_toast.dart';
 

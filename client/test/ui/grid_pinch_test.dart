@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wowgallery/features/source_host/gallery_pinch_config.dart';
 import 'package:wowgallery/plugins/gallery_state.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
@@ -41,7 +42,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: GalleryPinch(
-              config: GridPinchConfig(gallery, 'library', values, host: true),
+              config: gridPinchConfig(gallery, 'library', values, host: true),
               canStart: () => !selecting,
               child: RefreshIndicator(
                 onRefresh: () async {

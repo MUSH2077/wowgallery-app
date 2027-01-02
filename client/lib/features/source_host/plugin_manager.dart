@@ -1007,6 +1007,10 @@ class _PluginManagerState extends ConsumerState<PluginManager> {
                                                     leading: SourceIdentityIcon(
                                                       instance.id,
                                                       size: 28,
+                                                      heroTag:
+                                                          sourceIdentityHeroTag(
+                                                            instance.id,
+                                                          ),
                                                     ),
                                                     title: Text(instance.name),
                                                     subtitle:

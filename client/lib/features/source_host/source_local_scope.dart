@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/host_strings.dart';
+import '../../shared/widgets/wow_hierarchy_rails.dart';
 
 /// A fixed scope, independent of optional user-selected filters in local lists.
 class SourceLocalScope extends InheritedWidget {
@@ -16,28 +17,30 @@ class SourceLocalScope extends InheritedWidget {
   static SourceLocalScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SourceLocalScope>();
   PreferredSizeWidget tabs() => PreferredSize(
-    preferredSize: const Size.fromHeight(52),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
+    preferredSize: const Size.fromHeight(50),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: WowEditorialTabStrip(
+        items: [
           for (final (i, label) in [
             ht('hLibrary491'),
             ht('hCreator124'),
             ht('hDownload526'),
             ht('hBrowsingHistory329'),
           ].indexed)
-            TextButton(
-              onPressed: () => onSelected(i),
-              style: TextButton.styleFrom(minimumSize: const Size(80, 48)),
-              child: Text(
-                label,
-                style: i == index
-                    ? const TextStyle(fontWeight: FontWeight.bold)
-                    : null,
-              ),
+            WowScopeItem(
+              id: '$i',
+              label: label,
+              itemKey: ValueKey('local-subtab:$i'),
             ),
         ],
+        selectedId: '$index',
+        onSelected: (id) {
+          final parsed = int.tryParse(id);
+          if (parsed != null && parsed != index) onSelected(parsed);
+        },
+        enableStretch: false,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
     ),
   );

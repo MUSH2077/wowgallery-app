@@ -124,14 +124,11 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
   TabController? _tabs;
   final _opened = <String>{};
   final _activity = <String, ValueNotifier<_PageActivity>>{};
-  final _slots = <ValueNotifier<PrimaryDestination>>[];
   final _pageKeys = <String, GlobalKey>{};
   final _retiredControllers = <TabController>{};
   late String _selected = widget.selected;
   bool _moving = false, _reduced = false;
   String? _outgoing;
-  double _page = 0;
-  bool _retargeting = false;
   DateTime? _lastBackPressedAt;
 
   int _index(String id) => widget.destinations
@@ -150,15 +147,9 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
 
   void _configure() {
     _selected = widget.destinations[_index(_selected)].id;
-    for (final slot in _slots) {
-      slot.dispose();
-    }
-    _slots.clear();
     for (final destination in widget.destinations) {
-      _slots.add(ValueNotifier(destination));
       _pageKeys.putIfAbsent(destination.id, () => GlobalKey());
     }
-    _page = _index(_selected).toDouble();
     final previous = _tabs;
     if (previous != null) {
       previous.removeListener(_changed);
@@ -170,21 +161,13 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
     _tabs = TabController(
       length: widget.destinations.length,
       initialIndex: _index(_selected),
-      animationDuration: _reduced
-          ? Duration.zero
-          : WowDesignTokens.standardMotion,
+      animationDuration: _reduced ? Duration.zero : WowDesignTokens.fastMotion,
       vsync: this,
     )..addListener(_changed);
     _opened.add(_selected);
+    _outgoing = null;
     _moving = false;
     _syncActivity();
-  }
-
-  void _placeInSlot(String id, int slot) {
-    final previous = _slots.indexWhere((value) => value.value.id == id);
-    final destination = _slots[previous].value;
-    _slots[previous].value = _slots[slot].value;
-    _slots[slot].value = destination;
   }
 
   void _syncActivity() {
@@ -221,26 +204,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
 
   void _select(String id, {bool notify = true}) {
     if (_selected == id || !widget.destinations.any((d) => d.id == id)) return;
-    final lower = _page.floor().clamp(0, _slots.length - 1);
-    final upper = _page.ceil().clamp(0, _slots.length - 1);
-    var target = _slots.indexWhere((slot) => slot.value.id == id);
-    int anchor;
-    if (target >= lower && target <= upper) {
-      anchor = target == lower
-          ? (target + 1).clamp(0, _slots.length - 1)
-          : (target - 1).clamp(0, _slots.length - 1);
-    } else {
-      final forward = _index(id) > _index(_selected);
-      final useRight = (forward && upper + 1 < _slots.length) || lower == 0;
-      final adjacent = useRight ? upper + 1 : lower - 1;
-      anchor = useRight ? upper : lower;
-      _placeInSlot(id, adjacent);
-      target = adjacent;
-    }
-    // Every driven transition is physically adjacent; cross-tab selection
-    // moves the target into a neighbour without traversing business pages.
-    _retargeting = true;
-    _tabs!.index = anchor;
+    final target = _index(id);
     setState(() {
       _outgoing = _selected;
       _selected = id;
@@ -249,83 +213,42 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
       _syncActivity();
     });
     _tabs!.animateTo(target);
-    _retargeting = false;
-    _changed();
+    if (_reduced || !_tabs!.indexIsChanging) {
+      _changed();
+    }
     if (notify) widget.onSelected(id);
   }
 
   void _changed() {
-    if (!mounted ||
-        _retargeting ||
-        _tabs!.indexIsChanging ||
-        (_page - _tabs!.index).abs() > .001) {
-      return;
-    }
-    final id = _slots[_tabs!.index].value.id;
-    final borrowed = _slots.asMap().entries.any(
-      (e) => e.value.value.id != widget.destinations[e.key].id,
-    );
-    if (_moving || id != _selected || borrowed) {
+    if (!mounted || _tabs!.indexIsChanging) return;
+    final id = widget.destinations[_tabs!.index].id;
+    if (_moving || id != _selected) {
       final changed = id != _selected;
-      final physical = _tabs!.index;
-      final logical = _index(id);
-      final last = _slots.length - 1;
       setState(() {
         _selected = id;
+        _outgoing = null;
         _opened.add(id);
         _moving = false;
         _syncActivity();
-        if (borrowed) {
-          // Keep the live pager at its landing position. Only restore slot
-          // order when this physical edge would block a logical neighbour.
-          if ((physical == 0 && logical > 0) ||
-              (physical == last && logical < last)) {
-            _configure();
-          }
-        }
       });
       if (changed) widget.onSelected(id);
     }
   }
 
-  bool _scroll(ScrollNotification notification) {
-    if (notification.depth != 0 ||
-        notification.metrics.axis != Axis.horizontal) {
-      return false;
-    }
-    _page = (notification.metrics as PageMetrics).page!;
-    if (notification is ScrollEndNotification) {
-      _changed();
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Slots carry live builders. Logical page keys retain state while a target
-    // borrows a mounted neighbour slot in PrimaryNavigationViewport.
-    for (final slot in _slots) {
-      slot.value = widget.destinations.firstWhere((d) => d.id == slot.value.id);
-    }
-    final viewport = NotificationListener<ScrollNotification>(
-      onNotification: _scroll,
-      child: PrimaryNavigationViewport(
-        controller: _tabs!,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          for (var i = 0; i < _slots.length; i++)
-            ValueListenableBuilder<PrimaryDestination>(
-              key: ValueKey(i),
-              valueListenable: _slots[i],
-              builder: (_, destination, _) => _PrimaryPane(
-                key: _pageKeys[destination.id],
-                activity: _activity[destination.id]!,
-                destination: destination,
-                onDescription: widget.onDescription,
-              ),
-            ),
-        ],
-      ),
+    final viewport = PrimaryNavigationViewport(
+      controller: _tabs!,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final destination in widget.destinations)
+          _PrimaryPane(
+            key: _pageKeys[destination.id],
+            activity: _activity[destination.id]!,
+            destination: destination,
+            onDescription: widget.onDescription,
+          ),
+      ],
     );
 
     final navItems = [
@@ -399,9 +322,6 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell>
     _retiredControllers.clear();
     for (final activity in _activity.values) {
       activity.dispose();
-    }
-    for (final slot in _slots) {
-      slot.dispose();
     }
     super.dispose();
   }

@@ -9,7 +9,7 @@ import '../../shared/widgets/wow_containers.dart';
 import '../../plugins/creator_library.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_capability_policy.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import 'source_identity_icon.dart';
 import 'gallery_creator_header.dart';
 import 'source_widgets.dart' show creatorPath, sourceError;

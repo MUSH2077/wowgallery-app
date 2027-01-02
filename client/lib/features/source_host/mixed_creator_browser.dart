@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/visual_quality_tier.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
-import '../../shared/widgets/gallery_density.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:collection/collection.dart'
@@ -25,6 +24,7 @@ import '../../library/mixed_feed_cache.dart';
 import '../../plugins/creator_library.dart';
 import 'mixed_feed_settings.dart';
 import '../../plugins/gallery_preferences.dart';
+import 'gallery_pinch_config.dart';
 import '../../plugins/mixed_creator_controller.dart';
 import '../../plugins/mixed_creator_preferences.dart';
 import '../../plugins/mixed_browse_scheme.dart';
@@ -1689,7 +1689,7 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
         scrollController: _scroll,
         allLoadedWorks: () => _feed.works,
         child: TimelinePinchScaleWrapper(
-          grid: GridPinchConfig(
+          grid: gridPinchConfig(
             widget.registry.gallery,
             _settingsKey,
             _settings,

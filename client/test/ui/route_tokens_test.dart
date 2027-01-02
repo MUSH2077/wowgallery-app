@@ -24,7 +24,7 @@ void main() {
     expect(WowDesignTokens.sharedElementMotion.inMilliseconds, 380);
   });
   testWidgets(
-    'peer and push differ and bypass transitions with reduced motion',
+    'peer uses calm fade, push uses subtle slide, and reduced motion bypasses both',
     (tester) async {
       for (final reduced in [true, false]) {
         for (final level in WowRouteLevel.values) {
@@ -46,14 +46,24 @@ void main() {
           );
           final page = find.text('page');
           expect(
-            find.ancestor(
-              of: page,
-              matching: find.byType(
-                level == WowRouteLevel.peer ? ScaleTransition : SlideTransition,
-              ),
-            ),
+            find.ancestor(of: page, matching: find.byType(ScaleTransition)),
+            findsNothing,
+          );
+          expect(
+            find.ancestor(of: page, matching: find.byType(FadeTransition)),
             reduced ? findsNothing : findsOneWidget,
           );
+          final slides = find.ancestor(
+            of: page,
+            matching: find.byType(SlideTransition),
+          );
+          if (reduced || level == WowRouteLevel.peer) {
+            expect(slides, findsNothing);
+          } else {
+            expect(slides, findsOneWidget);
+            final slide = tester.widget<SlideTransition>(slides);
+            expect(slide.position.value.dx, lessThanOrEqualTo(0.03));
+          }
         }
       }
     },

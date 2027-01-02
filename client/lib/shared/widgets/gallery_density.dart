@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import '../../core/design_tokens.dart';
 import '../../core/haptics.dart';
 import '../../core/host_strings.dart';
-import '../../core/preferences.dart';
-import '../../plugins/gallery_state.dart';
 import 'wow_toast.dart';
 
 double galleryCardWidth(Map<String, dynamic> values, {bool landscape = false}) {
@@ -45,20 +43,22 @@ bool compactCards(Map<String, dynamic> settings) =>
     settings['showMediaBadges'] == false;
 
 class GridPinchConfig {
-  const GridPinchConfig(
-    this.gallery,
-    this.scope,
-    this.settings, {
+  const GridPinchConfig({
+    required this.owner,
+    required this.scope,
+    required this.settings,
+    required this.onSave,
     this.host = false,
   });
-  final GalleryState gallery;
+  final Object owner;
   final String scope;
   final bool host;
   final Map<String, dynamic> settings;
+  final Future<void> Function(Map<String, dynamic> changes) onSave;
   bool get available =>
       const {'grid', 'masonry', 'image'}.contains(settings['layout']);
   Object get revision => (
-    gallery,
+    owner,
     scope,
     host,
     settings['layout'],
@@ -66,18 +66,7 @@ class GridPinchConfig {
     settings['columnsPortrait'],
     settings['columnsLandscape'],
   );
-  Future<void> save(Map<String, dynamic> changes) async {
-    if (!loadLocalAppPreferences(
-      gallery.store.preferences,
-    ).rememberBrowsePinch) {
-      return;
-    }
-    if (host) {
-      await gallery.changeHostDisplay(scope, changes);
-    } else {
-      await gallery.changeDisplay(scope, changes);
-    }
-  }
+  Future<void> save(Map<String, dynamic> changes) => onSave(changes);
 }
 
 class GalleryDensity extends InheritedWidget {
@@ -196,7 +185,7 @@ class _GalleryPinchState extends State<GalleryPinch> {
     final old = oldWidget.config, next = widget.config;
     if (old.revision == next.revision) return;
     // Do not dismiss the HUD on the notification from our own successful save.
-    if (old.gallery == next.gallery &&
+    if (old.owner == next.owner &&
         old.host == next.host &&
         old.scope == next.scope &&
         old.settings['layout'] == next.settings['layout'] &&

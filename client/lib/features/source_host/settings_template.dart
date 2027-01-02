@@ -6,7 +6,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/design_tokens.dart';
 import 'source_branding.dart';
 import 'settings_location.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 
@@ -163,6 +163,15 @@ class SourceSettingsTemplate {
         Icons.checklist_outlined,
         sourceSpecific: true,
       ),
+      'start-page': SourceSettingsEntry(
+        'start-page',
+        isZh ? '默认首页' : 'Default Home Page',
+        isZh
+            ? '设置进入此来源时默认打开的栏目、入口或声明式页面'
+            : 'Choose the default tab, entry, or declarative page when opening this source',
+        Icons.home_outlined,
+        sourceSpecific: true,
+      ),
       'bottom-bar': SourceSettingsEntry(
         'bottom-bar',
         isZh ? '内部底栏编排' : 'Source Bottom Bar',
@@ -265,6 +274,7 @@ class SourceSettingsTemplate {
       ]),
       SourceSettingsGroup(ht('hInstancesAndPlugins442'), [
         entries['capabilities']!,
+        entries['start-page']!,
         entries['bottom-bar']!,
         entries['appearance']!,
         entries['advanced']!,

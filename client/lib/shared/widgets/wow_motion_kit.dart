@@ -19,38 +19,19 @@ Widget wowPageTransition(
   final reverse = animation.status == AnimationStatus.reverse;
   final eased = animation.drive(
     CurveTween(
-      curve: reverse
-          ? WowDesignTokens.outQuadExit.flipped
-          : WowDesignTokens.outQuintEnter,
+      curve: reverse ? Curves.easeInCubic.flipped : Curves.easeOutCubic,
     ),
   );
   final push = level == WowRouteLevel.push;
   return FadeTransition(
-    opacity: push
-        ? eased
-        : animation.drive(
-            CurveTween(
-              curve: reverse
-                  ? const Interval(0, .75, curve: WowDesignTokens.outQuadExit)
-                  : const Interval(
-                      .15,
-                      1,
-                      curve: WowDesignTokens.standardEasing,
-                    ),
-            ),
-          ),
+    opacity: eased,
     child: push
         ? SlideTransition(
             textDirection: Directionality.of(context),
             position: Tween(
-              begin: const Offset(.08, 0),
+              begin: const Offset(0.025, 0),
               end: Offset.zero,
             ).animate(eased),
-            child: child,
-          )
-        : useScale
-        ? ScaleTransition(
-            scale: Tween(begin: .98, end: 1.0).animate(eased),
             child: child,
           )
         : child,
@@ -60,8 +41,8 @@ Widget wowPageTransition(
 PageRouteBuilder<T> wowBidirectionalRoute<T>({
   required WidgetBuilder builder,
   bool reducedMotion = false,
-  Duration enterDuration = WowDesignTokens.sharedElementMotion,
-  Duration exitDuration = WowDesignTokens.standardReverseMotion,
+  Duration enterDuration = const Duration(milliseconds: 180),
+  Duration exitDuration = const Duration(milliseconds: 160),
   bool useScale = true,
   WowRouteLevel level = WowRouteLevel.push,
 }) => PageRouteBuilder<T>(

@@ -41,9 +41,12 @@ void main() {
         await registry.gallery.seen.mark(second, true);
         await show(tester, registry, GalleryLibrary(registry, 'sample.one'));
         expect(find.byTooltip(ht('hSeenHistoryPolicy')), findsNothing);
-        expect(find.text(ht('hRecordBrowsingHistory258')), findsOneWidget);
-        await tester.ensureVisible(find.text(ht('hClearHistorySeen')));
-        await tester.tap(find.text(ht('hClearHistorySeen')));
+        expect(find.text(ht('hRecordBrowsingHistory258')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('history-clear-button')));
+        await settleWithIo(tester);
+        await tester.tap(
+          find.widgetWithText(FilledButton, ht('hClearBrowsingHistory382')),
+        );
         await settleWithIo(tester);
         final states = await registry.gallery.seen.states([first, second]);
         expect(states[registry.gallery.seen.key(first)], false);

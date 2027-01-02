@@ -5,6 +5,7 @@ import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
 import 'gallery_viewer.dart';
+import 'wow_creator_tile.dart' show CreatorAvatarHero, creatorAvatarHeroTag;
 
 String creatorImageFailureReason(Object error) => error is SourceImageFailure
     ? '${ht(error.phase == SourceImageFailurePhase.decode ? 'hCreatorImageDecodeFailed' : 'hCreatorImageReadFailed')} · ${sourceError(error.cause)}'
@@ -43,6 +44,8 @@ class GalleryCreatorHeader extends StatelessWidget {
     this.onAvatarImageResult,
     this.onHeaderImageResult,
     this.preserveImageSpace = false,
+    this.enableAvatarHero = true,
+    this.avatarHeroTag,
     super.key,
   });
   final SourceRegistry registry;
@@ -52,6 +55,8 @@ class GalleryCreatorHeader extends StatelessWidget {
   final VoidCallback? onAvatarLongPress, onHeaderLongPress;
   final ValueChanged<Object?>? onAvatarImageResult, onHeaderImageResult;
   final bool preserveImageSpace;
+  final bool enableAvatarHero;
+  final Object? avatarHeroTag;
 
   Widget _image(
     BuildContext context,
@@ -211,15 +216,34 @@ class GalleryCreatorHeader extends StatelessWidget {
                       color: theme.colorScheme.surface,
                       shape: BoxShape.circle,
                     ),
-                    child: ClipOval(
-                      child: _image(
-                        context,
-                        'avatar',
-                        avatar,
-                        onAvatarLongPress,
-                        onAvatarImageResult,
-                      ),
-                    ),
+                    child: () {
+                      final avatarChild = ClipOval(
+                        child: _image(
+                          context,
+                          'avatar',
+                          avatar,
+                          onAvatarLongPress,
+                          onAvatarImageResult,
+                        ),
+                      );
+                      final heroRef = avatar.ref ?? creator;
+                      final effectiveTag = enableAvatarHero
+                          ? (avatarHeroTag ??
+                                (heroRef.instanceId.isNotEmpty &&
+                                        heroRef.id.isNotEmpty
+                                    ? creatorAvatarHeroTag(
+                                        heroRef.instanceId,
+                                        heroRef.id,
+                                      )
+                                    : null))
+                          : null;
+                      return effectiveTag == null
+                          ? avatarChild
+                          : CreatorAvatarHero(
+                              tag: effectiveTag,
+                              child: avatarChild,
+                            );
+                    }(),
                   ),
                 ),
               ),

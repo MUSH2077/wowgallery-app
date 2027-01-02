@@ -61,7 +61,7 @@ import 'external_entity_actions.dart';
 import '../../library/external_entity.dart';
 import '../../library/library_providers.dart' show creatorLibraryProvider;
 import '../../library/library_activity.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 String sourcePath(String id) => '/sources/${Uri.encodeComponent(id)}';
@@ -382,6 +382,7 @@ class SourceScaffold extends ConsumerWidget {
               ],
             ),
     );
+    final localTabs = localScope?.tabs();
     final scaffold = AnnotatedRegion<SystemUiOverlayStyle>(
       value: wowSystemOverlayStyle(context),
       child: WowNavigationScaffold(
@@ -406,16 +407,17 @@ class SourceScaffold extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             )),
-                  bottom: localScope == null
+                  bottom: localTabs == null
                       ? appBarBottom
                       : PreferredSize(
                           preferredSize: Size.fromHeight(
-                            52 + (appBarBottom?.preferredSize.height ?? 0),
+                            localTabs.preferredSize.height +
+                                (appBarBottom?.preferredSize.height ?? 0),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              localScope.tabs(),
+                              localTabs,
                               if (appBarBottom != null) appBarBottom!,
                             ],
                           ),

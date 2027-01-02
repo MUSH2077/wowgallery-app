@@ -1,5 +1,5 @@
 import '../../core/design_tokens.dart';
-import '../../plugins/gallery_preferences.dart';
+import '../../core/gallery_card_slots.dart';
 import 'gallery_card_color.dart';
 import 'gallery_density.dart';
 import 'gallery_panels.dart';
@@ -7,7 +7,7 @@ import '../../core/theme.dart';
 import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import '../../features/source_host/gallery_scroll_restore.dart';
+import 'gallery_scroll_restore.dart';
 import 'wow_components.dart';
 
 /// Natural-ratio media already fits its frame; cropping applies to fixed frames.
@@ -535,18 +535,20 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
   Map<String, dynamic> get settings => widget.settings;
   int get itemCount => widget.itemCount;
   Object _identity(int i) => widget.itemKey?.call(i) ?? i;
-  Widget _wrap(Object identity, Widget child) => KeyedSubtree(
-    key: _keys.putIfAbsent(identity, GlobalKey.new),
-    child: widget.itemKey == null || widget.sliverBuilder != null
-        ? child
-        : WowFlipItem(
-            id: identity,
-            radius: settings['layout'] == 'list'
-                ? 16
-                : (settings['tileRadius'] as num? ?? 2).toDouble(),
-            child: child,
-          ),
-  );
+  Widget _wrap(Object identity, Widget child) {
+    final layout = settings['layout'];
+    final flipRadius = switch (layout) {
+      'list' || 'post' => WowDesignTokens.controlRadius,
+      'image' => 0.0,
+      _ => (settings['tileRadius'] as num? ?? 24).toDouble(),
+    };
+    return KeyedSubtree(
+      key: _keys.putIfAbsent(identity, GlobalKey.new),
+      child: widget.itemKey == null || widget.sliverBuilder != null
+          ? child
+          : WowFlipItem(id: identity, radius: flipRadius, child: child),
+    );
+  }
 
   Widget cardBuilder(BuildContext context, int index, bool fixed) =>
       _wrap(_identity(index), widget.cardBuilder!(context, index, fixed));

@@ -1028,15 +1028,24 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                       fromHeroContext,
                                       toHeroContext,
                                     ) {
-                                      return FittedBox(
-                                        fit: BoxFit.contain,
-                                        child: Material(
-                                          type: MaterialType.transparency,
-                                          child: SizedBox(
-                                            width: renderedWidth,
-                                            child:
-                                                (toHeroContext.widget as Hero)
-                                                    .child,
+                                      final shuttleHero =
+                                          (flightDirection ==
+                                                      HeroFlightDirection.push
+                                                  ? toHeroContext.widget
+                                                  : fromHeroContext.widget)
+                                              as Hero;
+                                      return ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          tileRadius,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.contain,
+                                          child: Material(
+                                            type: MaterialType.transparency,
+                                            child: SizedBox(
+                                              width: renderedWidth,
+                                              child: shuttleHero.child,
+                                            ),
                                           ),
                                         ),
                                       );

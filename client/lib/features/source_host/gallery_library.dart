@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../core/design_tokens.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../core/host_strings.dart';
 import 'package:flutter/material.dart';
@@ -5,10 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../library/library_providers.dart';
+import '../../plugins/gallery_preferences.dart';
 import '../../plugins/source_registry.dart';
 import 'source_widgets.dart';
+import '../../shared/widgets/gallery_card_view.dart';
+import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_components.dart';
+import 'gallery_browse_display.dart';
 import 'gallery_catalog.dart';
+import 'gallery_controls.dart';
 import 'gallery_detail_link.dart';
 import 'source_local_scope.dart';
 import 'work_selection_overlay.dart';
@@ -141,6 +148,33 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
     );
   }
 
+  double _historyAspectRatio(SourceWork work) {
+    final first = work.assets.firstOrNull;
+    final width = (first?['width'] as num?)?.toDouble() ?? 0;
+    final height = (first?['height'] as num?)?.toDouble() ?? 0;
+    final ratio = height > 0 ? width / height : 0;
+    if (ratio.isFinite && ratio > 0) return ratio.clamp(0.45, 2.4).toDouble();
+    return 0.78;
+  }
+
+  Future<void> _confirmClearHistory(BuildContext context) async {
+    final confirmed = await showWowConfirmDialog(
+      context: context,
+      title: ht('hClearBrowsingHistory382'),
+      message: ht('hClearHistorySeen'),
+      confirmLabel: ht('hClearBrowsingHistory382'),
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await widget.registry.gallery.clearHistory(widget.instanceId);
+    } catch (error) {
+      if (context.mounted) {
+        showWowToast(context, sourceError(error), tone: WowToastTone.error);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
@@ -266,6 +300,10 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
             ),
           );
         }
+        final display = widget.registry.gallery.display(widget.instanceId);
+        final cardSettings = display['layout'] == 'timeline'
+            ? <String, dynamic>{...display, 'layout': 'masonry'}
+            : display;
         return SourceScaffold(
           instanceId: widget.instanceId,
           title: ht('hBrowsingHistory329'),
@@ -274,113 +312,127 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
             hintText: ht('hSearchHistoricalWorks470'),
             onChanged: (v) => setState(() => _query = v),
           ),
+          actions: [
+            GalleryOptionsButton.declarative(
+              spec: GalleryOptionsSpec(
+                sections: [
+                  GalleryOptionsSectionSpec(
+                    id: 'display',
+                    label: ht('hDisplay420'),
+                    icon: Icons.grid_view_outlined,
+                    builder: (_, _) => GalleryBrowseDisplay(
+                      widget.registry,
+                      widget.instanceId,
+                      sections: const [
+                        GalleryDisplaySection.layout,
+                        GalleryDisplaySection.cards,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('history-clear-button'),
+              tooltip: ht('hClearHistorySeen'),
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: () => unawaited(_confirmClearHistory(context)),
+            ),
+          ],
           showNavigation: inLocalScope,
           resolveDescription: inLocalScope,
-          body: Column(
-            children: [
-              SwitchListTile(
-                title: Text(ht('hRecordBrowsingHistory258')),
-                value: state['recordHistory'] != false,
-                onChanged: (v) => _change((s) => {...s, 'recordHistory': v}),
-              ),
-              TextButton(
-                onPressed: () async {
-                  try {
-                    await widget.registry.gallery.clearHistory(
-                      widget.instanceId,
-                    );
-                  } catch (error) {
-                    if (context.mounted) {
-                      showWowToast(
-                        context,
-                        sourceError(error),
-                        tone: WowToastTone.error,
-                      );
-                    }
-                  }
-                },
-                child: Text(ht('hClearHistorySeen')),
-              ),
-              Expanded(
-                child: history.isEmpty
-                    ? Center(child: Text(ht('hNoBrowsingHistory338')))
-                    : WorkSelectionHost(
-                        registry: widget.registry,
-                        controller: _historySelection,
-                        scopeKey: 'history|${widget.instanceId}|$_query',
-                        scrollController: _historyScroll,
-                        allLoadedWorks: () => [
-                          for (final item in history)
-                            widget.registry.gallery.present(
-                              SourceWork.fromJson(widget.instanceId, item),
-                            ),
-                        ],
-                        batchActionsBuilder: (ctx, selected) => [
-                          WorkBatchAction(
-                            icon: Icons.favorite_outline_rounded,
-                            label: ht('hSelectionSaveToLibrary'),
-                            onPressed: (works) async {
-                              if (works.isEmpty) return;
-                              final store = ProviderScope.containerOf(
-                                ctx,
-                                listen: false,
-                              ).read(localFavoritesProvider).asData?.value;
-                              if (store == null) return;
-                              var saved = 0;
-                              for (final work in works) {
-                                final source = widget.registry.store.findOrNull(
-                                  work.instanceId,
-                                );
-                                if (source == null) continue;
-                                await store.add(work, source);
-                                saved++;
-                              }
-                              if (!ctx.mounted) return;
-                              showWowToast(
-                                ctx,
-                                ht('hSelectionSavedToLibraryCount', [saved]),
-                                tone: WowToastTone.success,
-                              );
-                              if (mounted) _historySelection.clear();
-                            },
-                          ),
-                          WorkBatchAction(
-                            icon: Icons.delete_outline_rounded,
-                            label: ht('hDeleteRecord423'),
-                            destructive: true,
-                            onPressed: (works) async {
-                              if (works.isEmpty) return;
-                              final ids = {for (final work in works) work.id};
-                              await _change(
-                                (s) => {
-                                  ...s,
-                                  'history': jsonMaps(s['history'])
-                                      .where((v) => !ids.contains(v['id']))
-                                      .toList(),
-                                },
-                              );
-                              _historySelection.clear();
-                            },
-                          ),
-                        ],
-                        child: GridView.builder(
-                          controller: _historyScroll,
-                          padding: const EdgeInsets.all(8),
+          body: history.isEmpty
+              ? WowEmptyState(
+                  icon: Icons.history_rounded,
+                  title: ht('hNoBrowsingHistory338'),
+                )
+              : WorkSelectionHost(
+                  registry: widget.registry,
+                  controller: _historySelection,
+                  scopeKey: 'history|${widget.instanceId}|$_query',
+                  scrollController: _historyScroll,
+                  allLoadedWorks: () => [
+                    for (final item in history)
+                      widget.registry.gallery.present(
+                        SourceWork.fromJson(widget.instanceId, item),
+                      ),
+                  ],
+                  batchActionsBuilder: (ctx, selected) => [
+                    WorkBatchAction(
+                      icon: Icons.favorite_outline_rounded,
+                      label: ht('hSelectionSaveToLibrary'),
+                      onPressed: (works) async {
+                        if (works.isEmpty) return;
+                        final store = ProviderScope.containerOf(
+                          ctx,
+                          listen: false,
+                        ).read(localFavoritesProvider).asData?.value;
+                        if (store == null) return;
+                        var saved = 0;
+                        for (final work in works) {
+                          final source = widget.registry.store.findOrNull(
+                            work.instanceId,
+                          );
+                          if (source == null) continue;
+                          await store.add(work, source);
+                          saved++;
+                        }
+                        if (!ctx.mounted) return;
+                        showWowToast(
+                          ctx,
+                          ht('hSelectionSavedToLibraryCount', [saved]),
+                          tone: WowToastTone.success,
+                        );
+                        if (mounted) _historySelection.clear();
+                      },
+                    ),
+                    WorkBatchAction(
+                      icon: Icons.delete_outline_rounded,
+                      label: ht('hDeleteRecord423'),
+                      destructive: true,
+                      onPressed: (works) async {
+                        if (works.isEmpty) return;
+                        final ids = {for (final work in works) work.id};
+                        await _change(
+                          (s) => {
+                            ...s,
+                            'history': jsonMaps(
+                              s['history'],
+                            ).where((v) => !ids.contains(v['id'])).toList(),
+                          },
+                        );
+                        _historySelection.clear();
+                      },
+                    ),
+                  ],
+                  child: CustomScrollView(
+                    controller: _historyScroll,
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                        sliver: GalleryCardSliver(
+                          settings: cardSettings,
                           itemCount: history.length,
-                          gridDelegate:
-                              SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 250,
-                                mainAxisExtent:
-                                    190 +
-                                    105 *
-                                        MediaQuery.textScalerOf(
-                                          context,
-                                        ).scale(1),
-                              ),
-                          itemBuilder: (context, index) {
+                          itemKey: (index) => '${history[index]['id']}',
+                          cardBuilder: (context, index, fixed) {
                             final item = history[index];
                             final work = widget.registry.gallery.present(
                               SourceWork.fromJson(widget.instanceId, item),
+                            );
+                            final creatorName = jsonMap(
+                              item['creator'],
+                            )['name']?.toString();
+                            final deleteButton = IconButton(
+                              tooltip: ht('hDeleteRecord423'),
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () => _change(
+                                (s) => {
+                                  ...s,
+                                  'history': jsonMaps(s['history'])
+                                      .where((v) => v['id'] != item['id'])
+                                      .toList(),
+                                },
+                              ),
                             );
                             return GalleryDetailLink(
                               siblings: () => history.map(
@@ -401,92 +453,62 @@ class _GalleryLibraryState extends State<GalleryLibrary> {
                                 final selection = WorkSelectionScope.readOf(
                                   context,
                                 );
-                                return Card(
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: () {
-                                      if (selection != null &&
-                                          selection.showSelectionBar) {
-                                        selection.toggle(work);
-                                        return;
-                                      }
-                                      open();
-                                    },
-                                    enableFeedback: false,
-                                    onLongPress: selection == null
-                                        ? null
-                                        : () => selection.startDragSelect(work),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: SizedBox(
-                                            width: double.infinity,
-                                            child: media,
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                          ),
-                                          child: Text(
-                                            '${item['title']}',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Padding(
-                                                padding: const EdgeInsets.only(
-                                                  left: 8,
-                                                ),
-                                                child: Text(
-                                                  galleryDate(
-                                                    item['visitedAt'],
-                                                  ),
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.labelSmall,
-                                                ),
-                                              ),
-                                            ),
-                                            IconButton(
-                                              tooltip: ht('hDeleteRecord423'),
-                                              icon: const Icon(
-                                                Icons.close,
-                                                size: 18,
-                                              ),
-                                              onPressed: () => _change(
-                                                (s) => {
-                                                  ...s,
-                                                  'history':
-                                                      jsonMaps(s['history'])
-                                                          .where(
-                                                            (v) =>
-                                                                v['id'] !=
-                                                                item['id'],
-                                                          )
-                                                          .toList(),
-                                                },
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
+                                final framedMedia = AspectRatio(
+                                  aspectRatio: fixed
+                                      ? 1
+                                      : _historyAspectRatio(work),
+                                  child: media,
+                                );
+                                return GalleryCardView(
+                                  settings: cardSettings,
+                                  media: framedMedia,
+                                  title: '${item['title'] ?? ''}',
+                                  pageCount: work.pageCount,
+                                  creatorName:
+                                      creatorName != null &&
+                                          creatorName.isNotEmpty
+                                      ? creatorName
+                                      : null,
+                                  timestamps: [
+                                    Text(
+                                      galleryDate(item['visitedAt']),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelSmall,
                                     ),
-                                  ),
+                                  ],
+                                  listTrailing: deleteButton,
+                                  cardData: cardSettings['layout'] == 'list'
+                                      ? const {}
+                                      : {
+                                          CardSnapSlot.topRight: [deleteButton],
+                                        },
+                                  onTap: () {
+                                    if (selection != null &&
+                                        selection.showSelectionBar) {
+                                      selection.toggle(work);
+                                      return;
+                                    }
+                                    open();
+                                  },
+                                  onLongPress: selection == null
+                                      ? null
+                                      : () => selection.startDragSelect(work),
                                 );
                               },
                             );
                           },
                         ),
                       ),
-              ),
-            ],
-          ),
+                      SliverPadding(
+                        padding: wowScrollPadding(
+                          context,
+                          const EdgeInsets.only(bottom: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         );
       },
     );

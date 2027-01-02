@@ -12,6 +12,7 @@ import 'package:wowgallery/features/source_host/source_browser.dart';
 import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
+import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 
 class FrontendRegistry extends FixtureRegistry {
@@ -209,7 +210,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TabBar), findsNothing);
       expect(find.text('Visited'), findsOneWidget);
-      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byType(GalleryCardSliver), findsOneWidget);
       await tester.pumpWidget(
         app(
           registry,

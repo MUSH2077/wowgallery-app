@@ -18,7 +18,7 @@ import 'package:wowgallery/library/library_providers.dart';
 import 'package:wowgallery/plugins/creator_library.dart';
 import 'package:wowgallery/plugins/local_favorites.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
-import 'package:wowgallery/shared/widgets/host_action_theme.dart';
+import 'package:wowgallery/features/source_host/host_action_theme.dart';
 import 'source_host_test.dart' show fixture, FixtureRegistry;
 import 'gallery_post_feed_test.dart' show PostRegistry, post;
 import 'gallery_detail_preview_test.dart' show waitForDecodedImage;
