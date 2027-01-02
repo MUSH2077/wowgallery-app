@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/source_tab_bar_policy.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/gallery_continuation.dart';
@@ -1153,11 +1154,13 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         );
       }
       _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
+      _registry?.tabBars.removeListener(_onTabBarsChanged);
       _registry = registry;
       _seenPolicyRevision = registry.capabilityPolicies.revision(
         widget.instanceId,
       );
       registry.capabilityPolicies.addListener(_onPolicyChanged);
+      registry.tabBars.addListener(_onTabBarsChanged);
       _mutationVersion =
           registry.gallery.mutation(widget.instanceId)['version'] as int? ?? 0;
       registry.gallery.presentation.addListener(_galleryChanged);
@@ -2033,6 +2036,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
+  void _onTabBarsChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _onPolicyChanged() {
     final registry = _registry;
     if (!mounted || registry == null) return;
@@ -2169,6 +2176,18 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                 widget.instanceId,
                                 policy.copyWith(disabledEntries: nextDisabled),
                               );
+                              await registry.tabBars.resetScope(
+                                widget.instanceId,
+                                SourceTabBarStore.browseDestinationsScope(
+                                  _section,
+                                ),
+                              );
+                              for (final d in targetDestinations) {
+                                await registry.tabBars.resetScope(
+                                  widget.instanceId,
+                                  SourceTabBarStore.browseEntriesScope(d.id),
+                                );
+                              }
                               if (!sheetContext.mounted) return;
                               setSheetState(() {});
                             },
@@ -2742,6 +2761,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     _cancellation?.cancel();
     _filterDebounce?.cancel();
     _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
+    _registry?.tabBars.removeListener(_onTabBarsChanged);
     _registry?.gallery.presentation.removeListener(_galleryChanged);
     _session?.removeListener(_sessionChanged);
     unawaited(_saveNavigation().catchError(_errorMessage));
@@ -3156,17 +3176,24 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final rawDescription =
                   registry.cachedRawDescription(widget.instanceId) ??
                   _description!;
-              final browseDestinations = _description!.navigation.destinations
+              final rawBrowseDestinations = _description!
+                  .navigation
+                  .destinations
                   .where(
                     (d) =>
                         (d.kind == 'browse' || d.kind == 'history') &&
                         d.section == _section,
                   )
                   .toList();
-              final swipeableBrowseDestinations = _description!
-                  .navigation
-                  .destinations
-                  .where((d) => d.kind == 'browse' && d.section == _section)
+              final destScope = SourceTabBarStore.browseDestinationsScope(
+                _section,
+              );
+              final browseDestinations = registry.tabBars
+                  .layoutFor(widget.instanceId, destScope)
+                  .resolve(rawBrowseDestinations, (d) => d.id, minVisible: 1)
+                  .visible;
+              final swipeableBrowseDestinations = browseDestinations
+                  .where((d) => d.kind == 'browse')
                   .toList();
               final rawDestinations = rawDescription.navigation.destinations
                   .where(
@@ -3192,10 +3219,23 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final hiddenEntryCount = rawEntryIds
                   .where((id) => !visibleEntryIds.contains(id))
                   .length;
-              final visibleEntries = [
+              final rawVisibleEntries = [
                 for (final entry in _description!.capabilities.entries)
                   if (visibleEntryIds.contains(entry['id'])) entry,
               ];
+              final entryScope = _destination == null
+                  ? null
+                  : SourceTabBarStore.browseEntriesScope(_destination!);
+              final visibleEntries = entryScope == null
+                  ? rawVisibleEntries
+                  : registry.tabBars
+                        .layoutFor(widget.instanceId, entryScope)
+                        .resolve(
+                          rawVisibleEntries,
+                          (e) => '${e['id']}',
+                          minVisible: 1,
+                        )
+                        .visible;
               final showDestinationBar =
                   widget.operation == 'browse' &&
                   !widget.personalSubpage &&
@@ -3209,6 +3249,68 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final totalHiddenCount =
                   (hiddenDestinationCount > 0 ? hiddenDestinationCount : 0) +
                   hiddenEntryCount;
+              final sectionRawEntryIds = <String>{
+                for (final d in rawDestinations) ...d.entries,
+              };
+              final policy = registry.capabilityPolicies.policyFor(
+                widget.instanceId,
+              );
+              final enabledSectionEntryCount = sectionRawEntryIds
+                  .where((id) => !policy.disabledEntries.contains(id))
+                  .length;
+              final canEditTabs = !widget.personalSubpage;
+
+              Future<void> removeDestination(String destId) async {
+                final target = rawBrowseDestinations
+                    .where((d) => d.id == destId)
+                    .firstOrNull;
+                if (target == null || target.entries.isEmpty) return;
+                final nextDisabled = {
+                  ...policy.disabledEntries,
+                  ...target.entries,
+                };
+                final remaining = sectionRawEntryIds
+                    .where((id) => !nextDisabled.contains(id))
+                    .length;
+                if (remaining < 1) {
+                  showWowToast(
+                    context,
+                    isZh ? '至少保留一个可见分区' : 'Keep at least one visible section',
+                  );
+                  return;
+                }
+                await registry.capabilityPolicies.setPolicy(
+                  widget.instanceId,
+                  policy.copyWith(disabledEntries: nextDisabled),
+                );
+                if (!context.mounted) return;
+                showWowToast(
+                  context,
+                  isZh ? '已隐藏频道，可点击 + 恢复' : 'Channel hidden — tap + to restore',
+                );
+              }
+
+              Future<void> removeEntry(String entryId) async {
+                if (enabledSectionEntryCount <= 1) {
+                  showWowToast(
+                    context,
+                    isZh ? '至少保留一个可见分区' : 'Keep at least one visible section',
+                  );
+                  return;
+                }
+                await registry.capabilityPolicies.setEntryEnabled(
+                  widget.instanceId,
+                  entryId,
+                  false,
+                );
+                if (!context.mounted) return;
+                showWowToast(
+                  context,
+                  isZh
+                      ? '已隐藏子栏目，可点击 + 恢复'
+                      : 'Section hidden — tap + to restore',
+                );
+              }
 
               return Column(
                 children: [
@@ -3226,7 +3328,14 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       primaryItems: showDestinationBar
                           ? [
                               for (final group in browseDestinations)
-                                WowScopeItem(id: group.id, label: group.label),
+                                WowScopeItem(
+                                  id: group.id,
+                                  label: group.label,
+                                  removable:
+                                      canEditTabs &&
+                                      browseDestinations.length > 1 &&
+                                      group.entries.isNotEmpty,
+                                ),
                             ]
                           : const [],
                       selectedPrimaryId: _destination,
@@ -3238,12 +3347,28 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                           unawaited(_selectDestination(target));
                         }
                       },
+                      onPrimaryReorder: canEditTabs && showDestinationBar
+                          ? (oldIdx, newIdx) => unawaited(
+                              registry.tabBars.reorder(
+                                widget.instanceId,
+                                destScope,
+                                [for (final d in browseDestinations) d.id],
+                                oldIdx,
+                                newIdx,
+                              ),
+                            )
+                          : null,
+                      onPrimaryRemove: canEditTabs && showDestinationBar
+                          ? (id) => unawaited(removeDestination(id))
+                          : null,
                       secondaryItems: showEntryRail
                           ? [
                               for (final entry in visibleEntries)
                                 WowScopeItem(
                                   id: '${entry['id']}',
                                   label: '${entry['label']}',
+                                  removable:
+                                      canEditTabs && visibleEntries.length > 1,
                                 ),
                             ]
                           : const [],
@@ -3252,6 +3377,21 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       secondaryCollapsed: _subChromeCollapsed,
                       onSecondarySelected: showEntryRail
                           ? (id) => unawaited(_selectEntry(id))
+                          : null,
+                      onSecondaryReorder:
+                          canEditTabs && showEntryRail && entryScope != null
+                          ? (oldIdx, newIdx) => unawaited(
+                              registry.tabBars.reorder(
+                                widget.instanceId,
+                                entryScope,
+                                [for (final e in visibleEntries) '${e['id']}'],
+                                oldIdx,
+                                newIdx,
+                              ),
+                            )
+                          : null,
+                      onSecondaryRemove: canEditTabs && showEntryRail
+                          ? (id) => unawaited(removeEntry(id))
                           : null,
                       onAdd: widget.personalSubpage
                           ? null
@@ -3266,6 +3406,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       addButtonKey: const ValueKey('browse-partitions-add'),
                       addTooltip: isZh ? '管理频道与分区' : 'Manage sections',
                       addBadgeCount: totalHiddenCount,
+                      doneLabel: isZh ? '完成' : 'Done',
                     ),
                   if (!widget.nested && inlineFields.isNotEmpty)
                     ClipRect(

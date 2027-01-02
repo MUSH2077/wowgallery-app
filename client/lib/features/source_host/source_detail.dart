@@ -743,38 +743,11 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
 
   List<Map<String, dynamic>> _shellPages(SourceDescription? descriptor) {
     if (descriptor != null) {
-      final streams = descriptor.creatorStreams;
-      if (streams.isNotEmpty) {
-        return descriptor.creatorPages(
-          {
-            'pages': [
-              for (final s in streams)
-                {
-                  'operation': s.operation,
-                  'label': s.label,
-                  'parameters': s.parameters,
-                },
-            ],
-          },
-          works: ht('hWork686'),
-          bookmarks: ht('hFavorite449'),
-        );
-      }
-      if (descriptor.capabilities.supports('creatorWorks')) {
-        return descriptor.creatorPages(
-          {
-            'pages': [
-              {
-                'operation': 'creatorWorks',
-                'label': ht('hWork686'),
-                'parameters': const <String, dynamic>{},
-              },
-            ],
-          },
-          works: ht('hWork686'),
-          bookmarks: ht('hFavorite449'),
-        );
-      }
+      return descriptor.creatorPages(
+        const <String, dynamic>{},
+        works: ht('hWork686'),
+        bookmarks: ht('hFavorite449'),
+      );
     }
     return [
       {'id': 'works', 'operation': 'creatorWorks', 'label': ht('hWork686')},
@@ -794,6 +767,9 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
             registry,
             widget.creatorRef,
             preview.toPreviewCreatorMap(),
+            key: ValueKey(
+              'creator-header:${widget.creatorRef.instanceId}:${widget.creatorRef.id}',
+            ),
           )
         : (!hasCover && !hasAvatar)
         ? const SizedBox.shrink()
@@ -930,7 +906,11 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
         title: preview.displayName ?? ht('hCreator124'),
         body: GalleryCreatorPages(
           widget.creatorRef,
+          key: ValueKey(
+            'creator-pages:${widget.creatorRef.instanceId}:${widget.creatorRef.id}',
+          ),
           pages: shellPages,
+          tabBarStore: liveRegistry?.tabBars,
           header: _buildPreviewHeader(context, liveRegistry, preview),
           profile: const _CreatorShellLoadingBody(),
           pageBodies: canLoadWorksInParallel
@@ -1015,13 +995,24 @@ class _SourceCreatorState extends ConsumerState<SourceCreator>
       ),
       body: GalleryCreatorPages(
         widget.creatorRef,
+        key: ValueKey(
+          'creator-pages:${widget.creatorRef.instanceId}:${widget.creatorRef.id}',
+        ),
         pages: pages,
+        tabBarStore: _registry!.tabBars,
         header: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GalleryCreatorHeader(_registry!, widget.creatorRef, value),
+              GalleryCreatorHeader(
+                _registry!,
+                widget.creatorRef,
+                value,
+                key: ValueKey(
+                  'creator-header:${widget.creatorRef.instanceId}:${widget.creatorRef.id}',
+                ),
+              ),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final compact =

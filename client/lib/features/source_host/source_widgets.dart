@@ -909,17 +909,26 @@ class _SourceImageState extends State<SourceImage> {
     super.didUpdateWidget(old);
     final previous = old.ref;
     final current = widget.ref;
-    if (old.registry != widget.registry ||
-        previous.work.instanceId != current.work.instanceId ||
-        previous.work.id != current.work.id ||
-        previous.id != current.id ||
-        previous.quality != current.quality ||
-        previous.variantId != current.variantId ||
+    final sameAsset =
+        old.registry == widget.registry &&
+        previous.work.instanceId == current.work.instanceId &&
+        previous.work.id == current.work.id &&
+        previous.id == current.id &&
+        previous.quality == current.quality &&
+        previous.variantId == current.variantId;
+    final thumbnailHintChanged =
+        sameAsset &&
+        widget.ref.quality == 'thumbnail' &&
+        !const DeepCollectionEquality().equals(_usedHint, _thumbnailHint());
+    if (!sameAsset ||
         old.coverOnly != widget.coverOnly ||
         old.cancellation != widget.cancellation ||
+        thumbnailHintChanged ||
         (_retryableFailure && _hasFreshHint())) {
-      _size = null;
-      _load();
+      if (!sameAsset) {
+        _size = null;
+      }
+      _load(preserveSyncFile: sameAsset);
     } else if ((!old.naturalSize && widget.naturalSize) ||
         (old.onNaturalSize == null && widget.onNaturalSize != null)) {
       unawaited(_readSize());
@@ -953,8 +962,9 @@ class _SourceImageState extends State<SourceImage> {
     return hint;
   }
 
-  void _load() {
+  void _load({bool preserveSyncFile = false}) {
     final latency = Stopwatch()..start();
+    final previousSyncFile = preserveSyncFile ? _syncFile : null;
     _slowThumbnail = false;
     _retryableFailure = false;
     _resolvedFile = null;
@@ -973,15 +983,17 @@ class _SourceImageState extends State<SourceImage> {
     final syncHit = widget.acceptedWork == null
         ? widget.registry.peekCachedMediaSync(widget.ref, hint: hint)
         : null;
-    _syncFile = syncHit;
-    if (syncHit != null) {
-      _lease = widget.registry.retainMedia(syncHit);
-      _resolvedFile = syncHit;
-      if (widget.onFileReady != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || generation != _generation) return;
-          widget.onFileReady?.call(syncHit);
-        });
+    _syncFile = syncHit ?? previousSyncFile;
+    if (_syncFile != null) {
+      _lease = widget.registry.retainMedia(_syncFile!);
+      if (syncHit != null) {
+        _resolvedFile = syncHit;
+        if (widget.onFileReady != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || generation != _generation) return;
+            widget.onFileReady?.call(syncHit);
+          });
+        }
       }
     }
     if (_card) {

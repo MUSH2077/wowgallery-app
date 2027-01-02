@@ -491,12 +491,9 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
-        await tester.drag(
-          find.byType(WowEditorialTabStrip),
-          const Offset(120, 0),
-        );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.drag(find.text('甲'), const Offset(120, 0));
+        await tester.pump(const Duration(milliseconds: 100));
         expect(editSelected, 'a');
         expect(tester.takeException(), isNull);
       },
@@ -601,6 +598,175 @@ void main() {
           ),
         );
         expect(revealedOpacity.opacity, 1.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Declarative direct-manipulation tab bar editing', () {
+    testWidgets(
+      'WowEditorialTabStrip enters edit mode on long-press, deletes with red x, enforces minVisibleItems, reorders via drag, and exits on done',
+      (tester) async {
+        final items = <WowScopeItem>[
+          const WowScopeItem(id: 'a', label: '作品', removable: true),
+          const WowScopeItem(id: 'b', label: '收藏', removable: true),
+          const WowScopeItem(id: 'c', label: '资料', removable: true),
+        ];
+        String selected = 'a';
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                body: Center(
+                  child: WowEditorialTabStrip(
+                    items: items,
+                    selectedId: selected,
+                    onSelected: (id) => setState(() => selected = id),
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final moved = items.removeAt(oldIndex);
+                        items.insert(newIndex, moved);
+                      });
+                    },
+                    onRemoveItem: (id) {
+                      setState(() {
+                        items.removeWhere((e) => e.id == id);
+                      });
+                    },
+                    doneLabel: '完成',
+                    doneButtonKey: const ValueKey('strip-done'),
+                    minVisibleItems: 1,
+                    shatterOnRemove: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Long-press enters edit mode and shows red '×' delete badges + Done pill.
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('作品')),
+        );
+        await tester.pump(const Duration(milliseconds: 650));
+        await gesture.up();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.byKey(const ValueKey('strip-done')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rail-delete:a')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rail-delete:b')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rail-delete:c')), findsOneWidget);
+
+        // Drag 'c' (资料) onto 'a' (作品) to reorder.
+        await tester.dragFrom(
+          tester.getCenter(find.text('资料')),
+          tester.getCenter(find.text('作品')) - tester.getCenter(find.text('资料')),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(items.map((e) => e.id).toList(), ['c', 'a', 'b']);
+
+        // Delete two items; last remaining item MUST lose its red '×' (zero lockout).
+        await tester.tap(find.byKey(const ValueKey('rail-delete:c')));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const ValueKey('rail-delete:a')));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(items.map((e) => e.id).toList(), ['b']);
+        expect(find.byKey(const ValueKey('rail-delete:b')), findsNothing);
+
+        // Tap Done exits edit mode.
+        await tester.tap(find.byKey(const ValueKey('strip-done')));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const ValueKey('strip-done')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WowIntegratedScopeHeader expands secondary row in edit mode, isolates L1/L2 drag scopes, and honors reduced motion',
+      (tester) async {
+        final primary = <WowScopeItem>[
+          const WowScopeItem(id: 'home', label: '推荐', removable: true),
+          const WowScopeItem(id: 'disc', label: '发现', removable: true),
+        ];
+        final secondary = <WowScopeItem>[
+          const WowScopeItem(id: 'illust', label: '插画', removable: true),
+          const WowScopeItem(id: 'manga', label: '漫画', removable: true),
+        ];
+        var primaryReorders = 0;
+        var secondaryReorders = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildDarkTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => WowIntegratedScopeHeader(
+                  primaryItems: primary,
+                  selectedPrimaryId: 'home',
+                  onPrimarySelected: (_) {},
+                  onPrimaryReorder: (o, n) => setState(() {
+                    primaryReorders++;
+                    final moved = primary.removeAt(o);
+                    primary.insert(n, moved);
+                  }),
+                  onPrimaryRemove: (_) {},
+                  secondaryItems: secondary,
+                  selectedSecondaryId: 'illust',
+                  onSecondarySelected: (_) {},
+                  secondaryCollapsed: true,
+                  onSecondaryReorder: (o, n) => setState(() {
+                    secondaryReorders++;
+                    final moved = secondary.removeAt(o);
+                    secondary.insert(n, moved);
+                  }),
+                  onSecondaryRemove: (_) {},
+                  doneLabel: '完成',
+                  doneButtonKey: const ValueKey('header-done'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Long-press L1 enters edit mode, expands collapsed L2, shows ONE Done button.
+        await tester.longPress(find.text('推荐'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const ValueKey('header-done')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rail-delete:home')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('rail-delete:illust')),
+          findsOneWidget,
+        );
+
+        // Attempt to drag L1 item onto L2 item — MUST be rejected (isolated scope tokens).
+        await tester.dragFrom(
+          tester.getCenter(find.text('发现')),
+          tester.getCenter(find.text('插画')) - tester.getCenter(find.text('发现')),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(primaryReorders, 0);
+        expect(secondaryReorders, 0);
+
+        // Dragging within L2 succeeds.
+        await tester.dragFrom(
+          tester.getCenter(find.text('漫画')),
+          tester.getCenter(find.text('插画')) - tester.getCenter(find.text('漫画')),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(secondaryReorders, 1);
+        expect(secondary.map((e) => e.id).toList(), ['manga', 'illust']);
+
+        await tester.tap(find.byKey(const ValueKey('header-done')));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const ValueKey('header-done')), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

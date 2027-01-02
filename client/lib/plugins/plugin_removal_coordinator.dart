@@ -112,6 +112,7 @@ class PluginRemovalPreview {
       check();
       await registry.appearance.removeInstance(instance);
       await registry.bottomBars.removeInstance(instance);
+      await registry.tabBars.removeInstance(instance);
       await registry.capabilityPolicies.removeInstance(instance);
     }
     await registry.store.removeInstances(ids, checkCurrent: check);

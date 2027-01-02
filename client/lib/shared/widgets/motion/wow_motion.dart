@@ -45,6 +45,7 @@ class _WowSpringPressState extends State<WowSpringPress>
   }
 
   void _animateTo(double target) {
+    if (!mounted) return;
     final sim = SpringSimulation(
       widget.spring,
       _controller.value,

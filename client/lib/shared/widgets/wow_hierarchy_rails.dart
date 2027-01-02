@@ -32,6 +32,150 @@ class WowScopeItem {
   final Key? itemKey;
 }
 
+class _RailDragPayload {
+  const _RailDragPayload(this.scopeToken, this.itemId);
+  final Object scopeToken;
+  final String itemId;
+}
+
+void _playRailShatterOverlay(
+  BuildContext context,
+  GlobalKey? itemKey,
+  Color color,
+) {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  final ctx = itemKey?.currentContext;
+  if (overlay == null || ctx == null) return;
+  final box = ctx.findRenderObject() as RenderBox?;
+  if (box == null || !box.hasSize || !box.attached) return;
+  final center = box.localToGlobal(box.size.center(Offset.zero));
+  const burstSize = 64.0;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => Positioned(
+      left: center.dx - burstSize / 2,
+      top: center.dy - burstSize / 2,
+      child: WowShatterBurst(
+        color: color,
+        size: burstSize,
+        onCompleted: () {
+          if (entry.mounted) entry.remove();
+        },
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+class _RailDoneButton extends StatelessWidget {
+  const _RailDoneButton({
+    required this.label,
+    required this.onPressed,
+    this.compact = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: WowSpringPress(
+        pressedScale: 0.94,
+        onTap: () {
+          unawaited(WowHaptics.selectionClick());
+          onPressed();
+        },
+        child: Container(
+          constraints: BoxConstraints(
+            minHeight: compact ? 30 : 34,
+            minWidth: 48,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+            border: Border.all(
+              color: scheme.primary.withValues(alpha: 0.45),
+              width: 0.8,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_rounded,
+                size: compact ? 14 : 15,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: compact ? 12 : 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _buildRailDragFeedback(
+  BuildContext context,
+  WowScopeItem item,
+  WowDesignTokens tokens,
+  ColorScheme scheme,
+) => Material(
+  type: MaterialType.transparency,
+  child: Container(
+    constraints: const BoxConstraints(minHeight: 34),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: tokens.raised,
+      borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
+      border: Border.all(color: scheme.primary, width: 1.2),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (item.icon != null) ...[
+          Icon(item.icon, size: 14, color: scheme.primary),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          item.label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: tokens.text,
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
 /// Sleek extensible `+` button anchored to hierarchy rails so users can
 /// restore or add hidden/declarative partitions without ever being locked out.
 ///
@@ -341,6 +485,13 @@ class WowEditorialTabStrip extends StatefulWidget {
     this.jiggleAnimation,
     this.onItemLongPress,
     this.onRemoveItem,
+    this.onEditingChanged,
+    this.onReorderItem,
+    this.minVisibleItems = 1,
+    this.doneLabel,
+    this.doneButtonKey,
+    this.shatterOnRemove = true,
+    this.dragScopeToken,
     this.enableStretch = true,
     this.padding,
     super.key,
@@ -362,6 +513,13 @@ class WowEditorialTabStrip extends StatefulWidget {
   final Animation<double>? jiggleAnimation;
   final ValueChanged<String>? onItemLongPress;
   final ValueChanged<String>? onRemoveItem;
+  final ValueChanged<bool>? onEditingChanged;
+  final void Function(int oldIndex, int newIndex)? onReorderItem;
+  final int minVisibleItems;
+  final String? doneLabel;
+  final Key? doneButtonKey;
+  final bool shatterOnRemove;
+  final Object? dragScopeToken;
   final bool enableStretch;
   final EdgeInsetsGeometry? padding;
 
@@ -374,6 +532,57 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
         TickerProviderStateMixin,
         _SlidingRailThumbState<WowEditorialTabStrip> {
   String? _lastScrubbedId;
+  bool _selfEditing = false;
+  String? _activeLongPressDragId;
+  AnimationController? _ownedJiggleCtrl;
+  final Object _defaultDragScopeToken = Object();
+
+  bool get _isEditing => widget.editing || _selfEditing;
+  bool get _canDirectEdit =>
+      widget.onReorderItem != null || widget.onRemoveItem != null;
+  Object get _dragScope => widget.dragScopeToken ?? _defaultDragScopeToken;
+
+  Animation<double> _effectiveJiggle() {
+    if (widget.jiggleAnimation != null) return widget.jiggleAnimation!;
+    final ctrl = _ownedJiggleCtrl ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    return ctrl;
+  }
+
+  void _syncJiggleState() {
+    if (widget.jiggleAnimation != null) return;
+    final reduced = mounted && MediaQuery.disableAnimationsOf(context);
+    if (_isEditing && !reduced) {
+      final ctrl = _ownedJiggleCtrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 260),
+      );
+      if (!ctrl.isAnimating) ctrl.repeat();
+    } else {
+      _ownedJiggleCtrl?.stop();
+    }
+  }
+
+  void _enterEditMode() {
+    if (!_canDirectEdit || _isEditing) return;
+    unawaited(WowHaptics.heavyImpact());
+    setState(() => _selfEditing = true);
+    _syncJiggleState();
+    widget.onEditingChanged?.call(true);
+    scheduleThumbMeasure(snap: true);
+  }
+
+  void _exitEditMode() {
+    if (!_selfEditing && !widget.editing) return;
+    if (_selfEditing) {
+      setState(() => _selfEditing = false);
+    }
+    _syncJiggleState();
+    widget.onEditingChanged?.call(false);
+    scheduleThumbMeasure(snap: true);
+  }
 
   @override
   List<WowScopeItem> get railItems => widget.items;
@@ -392,11 +601,20 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncJiggleState();
+  }
+
+  @override
   void didUpdateWidget(WowEditorialTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldIds = oldWidget.items.map((e) => '${e.id}:${e.label}').join('|');
     final newIds = widget.items.map((e) => '${e.id}:${e.label}').join('|');
     syncItemKeys();
+    if (oldWidget.editing != widget.editing) {
+      _syncJiggleState();
+    }
     if (oldWidget.compact != widget.compact ||
         oldWidget.inline != widget.inline) {
       scheduleThumbMeasure(
@@ -411,6 +629,12 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
     } else if (oldWidget.selectedId != widget.selectedId) {
       scheduleThumbMeasure(scrollToSelected: true);
     }
+  }
+
+  @override
+  void dispose() {
+    _ownedJiggleCtrl?.dispose();
+    super.dispose();
   }
 
   void _selectFromScrub(Offset globalPosition) {
@@ -437,6 +661,10 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
     final tokens = WowDesignTokens.of(context);
     final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final isEditing = _isEditing;
+    final showDoneButton =
+        isEditing &&
+        (_selfEditing || (widget.editing && widget.onEditingChanged != null));
     final selectedSize = widget.compact ? 14.5 : 15.5;
     final unselectedSize = widget.compact ? 13.5 : 14.5;
     final textScale =
@@ -445,7 +673,7 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
         ? math.max(34.0, 20.0 + 14.0 * textScale.clamp(1.0, 2.0))
         : math.max(36.0, 22.0 + 14.0 * textScale.clamp(1.0, 2.0));
 
-    final enableScrub = !widget.editing && (widget.inline || !isOverflowing);
+    final enableScrub = !isEditing && (widget.inline || !isOverflowing);
     final strip = GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: !enableScrub
@@ -465,6 +693,7 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
           : () => _lastScrubbedId = null,
       child: Stack(
         key: trackKey,
+        clipBehavior: Clip.none,
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -477,10 +706,12 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
                   widget.items[i],
                   index: i,
                   tokens: tokens,
+                  scheme: scheme,
                   selectedSize: selectedSize,
                   unselectedSize: unselectedSize,
                   itemHeight: itemHeight,
                   reduced: reduced,
+                  isEditing: isEditing,
                 ),
               ],
               if (widget.onAdd != null) ...[
@@ -493,9 +724,18 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
                   inline: true,
                 ),
               ],
+              if (showDoneButton) ...[
+                const SizedBox(width: 6),
+                _RailDoneButton(
+                  key: widget.doneButtonKey,
+                  label: widget.doneLabel ?? '完成',
+                  compact: widget.compact,
+                  onPressed: _exitEditMode,
+                ),
+              ],
             ],
           ),
-          if (hasMeasuredThumb)
+          if (hasMeasuredThumb && !isEditing)
             AnimatedBuilder(
               animation: Listenable.merge([thumbLeft, thumbWidth]),
               builder: (context, _) {
@@ -547,6 +787,9 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
           child: SingleChildScrollView(
             controller: scrollController,
             scrollDirection: Axis.horizontal,
+            physics: isEditing ? const NeverScrollableScrollPhysics() : null,
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.only(top: isEditing ? 6 : 0),
             child: strip,
           ),
         ),
@@ -559,10 +802,12 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
     WowScopeItem item, {
     required int index,
     required WowDesignTokens tokens,
+    required ColorScheme scheme,
     required double selectedSize,
     required double unselectedSize,
     required double itemHeight,
     required bool reduced,
+    required bool isEditing,
   }) {
     final selected = item.id == widget.selectedId;
     final fg = selected ? tokens.text : tokens.muted;
@@ -611,20 +856,41 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
       ),
     );
 
-    if (widget.editing &&
+    final canRemove =
+        isEditing &&
         item.removable &&
-        widget.jiggleAnimation != null &&
-        widget.onRemoveItem != null) {
+        widget.onRemoveItem != null &&
+        widget.items.length > widget.minVisibleItems;
+
+    if (isEditing) {
       content = WowJiggleDeleteBadge(
         editing: true,
-        jiggleAnimation: widget.jiggleAnimation!,
+        jiggleAnimation: _effectiveJiggle(),
         phase: index * 0.9,
-        onDelete: () => widget.onRemoveItem!(item.id),
+        deleteKey: canRemove ? ValueKey('rail-delete:${item.id}') : null,
+        deleteLabel: item.label,
+        onDelete: canRemove
+            ? () {
+                unawaited(WowHaptics.mediumImpact());
+                if (widget.shatterOnRemove) {
+                  _playRailShatterOverlay(
+                    context,
+                    itemKeys[item.id],
+                    tokens.danger,
+                  );
+                }
+                widget.onRemoveItem!(item.id);
+              }
+            : null,
         child: content,
       );
     }
 
-    return Semantics(
+    final handleLongPress = widget.onItemLongPress != null
+        ? () => widget.onItemLongPress!(item.id)
+        : (_canDirectEdit && !isEditing ? _enterEditMode : null);
+
+    Widget interactive = Semantics(
       selected: selected,
       button: true,
       label: item.semanticLabel ?? item.label,
@@ -632,17 +898,98 @@ class _WowEditorialTabStripState extends State<WowEditorialTabStrip>
         key: item.itemKey,
         pressedScale: 0.95,
         onTap: () {
+          if (isEditing) return;
           if (!selected) {
             unawaited(WowHaptics.selectionClick());
             widget.onSelected(item.id);
           }
         },
-        onLongPress: widget.onItemLongPress == null
-            ? null
-            : () => widget.onItemLongPress!(item.id),
+        onLongPress: handleLongPress,
         child: content,
       ),
     );
+
+    if (widget.onReorderItem != null && widget.items.length > 1) {
+      final baseInteractive = interactive;
+      final payload = _RailDragPayload(_dragScope, item.id);
+      final feedback = _buildRailDragFeedback(context, item, tokens, scheme);
+      final draggingChild = Opacity(opacity: 0.28, child: baseInteractive);
+      interactive = DragTarget<_RailDragPayload>(
+        onWillAcceptWithDetails: (details) =>
+            details.data.scopeToken == _dragScope &&
+            details.data.itemId != item.id,
+        onAcceptWithDetails: (details) {
+          final oldIndex = widget.items.indexWhere(
+            (e) => e.id == details.data.itemId,
+          );
+          final newIndex = widget.items.indexWhere((e) => e.id == item.id);
+          if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex) return;
+          unawaited(WowHaptics.selectionClick());
+          widget.onReorderItem!(oldIndex, newIndex);
+        },
+        builder: (context, candidateData, _) {
+          final targeted = candidateData.isNotEmpty;
+          Widget child = targeted
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(
+                      WowDesignTokens.pillRadius,
+                    ),
+                    border: Border.all(color: scheme.primary, width: 1.0),
+                  ),
+                  child: baseInteractive,
+                )
+              : baseInteractive;
+          // Keep LongPressDraggable mounted while its own initial press-and-hold
+          // gesture is active so Flutter never disposes the live RenderPointerListener.
+          // Once released in edit mode, switch to immediate Draggable for effortless
+          // slide-to-reorder.
+          if (isEditing && _activeLongPressDragId != item.id) {
+            return Draggable<_RailDragPayload>(
+              key: ValueKey('rail-imm-drag:${item.id}'),
+              data: payload,
+              feedback: feedback,
+              childWhenDragging: draggingChild,
+              child: child,
+            );
+          }
+          return LongPressDraggable<_RailDragPayload>(
+            key: ValueKey('rail-drag:${item.id}'),
+            data: payload,
+            feedback: feedback,
+            childWhenDragging: draggingChild,
+            onDragStarted: () {
+              _activeLongPressDragId = item.id;
+              if (isEditing) return;
+              if (widget.onItemLongPress != null) {
+                widget.onItemLongPress!(item.id);
+              } else {
+                _enterEditMode();
+              }
+            },
+            onDragEnd: (_) {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            onDraggableCanceled: (_, _) {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            onDragCompleted: () {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            child: child,
+          );
+        },
+      );
+    }
+
+    return interactive;
   }
 }
 
@@ -667,6 +1014,13 @@ class WowSubScopeRail extends StatefulWidget {
     this.jiggleAnimation,
     this.onItemLongPress,
     this.onRemoveItem,
+    this.onEditingChanged,
+    this.onReorderItem,
+    this.minVisibleItems = 1,
+    this.doneLabel,
+    this.doneButtonKey,
+    this.shatterOnRemove = true,
+    this.dragScopeToken,
     this.enableStretch = true,
     this.padding,
     super.key,
@@ -686,6 +1040,13 @@ class WowSubScopeRail extends StatefulWidget {
   final Animation<double>? jiggleAnimation;
   final ValueChanged<String>? onItemLongPress;
   final ValueChanged<String>? onRemoveItem;
+  final ValueChanged<bool>? onEditingChanged;
+  final void Function(int oldIndex, int newIndex)? onReorderItem;
+  final int minVisibleItems;
+  final String? doneLabel;
+  final Key? doneButtonKey;
+  final bool shatterOnRemove;
+  final Object? dragScopeToken;
   final bool enableStretch;
   final EdgeInsetsGeometry? padding;
 
@@ -695,6 +1056,58 @@ class WowSubScopeRail extends StatefulWidget {
 
 class _WowSubScopeRailState extends State<WowSubScopeRail>
     with TickerProviderStateMixin, _SlidingRailThumbState<WowSubScopeRail> {
+  bool _selfEditing = false;
+  String? _activeLongPressDragId;
+  AnimationController? _ownedJiggleCtrl;
+  final Object _defaultDragScopeToken = Object();
+
+  bool get _isEditing => widget.editing || _selfEditing;
+  bool get _canDirectEdit =>
+      widget.onReorderItem != null || widget.onRemoveItem != null;
+  Object get _dragScope => widget.dragScopeToken ?? _defaultDragScopeToken;
+
+  Animation<double> _effectiveJiggle() {
+    if (widget.jiggleAnimation != null) return widget.jiggleAnimation!;
+    final ctrl = _ownedJiggleCtrl ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    return ctrl;
+  }
+
+  void _syncJiggleState() {
+    if (widget.jiggleAnimation != null) return;
+    final reduced = mounted && MediaQuery.disableAnimationsOf(context);
+    if (_isEditing && !reduced) {
+      final ctrl = _ownedJiggleCtrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 260),
+      );
+      if (!ctrl.isAnimating) ctrl.repeat();
+    } else {
+      _ownedJiggleCtrl?.stop();
+    }
+  }
+
+  void _enterEditMode() {
+    if (!_canDirectEdit || _isEditing) return;
+    unawaited(WowHaptics.heavyImpact());
+    setState(() => _selfEditing = true);
+    _syncJiggleState();
+    widget.onEditingChanged?.call(true);
+    scheduleThumbMeasure(snap: true);
+  }
+
+  void _exitEditMode() {
+    if (!_selfEditing && !widget.editing) return;
+    if (_selfEditing) {
+      setState(() => _selfEditing = false);
+    }
+    _syncJiggleState();
+    widget.onEditingChanged?.call(false);
+    scheduleThumbMeasure(snap: true);
+  }
+
   @override
   List<WowScopeItem> get railItems => widget.items;
 
@@ -712,11 +1125,20 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncJiggleState();
+  }
+
+  @override
   void didUpdateWidget(WowSubScopeRail oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldIds = oldWidget.items.map((e) => '${e.id}:${e.label}').join('|');
     final newIds = widget.items.map((e) => '${e.id}:${e.label}').join('|');
     syncItemKeys();
+    if (oldWidget.editing != widget.editing) {
+      _syncJiggleState();
+    }
     if (oldIds != newIds ||
         oldWidget.compact != widget.compact ||
         oldWidget.editing != widget.editing) {
@@ -727,6 +1149,12 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
     } else if (oldWidget.selectedId != widget.selectedId) {
       scheduleThumbMeasure(scrollToSelected: true);
     }
+  }
+
+  @override
+  void dispose() {
+    _ownedJiggleCtrl?.dispose();
+    super.dispose();
   }
 
   @override
@@ -741,6 +1169,10 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final isEditing = _isEditing;
+    final showDoneButton =
+        isEditing &&
+        (_selfEditing || (widget.editing && widget.onEditingChanged != null));
     final baseFont = widget.compact ? 12.0 : 13.0;
     final textScale =
         MediaQuery.textScalerOf(context).scale(baseFont) / baseFont;
@@ -752,7 +1184,9 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
     final rail = SingleChildScrollView(
       controller: scrollController,
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      physics: isEditing ? const NeverScrollableScrollPhysics() : null,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.only(top: isEditing ? 6 : 2, bottom: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -760,8 +1194,9 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
           if (widget.items.isNotEmpty)
             Stack(
               key: trackKey,
+              clipBehavior: Clip.none,
               children: [
-                if (hasMeasuredThumb)
+                if (hasMeasuredThumb && !isEditing)
                   AnimatedBuilder(
                     animation: Listenable.merge([thumbLeft, thumbWidth]),
                     builder: (context, _) {
@@ -797,6 +1232,7 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
                         baseFont: baseFont,
                         itemHeight: itemHeight,
                         reduced: reduced,
+                        isEditing: isEditing,
                       ),
                     ],
                   ],
@@ -812,6 +1248,15 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
               badgeCount: widget.addBadgeCount,
               compact: widget.compact,
               inline: true,
+            ),
+          ],
+          if (showDoneButton) ...[
+            const SizedBox(width: 6),
+            _RailDoneButton(
+              key: widget.doneButtonKey,
+              label: widget.doneLabel ?? '完成',
+              compact: widget.compact,
+              onPressed: _exitEditMode,
             ),
           ],
         ],
@@ -851,6 +1296,7 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
     required double baseFont,
     required double itemHeight,
     required bool reduced,
+    required bool isEditing,
   }) {
     final selected = item.id == widget.selectedId;
     final fg = selected
@@ -900,20 +1346,41 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
       ),
     );
 
-    if (widget.editing &&
+    final canRemove =
+        isEditing &&
         item.removable &&
-        widget.jiggleAnimation != null &&
-        widget.onRemoveItem != null) {
+        widget.onRemoveItem != null &&
+        widget.items.length > widget.minVisibleItems;
+
+    if (isEditing) {
       content = WowJiggleDeleteBadge(
         editing: true,
-        jiggleAnimation: widget.jiggleAnimation!,
+        jiggleAnimation: _effectiveJiggle(),
         phase: index * 0.8,
-        onDelete: () => widget.onRemoveItem!(item.id),
+        deleteKey: canRemove ? ValueKey('rail-delete:${item.id}') : null,
+        deleteLabel: item.label,
+        onDelete: canRemove
+            ? () {
+                unawaited(WowHaptics.mediumImpact());
+                if (widget.shatterOnRemove) {
+                  _playRailShatterOverlay(
+                    context,
+                    itemKeys[item.id],
+                    tokens.danger,
+                  );
+                }
+                widget.onRemoveItem!(item.id);
+              }
+            : null,
         child: content,
       );
     }
 
-    return Semantics(
+    final handleLongPress = widget.onItemLongPress != null
+        ? () => widget.onItemLongPress!(item.id)
+        : (_canDirectEdit && !isEditing ? _enterEditMode : null);
+
+    Widget interactive = Semantics(
       selected: selected,
       enabled: widget.enabled,
       button: true,
@@ -923,17 +1390,98 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
         enabled: widget.enabled,
         pressedScale: 0.95,
         onTap: () {
+          if (isEditing) return;
           if (!selected && widget.enabled) {
             unawaited(WowHaptics.selectionClick());
             widget.onSelected(item.id);
           }
         },
-        onLongPress: widget.onItemLongPress == null
-            ? null
-            : () => widget.onItemLongPress!(item.id),
+        onLongPress: handleLongPress,
         child: content,
       ),
     );
+
+    if (widget.onReorderItem != null && widget.items.length > 1) {
+      final baseInteractive = interactive;
+      final payload = _RailDragPayload(_dragScope, item.id);
+      final feedback = _buildRailDragFeedback(context, item, tokens, scheme);
+      final draggingChild = Opacity(opacity: 0.28, child: baseInteractive);
+      interactive = DragTarget<_RailDragPayload>(
+        onWillAcceptWithDetails: (details) =>
+            details.data.scopeToken == _dragScope &&
+            details.data.itemId != item.id,
+        onAcceptWithDetails: (details) {
+          final oldIndex = widget.items.indexWhere(
+            (e) => e.id == details.data.itemId,
+          );
+          final newIndex = widget.items.indexWhere((e) => e.id == item.id);
+          if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex) return;
+          unawaited(WowHaptics.selectionClick());
+          widget.onReorderItem!(oldIndex, newIndex);
+        },
+        builder: (context, candidateData, _) {
+          final targeted = candidateData.isNotEmpty;
+          Widget child = targeted
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(
+                      WowDesignTokens.pillRadius,
+                    ),
+                    border: Border.all(color: scheme.primary, width: 1.0),
+                  ),
+                  child: baseInteractive,
+                )
+              : baseInteractive;
+          // Keep LongPressDraggable mounted while its own initial press-and-hold
+          // gesture is active so Flutter never disposes the live RenderPointerListener.
+          // Once released in edit mode, switch to immediate Draggable for effortless
+          // slide-to-reorder.
+          if (isEditing && _activeLongPressDragId != item.id) {
+            return Draggable<_RailDragPayload>(
+              key: ValueKey('rail-imm-drag:${item.id}'),
+              data: payload,
+              feedback: feedback,
+              childWhenDragging: draggingChild,
+              child: child,
+            );
+          }
+          return LongPressDraggable<_RailDragPayload>(
+            key: ValueKey('rail-drag:${item.id}'),
+            data: payload,
+            feedback: feedback,
+            childWhenDragging: draggingChild,
+            onDragStarted: () {
+              _activeLongPressDragId = item.id;
+              if (isEditing) return;
+              if (widget.onItemLongPress != null) {
+                widget.onItemLongPress!(item.id);
+              } else {
+                _enterEditMode();
+              }
+            },
+            onDragEnd: (_) {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            onDraggableCanceled: (_, _) {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            onDragCompleted: () {
+              if (_activeLongPressDragId == item.id && mounted) {
+                setState(() => _activeLongPressDragId = null);
+              }
+            },
+            child: child,
+          );
+        },
+      );
+    }
+
+    return interactive;
   }
 }
 
@@ -945,7 +1493,7 @@ class _WowSubScopeRailState extends State<WowSubScopeRail>
 /// - **Tight 2-row fallback**: When L1 has 4+ tabs (e.g. Bilibili), labels are
 ///   wide, text scale > 1.35x, or only one level exists, stacks flush-left L1
 ///   above collapsible L2 with zero dead space and one unified `+` button.
-class WowIntegratedScopeHeader extends StatelessWidget {
+class WowIntegratedScopeHeader extends StatefulWidget {
   const WowIntegratedScopeHeader({
     required this.primaryItems,
     required this.selectedPrimaryId,
@@ -961,6 +1509,14 @@ class WowIntegratedScopeHeader extends StatelessWidget {
     this.addBadgeCount = 0,
     this.primaryKey,
     this.secondaryKey,
+    this.onPrimaryReorder,
+    this.onPrimaryRemove,
+    this.primaryMinVisibleItems = 1,
+    this.onSecondaryReorder,
+    this.onSecondaryRemove,
+    this.secondaryMinVisibleItems = 1,
+    this.doneLabel,
+    this.doneButtonKey,
     super.key,
   });
 
@@ -978,12 +1534,75 @@ class WowIntegratedScopeHeader extends StatelessWidget {
   final int addBadgeCount;
   final Key? primaryKey;
   final Key? secondaryKey;
+  final void Function(int oldIndex, int newIndex)? onPrimaryReorder;
+  final ValueChanged<String>? onPrimaryRemove;
+  final int primaryMinVisibleItems;
+  final void Function(int oldIndex, int newIndex)? onSecondaryReorder;
+  final ValueChanged<String>? onSecondaryRemove;
+  final int secondaryMinVisibleItems;
+  final String? doneLabel;
+  final Key? doneButtonKey;
+
+  @override
+  State<WowIntegratedScopeHeader> createState() =>
+      _WowIntegratedScopeHeaderState();
+}
+
+class _WowIntegratedScopeHeaderState extends State<WowIntegratedScopeHeader>
+    with SingleTickerProviderStateMixin {
+  bool _editing = false;
+  late final AnimationController _jiggleCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  final Object _primaryDragToken = Object();
+  final Object _secondaryDragToken = Object();
+
+  bool get _canEdit =>
+      widget.onPrimaryReorder != null ||
+      widget.onPrimaryRemove != null ||
+      widget.onSecondaryReorder != null ||
+      widget.onSecondaryRemove != null;
+
+  void _syncJiggle() {
+    final reduced = mounted && MediaQuery.disableAnimationsOf(context);
+    if (_editing && !reduced) {
+      if (!_jiggleCtrl.isAnimating) _jiggleCtrl.repeat();
+    } else {
+      _jiggleCtrl.stop();
+    }
+  }
+
+  void _enterEditMode(String _) {
+    if (!_canEdit || _editing) return;
+    unawaited(WowHaptics.heavyImpact());
+    setState(() => _editing = true);
+    _syncJiggle();
+  }
+
+  void _exitEditMode() {
+    if (!_editing) return;
+    setState(() => _editing = false);
+    _syncJiggle();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncJiggle();
+  }
+
+  @override
+  void dispose() {
+    _jiggleCtrl.dispose();
+    super.dispose();
+  }
 
   double _estimatePrimaryWidth(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     var total = 0.0;
-    for (var i = 0; i < primaryItems.length; i++) {
-      final item = primaryItems[i];
+    for (var i = 0; i < widget.primaryItems.length; i++) {
+      final item = widget.primaryItems[i];
       if (i > 0) total += 2;
       final tp = TextPainter(
         text: TextSpan(
@@ -1002,23 +1621,36 @@ class WowIntegratedScopeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPrimary = primaryItems.isNotEmpty;
+    final hasPrimary = widget.primaryItems.isNotEmpty;
     final hasSecondary =
-        secondaryItems.isNotEmpty && onSecondarySelected != null;
-    if (!hasPrimary && !hasSecondary && onAdd == null) {
+        widget.secondaryItems.isNotEmpty && widget.onSecondarySelected != null;
+    if (!hasPrimary && !hasSecondary && widget.onAdd == null) {
       return const SizedBox.shrink();
     }
     final tokens = WowDesignTokens.of(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final effectiveSecondaryCollapsed = !_editing && widget.secondaryCollapsed;
+    final doneButton = _editing
+        ? Padding(
+            padding: const EdgeInsets.only(right: WowDesignTokens.space8),
+            child: _RailDoneButton(
+              key: widget.doneButtonKey,
+              label: widget.doneLabel ?? '完成',
+              compact: true,
+              onPressed: _exitEditMode,
+            ),
+          )
+        : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
         final canIntegrate =
+            !_editing &&
             hasPrimary &&
             hasSecondary &&
-            primaryItems.length <= 3 &&
+            widget.primaryItems.length <= 3 &&
             textScale <= 1.35 &&
             _estimatePrimaryWidth(context) <= maxW * 0.44;
 
@@ -1034,12 +1666,17 @@ class WowIntegratedScopeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 WowEditorialTabStrip(
-                  key: primaryKey,
+                  key: widget.primaryKey,
                   compact: true,
                   inline: true,
-                  items: primaryItems,
-                  selectedId: selectedPrimaryId,
-                  onSelected: onPrimarySelected,
+                  items: widget.primaryItems,
+                  selectedId: widget.selectedPrimaryId,
+                  onSelected: widget.onPrimarySelected,
+                  onItemLongPress: _canEdit ? _enterEditMode : null,
+                  onReorderItem: widget.onPrimaryReorder,
+                  onRemoveItem: widget.onPrimaryRemove,
+                  minVisibleItems: widget.primaryMinVisibleItems,
+                  dragScopeToken: _primaryDragToken,
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -1051,17 +1688,22 @@ class WowIntegratedScopeHeader extends StatelessWidget {
                 ),
                 Expanded(
                   child: WowSubScopeRail(
-                    key: secondaryKey,
+                    key: widget.secondaryKey,
                     compact: true,
                     padding: EdgeInsets.zero,
-                    items: secondaryItems,
-                    selectedId: selectedSecondaryId,
-                    enabled: secondaryEnabled,
-                    onSelected: onSecondarySelected!,
-                    onAdd: onAdd,
-                    addTooltip: addTooltip,
-                    addButtonKey: addButtonKey,
-                    addBadgeCount: addBadgeCount,
+                    items: widget.secondaryItems,
+                    selectedId: widget.selectedSecondaryId,
+                    enabled: widget.secondaryEnabled,
+                    onSelected: widget.onSecondarySelected!,
+                    onAdd: widget.onAdd,
+                    addTooltip: widget.addTooltip,
+                    addButtonKey: widget.addButtonKey,
+                    addBadgeCount: widget.addBadgeCount,
+                    onItemLongPress: _canEdit ? _enterEditMode : null,
+                    onReorderItem: widget.onSecondaryReorder,
+                    onRemoveItem: widget.onSecondaryRemove,
+                    minVisibleItems: widget.secondaryMinVisibleItems,
+                    dragScopeToken: _secondaryDragToken,
                   ),
                 ),
               ],
@@ -1075,41 +1717,64 @@ class WowIntegratedScopeHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hasPrimary || !hasSecondary)
-              WowEditorialTabStrip(
-                key: primaryKey,
-                compact: primaryItems.length <= 3 && textScale <= 1.35,
-                items: primaryItems,
-                selectedId: selectedPrimaryId,
-                onSelected: onPrimarySelected,
-                onAdd: hasSecondary ? null : onAdd,
-                addTooltip: hasSecondary ? null : addTooltip,
-                addButtonKey: hasSecondary ? null : addButtonKey,
-                addBadgeCount: hasSecondary ? 0 : addBadgeCount,
+              Row(
+                children: [
+                  Expanded(
+                    child: WowEditorialTabStrip(
+                      key: widget.primaryKey,
+                      compact:
+                          widget.primaryItems.length <= 3 && textScale <= 1.35,
+                      items: widget.primaryItems,
+                      selectedId: widget.selectedPrimaryId,
+                      onSelected: widget.onPrimarySelected,
+                      onAdd: hasSecondary ? null : widget.onAdd,
+                      addTooltip: hasSecondary ? null : widget.addTooltip,
+                      addButtonKey: hasSecondary ? null : widget.addButtonKey,
+                      addBadgeCount: hasSecondary ? 0 : widget.addBadgeCount,
+                      editing: _editing,
+                      jiggleAnimation: _jiggleCtrl,
+                      onItemLongPress: _canEdit ? _enterEditMode : null,
+                      onReorderItem: widget.onPrimaryReorder,
+                      onRemoveItem: widget.onPrimaryRemove,
+                      minVisibleItems: widget.primaryMinVisibleItems,
+                      dragScopeToken: _primaryDragToken,
+                    ),
+                  ),
+                  if (!hasSecondary && doneButton != null) doneButton,
+                ],
               ),
             if (hasSecondary)
               ClipRect(
                 child: AnimatedAlign(
                   alignment: Alignment.topCenter,
-                  heightFactor: secondaryCollapsed ? 0.0 : 1.0,
+                  heightFactor: effectiveSecondaryCollapsed ? 0.0 : 1.0,
                   duration: reduced
                       ? Duration.zero
                       : WowDesignTokens.standardMotion,
                   curve: WowDesignTokens.emphasizedDecelerate,
                   child: AnimatedOpacity(
-                    opacity: secondaryCollapsed ? 0.0 : 1.0,
+                    opacity: effectiveSecondaryCollapsed ? 0.0 : 1.0,
                     duration: reduced
                         ? Duration.zero
                         : WowDesignTokens.fastMotion,
                     child: WowSubScopeRail(
-                      key: secondaryKey,
-                      items: secondaryItems,
-                      selectedId: selectedSecondaryId,
-                      enabled: secondaryEnabled,
-                      onSelected: onSecondarySelected!,
-                      onAdd: onAdd,
-                      addTooltip: addTooltip,
-                      addButtonKey: addButtonKey,
-                      addBadgeCount: addBadgeCount,
+                      key: widget.secondaryKey,
+                      items: widget.secondaryItems,
+                      selectedId: widget.selectedSecondaryId,
+                      enabled: widget.secondaryEnabled,
+                      onSelected: widget.onSecondarySelected!,
+                      onAdd: widget.onAdd,
+                      addTooltip: widget.addTooltip,
+                      addButtonKey: widget.addButtonKey,
+                      addBadgeCount: widget.addBadgeCount,
+                      trailing: doneButton,
+                      editing: _editing,
+                      jiggleAnimation: _jiggleCtrl,
+                      onItemLongPress: _canEdit ? _enterEditMode : null,
+                      onReorderItem: widget.onSecondaryReorder,
+                      onRemoveItem: widget.onSecondaryRemove,
+                      minVisibleItems: widget.secondaryMinVisibleItems,
+                      dragScopeToken: _secondaryDragToken,
                     ),
                   ),
                 ),
@@ -1278,7 +1943,6 @@ class _WowSegmentedPillBarState extends State<WowSegmentedPillBar>
           child: SingleChildScrollView(
             controller: scrollController,
             scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

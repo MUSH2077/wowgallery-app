@@ -75,18 +75,10 @@ class GalleryCreatorHeader extends StatelessWidget {
         ? ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
           )
-        : null;
+        : const _UnifiedCreatorBackdrop();
     if (!hasMedia) return _CreatorImagePlaceholder(avatar, status);
     return SourceImage(
-      key: ValueKey(
-        jsonEncode([
-          source!.toJson(),
-          image.requestContext,
-          kind,
-          image.data['${kind}Url'],
-          image.data['${kind}Resource'],
-        ]),
-      ),
+      key: ValueKey(jsonEncode([source!.toJson(), image.requestContext, kind])),
       registry: registry,
       ref: AssetRef(source, kind, quality: 'thumbnail'),
       asset: {

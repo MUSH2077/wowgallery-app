@@ -48,6 +48,7 @@ import '../core/network/system_proxy.dart';
 import 'source_store.dart';
 import 'source_capability_policy.dart';
 import 'source_bottom_bar_policy.dart';
+import 'source_tab_bar_policy.dart';
 import 'source_operation_policy.dart';
 import 'source_media_policy.dart';
 import 'source_browse_policy.dart';
@@ -157,13 +158,15 @@ class SourceRegistry
     PluginAppearanceStore? appearance,
     SourceCapabilityPolicyStore? capabilityPolicies,
     SourceBottomBarStore? bottomBars,
+    SourceTabBarStore? tabBars,
   }) : interactionJournal = journal ?? InteractionJournal(store.preferences),
        appearance =
            appearance ??
            PluginAppearanceStore(packages.root, store.preferences),
        capabilityPolicies =
            capabilityPolicies ?? SourceCapabilityPolicyStore(store.preferences),
-       bottomBars = bottomBars ?? SourceBottomBarStore(store.preferences) {
+       bottomBars = bottomBars ?? SourceBottomBarStore(store.preferences),
+       tabBars = tabBars ?? SourceTabBarStore(store.preferences) {
     store.unavailable = packages.blocked;
     store.secrets.writesBlocked = (id) {
       final instance = store.executionInstanceOrNull(id);
@@ -180,6 +183,7 @@ class SourceRegistry
   @override
   final SourceCapabilityPolicyStore capabilityPolicies;
   final SourceBottomBarStore bottomBars;
+  final SourceTabBarStore tabBars;
   final Map<String, int> _seenPolicyRevisions = {};
 
   void _onCapabilityPoliciesChanged() {
