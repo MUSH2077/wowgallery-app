@@ -62,33 +62,51 @@ chooseGalleryPlaybackDefaults(
   String preferredCodec = 'auto',
   bool preferHdr = false,
 }) async {
-  final videos =
+  List<SourceMediaFormat> candidatesFor({required bool enforceLimit}) =>
       catalog.videoFormats.where((format) {
         final resolution = galleryVideoResolution(format);
         return resolution != null &&
-            resolution <= limit &&
+            (!enforceLimit || resolution <= limit) &&
             (preferHdr || format.hdrType == 'sdr' || format.hdrType == null) &&
             (catalog.requestedProfileId == null ||
                 catalog.requestedProfileId == format.profileId) &&
             format.codecs != null;
-      }).toList()..sort((a, b) {
-        final codec = _codecRank(
-          b,
-          preferredCodec,
-        ).compareTo(_codecRank(a, preferredCodec));
-        if (codec != 0) return codec;
-        final resolution = galleryVideoResolution(
-          b,
-        )!.compareTo(galleryVideoResolution(a)!);
-        if (resolution != 0) return resolution;
-        if (preferHdr) {
-          final hdr = (_isHdr(b) ? 1 : 0).compareTo(_isHdr(a) ? 1 : 0);
-          if (hdr != 0) return hdr;
-        }
-        return (b.hdrType == 'sdr' ? 1 : 0).compareTo(
-          a.hdrType == 'sdr' ? 1 : 0,
-        );
-      });
+      }).toList();
+
+  var videos = candidatesFor(enforceLimit: true);
+  final aboveLimitFallback = videos.isEmpty;
+  if (aboveLimitFallback) {
+    videos = candidatesFor(enforceLimit: false);
+    if (videos.isEmpty) {
+      videos = catalog.videoFormats
+          .where((format) => galleryVideoResolution(format) != null)
+          .toList();
+    }
+  }
+  videos.sort((a, b) {
+    if (aboveLimitFallback) {
+      final resolution = galleryVideoResolution(
+        a,
+      )!.compareTo(galleryVideoResolution(b)!);
+      if (resolution != 0) return resolution;
+    }
+    final codec = _codecRank(
+      b,
+      preferredCodec,
+    ).compareTo(_codecRank(a, preferredCodec));
+    if (codec != 0) return codec;
+    if (!aboveLimitFallback) {
+      final resolution = galleryVideoResolution(
+        b,
+      )!.compareTo(galleryVideoResolution(a)!);
+      if (resolution != 0) return resolution;
+    }
+    if (preferHdr) {
+      final hdr = (_isHdr(b) ? 1 : 0).compareTo(_isHdr(a) ? 1 : 0);
+      if (hdr != 0) return hdr;
+    }
+    return (b.hdrType == 'sdr' ? 1 : 0).compareTo(a.hdrType == 'sdr' ? 1 : 0);
+  });
   final audios =
       catalog.audioFormats.where((format) => format.codecs != null).toList()
         ..sort((a, b) {
@@ -121,11 +139,28 @@ chooseGalleryPlaybackDefaults(
       break;
     }
   }
+  // If hardware codec probing rejected or returned unknown for every format
+  // (e.g. HEVC/AV1-only streams), fall back to the top-ranked track so dual
+  // engine playback (Media3 + libmpv fallback) can still attempt playback.
+  if (first == null && videos.isNotEmpty) {
+    first = videos.first;
+    if (findLower) {
+      for (final video in videos.skip(1)) {
+        if (galleryVideoResolution(video)! < galleryVideoResolution(first)!) {
+          lower = video;
+          break;
+        }
+      }
+    }
+  }
   if (first == null) return (preferred: null, lower: null);
   for (final track in audios) {
     if (!await supported(track, allowUnknown: _isAac(track))) continue;
     audio = track;
     break;
+  }
+  if (audio == null && audios.isNotEmpty) {
+    audio = audios.first;
   }
   if (audio == null && catalog.hasAudio != false) {
     return (preferred: null, lower: null);

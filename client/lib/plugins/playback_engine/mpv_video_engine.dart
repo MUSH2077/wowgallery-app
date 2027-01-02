@@ -109,11 +109,13 @@ class MpvVideoEngine extends ChangeNotifier
     implements VideoEngine, VideoEngineStartup {
   MpvVideoEngine(
     this._uri, {
+    this.externalAudioUri,
     this.externalSubtitleUri,
     this.dimensionWaitTimeout = const Duration(seconds: 12),
   });
 
   final Uri _uri;
+  final Uri? externalAudioUri;
   final Uri? externalSubtitleUri;
   final Duration dimensionWaitTimeout;
 
@@ -292,6 +294,9 @@ class MpvVideoEngine extends ChangeNotifier
     await player.open(Media(_uri.toString()), play: false);
     if (_released) return;
 
+    if (externalAudioUri != null) {
+      await player.setAudioTrack(AudioTrack.uri(externalAudioUri.toString()));
+    }
     if (externalSubtitleUri != null) {
       await player.setSubtitleTrack(
         SubtitleTrack.uri(externalSubtitleUri.toString()),

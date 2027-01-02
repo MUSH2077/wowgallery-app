@@ -47,7 +47,7 @@ final class _PreparedDashOffer {
   }
 
   static const lifetime = Duration(seconds: 10);
-  static const maxProfiles = 5;
+  static const maxProfiles = 8;
   final Duration expires;
   late final Timer _timer;
   Map<String, dynamic>? _tracks;
@@ -1086,16 +1086,15 @@ class _SourcePlaybackSessions {
         description.playback.containers.contains('application/dash+xml');
     // Only a default choice may negotiate a different container. A picker,
     // continuation or save request still authorizes exactly the selected tracks.
+    // Playback MP4 fallback is decoupled from saving/download compliance flags.
     final allowMp4 =
         automatic &&
         hasDashAccess &&
         selection != null &&
-        selection.audio != null &&
         selection.catalog.requestedProfileId == null &&
         selection.catalog.duration != null &&
         selection.catalog.sourcePreview != true &&
         selection.catalog.sourceEncrypted != true &&
-        selection.catalog.saving?.previewExcluded == true &&
         selection.video.width != null &&
         selection.video.height != null &&
         description.playback.containers.contains('video/mp4') &&
@@ -1219,13 +1218,20 @@ class _SourcePlaybackSessions {
       int? fallbackHeight;
       if (selection != null) {
         final height = raw?['fallbackHeight'];
+        final rawDuration = raw?['durationMs'];
+        final catalogDuration = selection.catalog.duration!.inMilliseconds;
+        final durationDrift = rawDuration is int
+            ? (rawDuration - catalogDuration).abs()
+            : -1;
+        final maxDrift = max(3000, (catalogDuration * 0.02).round());
         if (maxHeight == null ||
             raw?['kind'] != 'http' ||
             raw?['mimeType'] != 'video/mp4' ||
             raw?['fallbackFor'] != selectedVariant ||
             raw?['workId'] != ref.work.id ||
             raw?['assetId'] != ref.id ||
-            raw?['durationMs'] != selection.catalog.duration!.inMilliseconds ||
+            durationDrift < 0 ||
+            durationDrift > maxDrift ||
             height is! int ||
             height <= 0 ||
             height > maxHeight) {
@@ -1330,10 +1336,13 @@ class _SourcePlaybackSessions {
         'variantId': variant,
         'durationMs': catalog.duration?.inMilliseconds,
         'video': raw['video'],
-        'audio': raw['audio'],
+        if (raw['audio'] != null)
+          'audio': raw['audio']
+        else if (catalog.hasAudio == false || raw['hasAudio'] == false)
+          'hasAudio': false,
       });
       _checkSelectedTracks(selection, media);
-      for (final track in [media.video, media.audio!]) {
+      for (final track in [media.video, if (media.audio != null) media.audio!]) {
         for (final resource in [track.resource, ...track.backupResources]) {
           checkUri(Uri.parse(resource.locator));
         }
@@ -1389,12 +1398,15 @@ class _SourcePlaybackSessions {
     }
 
     bool rateMatches(String? expected, String? actual) {
-      if (expected == null) return true;
-      if (actual == null) return false;
+      if (expected == null || actual == null) return true;
       final left = ratio(expected), right = ratio(actual);
-      return left.$1 * right.$2 == right.$1 * left.$2;
+      if (left.$2 == 0 || right.$2 == 0) return true;
+      return ((left.$1 / left.$2) - (right.$1 / right.$2)).abs() <= 0.5;
     }
 
+    // CDN playurl responses may report minor bandwidth or frame-rate jitter
+    // between catalog and resolve for the same track. Keep identity, codec,
+    // dimensions, profile and HDR strictly checked.
     bool matches(SourceMediaFormat expected, SourceDashTrack actual) =>
         expected.id == actual.id &&
         (expected.profileId == null ||
@@ -1402,12 +1414,8 @@ class _SourcePlaybackSessions {
         (expected.mimeType == null ||
             expected.mimeType == actual.resource.mimeType) &&
         (expected.codecs == null || expected.codecs == actual.codecs) &&
-        (expected.bitRate == null || expected.bitRate == actual.bandwidth) &&
         (expected.width == null || expected.width == actual.width) &&
         (expected.height == null || expected.height == actual.height) &&
-        (expected.sampleRate == null ||
-            expected.sampleRate == actual.sampleRate) &&
-        (expected.channels == null || expected.channels == actual.channels) &&
         (expected.hdrType == null || expected.hdrType == actual.hdrType) &&
         rateMatches(expected.frameRate, actual.frameRate);
 

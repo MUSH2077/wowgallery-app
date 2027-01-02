@@ -674,10 +674,22 @@ class VideoPlaybackController extends ChangeNotifier {
             : null;
         Future<DashRecovery?> initEngine(VideoBackendKind backend) async {
           _activeBackend = backend;
+          final mpvVideoUri =
+              backend == VideoBackendKind.trimmedMpv &&
+                  transport is PlaybackSession &&
+                  transport.dashVideoUri != null
+              ? transport.dashVideoUri!
+              : _transport!.uri;
+          final mpvAudioUri =
+              backend == VideoBackendKind.trimmedMpv &&
+                  transport is PlaybackSession &&
+                  transport.dashVideoUri != null
+              ? transport.dashAudioUri
+              : null;
           final created = engine = _engineFactory != null
               ? _engineFactory(_transport!.uri)
               : backend == VideoBackendKind.trimmedMpv
-              ? MpvVideoEngine(_transport!.uri)
+              ? MpvVideoEngine(mpvVideoUri, externalAudioUri: mpvAudioUri)
               : NativeVideoEngine(
                   _transport!.uri,
                   useHdrSurface: surface?.useHdrSurface ?? false,
