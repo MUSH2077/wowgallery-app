@@ -15,6 +15,7 @@ import '../../shared/widgets/wow_interactive_button.dart';
 import 'gallery_creator_display.dart';
 import 'source_branding.dart';
 import 'source_identity_icon.dart';
+import 'creator_route_preview.dart';
 import 'source_widgets.dart';
 
 /// Shared capability-driven account identity model for the unified personal
@@ -292,6 +293,19 @@ class _SourcePersonalHubState extends ConsumerState<SourcePersonalHub> {
                               creatorPath(
                                 widget.instanceId,
                                 _account!.accountId!,
+                              ),
+                              extra: CreatorRoutePreview.capture(
+                                registry: widget.registry,
+                                ref: CreatorRef(
+                                  widget.instanceId,
+                                  _account!.accountId!,
+                                ),
+                                creator: {
+                                  'id': _account!.accountId!,
+                                  'displayName': _account!.displayName,
+                                  if (_account!.avatarUrl != null)
+                                    'avatarUrl': _account!.avatarUrl,
+                                },
                               ),
                             );
                           }

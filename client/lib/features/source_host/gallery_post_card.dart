@@ -8,9 +8,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
+import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/source_registry.dart';
+import '../../shared/widgets/gallery_card_color.dart';
+import '../../shared/widgets/gallery_panels.dart';
+import '../../shared/widgets/wow_components.dart';
 import 'external_entity_actions.dart';
 import 'gallery_sequence.dart';
 import 'gallery_preview_origin.dart';
@@ -46,6 +50,8 @@ class GalleryPostCard extends StatefulWidget {
     this.timestamps = const [],
     this.cardFields = const [],
     this.badges = const [],
+    this.cardTags = const {},
+    this.dynamicColor,
     this.unavailable,
     super.key,
   });
@@ -68,6 +74,8 @@ class GalleryPostCard extends StatefulWidget {
   final GalleryWorkSequence? sequence;
   final VoidCallback? onMediaOpening;
   final List<Widget> timestamps, badges;
+  final Map<String, GalleryCardTagWidgets> cardTags;
+  final Color? dynamicColor;
   final List<SourceBlock> cardFields;
   final Widget? unavailable;
   @override
@@ -519,19 +527,82 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
     final asset =
         _work.assets.elementAtOrNull(_page) ?? widget.work.assets.firstOrNull;
     final activeMedia = asset == null ? null : SourceMediaItem.fromJson(asset);
+    final activeVideo = activeMedia?.kind == SourceMediaKind.video;
     final cardData = galleryCardMetadata(
       context,
       widget.work,
       widget.cardFields,
       widget.settings,
-      video: activeMedia?.kind == SourceMediaKind.video,
+      video: activeVideo,
+      includeFallbackVideoMetrics: galleryIncludeFallbackVideoMetrics(
+        widget.registry.cachedDescription(widget.work.instanceId),
+        video: activeVideo,
+      ),
       activeMedia: activeMedia,
     );
+    final overlaySlots = <CardSnapSlot, List<Widget>>{
+      for (final e in cardData.entries) e.key: [...e.value],
+    };
+    final footerTags = <Widget>[];
+    if (_count > 1 &&
+        GalleryPreferences.badgeVisible(widget.settings, 'showPageCount')) {
+      final target = cardSlot(
+        widget.settings,
+        'showPageCount',
+        CardSnapSlot.topRight,
+      );
+      if (target == CardSnapSlot.footer) {
+        footerTags.add(
+          WowStatusBadge(label: '${_count}P', icon: Icons.layers_outlined),
+        );
+      } else {
+        (overlaySlots[target] ??= []).add(
+          WowCoverTag(label: '${_count}P', icon: Icons.layers_outlined),
+        );
+      }
+    }
+    for (final entry in widget.cardTags.entries) {
+      if (!GalleryPreferences.badgeVisible(widget.settings, entry.key)) {
+        continue;
+      }
+      final target = cardSlot(widget.settings, entry.key, CardSnapSlot.footer);
+      if (target == CardSnapSlot.footer) {
+        footerTags.add(entry.value.footer);
+      } else {
+        (overlaySlots[target] ??= []).add(entry.value.cover);
+      }
+    }
+    final slotDirections = <CardSnapSlot, CardSlotDirection>{
+      for (final slot in const [
+        CardSnapSlot.topLeft,
+        CardSnapSlot.topRight,
+        CardSnapSlot.bottomLeft,
+        CardSnapSlot.bottomRight,
+      ])
+        slot: cardSlotDirection(widget.settings, slot),
+    };
+    final harmonized =
+        widget.settings['cardStyle'] == 'dynamicColor' &&
+            widget.dynamicColor != null
+        ? harmonizeCardSurface(
+            widget.dynamicColor!,
+            Theme.of(context).brightness,
+            WowDesignTokens.of(context),
+          )
+        : null;
     final width = (asset?['width'] as num?)?.toDouble() ?? 0;
     final height = (asset?['height'] as num?)?.toDouble() ?? 0;
     final ratio = width > 0 && height > 0 ? width / height : 1.0;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return GalleryPanel(
+      radius: (widget.settings['tileRadius'] as num? ?? 24).toDouble().clamp(
+        10.0,
+        22.0,
+      ),
+      backgroundColor: harmonized?.surface,
+      borderColor: harmonized?.border,
+      animateColorDuration: widget.settings['cardStyle'] == 'dynamicColor'
+          ? WowDesignTokens.standardMotion
+          : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -614,10 +685,15 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
                     ),
                   if (widget.settings['showSourceBadge'] != false)
                     widget.sourceBadge,
-                  ...?cardData[CardSnapSlot.footer],
+                  ...?overlaySlots[CardSnapSlot.footer],
                   ...widget.timestamps,
-                  if (widget.badges.isNotEmpty)
-                    Wrap(spacing: 6, children: widget.badges),
+                  if (widget.badges.isNotEmpty || footerTags.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [...widget.badges, ...footerTags],
+                    ),
                   if (widget.settings['showTitle'] != false &&
                       (title.isNotEmpty || body.isNotEmpty)) ...[
                     const SizedBox(height: 8),
@@ -663,7 +739,8 @@ class _GalleryPostCardState extends State<GalleryPostCard> {
                               ),
                             ),
                           ),
-                    cardData,
+                    overlaySlots,
+                    directions: slotDirections,
                   ),
                 ),
               ),

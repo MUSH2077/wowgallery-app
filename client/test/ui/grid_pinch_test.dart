@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wowgallery/features/source_host/gallery_pinch_config.dart';
 import 'package:wowgallery/plugins/gallery_state.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/shared/widgets/gallery_card_view.dart';
@@ -41,7 +42,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: GalleryPinch(
-              config: GridPinchConfig(gallery, 'library', values, host: true),
+              config: gridPinchConfig(gallery, 'library', values, host: true),
               canStart: () => !selecting,
               child: RefreshIndicator(
                 onRefresh: () async {
@@ -119,4 +120,48 @@ void main() {
       expect(refresh, 1);
     });
   }
+
+  test(
+    'compact, balanced, and comfortable densities yield distinct columns and spacing on phones',
+    () {
+      for (final width in const [360.0, 390.0, 412.0]) {
+        final compactCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'compact'}),
+          0,
+          dense: false,
+          compact: true,
+        );
+        final balancedCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'balanced'}),
+          0,
+          dense: false,
+        );
+        final comfortableCols = galleryColumns(
+          width,
+          galleryCardWidth(const {'densityPortrait': 'comfortable'}),
+          0,
+          dense: false,
+        );
+        expect(compactCols, 3, reason: 'compact cols at width=$width');
+        expect(balancedCols, 2, reason: 'balanced cols at width=$width');
+        expect(comfortableCols, 1, reason: 'comfortable cols at width=$width');
+      }
+      final compactGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'compact',
+        'spacingDp': 8,
+      });
+      final balancedGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'balanced',
+        'spacingDp': 8,
+      });
+      final comfortableGap = galleryEffectiveSpacing(const {
+        'densityPortrait': 'comfortable',
+        'spacingDp': 8,
+      });
+      expect(compactGap, lessThan(balancedGap));
+      expect(balancedGap, lessThan(comfortableGap));
+    },
+  );
 }

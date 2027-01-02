@@ -20,7 +20,7 @@ import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
 import 'creator_library_actions.dart';
 import 'creator_library_order.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_interactive_button.dart';

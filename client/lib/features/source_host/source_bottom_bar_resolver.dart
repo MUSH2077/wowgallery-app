@@ -5,6 +5,7 @@ import '../../core/host_strings.dart';
 import '../../plugins/source_bottom_bar_policy.dart';
 import 'primary_navigation.dart';
 import 'source_widgets.dart' show sourceNavigationIcon;
+import 'surface/source_surface_host.dart';
 
 /// Concrete, validated bottom bar tab resolved for one source instance.
 @immutable
@@ -237,6 +238,8 @@ abstract final class SourceBottomBarResolver {
     String? explicitSection,
     Map<String, String> parameters = const {},
     String? configuredStartDestination,
+    String? configuredStartEntry,
+    String? configuredStartSurface,
     String? savedDestination,
   }) {
     if (tabs.isEmpty) return 'sec:settings';
@@ -303,7 +306,38 @@ abstract final class SourceBottomBarResolver {
     }
 
     // 6. Skip destinations that were removed or disabled by policy.
-    return tabForDestination(configuredStartDestination) ??
+    String? tabForEntry(String? entryId) {
+      if (entryId == null || entryId.isEmpty) return null;
+      final byEntry = tabs.where((t) => t.entryId == entryId).firstOrNull;
+      if (byEntry != null) return byEntry.id;
+      final owner = description?.navigation.destinations
+          .where((d) => d.kind == 'browse' && d.entries.contains(entryId))
+          .firstOrNull;
+      return tabForDestination(owner?.id);
+    }
+
+    if (configuredStartSurface != null && configuredStartSurface.isNotEmpty) {
+      final surface = resolveDeclaredSurfaces(
+        description,
+      ).where((s) => s.surfaceId == configuredStartSurface).firstOrNull;
+      if (surface != null) {
+        return tabForEntry(surface.entryId) ??
+            tabForDestination(surface.destinationId) ??
+            tabs
+                .where(
+                  (t) =>
+                      t.slot.kind == SourceBottomBarSlotKind.section &&
+                      t.section == 'browse',
+                )
+                .firstOrNull
+                ?.id ??
+            tabs.where((t) => !t.isLocal && !t.isSettings).firstOrNull?.id ??
+            tabs.first.id;
+      }
+    }
+
+    return tabForEntry(configuredStartEntry) ??
+        tabForDestination(configuredStartDestination) ??
         tabForDestination(description?.navigation.startDestination) ??
         tabForDestination(savedDestination) ??
         tabs.first.id;

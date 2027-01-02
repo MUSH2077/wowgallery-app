@@ -1541,4 +1541,49 @@ void main({Future<void> Function(WidgetTester, String)? capture}) {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'manga resume jumps in place without replacing attached PageController',
+    (tester) async {
+      await registry.gallery.setDisplay('sample.one', 'readerMode', 'ltr');
+      final progress = ReaderProgressStore(registry.store.preferences);
+      await progress.save(
+        'sample.one',
+        'anonymous',
+        'work',
+        const ReaderPosition('2', 2, 0),
+      );
+      await open(
+        tester,
+        initial: 0,
+        pageCount: 5,
+        resume: true,
+        revealControls: false,
+        workType: 'manga',
+      );
+      final gallery = tester.widget<PhotoViewGallery>(
+        find.byType(PhotoViewGallery),
+      );
+      expect(gallery.pageController?.page?.round(), 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'manga paged viewer preloads two pages ahead when dataSaver is off',
+    (tester) async {
+      await registry.gallery.setDisplay('sample.one', 'readerMode', 'ltr');
+      registry.saver = false;
+      registry.assets.clear();
+      await open(
+        tester,
+        initial: 0,
+        pageCount: 6,
+        revealControls: false,
+        workType: 'manga',
+      );
+      expect(registry.assets.toSet(), containsAll(['0', '1', '2']));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

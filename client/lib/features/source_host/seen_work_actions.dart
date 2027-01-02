@@ -6,7 +6,7 @@ import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import '../../core/error_message.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_registry.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 
 Future<void> showSeenWorkDialog(

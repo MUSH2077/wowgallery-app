@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../core/design_tokens.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class GalleryPreviewOrigin {
     this.image,
     this.scale, {
     this.crop,
+    this.borderRadius = BorderRadius.zero,
     this.filterQuality = FilterQuality.low,
     this.onFlightStart,
     this.onFlightEnd,
@@ -20,6 +22,7 @@ class GalleryPreviewOrigin {
   final Rect bounds;
   final double scale;
   final Rect? crop;
+  final BorderRadius borderRadius;
   final FilterQuality filterQuality;
   final VoidCallback? onFlightStart, onFlightEnd;
   bool _flying = false;
@@ -81,14 +84,176 @@ class GalleryPreviewTarget {
     }
     final pixels = Size(image.width.toDouble(), image.height.toDouble());
     final fit = applyBoxFit(box.fit, pixels, bounds.size);
+    final destination = Alignment.center.inscribe(fit.destination, bounds);
     return GalleryPreviewOrigin(
-      Alignment.center.inscribe(fit.destination, bounds),
+      destination,
       image.clone(),
       poster.scale,
       crop: Alignment.center.inscribe(fit.source, Offset.zero & pixels),
+      borderRadius: _effectiveClipBorderRadius(
+        box,
+        destination,
+        TextDirection.ltr,
+      ),
       filterQuality: poster.filterQuality,
     );
   }
+
+  /// Resolves the active rounded clip of the target frame in global space.
+  BorderRadius? borderRadiusFor(TextDirection textDirection) {
+    final bounds = globalBounds, box = _box;
+    if (bounds == null || box == null || !bounds.isFinite || bounds.isEmpty) {
+      return null;
+    }
+    return _effectiveClipBorderRadius(box, bounds, textDirection);
+  }
+}
+
+BorderRadius _effectiveClipBorderRadius(
+  RenderObject child,
+  Rect visible,
+  TextDirection textDirection,
+) {
+  if (!visible.isFinite || visible.isEmpty) return BorderRadius.zero;
+  var tlX = 0.0, tlY = 0.0;
+  var trX = 0.0, trY = 0.0;
+  var blX = 0.0, blY = 0.0;
+  var brX = 0.0, brY = 0.0;
+  final maxRx = visible.width / 2;
+  final maxRy = visible.height / 2;
+
+  RRect? extractClipRRect(RenderObject parent) {
+    if (parent is RenderClipRRect && parent.clipBehavior != Clip.none) {
+      final size = parent.size;
+      if (size.isEmpty) return null;
+      return parent.clipper?.getClip(size) ??
+          parent.borderRadius
+              .resolve(parent.textDirection ?? textDirection)
+              .toRRect(Offset.zero & size);
+    }
+    if (parent is RenderPhysicalModel &&
+        parent.clipBehavior != Clip.none &&
+        parent.borderRadius != null) {
+      final size = parent.size;
+      if (size.isEmpty) return null;
+      return parent.borderRadius!.toRRect(Offset.zero & size);
+    }
+    if (parent is RenderPhysicalShape && parent.clipBehavior != Clip.none) {
+      final size = parent.size;
+      if (size.isEmpty) return null;
+      final clipper = parent.clipper;
+      if (clipper is ShapeBorderClipper) {
+        final shape = clipper.shape;
+        if (shape is RoundedRectangleBorder) {
+          return shape.borderRadius
+              .resolve(textDirection)
+              .toRRect(Offset.zero & size);
+        }
+        if (shape is ContinuousRectangleBorder) {
+          return shape.borderRadius
+              .resolve(textDirection)
+              .toRRect(Offset.zero & size);
+        }
+        if (shape is StadiumBorder || shape is CircleBorder) {
+          return RRect.fromRectAndRadius(
+            Offset.zero & size,
+            Radius.circular(size.shortestSide / 2),
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  for (var parent = child.parent; parent != null; parent = parent.parent) {
+    final localRRect = extractClipRRect(parent);
+    if (localRRect == null) continue;
+    final outer = localRRect.outerRect;
+    if (!outer.isFinite || outer.isEmpty) continue;
+    final globalOuter = MatrixUtils.transformRect(
+      parent.getTransformTo(null),
+      outer,
+    );
+    if (!globalOuter.isFinite || globalOuter.isEmpty) continue;
+    final sx = globalOuter.width / outer.width;
+    final sy = globalOuter.height / outer.height;
+
+    final insetLeft = (visible.left - globalOuter.left).clamp(
+      0.0,
+      double.infinity,
+    );
+    final insetTop = (visible.top - globalOuter.top).clamp(
+      0.0,
+      double.infinity,
+    );
+    final insetRight = (globalOuter.right - visible.right).clamp(
+      0.0,
+      double.infinity,
+    );
+    final insetBottom = (globalOuter.bottom - visible.bottom).clamp(
+      0.0,
+      double.infinity,
+    );
+
+    void mergeCorner(
+      double rx,
+      double ry,
+      double dx,
+      double dy,
+      void Function(double, double) apply,
+    ) {
+      if (rx <= 0 || ry <= 0 || dx >= rx || dy >= ry) return;
+      apply((rx - dx).clamp(0.0, maxRx), (ry - dy).clamp(0.0, maxRy));
+    }
+
+    mergeCorner(
+      localRRect.tlRadiusX * sx,
+      localRRect.tlRadiusY * sy,
+      insetLeft,
+      insetTop,
+      (x, y) {
+        tlX = math.max(tlX, x);
+        tlY = math.max(tlY, y);
+      },
+    );
+    mergeCorner(
+      localRRect.trRadiusX * sx,
+      localRRect.trRadiusY * sy,
+      insetRight,
+      insetTop,
+      (x, y) {
+        trX = math.max(trX, x);
+        trY = math.max(trY, y);
+      },
+    );
+    mergeCorner(
+      localRRect.blRadiusX * sx,
+      localRRect.blRadiusY * sy,
+      insetLeft,
+      insetBottom,
+      (x, y) {
+        blX = math.max(blX, x);
+        blY = math.max(blY, y);
+      },
+    );
+    mergeCorner(
+      localRRect.brRadiusX * sx,
+      localRRect.brRadiusY * sy,
+      insetRight,
+      insetBottom,
+      (x, y) {
+        brX = math.max(brX, x);
+        brY = math.max(brY, y);
+      },
+    );
+  }
+
+  return BorderRadius.only(
+    topLeft: Radius.elliptical(tlX, tlY),
+    topRight: Radius.elliptical(trX, trY),
+    bottomLeft: Radius.elliptical(blX, blY),
+    bottomRight: Radius.elliptical(brX, brY),
+  );
 }
 
 Rect _visiblePreviewBounds(RenderObject child, Rect rect, Rect screen) {
@@ -230,11 +395,13 @@ class _GalleryPreviewAnchorState extends State<GalleryPreviewAnchor> {
     final geometry = _mediaBounds();
     if (geometry == null) return null;
     final (context: context, screen: screen, bounds: mediaBounds) = geometry;
+    final textDirection = Directionality.of(context);
     var bounds = mediaBounds;
     ui.Image? image;
     var scale = 1.0;
     var filterQuality = FilterQuality.low;
     Rect? crop;
+    BorderRadius borderRadius = BorderRadius.zero;
     void visit(Element element) {
       if (image != null) return;
       final widget = element.widget;
@@ -256,7 +423,7 @@ class _GalleryPreviewAnchorState extends State<GalleryPreviewAnchor> {
           pixels / widget.scale,
           render.size,
         );
-        final alignment = widget.alignment.resolve(Directionality.of(context));
+        final alignment = widget.alignment.resolve(textDirection);
         final destination = MatrixUtils.transformRect(
           render.getTransformTo(null),
           alignment.inscribe(fitted.destination, Offset.zero & render.size),
@@ -296,6 +463,11 @@ class _GalleryPreviewAnchorState extends State<GalleryPreviewAnchor> {
         bounds = visible;
         scale = widget.scale;
         filterQuality = widget.filterQuality;
+        borderRadius = _effectiveClipBorderRadius(
+          render,
+          visible,
+          textDirection,
+        );
         return;
       }
       element.visitChildren(visit);
@@ -308,6 +480,7 @@ class _GalleryPreviewAnchorState extends State<GalleryPreviewAnchor> {
       image,
       scale,
       crop: crop,
+      borderRadius: borderRadius,
       filterQuality: filterQuality,
       onFlightStart: () {
         if (mounted) setState(() => _hiddenBy = token);
@@ -392,13 +565,27 @@ class GalleryMediaHandoff {
     GalleryPreviewOrigin? origin,
     required Widget Function(GalleryMediaHandoff?) builder,
     bool rootNavigator = false,
+  }) => openForResult<void>(
+    context,
+    origin: origin,
+    builder: builder,
+    rootNavigator: rootNavigator,
+  );
+
+  /// Variant of [open] that returns the popped route result while retaining
+  /// ownership of [origin] until the return transition completes.
+  static Future<T?> openForResult<T>(
+    BuildContext context, {
+    GalleryPreviewOrigin? origin,
+    required Widget Function(GalleryMediaHandoff?) builder,
+    bool rootNavigator = false,
   }) async {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final handoff = !reduceMotion && origin?.canPaint == true
         ? GalleryMediaHandoff._(origin!)
         : null;
     final navigator = Navigator.of(context, rootNavigator: rootNavigator);
-    final route = PageRouteBuilder<void>(
+    final route = PageRouteBuilder<T>(
       transitionDuration: reduceMotion
           ? Duration.zero
           : WowDesignTokens.sharedElementMotion,
@@ -416,8 +603,9 @@ class GalleryMediaHandoff {
     );
     try {
       handoff?.origin.beginFlight();
-      await navigator.push(route);
+      final result = await navigator.push<T>(route);
       await route.completed;
+      return result;
     } finally {
       origin?.dispose();
     }
@@ -480,6 +668,9 @@ class _GalleryMediaRouteSurfaceState extends State<_GalleryMediaRouteSurface> {
       widget.animation,
       widget.handoff.origin,
       _geometry,
+      resolveEndBorderRadius: () =>
+          widget.handoff.target.borderRadiusFor(Directionality.of(context)) ??
+          BorderRadius.zero,
     ),
     child: FadeTransition(
       opacity: widget.animation.drive(
@@ -505,8 +696,21 @@ class GalleryPreviewFlight extends CustomPainter {
     this.origin,
     GalleryPreviewOrigin destination,
     Offset Function() surfaceOrigin, {
-    this.startRadius = 0,
-  }) : endRadius = 0,
+    double startRadius = 0,
+    double endRadius = 0,
+    BorderRadius? startBorderRadius,
+    BorderRadius? endBorderRadius,
+  }) : startBorderRadius =
+           startBorderRadius ??
+           (startRadius > 0
+               ? BorderRadius.circular(startRadius)
+               : origin.borderRadius),
+       _endBorderRadius =
+           endBorderRadius ??
+           (endRadius > 0
+               ? BorderRadius.circular(endRadius)
+               : destination.borderRadius),
+       _resolveEndBorderRadius = null,
        _geometry = ((_) => _FlightGeometry(
          origin.bounds.shift(-surfaceOrigin()),
          destination.bounds.shift(-surfaceOrigin()),
@@ -530,20 +734,38 @@ class GalleryPreviewFlight extends CustomPainter {
        }),
        interpolate = null,
        super(repaint: animation);
-  GalleryPreviewFlight._(this.animation, this.origin, this._geometry)
-    : startRadius = 0,
-      endRadius = 0,
-      _endCrop = null,
-      interpolate = null,
-      super(repaint: animation);
+  GalleryPreviewFlight._(
+    this.animation,
+    this.origin,
+    this._geometry, {
+    this._resolveEndBorderRadius,
+  }) : startBorderRadius = origin.borderRadius,
+       _endBorderRadius = null,
+       _endCrop = null,
+       interpolate = null,
+       super(repaint: animation);
   GalleryPreviewFlight.toTarget(
     this.animation,
     this.origin,
     GalleryPreviewTarget target,
     Offset Function() surfaceOrigin, {
     this.interpolate,
-    this.endRadius = 0,
-  }) : startRadius = 0,
+    double startRadius = 0,
+    double endRadius = 0,
+    BorderRadius? startBorderRadius,
+    BorderRadius? endBorderRadius,
+  }) : startBorderRadius =
+           startBorderRadius ??
+           (startRadius > 0
+               ? BorderRadius.circular(startRadius)
+               : origin.borderRadius),
+       _endBorderRadius =
+           endBorderRadius ??
+           (endRadius > 0 ? BorderRadius.circular(endRadius) : null),
+       _resolveEndBorderRadius = endBorderRadius == null && endRadius <= 0
+           ? (() =>
+                 target.borderRadiusFor(TextDirection.ltr) ?? BorderRadius.zero)
+           : null,
        _endCrop = null,
        _geometry = ((_) {
          final bounds = target.globalBounds;
@@ -567,11 +789,48 @@ class GalleryPreviewFlight extends CustomPainter {
   final _FlightGeometry? Function(Size) _geometry;
   final Rect Function(Size)? _endCrop;
   final Rect Function(Rect start, Rect target, double progress)? interpolate;
-  final double startRadius, endRadius;
+  final BorderRadius startBorderRadius;
+  final BorderRadius? _endBorderRadius;
+  final BorderRadius Function()? _resolveEndBorderRadius;
+  Rect? _cachedTargetBounds;
+  BorderRadius? _cachedEndBorderRadius;
+
+  BorderRadius _resolveCachedEndBorderRadius(Rect targetBounds) {
+    if (_endBorderRadius != null) return _endBorderRadius;
+    if (_cachedTargetBounds == targetBounds && _cachedEndBorderRadius != null) {
+      return _cachedEndBorderRadius!;
+    }
+    _cachedTargetBounds = targetBounds;
+    return _cachedEndBorderRadius =
+        _resolveEndBorderRadius?.call() ?? BorderRadius.zero;
+  }
+
+  BorderRadius get endBorderRadius =>
+      _endBorderRadius ??
+      _cachedEndBorderRadius ??
+      _resolveEndBorderRadius?.call() ??
+      BorderRadius.zero;
+
+  static double _maxRadius(BorderRadius radius) => [
+    radius.topLeft.x,
+    radius.topLeft.y,
+    radius.topRight.x,
+    radius.topRight.y,
+    radius.bottomLeft.x,
+    radius.bottomLeft.y,
+    radius.bottomRight.x,
+    radius.bottomRight.y,
+  ].reduce(math.max);
+
+  double get startRadius => _maxRadius(startBorderRadius);
+  double get endRadius => _maxRadius(endBorderRadius);
+
   Rect? lastPaintedBounds;
+  BorderRadius? lastPaintedBorderRadius;
   @override
   void paint(Canvas canvas, Size size) {
     lastPaintedBounds = null;
+    lastPaintedBorderRadius = null;
     if (animation.isCompleted || !origin.canPaint) return;
     final g = _geometry(size), image = origin.image;
     if (g == null || image == null) return;
@@ -612,21 +871,27 @@ class GalleryPreviewFlight extends CustomPainter {
       cropSize.width,
       cropSize.height,
     );
-    final radius = startRadius * (1 - value) + endRadius * value;
-    if (radius > 0) {
+    final borderRadius = BorderRadius.lerp(
+      startBorderRadius,
+      _resolveCachedEndBorderRadius(g.end),
+      value,
+    )!;
+    final hasClip = borderRadius != BorderRadius.zero;
+    if (hasClip) {
       canvas.save();
-      canvas.clipRRect(
-        RRect.fromRectAndRadius(destination, Radius.circular(radius)),
-      );
+      canvas.clipRRect(borderRadius.toRRect(destination).scaleRadii());
     }
     canvas.drawImageRect(
       image,
       crop,
       destination,
-      Paint()..filterQuality = origin.filterQuality,
+      Paint()
+        ..filterQuality = origin.filterQuality
+        ..isAntiAlias = true,
     );
-    if (radius > 0) canvas.restore();
+    if (hasClip) canvas.restore();
     lastPaintedBounds = destination;
+    lastPaintedBorderRadius = borderRadius;
   }
 
   @override

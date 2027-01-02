@@ -125,7 +125,7 @@ Widget _actionButton({
   key: key,
   tooltip: label,
   isSelected: selected,
-  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+  constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
   onPressed: onPressed,
   icon: Opacity(opacity: onPressed == null ? .38 : 1, child: icon),
 );
@@ -185,14 +185,17 @@ class GalleryEntityMenuItems extends StatelessWidget {
             .where(
               (item) =>
                   item is! PopupMenuItem<String> ||
-                  item.value != 'multi-select',
+                  (item.value != 'multi-select' &&
+                      item.value != 'host-star' &&
+                      item.value != 'share'),
             )
             .toList(),
-        includeOpenDetails: true,
+        includeOpenDetails: false,
       );
       final resolved = ActionSurfaceResolver.resolvePeek(
         items: entries,
         policy: peek.policy,
+        maxPrimary: 4,
       );
       final showMore = resolved.hasOverflow || peek.hasExternalOrFailures;
       return Row(

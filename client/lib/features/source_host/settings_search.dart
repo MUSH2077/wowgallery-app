@@ -74,9 +74,15 @@ String bilingualSettingsTerms(Iterable<String> labels) => {
   for (final label in labels) ...[label, ...?_bilingualLabels[label]],
 }.join(' ').toLowerCase();
 
+const String settingsSearchHeroTag = 'wow-settings-search-bar';
+
+String sourceSettingsSearchHeroTag(String instanceId) =>
+    'wow-source-settings-search:$instanceId';
+
 class SettingsSearchScreen extends ConsumerStatefulWidget {
-  const SettingsSearchScreen(this.destinations, {super.key});
+  const SettingsSearchScreen(this.destinations, {this.heroTag, super.key});
   final List<SettingsSearchDestination> destinations;
+  final String? heroTag;
   @override
   ConsumerState<SettingsSearchScreen> createState() =>
       _SettingsSearchScreenState();
@@ -115,7 +121,7 @@ class _SettingsInlineSearchBodyState
     FocusScope.of(context).unfocus();
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        wowBidirectionalRoute<void>(
           builder: (context) {
             final page = builder(context);
             return SettingsLocation(target: target, child: page);
@@ -321,7 +327,6 @@ class _SettingsInlineSearchBodyState
         for (final group in SourceSettingsTemplate.groups(description)) {
           for (final entry in group.entries) {
             if (entry.action != null ||
-                entry.id == 'history' ||
                 entry.id == 'local-tags' ||
                 entry.id == 'blocking' ||
                 entry.id == 'application-download') {
@@ -364,7 +369,7 @@ class _SettingsInlineSearchBodyState
         children: [
           WowEmptyState(
             icon: Icons.search_off_rounded,
-            title: ht('hOpsNoMatch'),
+            title: ht('hSettingsSearchEmpty'),
             subtitle: ht('hOpsSearchHint'),
           ),
         ],
@@ -419,7 +424,7 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
     FocusScope.of(context).unfocus();
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        wowBidirectionalRoute<void>(
           builder: (context) {
             final page = builder(context);
             return SettingsLocation(target: target, child: page);
@@ -623,9 +628,7 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
       }
       for (final group in SourceSettingsTemplate.groups(description)) {
         for (final entry in group.entries) {
-          if (entry.action != null ||
-              entry.id == 'history' ||
-              entry.id == 'application-download') {
+          if (entry.action != null || entry.id == 'application-download') {
             continue;
           }
           final unknown = [
@@ -694,13 +697,16 @@ class _SettingsSearchScreenState extends ConsumerState<SettingsSearchScreen> {
             WowDesignTokens.space16,
             WowDesignTokens.space8,
           ),
-          child: WowSearchBar(
-            fieldKey: const ValueKey('settings-search-query'),
-            clearKey: const ValueKey('settings-search-clear'),
-            controller: _query,
-            autofocus: true,
-            hintText: ht('hOpsSearchHint'),
-            onSubmitted: () => FocusScope.of(context).unfocus(),
+          child: WowSearchHero(
+            tag: widget.heroTag ?? settingsSearchHeroTag,
+            child: WowSearchBar(
+              fieldKey: const ValueKey('settings-search-query'),
+              clearKey: const ValueKey('settings-search-clear'),
+              controller: _query,
+              autofocus: true,
+              hintText: ht('hOpsSearchHint'),
+              onSubmitted: () => FocusScope.of(context).unfocus(),
+            ),
           ),
         ),
         if (loading) const LinearProgressIndicator(),

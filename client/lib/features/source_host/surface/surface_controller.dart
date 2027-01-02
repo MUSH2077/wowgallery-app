@@ -43,6 +43,7 @@ class SurfaceController extends ChangeNotifier {
   Map<String, dynamic> _state = <String, dynamic>{};
   List<String> _warnings = const [];
   String? _errorMessage;
+  String? _paginationError;
   bool _loadingMore = false;
   bool _disposed = false;
   PluginCancellation? _activeCancellation;
@@ -52,6 +53,7 @@ class SurfaceController extends ChangeNotifier {
   Map<String, dynamic> get state => Map.unmodifiable(_state);
   List<String> get warnings => _warnings;
   String? get errorMessage => _errorMessage;
+  String? get paginationError => _paginationError;
   bool get isLoadingMore => _loadingMore;
 
   void _cancelActive(PluginCancellationReason reason) {
@@ -92,12 +94,17 @@ class SurfaceController extends ChangeNotifier {
       _state = {..._state, ...parsed.view.state};
       _warnings = parsed.warnings;
       _errorMessage = null;
+      _paginationError = null;
       _phase = SurfaceLoadPhase.ready;
       _notifySafe();
     } catch (error) {
       if (cancellation.isCancelled || _disposed) return;
       _errorMessage = error.toString();
-      _phase = SurfaceLoadPhase.error;
+      // Preserve previously rendered content on refresh failure so users
+      // never lose their current feed position to a transient error.
+      _phase = keepPrevious && _view != null
+          ? SurfaceLoadPhase.ready
+          : SurfaceLoadPhase.error;
       _notifySafe();
     }
   }
@@ -113,6 +120,7 @@ class SurfaceController extends ChangeNotifier {
     if (isPagination && _loadingMore) return null;
     if (isPagination) {
       _loadingMore = true;
+      _paginationError = null;
       _notifySafe();
     }
     final cancellation = PluginCancellation();
@@ -163,11 +171,13 @@ class SurfaceController extends ChangeNotifier {
         followUp = SurfaceActionSpec.tryParse(result['action'], actionWarnings);
       }
       _errorMessage = null;
+      if (isPagination) _paginationError = null;
       _notifySafe();
       return followUp;
     } catch (error) {
       if (cancellation.isCancelled || _disposed) return null;
       _errorMessage = error.toString();
+      if (isPagination) _paginationError = error.toString();
       if (_view == null) _phase = SurfaceLoadPhase.error;
       _notifySafe();
       return SurfaceActionSpec(

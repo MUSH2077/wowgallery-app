@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 
 import '../../../core/visual_quality_tier.dart';
 import '../../../shared/widgets/wow_toast.dart';
+import '../gallery_preview_origin.dart';
 import 'surface_controller.dart';
 import 'surface_renderer.dart';
 import 'surface_spec.dart';
 
 typedef SurfaceOpenDetailHandler =
     Future<void> Function(String itemId, {String? mediaType, String? title});
+typedef SurfaceOpenMediaDetailHandler =
+    Future<void> Function(
+      String itemId, {
+      String? mediaType,
+      String? title,
+      GalleryPreviewOrigin? origin,
+    });
 typedef SurfaceNavigateHandler =
     Future<void> Function(String surfaceId, Map<String, dynamic> params);
 typedef SurfaceWebAuthHandler =
@@ -23,15 +31,19 @@ class SurfaceScreen extends StatefulWidget {
     required this.controller,
     required this.onOpenDetail,
     required this.onNavigateSurface,
+    this.onOpenMediaDetail,
     this.onOpenWebAuth,
+    this.imageBuilder,
     this.tier = VisualQualityTier.tier2High,
     this.showDiagnostics = false,
   });
 
   final SurfaceController controller;
   final SurfaceOpenDetailHandler onOpenDetail;
+  final SurfaceOpenMediaDetailHandler? onOpenMediaDetail;
   final SurfaceNavigateHandler onNavigateSurface;
   final SurfaceWebAuthHandler? onOpenWebAuth;
+  final SurfaceImageBuilder? imageBuilder;
   final VisualQualityTier tier;
   final bool showDiagnostics;
 
@@ -48,18 +60,36 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
     }
   }
 
-  Future<void> _handleAction(SurfaceActionSpec action) async {
-    if (!mounted) return;
+  Future<void> _handleAction(
+    SurfaceActionSpec action, {
+    GalleryPreviewOrigin? origin,
+  }) async {
+    if (!mounted) {
+      origin?.dispose();
+      return;
+    }
     switch (action.type) {
       case 'open_detail':
       case 'open_reader':
       case 'open_player':
         if (action.itemId != null) {
-          await widget.onOpenDetail(
-            action.itemId!,
-            mediaType: action.mediaType,
-            title: action.title,
-          );
+          if (widget.onOpenMediaDetail != null) {
+            await widget.onOpenMediaDetail!(
+              action.itemId!,
+              mediaType: action.mediaType,
+              title: action.title,
+              origin: origin,
+            );
+          } else {
+            origin?.dispose();
+            await widget.onOpenDetail(
+              action.itemId!,
+              mediaType: action.mediaType,
+              title: action.title,
+            );
+          }
+        } else {
+          origin?.dispose();
         }
         return;
 
@@ -137,6 +167,9 @@ class _SurfaceScreenState extends State<SurfaceScreen> {
           body: SurfaceRenderer(
             controller: widget.controller,
             onAction: _handleAction,
+            onMediaAction: (action, origin) =>
+                _handleAction(action, origin: origin),
+            imageBuilder: widget.imageBuilder,
             tier: widget.tier,
             showDiagnostics: widget.showDiagnostics,
           ),

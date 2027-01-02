@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
 import '../core/preference_store.dart';
-import '../shared/images/source_icon_tint.dart';
+import '../core/source_icon_tint.dart';
 import 'plugin_packages.dart';
 
 const int kPersistedAvatarPixelSize = 256;

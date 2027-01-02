@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/visual_quality_tier.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
-import '../../shared/widgets/gallery_density.dart';
 import 'package:wowgallery/plugins/source_browse_policy.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:collection/collection.dart'
@@ -25,6 +24,7 @@ import '../../library/mixed_feed_cache.dart';
 import '../../plugins/creator_library.dart';
 import 'mixed_feed_settings.dart';
 import '../../plugins/gallery_preferences.dart';
+import 'gallery_pinch_config.dart';
 import '../../plugins/mixed_creator_controller.dart';
 import '../../plugins/mixed_creator_preferences.dart';
 import '../../plugins/mixed_browse_scheme.dart';
@@ -1141,164 +1141,183 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
     ],
   );
 
-  Widget _options() => GalleryOptionsButton(
-    filterBuilder: (context, refresh) => ListenableBuilder(
-      listenable: widget.library,
-      builder: (context, _) {
-        if (widget.scheme != null) {
-          return Column(
-            children: [
-              _seenOptions(refresh),
-              MixedFeedSettings(widget.registry, widget.library),
-              if (widget.onManage != null)
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: Text(ht('hMixedSchemeLibrary')),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    widget.onManage!();
-                  },
-                ),
-            ],
-          );
-        }
-        final selection = widget.library.mixedPreferences.selection(
-          _settingsKey,
-        );
-        final sourceIds = _creators
-            .expand((c) => c.accounts)
-            .where((a) => a.bound)
-            .map((a) => a.instanceId)
-            .toSet();
-        return Column(
-          children: [
-            _seenOptions(refresh),
-            MixedFeedSettings(widget.registry, widget.library),
-            if (widget.creatorId != null)
-              ExpansionTile(
-                key: PageStorageKey('mixed-overrides/${widget.creatorId}'),
-                title: Text(ht('hMixedAuthorSettings')),
-                subtitle: Text(ht('hMixedAuthorOverridesHint')),
+  Widget _options() => GalleryOptionsButton.declarative(
+    spec: GalleryOptionsSpec(
+      sections: [
+        GalleryOptionsSectionSpec(
+          id: 'filter',
+          label: ht('rFilter404'),
+          icon: Icons.filter_alt_outlined,
+          builder: (context, refresh) => ListenableBuilder(
+            listenable: widget.library,
+            builder: (context, _) {
+              if (widget.scheme != null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _seenOptions(refresh),
+                    MixedFeedSettings(widget.registry, widget.library),
+                    if (widget.onManage != null)
+                      ListTile(
+                        leading: const Icon(Icons.edit_outlined),
+                        title: Text(ht('hMixedSchemeLibrary')),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          widget.onManage!();
+                        },
+                      ),
+                  ],
+                );
+              }
+              final selection = widget.library.mixedPreferences.selection(
+                _settingsKey,
+              );
+              final sourceIds = _creators
+                  .expand((c) => c.accounts)
+                  .where((a) => a.bound)
+                  .map((a) => a.instanceId)
+                  .toSet();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final instance in widget.registry.store.instances.where(
-                    (i) => sourceIds.contains(i.id),
-                  ))
-                    if (_specifications[instance.id]
-                            ?.creatorIntegration
-                            .streams
-                            .isNotEmpty ==
-                        true)
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          children: [
-                            Text(instance.name),
-                            MixedCreatorSettings(
-                              widget.library,
-                              instance.id,
-                              _specifications[instance.id]!.creatorIntegration,
-                              creatorId: widget.creatorId,
+                  _seenOptions(refresh),
+                  MixedFeedSettings(widget.registry, widget.library),
+                  if (widget.creatorId != null)
+                    ExpansionTile(
+                      key: PageStorageKey(
+                        'mixed-overrides/${widget.creatorId}',
+                      ),
+                      title: Text(ht('hMixedAuthorSettings')),
+                      subtitle: Text(ht('hMixedAuthorOverridesHint')),
+                      children: [
+                        for (final instance
+                            in widget.registry.store.instances.where(
+                              (i) => sourceIds.contains(i.id),
+                            ))
+                          if (_specifications[instance.id]
+                                  ?.creatorIntegration
+                                  .streams
+                                  .isNotEmpty ==
+                              true)
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                children: [
+                                  Text(instance.name),
+                                  MixedCreatorSettings(
+                                    widget.library,
+                                    instance.id,
+                                    _specifications[instance.id]!
+                                        .creatorIntegration,
+                                    creatorId: widget.creatorId,
+                                  ),
+                                ],
+                              ),
                             ),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: ht('hMediaScopeLoadedResults343'),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          key: const ValueKey('mixed-media-range'),
+                          isExpanded: true,
+                          value:
+                              const {
+                                'image',
+                                'video',
+                                'all',
+                              }.contains(_settings['mediaRange'])
+                              ? '${_settings['mediaRange']}'
+                              : 'image',
+                          items: [
+                            for (final entry in {
+                              'image': ht('hImage500'),
+                              'video': ht('hVideo447'),
+                              'all': ht('hAll400'),
+                            }.entries)
+                              DropdownMenuItem(
+                                value: entry.key,
+                                child: Text(entry.value),
+                              ),
                           ],
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            await _save('mediaRange', value);
+                            _feed.applyPending();
+                            refresh();
+                          },
                         ),
                       ),
-                ],
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: ht('hMediaScopeLoadedResults343'),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    key: const ValueKey('mixed-media-range'),
-                    isExpanded: true,
-                    value:
-                        const {
-                          'image',
-                          'video',
-                          'all',
-                        }.contains(_settings['mediaRange'])
-                        ? '${_settings['mediaRange']}'
-                        : 'image',
-                    items: [
-                      for (final entry in {
-                        'image': ht('hImage500'),
-                        'video': ht('hVideo447'),
-                        'all': ht('hAll400'),
-                      }.entries)
-                        DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                    ],
-                    onChanged: (value) async {
-                      if (value == null) return;
-                      await _save('mediaRange', value);
-                      _feed.applyPending();
-                      refresh();
-                    },
-                  ),
-                ),
-              ),
-            ),
-            ListTile(title: Text(ht('hParticipatingCreatorsAndAccounts91'))),
-            MixedParticipantLoader(
-              widget.registry,
-              key: ValueKey('mixed-participants/$_settingsKey'),
-              builder: (catalog) => MixedParticipantPicker(
-                creators: _creators,
-                catalog: catalog,
-                onIncludeAll: () =>
-                    widget.library.includeMixedMembers(_settingsKey, {
-                      for (final c in _creators)
-                        if (c.accounts.any(
-                          (a) => catalog.describe(a).selectable,
-                        ))
-                          c.id: c.accounts
-                              .where((a) => catalog.describe(a).selectable)
-                              .toList(),
-                    }),
-                isSelected: (c, a) =>
-                    selection.includesAuthor(c.id) &&
-                    selection.includesAccount(a.id),
-                onChanged: (c, accounts, value, {required bool author}) =>
-                    widget.library.setMixedMembers(
-                      _settingsKey,
-                      c.id,
-                      accounts,
-                      value,
-                      authorSelected: author || value ? value : null,
-                      eligibleAccounts: c.accounts
-                          .where((a) => catalog.describe(a).selectable)
-                          .toList(),
                     ),
-                onLink: (c, a) async {
-                  await editCreatorAccount(
-                    context,
-                    widget.registry.creatorMapping(widget.library),
-                    c.id,
-                    account: a,
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-    sortBuilder: widget.scheme != null
-        ? null
-        : (context, refresh) => Column(
-            children: [
-              ListTile(
-                title: Text(ht('hSortLoadedWorksOnly280')),
-                subtitle: Text(
-                  ht('hPublicationAndCollectionDatesDifferBySite216'),
-                ),
-              ),
-              GalleryOptionChoice<String>(
+                  ),
+                  ListTile(
+                    title: Text(ht('hParticipatingCreatorsAndAccounts91')),
+                  ),
+                  MixedParticipantLoader(
+                    widget.registry,
+                    key: ValueKey('mixed-participants/$_settingsKey'),
+                    builder: (catalog) => MixedParticipantPicker(
+                      creators: _creators,
+                      catalog: catalog,
+                      onIncludeAll: () =>
+                          widget.library.includeMixedMembers(_settingsKey, {
+                            for (final c in _creators)
+                              if (c.accounts.any(
+                                (a) => catalog.describe(a).selectable,
+                              ))
+                                c.id: c.accounts
+                                    .where(
+                                      (a) => catalog.describe(a).selectable,
+                                    )
+                                    .toList(),
+                          }),
+                      isSelected: (c, a) =>
+                          selection.includesAuthor(c.id) &&
+                          selection.includesAccount(a.id),
+                      onChanged: (c, accounts, value, {required bool author}) =>
+                          widget.library.setMixedMembers(
+                            _settingsKey,
+                            c.id,
+                            accounts,
+                            value,
+                            authorSelected: author || value ? value : null,
+                            eligibleAccounts: c.accounts
+                                .where((a) => catalog.describe(a).selectable)
+                                .toList(),
+                          ),
+                      onLink: (c, a) async {
+                        await editCreatorAccount(
+                          context,
+                          widget.registry.creatorMapping(widget.library),
+                          c.id,
+                          account: a,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        if (widget.scheme == null)
+          GalleryOptionsSectionSpec(
+            id: 'sort',
+            label: ht('rSort333'),
+            icon: Icons.swap_vert_rounded,
+            builder: (context, refresh) => WowOptionSectionCard(
+              title: ht('hSortLoadedWorksOnly280'),
+              subtitle: ht('hPublicationAndCollectionDatesDifferBySite216'),
+              icon: Icons.swap_vert_rounded,
+              child: GalleryOptionChoice<String>(
                 title: ht('hOrder464'),
                 value: _feed.sort,
                 options: {
@@ -1313,10 +1332,17 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
                   refresh();
                 },
               ),
-            ],
+            ),
           ),
-    displayBuilder: (context, refresh) =>
-        GalleryBrowseDisplay.host(widget.registry, _settingsKey),
+        GalleryOptionsSectionSpec(
+          id: 'display',
+          label: ht('rDisplay566'),
+          icon: Icons.palette_outlined,
+          builder: (context, refresh) =>
+              GalleryBrowseDisplay.host(widget.registry, _settingsKey),
+        ),
+      ],
+    ),
   );
   Future<void> _showStatuses() => showWowFormSheet<void>(
     context: context,
@@ -1689,7 +1715,7 @@ class _MixedCreatorBrowserState extends State<MixedCreatorBrowser>
         scrollController: _scroll,
         allLoadedWorks: () => _feed.works,
         child: TimelinePinchScaleWrapper(
-          grid: GridPinchConfig(
+          grid: gridPinchConfig(
             widget.registry.gallery,
             _settingsKey,
             _settings,

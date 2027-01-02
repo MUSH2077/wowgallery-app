@@ -161,6 +161,7 @@ class GalleryDetailPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GalleryPanel(
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
         const Divider(height: 1),

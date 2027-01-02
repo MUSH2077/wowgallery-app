@@ -100,10 +100,12 @@ abstract final class ActionSurfaceResolver {
     if (id == 'open-details' ||
         id == 'host-import' ||
         id == 'local-favorite' ||
-        id == 'host-star' ||
         id == 'host-creator' ||
         id == 'favorite') {
       return ActionTier.primary;
+    }
+    if (id == 'host-star') {
+      return ActionTier.overflow;
     }
     if (id.startsWith('interaction:')) {
       return siteInteractionIndex < 2

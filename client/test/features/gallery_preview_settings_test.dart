@@ -349,7 +349,11 @@ void main() {
         of: key('card-canvas-palette'),
         matching: find.byType(Scrollable),
       );
-      await tester.drag(palette, const Offset(-600, 0));
+      await tester.scrollUntilVisible(
+        key('canvas-palette:field.likes'),
+        160,
+        scrollable: palette,
+      );
       await tester.pumpAndSettle();
       expect(key('canvas-palette:field.likes').hitTestable(), findsOneWidget);
       await tester.tap(key('canvas-palette:field.likes'));
@@ -571,6 +575,8 @@ void main() {
       'id': 'part',
       'width': 2,
       'height': 2,
+      'kind': 'http',
+      'mediaKind': 'video',
     });
 
     final cover = find.descendant(
@@ -1596,9 +1602,17 @@ void main() {
       );
       expect(toggle, findsOneWidget);
       expect(
-        find.descendant(of: bottomLeftSlot, matching: find.byType(Wrap)),
-        findsOneWidget,
+        find.descendant(of: bottomLeftSlot, matching: find.byType(Row)),
+        findsWidgets,
       );
+      final hA = tester.getCenter(
+        find.byKey(const ValueKey('canvas-el:showVideoViews')),
+      );
+      final hB = tester.getCenter(
+        find.byKey(const ValueKey('canvas-el:showVideoDanmaku')),
+      );
+      expect((hA.dy - hB.dy).abs(), lessThan(1.0));
+      expect((hA.dx - hB.dx).abs(), greaterThan(10.0));
 
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
@@ -1614,8 +1628,15 @@ void main() {
         find.descendant(of: bottomLeftSlot, matching: find.byType(Column)),
         findsOneWidget,
       );
+      final vA = tester.getCenter(
+        find.byKey(const ValueKey('canvas-el:showVideoViews')),
+      );
+      final vB = tester.getCenter(
+        find.byKey(const ValueKey('canvas-el:showVideoDanmaku')),
+      );
+      expect((vA.dy - vB.dy).abs(), greaterThan(10.0));
 
-      // Verify GalleryCardView.withOverlays renders Column for vertical and Wrap for horizontal.
+      // Verify GalleryCardView.withOverlays renders Column for vertical and Row for horizontal.
       final work = SourceWork.fromJson(id, {
         'id': 'dir-video',
         'type': 'video',
@@ -1650,7 +1671,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget(find.byKey(const ValueKey('card-slot:bottomLeft'))),
-        isA<Wrap>(),
+        isA<Row>(),
       );
       expect(tester.takeException(), isNull);
     },

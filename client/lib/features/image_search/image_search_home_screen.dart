@@ -10,6 +10,7 @@ import '../../core/host_strings.dart';
 import '../../core/localization.dart';
 import '../../plugins/plugin_packages.dart';
 import '../../plugins/source_registry.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';
 import 'image_search_catalog.dart';
 import 'image_search_feedback.dart';
@@ -107,7 +108,7 @@ class _ImageSearchHomePageState extends State<ImageSearchHomePage>
         return;
       }
       await Navigator.of(context).push<void>(
-        MaterialPageRoute(
+        wowBidirectionalRoute<void>(
           builder: (_) =>
               SourceImageSearchScreen.selectedImage(registry, selected!),
         ),

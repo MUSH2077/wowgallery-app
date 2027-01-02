@@ -8,14 +8,14 @@ class _ViewerMediaLoader {
     required this.commentImages,
     required this.changed,
     required this.qualityFailed,
-    this.onFileReady,
+    this.prepareImage,
   });
   final SourceRegistry registry;
   final SourceWork work;
   final bool commentImages;
   final VoidCallback changed;
   final ValueChanged<int> qualityFailed;
-  final void Function(int index, File file)? onFileReady;
+  final Future<void> Function(int index, File file)? prepareImage;
   final files = <int, File>{};
   final _leases = <int, CacheLease>{};
   final errors = <int, Object>{};
@@ -53,6 +53,7 @@ class _ViewerMediaLoader {
       for (final index in visible) {
         wanted.add(index - 1);
         wanted.add(index + 1);
+        wanted.add(index + 2);
       }
     }
     for (final entry in _tokens.entries.toList()) {
@@ -68,7 +69,7 @@ class _ViewerMediaLoader {
       }
     }
     files.removeWhere((index, _) {
-      if (visible.any((current) => (index - current).abs() <= 3)) return false;
+      if (visible.any((current) => (index - current).abs() <= 6)) return false;
       _leases.remove(index)?.release();
       return true;
     });
@@ -120,13 +121,26 @@ class _ViewerMediaLoader {
         rethrow;
       }
       if (!_disposed && generation == _generation && !token.isCancelled) {
+        if (prepareImage != null) {
+          try {
+            await prepareImage!(
+              index,
+              file,
+            ).timeout(const Duration(seconds: 3));
+          } catch (_) {
+            // Decode errors still fall through cleanly to PhotoView.errorBuilder.
+          }
+        }
+        if (_disposed || generation != _generation || token.isCancelled) {
+          lease.release();
+          return;
+        }
         _leases.remove(index)?.release();
         _leases[index] = lease;
         imageSizes[index] = imageSize;
         files[index] = file;
         loadedQuality[index] = selectedQuality;
         errors.remove(index);
-        onFileReady?.call(index, file);
         changed();
       } else {
         lease.release();

@@ -9,9 +9,10 @@ import '../../shared/widgets/wow_containers.dart';
 import '../../plugins/creator_library.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/source_capability_policy.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import 'source_identity_icon.dart';
 import 'gallery_creator_header.dart';
+import 'creator_route_preview.dart';
 import 'source_widgets.dart' show creatorPath, sourceError;
 
 GalleryCreatorImage creatorAccountImage(
@@ -338,7 +339,14 @@ class CreatorSiteSwitcher extends StatelessWidget {
       throw FormatException(ht('hCreatorLinkChanged'));
     }
     final account = choice.account!;
-    await context.push(creatorPath(account.instanceId, account.creatorId));
+    await context.push(
+      creatorPath(account.instanceId, account.creatorId),
+      extra: CreatorRoutePreview.capture(
+        registry: registry,
+        ref: CreatorRef(account.instanceId, account.creatorId),
+        creator: {'id': account.creatorId, 'displayName': account.name},
+      ),
+    );
   }
 
   @override

@@ -19,38 +19,19 @@ Widget wowPageTransition(
   final reverse = animation.status == AnimationStatus.reverse;
   final eased = animation.drive(
     CurveTween(
-      curve: reverse
-          ? WowDesignTokens.outQuadExit.flipped
-          : WowDesignTokens.outQuintEnter,
+      curve: reverse ? Curves.easeInCubic.flipped : Curves.easeOutCubic,
     ),
   );
   final push = level == WowRouteLevel.push;
   return FadeTransition(
-    opacity: push
-        ? eased
-        : animation.drive(
-            CurveTween(
-              curve: reverse
-                  ? const Interval(0, .75, curve: WowDesignTokens.outQuadExit)
-                  : const Interval(
-                      .15,
-                      1,
-                      curve: WowDesignTokens.standardEasing,
-                    ),
-            ),
-          ),
+    opacity: eased,
     child: push
         ? SlideTransition(
             textDirection: Directionality.of(context),
             position: Tween(
-              begin: const Offset(.08, 0),
+              begin: const Offset(0.025, 0),
               end: Offset.zero,
             ).animate(eased),
-            child: child,
-          )
-        : useScale
-        ? ScaleTransition(
-            scale: Tween(begin: .98, end: 1.0).animate(eased),
             child: child,
           )
         : child,
@@ -60,8 +41,8 @@ Widget wowPageTransition(
 PageRouteBuilder<T> wowBidirectionalRoute<T>({
   required WidgetBuilder builder,
   bool reducedMotion = false,
-  Duration enterDuration = WowDesignTokens.sharedElementMotion,
-  Duration exitDuration = WowDesignTokens.standardReverseMotion,
+  Duration enterDuration = const Duration(milliseconds: 180),
+  Duration exitDuration = const Duration(milliseconds: 160),
   bool useScale = true,
   WowRouteLevel level = WowRouteLevel.push,
 }) => PageRouteBuilder<T>(
@@ -146,6 +127,7 @@ class WowJiggleDeleteBadge extends StatelessWidget {
     this.phase = 0.0,
     this.onDelete,
     this.deleteKey,
+    this.deleteLabel,
     this.badgeOffset = const Offset(4, -4),
   });
 
@@ -155,6 +137,7 @@ class WowJiggleDeleteBadge extends StatelessWidget {
   final double phase;
   final VoidCallback? onDelete;
   final Key? deleteKey;
+  final String? deleteLabel;
   final Offset badgeOffset;
 
   @override
@@ -183,31 +166,41 @@ class WowJiggleDeleteBadge extends StatelessWidget {
         ),
         if (editing && onDelete != null)
           Positioned(
-            right: 0,
-            top: 0,
-            child: GestureDetector(
-              key: deleteKey,
-              behavior: HitTestBehavior.opaque,
-              onTap: onDelete,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: WowDesignTokens.of(context).danger,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.36),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+            right: -4,
+            top: -4,
+            child: Semantics(
+              button: true,
+              label: deleteLabel ?? 'Remove',
+              child: GestureDetector(
+                key: deleteKey,
+                behavior: HitTestBehavior.opaque,
+                onTap: onDelete,
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Center(
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: WowDesignTokens.of(context).danger,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.36),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 12,
+                        color: Colors.white,
+                      ),
                     ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.close_rounded,
-                  size: 13,
-                  color: Colors.white,
+                  ),
                 ),
               ),
             ),

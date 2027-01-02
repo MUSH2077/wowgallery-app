@@ -10,7 +10,7 @@ import '../../core/host_strings.dart';
 import '../../core/preferences.dart';
 import '../../plugins/source_bottom_bar_policy.dart';
 import '../../plugins/source_registry.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';
 import 'creator_library_screen.dart';
 import 'host_home.dart';
@@ -236,6 +236,8 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
       parameters: widget.parameters,
       configuredStartDestination:
           instance?.config['startDestination'] as String?,
+      configuredStartEntry: instance?.config['startEntry'] as String?,
+      configuredStartSurface: instance?.config['startSurface'] as String?,
       savedDestination: instance?.navigation['destination'] as String?,
     );
   }
@@ -297,6 +299,8 @@ class _SourcePrimaryPagesState extends ConsumerState<SourcePrimaryPages> {
       parameters: widget.parameters,
       configuredStartDestination:
           instance?.config['startDestination'] as String?,
+      configuredStartEntry: instance?.config['startEntry'] as String?,
+      configuredStartSurface: instance?.config['startSurface'] as String?,
       savedDestination: instance?.navigation['destination'] as String?,
     );
     final activeTab = bar.tabs.where((t) => t.id == _selected).firstOrNull;

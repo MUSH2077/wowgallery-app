@@ -3,6 +3,7 @@ import 'design_tokens.dart';
 import 'host_strings.dart';
 import '../features/source_host/creator_messages.dart';
 import '../features/source_host/creator_alert_settings.dart';
+import '../features/source_host/creator_route_preview.dart';
 import '../features/source_host/gallery_sequence.dart';
 import '../features/source_host/gallery_detail_preview.dart';
 import '../features/source_host/gallery_detail_transition.dart';
@@ -355,14 +356,34 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      _sourceRoute(
+      GoRoute(
         path: '/sources/:instance/creators/:id',
-        builder: (context, state) => SourceCreator(
-          CreatorRef(
-            state.pathParameters['instance']!,
-            state.pathParameters['id']!,
-          ),
-        ),
+        pageBuilder: (context, state) {
+          final instance = state.pathParameters['instance']!;
+          final preview = state.extra is CreatorRoutePreview
+              ? state.extra as CreatorRoutePreview
+              : null;
+          final reduced = MediaQuery.disableAnimationsOf(context);
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: reduced
+                ? Duration.zero
+                : WowDesignTokens.sharedElementMotion,
+            reverseTransitionDuration: reduced
+                ? Duration.zero
+                : WowDesignTokens.standardReverseMotion,
+            transitionsBuilder: (context, animation, _, page) =>
+                wowPageTransition(context, animation, page),
+            child: SourceSessionHost(
+              instance,
+              SourceCreator(
+                CreatorRef(instance, state.pathParameters['id']!),
+                preview: preview,
+              ),
+              key: ValueKey(instance),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/sources/:instance/search',

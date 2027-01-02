@@ -707,7 +707,15 @@ class _FlowWorkState extends State<_FlowWork> {
             : () => handle.visitCreator(() async {
                 await handle.pause();
                 if (context.mounted) {
-                  await context.push(creatorPath(work.instanceId, creatorId));
+                  await context.push(
+                    creatorPath(work.instanceId, creatorId),
+                    extra: CreatorRoutePreview.capture(
+                      registry: registry,
+                      ref: CreatorRef(work.instanceId, creatorId),
+                      creator: work.creator,
+                      fallbackWorkRef: work.ref,
+                    ),
+                  );
                 }
               }),
       ),

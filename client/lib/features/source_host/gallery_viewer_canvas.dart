@@ -501,16 +501,18 @@ class _ViewerCanvas {
           _viewerOriginalSize(_work.assets[index]) ??
           viewport;
       final initial = readerImageScale(imageSize, viewport, _layout.fit);
-      return GalleryContinuousImage(
-        key: ValueKey('${_work.assets[index]['id']}/${_layout.fit}'),
-        image: _pageImage(file, index),
-        loadingPlaceholder: handoff?.placeholder(index),
-        errorBuilder: (_, error, __) => SourceFailure(error),
-        background: _layout.background(context),
-        initialScale: initial,
-        doubleTap: _layout.preferences['readerDoubleTap'] != false,
-        doubleTapScale: _layout.doubleTapScale,
-        onTap: toggleControls,
+      return RepaintBoundary(
+        child: GalleryContinuousImage(
+          key: ValueKey('${_work.assets[index]['id']}/${_layout.fit}'),
+          image: _pageImage(file, index),
+          loadingPlaceholder: handoff?.placeholder(index),
+          errorBuilder: (_, error, __) => SourceFailure(error),
+          background: _layout.background(context),
+          initialScale: initial,
+          doubleTap: _layout.preferences['readerDoubleTap'] != false,
+          doubleTapScale: _layout.doubleTapScale,
+          onTap: toggleControls,
+        ),
       );
     },
   );

@@ -1340,11 +1340,14 @@ class _HostSettingsState extends ConsumerState<HostSettings> {
     return SourceScaffold(
       title: section == null ? ht('hSettings433') : labels[section]!,
       titleWidget: section == null
-          ? WowSearchBar(
-              fieldKey: const ValueKey('settings-inline-search'),
-              controller: _searchController,
-              hintText: ht('hOpsSearchHint'),
-              onChanged: (value) => setState(() => _searchQuery = value),
+          ? WowSearchHero(
+              tag: settingsSearchHeroTag,
+              child: WowSearchBar(
+                fieldKey: const ValueKey('settings-inline-search'),
+                controller: _searchController,
+                hintText: ht('hOpsSearchHint'),
+                onChanged: (value) => setState(() => _searchQuery = value),
+              ),
             )
           : null,
       index: 4,

@@ -221,10 +221,14 @@ class GalleryState extends ChangeNotifier {
     }
   }
 
-  Map<String, dynamic> get defaultDisplay => {
-    ...GalleryPreferences.defaults,
-    ..._readDisplay(_defaultsKey),
-  };
+  Map<String, dynamic> get defaultDisplay {
+    final saved = _readDisplay(_defaultsKey);
+    return GalleryPreferences.resolveGranularBadges({
+      ...GalleryPreferences.defaults,
+      ...saved,
+    }, saved);
+  }
+
   bool hasHostDisplay(String scope) =>
       readLocalPreference<String>(store.preferences, '$_scopePrefix$scope') !=
       null;
@@ -237,11 +241,16 @@ class GalleryState extends ChangeNotifier {
         );
         notifyListeners();
       });
-  Map<String, dynamic> hostDisplay(String scope) => {
-    ...defaultDisplay,
-    ...hostDisplayOverrides(scope),
-    ..._preview(scope, host: true),
-  };
+  Map<String, dynamic> hostDisplay(String scope) {
+    final globalSaved = _readDisplay(_defaultsKey);
+    final scopeOverrides = hostDisplayOverrides(scope);
+    final preview = _preview(scope, host: true);
+    return GalleryPreferences.resolveGranularBadges(
+      {...defaultDisplay, ...scopeOverrides, ...preview},
+      {...globalSaved, ...scopeOverrides, ...preview},
+    );
+  }
+
   Map<String, dynamic> hostDisplayOverrides(String scope) =>
       _readDisplay('$_scopePrefix$scope');
   Future<void> _writeDisplay(String key, Map<String, dynamic> value) async {
@@ -370,21 +379,24 @@ class GalleryState extends ChangeNotifier {
       }),
       ...manual,
     };
-    return {
-      ...defaults,
-      ...overrides,
-      if (overrides.containsKey('cardSlots'))
-        'cardSlots': {
-          ...jsonMap(defaults['cardSlots']),
-          ...jsonMap(overrides['cardSlots']),
-        },
-      if (overrides.containsKey('cardSlotDirections'))
-        'cardSlotDirections': {
-          ...jsonMap(defaults['cardSlotDirections']),
-          ...jsonMap(overrides['cardSlotDirections']),
-        },
-      ...preview,
-    };
+    return GalleryPreferences.resolveGranularBadges(
+      {
+        ...defaults,
+        ...overrides,
+        if (overrides.containsKey('cardSlots'))
+          'cardSlots': {
+            ...jsonMap(defaults['cardSlots']),
+            ...jsonMap(overrides['cardSlots']),
+          },
+        if (overrides.containsKey('cardSlotDirections'))
+          'cardSlotDirections': {
+            ...jsonMap(defaults['cardSlotDirections']),
+            ...jsonMap(overrides['cardSlotDirections']),
+          },
+        ...preview,
+      },
+      {...manual, ...overrides, ...preview},
+    );
   }
 
   Future<void> setDisplay(String id, String key, dynamic value) =>
@@ -443,8 +455,17 @@ class GalleryState extends ChangeNotifier {
     final values = id == null
         ? _readDisplay(_defaultsKey)
         : displayOverrides(id);
+    final migrateLegacyMediaBadges =
+        enabled &&
+        GalleryPreferences.granularBadgeKeys.contains(key) &&
+        values['showMediaBadges'] == false;
     final updated = GalleryPreferences.validate({
       ...values,
+      if (migrateLegacyMediaBadges) ...{
+        'showMediaBadges': true,
+        for (final badgeKey in GalleryPreferences.granularBadgeKeys)
+          if (badgeKey != key && values[badgeKey] != true) badgeKey: false,
+      },
       if (key.startsWith('field.'))
         'cardFields': {
           ...jsonMap(values['cardFields']),
@@ -873,12 +894,25 @@ class GalleryState extends ChangeNotifier {
                 'initialPlaybackAssetId': id,
               'pageCount': work.pageCount,
               'rating': work.rating,
+              if (work.data['postedAt'] != null)
+                'postedAt': work.data['postedAt'],
+              if (work.declaredMangaCover case final cover?
+                  when cover['id'] is String &&
+                      (cover['id'] as String).isNotEmpty)
+                'extensions': {'coverAssetId': cover['id']},
               'assets': [
                 if (work.displayCover case final asset?)
                   {
                     'id': asset['id'],
                     'width': asset['width'],
                     'height': asset['height'],
+                    if (asset['kind'] != null) 'kind': asset['kind'],
+                    if (asset['mediaKind'] != null)
+                      'mediaKind': asset['mediaKind'],
+                    if (asset['mimeType'] != null)
+                      'mimeType': asset['mimeType'],
+                    if (asset['durationMs'] != null)
+                      'durationMs': asset['durationMs'],
                   },
               ],
               'visitedAt': DateTime.now().toUtc().toIso8601String(),

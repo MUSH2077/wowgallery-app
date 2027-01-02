@@ -12,6 +12,7 @@ import '../../core/error_message.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/saved_download_files.dart';
 import '../../plugins/source_downloads.dart';
+import '../../plugins/source_registry.dart';
 import '../../shared/widgets/gallery_card_view.dart';
 import '../../shared/widgets/wow_card_selection_drag.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -945,7 +946,21 @@ class _SourceDownloadScreenState extends ConsumerState<SourceDownloadScreen>
                       slivers: [
                         SliverList.list(children: headers),
                         GalleryCardSliver(
-                          settings: const {'layout': 'grid'},
+                          settings: (() {
+                            final registry = ref
+                                .read(sourceRegistryProvider)
+                                .asData
+                                ?.value;
+                            if (registry == null) {
+                              return const <String, dynamic>{'layout': 'grid'};
+                            }
+                            return <String, dynamic>{
+                              ...(instanceId != null
+                                  ? registry.gallery.display(instanceId)
+                                  : registry.gallery.hostDisplay('library')),
+                              'layout': 'grid',
+                            };
+                          })(),
                           itemCount: tasks.length,
                           itemKey: (index) =>
                               tasks[tasks.length - 1 - index].id,

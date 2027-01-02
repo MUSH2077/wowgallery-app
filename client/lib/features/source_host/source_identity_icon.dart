@@ -9,6 +9,110 @@ import '../../shared/images/app_icon.dart';
 import '../../shared/images/source_icon_tint.dart';
 import 'source_branding.dart';
 
+/// Scoped Hero tag for plugin/source identity icons across management and
+/// settings screens.
+String sourceIdentityHeroTag(String instanceId) =>
+    'wow-source-identity:$instanceId';
+
+final Expando<Map<Object, State>> _sourceIdentityHeroClaimsByRoute =
+    Expando<Map<Object, State>>('sourceIdentityHeroClaimsByRoute');
+
+class _ScopedSourceIdentityHero extends StatefulWidget {
+  const _ScopedSourceIdentityHero({
+    required this.tag,
+    required this.circular,
+    required this.size,
+    required this.child,
+  });
+
+  final Object tag;
+  final bool circular;
+  final double size;
+  final Widget child;
+
+  @override
+  State<_ScopedSourceIdentityHero> createState() =>
+      _ScopedSourceIdentityHeroState();
+}
+
+class _ScopedSourceIdentityHeroState extends State<_ScopedSourceIdentityHero> {
+  ModalRoute<dynamic>? _route;
+  Object? _claimedTag;
+
+  void _release() {
+    final route = _route;
+    final tag = _claimedTag;
+    if (route != null && tag != null) {
+      final claims = _sourceIdentityHeroClaimsByRoute[route];
+      if (identical(claims?[tag], this)) {
+        claims!.remove(tag);
+      }
+    }
+    _route = null;
+    _claimedTag = null;
+  }
+
+  bool _ensureClaim(ModalRoute<dynamic>? route, Object tag) {
+    if (route == null) {
+      _release();
+      return false;
+    }
+    if (identical(_route, route) && _claimedTag == tag) {
+      final claims = _sourceIdentityHeroClaimsByRoute[route];
+      if (identical(claims?[tag], this)) return true;
+    }
+    _release();
+    final claims = _sourceIdentityHeroClaimsByRoute[route] ??=
+        <Object, State>{};
+    final existing = claims[tag];
+    if (existing == null || !existing.mounted) {
+      claims[tag] = this;
+      _route = route;
+      _claimedTag = tag;
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _release();
+      return widget.child;
+    }
+    final route = ModalRoute.of(context);
+    if (!_ensureClaim(route, widget.tag)) return widget.child;
+    return Hero(
+      tag: widget.tag,
+      flightShuttleBuilder:
+          (
+            BuildContext flightContext,
+            Animation<double> animation,
+            HeroFlightDirection flightDirection,
+            BuildContext fromHeroContext,
+            BuildContext toHeroContext,
+          ) {
+            final target = flightDirection == HeroFlightDirection.push
+                ? toHeroContext.widget as Hero
+                : fromHeroContext.widget as Hero;
+            return widget.circular
+                ? ClipOval(child: target.child)
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(widget.size / 4),
+                    child: target.child,
+                  );
+          },
+      child: widget.child,
+    );
+  }
+}
+
 /// Source identity only; action glyphs and source text badges remain separate.
 ///
 /// Uses persisted per-instance avatars from [PluginAppearanceStore] via
@@ -21,6 +125,7 @@ class SourceIdentityIcon extends ConsumerWidget {
     this.size = 40,
     this.enabled = true,
     this.circular = false,
+    this.heroTag,
     super.key,
   }) : branding = null;
   const SourceIdentityIcon.branding(
@@ -28,6 +133,7 @@ class SourceIdentityIcon extends ConsumerWidget {
     this.size = 40,
     this.enabled = true,
     this.circular = false,
+    this.heroTag,
     super.key,
   }) : instanceId = null;
   final String? instanceId;
@@ -35,6 +141,7 @@ class SourceIdentityIcon extends ConsumerWidget {
   final double size;
   final bool enabled;
   final bool circular;
+  final Object? heroTag;
 
   Widget _memoryAvatar(Uint8List bytes, Widget Function() fallback) =>
       Image.memory(
@@ -131,12 +238,20 @@ class SourceIdentityIcon extends ConsumerWidget {
         ],
       ),
     );
+    final clipped = circular
+        ? ClipOval(child: content)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(size / 4),
+            child: content,
+          );
     return ExcludeSemantics(
-      child: circular
-          ? ClipOval(child: content)
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(size / 4),
-              child: content,
+      child: heroTag == null
+          ? clipped
+          : _ScopedSourceIdentityHero(
+              tag: heroTag!,
+              circular: circular,
+              size: size,
+              child: clipped,
             ),
     );
   }

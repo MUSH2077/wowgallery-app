@@ -991,7 +991,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('2 / 2 P'), findsOneWidget);
           }
-          await tester.tap(find.byKey(const Key('card-preview-open')));
+          await tester.tap(find.byType(PageView));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
           await nativeTurn(tester);

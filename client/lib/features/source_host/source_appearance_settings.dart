@@ -185,7 +185,11 @@ class _SourceAppearanceSettingsState
               padding: const EdgeInsets.all(WowDesignTokens.space16),
               child: Row(
                 children: [
-                  SourceIdentityIcon(widget.instanceId, size: 68),
+                  SourceIdentityIcon(
+                    widget.instanceId,
+                    size: 68,
+                    heroTag: sourceIdentityHeroTag(widget.instanceId),
+                  ),
                   const SizedBox(width: WowDesignTokens.space16),
                   Expanded(
                     child: Column(

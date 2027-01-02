@@ -487,7 +487,7 @@ class _OfflineIngestSheetState extends State<_OfflineIngestSheet> {
                             const SizedBox(height: 6),
                             TextButton(
                               onPressed: _prepare,
-                              child: Text(ht('hRetry662')),
+                              child: Text(ht('hRetry659')),
                             ),
                           ],
                         ),

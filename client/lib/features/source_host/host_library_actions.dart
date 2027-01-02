@@ -9,7 +9,7 @@ import '../../plugins/ingestion_preferences.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/local_favorites.dart';
 import '../../library/library_activity.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import 'local_favorites_screen.dart';

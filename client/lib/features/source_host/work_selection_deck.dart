@@ -869,6 +869,34 @@ class _SelectionStackPreviewOverlayState
               style: theme.textTheme.titleSmall?.copyWith(color: Colors.white),
             ),
           ),
+          if (!_obscured(work) && work.pageUrl != null) ...[
+            const SizedBox(width: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: tokens.glassFill,
+                shape: BoxShape.circle,
+                border: Border.all(color: tokens.glassBorder),
+              ),
+              child: IconButton(
+                key: const Key('card-preview-share'),
+                tooltip: ht('hShareWork205'),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: () {
+                  if (_busy || !_valid) return;
+                  unawaited(
+                    SharePlus.instance.share(
+                      ShareParams(text: _registry.gallery.shareText(work)),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.share_outlined,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1228,7 +1256,14 @@ class _SelectionStackPreviewOverlayState
     final more = widget.controller.openMoreMenuCallback(work.ref);
     final tokens = WowDesignTokens.of(context);
     final blocked = _obscured(work);
-    final usePeek = _showPages && peek != null && !blocked;
+    final usePeek = peek != null && !blocked;
+    final showBatchActions = !widget.singleQuickMode && !_expanded && !blocked;
+    final hasLeft = usePeek;
+    final hasRight =
+        widget.singleQuickMode ||
+        (showBatchActions && widget.batchActions.isNotEmpty) ||
+        _expanded ||
+        (!usePeek && !blocked && works.length == 1 && more != null);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: tokens.glassFill.withValues(alpha: .94),
@@ -1257,10 +1292,25 @@ class _SelectionStackPreviewOverlayState
                       await peek.onExternalAction(choice);
                     }
                   },
-                )
-              else if (!_expanded && !blocked)
+                ),
+              if (hasLeft && hasRight)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: SizedBox(
+                    width: 1,
+                    height: 22,
+                    child: ColoredBox(
+                      color: tokens.glassBorder.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              if (showBatchActions)
                 for (final action in widget.batchActions)
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
                     onPressed: () async {
                       if (_busy || !_valid) return;
                       final open = action.openFromPreview;
@@ -1278,19 +1328,14 @@ class _SelectionStackPreviewOverlayState
                     icon: Icon(action.icon, size: 18),
                     label: Text(action.label),
                   ),
-              if (_showPages &&
-                  !usePeek &&
-                  !blocked &&
-                  widget.controller.openDetailCallback(work.ref) != null)
-                IconButton(
-                  key: const Key('card-preview-open'),
-                  tooltip: ht('hCardPreviewOpen'),
-                  onPressed: () => _activate(work, details: true),
-                  icon: const Icon(Icons.open_in_new),
-                ),
               if (widget.singleQuickMode)
                 FilledButton.tonalIcon(
                   key: const Key('selection_preview_continue_multi'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                   onPressed: () =>
                       _close(_StackPreviewExitAction.continueMultiSelect),
                   icon: const Icon(Icons.library_add_check_outlined, size: 18),

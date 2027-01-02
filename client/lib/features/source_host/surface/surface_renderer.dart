@@ -5,14 +5,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 import '../../../core/design_tokens.dart';
+import '../../../core/paged_feed_controller.dart';
 import '../../../core/visual_quality_tier.dart';
 import '../../../shared/widgets/motion/wow_motion.dart';
+import '../../../shared/widgets/wow_components.dart';
 import '../../../shared/widgets/wow_hierarchy_rails.dart';
 import '../../../shared/widgets/shaders/wow_2d_shaders.dart';
+import '../gallery_preview_origin.dart';
 import 'surface_controller.dart';
 import 'surface_spec.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 typedef SurfaceActionCallback = Future<void> Function(SurfaceActionSpec action);
+typedef SurfaceMediaActionCallback =
+    Future<void> Function(
+      SurfaceActionSpec action,
+      GalleryPreviewOrigin? origin,
+    );
+typedef SurfaceImageBuilder =
+    Widget Function(
+      BuildContext context,
+      SurfaceImageRef image, {
+      String? itemId,
+      BoxFit fit,
+      bool isAvatar,
+    });
 
 /// Virtualized Sliver renderer for plugin-declared 2D surfaces.
 /// Applies host theme tokens, dynamic color, and tier-aware 2D glass shaders.
@@ -21,14 +38,33 @@ class SurfaceRenderer extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onAction,
+    this.onMediaAction,
+    this.imageBuilder,
     this.tier = VisualQualityTier.tier2High,
     this.showDiagnostics = false,
   });
 
   final SurfaceController controller;
   final SurfaceActionCallback onAction;
+  final SurfaceMediaActionCallback? onMediaAction;
+  final SurfaceImageBuilder? imageBuilder;
   final VisualQualityTier tier;
   final bool showDiagnostics;
+
+  Future<void> _dispatchMediaAction(
+    SurfaceActionSpec action,
+    GalleryPreviewOrigin? origin,
+  ) {
+    final isMedia =
+        action.type == 'open_detail' ||
+        action.type == 'open_reader' ||
+        action.type == 'open_player';
+    if (isMedia && onMediaAction != null) {
+      return onMediaAction!(action, origin);
+    }
+    origin?.dispose();
+    return onAction(action);
+  }
 
   Color _toneColor(WowDesignTokens tokens, SurfaceSemanticTone tone) =>
       switch (tone) {
@@ -112,10 +148,44 @@ class SurfaceRenderer extends StatelessWidget {
           ),
         );
 
+        SurfaceNodeSpec? findPaginatedNode(List<SurfaceNodeSpec> nodes) {
+          for (final n in nodes) {
+            if (n.pagination?.hasMore == true) return n;
+            if (n.child != null) {
+              final nested = findPaginatedNode([n.child!]);
+              if (nested != null) return nested;
+            }
+          }
+          return null;
+        }
+
+        final paginatedNode = findPaginatedNode(view.body);
         Widget scrollView = CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.viewport(0.45),
           slivers: slivers,
         );
+        if (paginatedNode != null) {
+          scrollView = NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (!controller.isLoadingMore &&
+                  controller.paginationError == null &&
+                  shouldPrefetchNextPage(notification.metrics)) {
+                final page = paginatedNode.pagination!;
+                controller.dispatchEvent(
+                  page.event,
+                  payload: {
+                    'cursor': page.cursor,
+                    'targetId': paginatedNode.id,
+                  },
+                  isPagination: true,
+                );
+              }
+              return false;
+            },
+            child: scrollView,
+          );
+        }
         if (view.refreshable) {
           scrollView = RefreshIndicator(
             onRefresh: () => controller.load(keepPrevious: true),
@@ -315,6 +385,43 @@ class SurfaceRenderer extends StatelessWidget {
         ];
 
       case 'hero_header':
+        final rawHeroTag = node.raw['heroTag']?.toString().trim();
+        final heroTag = rawHeroTag != null && rawHeroTag.isNotEmpty
+            ? rawHeroTag
+            : 'wow-surface-hero:${controller.surfaceId}:${node.id}';
+        final rawAvatar = node.raw['avatar'];
+        final avatarRef =
+            SurfaceImageRef.tryParse(rawAvatar) ??
+            (node.raw['avatarUrl'] is String &&
+                    (node.raw['avatarUrl'] as String).isNotEmpty
+                ? SurfaceImageRef(url: node.raw['avatarUrl'] as String)
+                : rawAvatar is String && rawAvatar.isNotEmpty
+                ? SurfaceImageRef(url: rawAvatar)
+                : null);
+        final avatarPlaceholder = CircleAvatar(
+          radius: 26,
+          backgroundColor: tokens.subtle,
+          child: Text(
+            (node.raw['title']?.toString() ?? '?').characters
+                .take(1)
+                .toString(),
+          ),
+        );
+        final avatar = avatarRef != null && imageBuilder != null
+            ? SizedBox.square(
+                dimension: 52,
+                child: ClipOval(
+                  child: imageBuilder!(
+                    context,
+                    avatarRef,
+                    itemId: node.raw['creatorId']?.toString() ?? node.id,
+                    fit: BoxFit.cover,
+                    isAvatar: true,
+                  ),
+                ),
+              )
+            : avatarPlaceholder;
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
         return [
           SliverToBoxAdapter(
             child: Padding(
@@ -324,15 +431,24 @@ class SurfaceRenderer extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: tokens.subtle,
-                      child: Text(
-                        (node.raw['title']?.toString() ?? '?').characters
-                            .take(1)
-                            .toString(),
+                    if (disableAnimations)
+                      avatar
+                    else
+                      Hero(
+                        tag: heroTag,
+                        flightShuttleBuilder:
+                            (_, _, direction, fromCtx, toCtx) {
+                              final target =
+                                  direction == HeroFlightDirection.push
+                                  ? toCtx.widget as Hero
+                                  : fromCtx.widget as Hero;
+                              return Material(
+                                type: MaterialType.transparency,
+                                child: ClipOval(child: target.child),
+                              );
+                            },
+                        child: avatar,
                       ),
-                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -357,6 +473,9 @@ class SurfaceRenderer extends StatelessWidget {
                     ),
                     if (node.primaryAction != null)
                       FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         onPressed: () => onAction(node.primaryAction!),
                         child: Text(
                           (node.raw['primaryAction'] as Map?)?['label']
@@ -535,6 +654,7 @@ class SurfaceRenderer extends StatelessWidget {
   ) {
     final page = node.pagination;
     if (page == null || !page.hasMore) return const [];
+    final error = controller.paginationError;
     return [
       SliverToBoxAdapter(
         child: Padding(
@@ -555,7 +675,7 @@ class SurfaceRenderer extends StatelessWidget {
                       payload: {'cursor': page.cursor, 'targetId': node.id},
                       isPagination: true,
                     ),
-                    child: const Text('加载更多'),
+                    child: Text(error != null ? '加载失败，点击重试' : '加载更多'),
                   ),
           ),
         ),
@@ -569,89 +689,102 @@ class SurfaceRenderer extends StatelessWidget {
     WowDesignTokens tokens,
   ) {
     final aspectRatio = card.cover?.aspectRatio ?? 0.78;
-    return WowSpringPress(
-      enabled: card.onTap != null,
-      onTap: card.onTap == null ? null : () => onAction(card.onTap!),
-      child: WowGlassSurface(
-        tier: tier,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: AspectRatio(
-                aspectRatio: aspectRatio,
-                child: Stack(
-                  fit: StackFit.expand,
+    final coverPlaceholder = DecoratedBox(
+      decoration: BoxDecoration(color: tokens.subtle),
+      child: Center(
+        child: Icon(Icons.photo_outlined, color: tokens.muted, size: 28),
+      ),
+    );
+    final coverContent = card.cover != null && imageBuilder != null
+        ? imageBuilder!(
+            context,
+            card.cover!,
+            itemId: card.itemId,
+            fit: BoxFit.cover,
+            isAvatar: false,
+          )
+        : coverPlaceholder;
+    final media = AspectRatio(
+      aspectRatio: aspectRatio,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          coverContent,
+          if (card.badge != null)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.scrim,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    card.badge!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    return GalleryPreviewAnchor(
+      media: ClipRRect(
+        borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+        child: media,
+      ),
+      builder: (anchoredMedia, captureOrigin) => WowSpringPress(
+        enabled: card.onTap != null,
+        onTap: card.onTap == null
+            ? null
+            : () => _dispatchMediaAction(card.onTap!, captureOrigin()),
+        child: WowGlassSurface(
+          tier: tier,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: anchoredMedia),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(color: tokens.subtle),
-                      child: Center(
-                        child: Icon(
-                          Icons.photo_outlined,
-                          color: tokens.muted,
-                          size: 28,
-                        ),
+                    Text(
+                      card.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (card.badge != null)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: tokens.scrim,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              card.badge!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                    if (card.subtitle != null && card.subtitle!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          card.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: tokens.muted),
                         ),
                       ),
                   ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    card.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (card.subtitle != null && card.subtitle!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        card.subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: tokens.muted),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -731,11 +864,11 @@ class SurfaceRenderer extends StatelessWidget {
       );
     }
     // search_header
-    return TextField(
-      decoration: InputDecoration(
-        hintText: node.raw['placeholder']?.toString() ?? '搜索',
-        prefixIcon: const Icon(Icons.search),
-      ),
+    return _SurfaceSearchHeader(
+      heroTag: 'wow-surface-search:${controller.surfaceId}:$stateKey',
+      initialValue: controller.state[stateKey]?.toString() ?? '',
+      placeholder: node.raw['placeholder']?.toString() ?? '搜索',
+      onChanged: (value) => controller.setLocalStateValue(stateKey, value),
       onSubmitted: (value) {
         controller.setLocalStateValue(stateKey, value);
         if (node.onSubmit != null && node.onSubmit!.type == 'dispatch') {
@@ -830,6 +963,63 @@ class SurfaceRenderer extends StatelessWidget {
     if (width >= WowDesignTokens.expandedBreakpoint) return 4;
     if (width >= WowDesignTokens.compactBreakpoint) return 3;
     return fallback;
+  }
+}
+
+class _SurfaceSearchHeader extends StatefulWidget {
+  const _SurfaceSearchHeader({
+    required this.heroTag,
+    required this.initialValue,
+    required this.placeholder,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final String heroTag;
+  final String initialValue;
+  final String placeholder;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  State<_SurfaceSearchHeader> createState() => _SurfaceSearchHeaderState();
+}
+
+class _SurfaceSearchHeaderState extends State<_SurfaceSearchHeader> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void didUpdateWidget(_SurfaceSearchHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialValue != widget.initialValue &&
+        _controller.text != widget.initialValue) {
+      _controller.text = widget.initialValue;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WowSearchHero(
+      tag: widget.heroTag,
+      child: WowSearchBar(
+        controller: _controller,
+        hintText: widget.placeholder,
+        onChanged: widget.onChanged,
+        onSubmitted: () => widget.onSubmitted(_controller.text),
+      ),
+    );
   }
 }
 

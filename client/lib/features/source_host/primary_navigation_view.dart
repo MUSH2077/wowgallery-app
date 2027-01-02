@@ -1,13 +1,10 @@
-import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
-/// Uses the same public paging primitives as TabBarView, without its private
-/// warp child-list freeze. All finite root slots stay mounted for logical page
-/// transfers, including a target moved offscreen after a reversed gesture.
-/// Unopened business pages remain lazy inside these placeholder slots.
+/// Hosts finite root slots in a calm crossfade [Stack] with a constant widget
+/// tree shape and per-slot [RepaintBoundary] layers. Opacity ticks flow
+/// directly to `RenderAnimatedOpacity` without rebuilding subtrees per frame.
 class PrimaryNavigationViewport extends StatefulWidget {
   const PrimaryNavigationViewport({
     required this.controller,
@@ -25,115 +22,113 @@ class PrimaryNavigationViewport extends StatefulWidget {
 }
 
 class _PrimaryNavigationViewportState extends State<PrimaryNavigationViewport> {
-  late final PageController _pages;
-  var _syncing = false;
-  int? _target;
-  var _commands = 0;
-
-  int get _anchor => widget.controller.indexIsChanging
-      ? widget.controller.previousIndex
-      : widget.controller.index;
+  late bool _changing;
+  late int _prev;
+  late int _curr;
 
   @override
   void initState() {
     super.initState();
-    _pages = PageController(initialPage: _anchor);
-    widget.controller.addListener(_drive);
-    if (widget.controller.indexIsChanging) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _drive();
-      });
-    }
+    _syncSnapshot();
+    widget.controller.addListener(_handleControllerChanged);
   }
 
   @override
   void didUpdateWidget(PrimaryNavigationViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_drive);
-      widget.controller.addListener(_drive);
-      _commands++;
-      _target = null;
-      _syncing = true;
-      if (_pages.hasClients) _pages.jumpToPage(_anchor);
-      _syncing = false;
-      _drive();
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_handleControllerChanged);
+      widget.controller.addListener(_handleControllerChanged);
+      _syncSnapshot();
     }
   }
 
-  void _drive() {
-    if (_syncing || !_pages.hasClients) return;
-    final controller = widget.controller;
-    final target = controller.index;
-    if (controller.animationDuration == Duration.zero) {
-      final page = _pages.position.hasContentDimensions ? _pages.page : null;
-      if (page == null || (page - target).abs() > .001) {
-        _pages.jumpToPage(target);
-      }
-      return;
-    }
-    if (!controller.indexIsChanging || _target == target) return;
-    _target = target;
-    final command = ++_commands;
-    unawaited(
-      _pages
-          .animateToPage(
-            target,
-            duration: controller.animationDuration,
-            curve: Curves.ease,
-          )
-          .whenComplete(() {
-            if (mounted && command == _commands) _target = null;
-          }),
-    );
+  void _syncSnapshot() {
+    final maxIdx = widget.children.isEmpty ? 0 : widget.children.length - 1;
+    final instant = widget.controller.animationDuration == Duration.zero;
+    _changing = !instant && widget.controller.indexIsChanging;
+    _prev = widget.controller.previousIndex.clamp(0, maxIdx);
+    _curr = widget.controller.index.clamp(0, maxIdx);
   }
 
-  bool _scroll(ScrollNotification notification) {
-    if (_syncing ||
-        notification.depth != 0 ||
-        notification.metrics.axis != Axis.horizontal ||
-        (widget.controller.indexIsChanging &&
-            notification is! ScrollEndNotification)) {
-      return false;
+  void _handleControllerChanged() {
+    final maxIdx = widget.children.isEmpty ? 0 : widget.children.length - 1;
+    final instant = widget.controller.animationDuration == Duration.zero;
+    final nextChanging = !instant && widget.controller.indexIsChanging;
+    final nextPrev = widget.controller.previousIndex.clamp(0, maxIdx);
+    final nextCurr = widget.controller.index.clamp(0, maxIdx);
+    if (nextChanging != _changing || nextPrev != _prev || nextCurr != _curr) {
+      setState(() {
+        _changing = nextChanging;
+        _prev = nextPrev;
+        _curr = nextCurr;
+      });
     }
-    final page = (notification.metrics as PageMetrics).page;
-    if (page == null) return false;
-    _syncing = true;
-    final controller = widget.controller;
-    controller.index = page.round().clamp(0, controller.length - 1);
-    if (!controller.indexIsChanging) {
-      controller.offset = (page - controller.index).clamp(-1.0, 1.0);
-    }
-    _syncing = false;
-    return false;
   }
-
-  @override
-  Widget build(BuildContext context) =>
-      NotificationListener<ScrollNotification>(
-        onNotification: _scroll,
-        child: PageView(
-          controller: _pages,
-          allowImplicitScrolling: true,
-          scrollCacheExtent: ScrollCacheExtent.viewport(
-            widget.children.length.toDouble(),
-          ),
-          physics: widget.physics,
-          children: [
-            for (final child in widget.children)
-              Semantics(
-                key: child.key,
-                role: SemanticsRole.tabPanel,
-                child: child,
-              ),
-          ],
-        ),
-      );
 
   @override
   void dispose() {
-    widget.controller.removeListener(_drive);
-    _pages.dispose();
+    widget.controller.removeListener(_handleControllerChanged);
     super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parentAnimation = widget.controller.animation;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          Semantics(
+            key: ValueKey(i),
+            role: SemanticsRole.tabPanel,
+            child: Offstage(
+              offstage: _changing ? (i != _prev && i != _curr) : i != _curr,
+              child: FadeTransition(
+                opacity: parentAnimation == null
+                    ? (i == _curr
+                          ? kAlwaysCompleteAnimation
+                          : kAlwaysDismissedAnimation)
+                    : _TabSlotOpacityAnimation(
+                        parent: parentAnimation,
+                        controller: widget.controller,
+                        slotIndex: i,
+                      ),
+                child: RepaintBoundary(child: widget.children[i]),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TabSlotOpacityAnimation extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  _TabSlotOpacityAnimation({
+    required this.parent,
+    required this.controller,
+    required this.slotIndex,
+  });
+
+  @override
+  final Animation<double> parent;
+  final TabController controller;
+  final int slotIndex;
+
+  @override
+  double get value {
+    final instant = controller.animationDuration == Duration.zero;
+    final changing = !instant && controller.indexIsChanging;
+    final maxIdx = controller.length > 0 ? controller.length - 1 : 0;
+    final prev = controller.previousIndex.clamp(0, maxIdx);
+    final curr = controller.index.clamp(0, maxIdx);
+    if (!changing || prev == curr) {
+      return slotIndex == curr ? 1.0 : 0.0;
+    }
+    final t = ((parent.value - prev) / (curr - prev)).clamp(0.0, 1.0);
+    if (slotIndex == curr) return Curves.easeOut.transform(t);
+    if (slotIndex == prev) return (1.0 - t).clamp(0.0, 1.0);
+    return 0.0;
   }
 }

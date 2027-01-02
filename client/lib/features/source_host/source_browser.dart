@@ -1,4 +1,3 @@
-import '../../shared/widgets/gallery_density.dart';
 import '../../shared/widgets/shaders/wow_2d_shaders.dart';
 import '../../core/visual_quality_tier.dart';
 import '../../core/haptics.dart';
@@ -15,19 +14,20 @@ import '../../core/host_strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../plugins/source_registry.dart';
+import '../../plugins/source_tab_bar_policy.dart';
 import '../../plugins/source_downloads.dart';
 import '../../plugins/plugin_runtime.dart';
 import '../../plugins/gallery_continuation.dart';
 import 'source_widgets.dart';
+import 'creator_route_preview.dart';
 import 'source_session.dart';
 import 'creator_list_import.dart';
 import 'creator_selection_overlay.dart';
@@ -37,8 +37,10 @@ import 'gallery_catalog.dart';
 import 'gallery_actions.dart';
 import 'gallery_article.dart';
 import 'gallery_ordered_record.dart';
+import 'gallery_series_sheet.dart';
 import 'gallery_episode_picker.dart';
 import 'gallery_scroll_restore.dart';
+import 'gallery_pinch_config.dart';
 import 'gallery_interactions.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -106,11 +108,9 @@ class SourceBrowser extends ConsumerStatefulWidget {
 enum _PartitionManageScope { destinations, entries }
 
 class _SourceBrowserState extends ConsumerState<SourceBrowser>
-    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
+    with AutomaticKeepAliveClientMixin {
   final _creatorSelection = CreatorSelectionController();
   final _videoCapsuleKey = GlobalKey();
-  late final AnimationController _swipeOffsetCtrl =
-      AnimationController.unbounded(vsync: this, value: 0);
   double _swipeDragDisplacement = 0;
   int _transitionDirection = 0;
   bool _subChromeCollapsed = false;
@@ -843,6 +843,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   Map<String, dynamic> _filters = {}, _rawSeries = {}, _rawArticle = {};
   Map<String, dynamic> _remoteFilters = {};
   String? _entry, _destination;
+  String? _configuredStartSurface;
   String _section = 'browse';
   Map<String, dynamic> _warningSource = {};
   String? get _warning =>
@@ -1070,6 +1071,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     await _saveNavigation();
     if (!mounted || generation != _navigationGeneration) return;
     _entry = entry;
+    _configuredStartSurface = null;
     _activeQuery = '';
     final saved = _registry!.gallery.page(widget.instanceId, _pageKey);
     _query.text = '${saved['query'] ?? ''}';
@@ -1154,11 +1156,13 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         );
       }
       _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
+      _registry?.tabBars.removeListener(_onTabBarsChanged);
       _registry = registry;
       _seenPolicyRevision = registry.capabilityPolicies.revision(
         widget.instanceId,
       );
       registry.capabilityPolicies.addListener(_onPolicyChanged);
+      registry.tabBars.addListener(_onTabBarsChanged);
       _mutationVersion =
           registry.gallery.mutation(widget.instanceId)['version'] as int? ?? 0;
       registry.gallery.presentation.addListener(_galleryChanged);
@@ -1177,13 +1181,25 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           .where((tab) => tab.entries.contains(widget.parameters['entry']))
           .firstOrNull
           ?.id;
-      final configuredStart = instance.config['startDestination'] as String?;
+      final isDefaultRoot =
+          widget.operation == 'browse' &&
+          widget.parameters['destination'] == null &&
+          widget.parameters['entry'] == null &&
+          widget.parameters['collection'] == null;
+      final startHome = isDefaultRoot
+          ? resolveStartHome(
+              description,
+              SourceStartHomeConfig.fromInstanceConfig(instance.config),
+            )
+          : const ResolvedStartHome();
+      final configuredStart = startHome.destinationId;
       final validConfiguredStart =
           configuredStart != null &&
               configuredStart.isNotEmpty &&
               tabs.any((tab) => tab.id == configuredStart)
           ? configuredStart
           : null;
+      _configuredStartSurface = startHome.surfaceId;
       final savedDestination =
           widget.parameters['destination'] ??
           explicitEntry ??
@@ -1263,7 +1279,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           : restoreLegacy
           ? instance.navigation
           : <String, dynamic>{};
-      final saved = '${widget.parameters['entry'] ?? restored['entry'] ?? ''}';
+      final saved =
+          '${widget.parameters['entry'] ?? startHome.entryId ?? restored['entry'] ?? ''}';
       final allowedEntries =
           tabs.where((tab) => tab.id == _destination).firstOrNull?.entries ??
           entries.map((e) => '${e['id']}').toList();
@@ -1272,7 +1289,8 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           : allowedEntries.firstOrNull;
       // A personal root is not its first child. Never hydrate a saved child
       // query or issue the child page's network read for the overview.
-      if (_entry == null || _isPersonalHub) {
+      if ((_entry == null && _configuredStartSurface == null) ||
+          _isPersonalHub) {
         if (eager) {
           unawaited(
             _finishEntryDescription(
@@ -2020,6 +2038,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
+  void _onTabBarsChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _onPolicyChanged() {
     final registry = _registry;
     if (!mounted || registry == null) return;
@@ -2156,6 +2178,18 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                 widget.instanceId,
                                 policy.copyWith(disabledEntries: nextDisabled),
                               );
+                              await registry.tabBars.resetScope(
+                                widget.instanceId,
+                                SourceTabBarStore.browseDestinationsScope(
+                                  _section,
+                                ),
+                              );
+                              for (final d in targetDestinations) {
+                                await registry.tabBars.resetScope(
+                                  widget.instanceId,
+                                  SourceTabBarStore.browseEntriesScope(d.id),
+                                );
+                              }
                               if (!sheetContext.mounted) return;
                               setSheetState(() {});
                             },
@@ -2237,23 +2271,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  void _springSwipeOffsetToZero() {
-    if (!mounted) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _swipeOffsetCtrl.stop();
-      _swipeOffsetCtrl.value = 0;
-      return;
-    }
-    _swipeOffsetCtrl.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1.0, stiffness: 420.0, damping: 41.0),
-        _swipeOffsetCtrl.value,
-        0,
-        _swipeOffsetCtrl.velocity,
-      ),
-    );
-  }
-
   bool _handleSubChromeScroll(ScrollNotification notification) {
     if (widget.nested ||
         widget.operation != 'browse' ||
@@ -2305,7 +2322,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         !_selectingVideos &&
         !_creatorSelection.active;
     if (!canSwipe) return child;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     final isLtr = Directionality.of(context) == TextDirection.ltr;
 
     return GestureDetector(
@@ -2313,20 +2329,12 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: (_) {
         _swipeDragDisplacement = 0;
-        _swipeOffsetCtrl.stop();
       },
       onHorizontalDragUpdate: (details) {
         _swipeDragDisplacement += details.delta.dx;
-        if (!reduced) {
-          _swipeOffsetCtrl.value = (_swipeDragDisplacement * 0.14).clamp(
-            -12.0,
-            12.0,
-          );
-        }
       },
       onHorizontalDragCancel: () {
         _swipeDragDisplacement = 0;
-        _springSwipeOffsetToZero();
       },
       onHorizontalDragEnd: (details) {
         final displacement = _swipeDragDisplacement;
@@ -2335,7 +2343,6 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
         final absDisp = displacement.abs();
         final absVel = velocity.abs();
         if (absDisp < 56 && absVel < 360) {
-          _springSwipeOffsetToZero();
           return;
         }
         final travel = absDisp >= 56 ? displacement : velocity;
@@ -2345,30 +2352,17 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
           (d) => d.id == _destination,
         );
         if (currentIndex < 0) {
-          _springSwipeOffsetToZero();
           return;
         }
         final targetIndex = currentIndex + delta;
         if (targetIndex < 0 || targetIndex >= swipeableDestinations.length) {
-          _springSwipeOffsetToZero();
           return;
         }
-        _swipeOffsetCtrl.stop();
-        _swipeOffsetCtrl.value = 0;
         unawaited(WowHaptics.selectionClick());
         _transitionDirection = delta;
         unawaited(_selectDestination(swipeableDestinations[targetIndex]));
       },
-      child: AnimatedBuilder(
-        animation: _swipeOffsetCtrl,
-        child: child,
-        builder: (_, c) => reduced
-            ? c!
-            : Transform.translate(
-                offset: Offset(_swipeOffsetCtrl.value, 0),
-                child: c,
-              ),
-      ),
+      child: child,
     );
   }
 
@@ -2595,10 +2589,13 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                 unawaited(WowHaptics.selectionClick());
                 _changeFilter(filterKey, selected ? '' : id);
               } else if (id.isNotEmpty) {
+                final targetId = '${creator['lookupKey'] ?? id}';
                 context.push(
-                  creatorPath(
-                    widget.instanceId,
-                    '${creator['lookupKey'] ?? id}',
+                  creatorPath(widget.instanceId, targetId),
+                  extra: CreatorRoutePreview.capture(
+                    registry: _registry,
+                    ref: CreatorRef(widget.instanceId, targetId),
+                    creator: creator,
                   ),
                 );
               }
@@ -2769,10 +2766,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     _cancellation?.cancel();
     _filterDebounce?.cancel();
     _registry?.capabilityPolicies.removeListener(_onPolicyChanged);
+    _registry?.tabBars.removeListener(_onTabBarsChanged);
     _registry?.gallery.presentation.removeListener(_galleryChanged);
     _session?.removeListener(_sessionChanged);
     unawaited(_saveNavigation().catchError(_errorMessage));
-    _swipeOffsetCtrl.dispose();
     _query.dispose();
     _scroll.dispose();
     super.dispose();
@@ -2905,6 +2902,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     final section = jsonMap(jsonMap(settings.navigation['sections'])[tab.id]);
     _destination = tab.id;
     _section = tab.section;
+    _configuredStartSurface = null;
     _entry = tab.entries.contains(section['entry'])
         ? '${section['entry']}'
         : tab.entries.firstOrNull;
@@ -2941,6 +2939,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
   }
 
   Future<void> _selectSection(String section) async {
+    _configuredStartSurface = null;
     if (section == 'local' || section == 'settings') {
       await _saveNavigation();
       if (mounted) context.go('${sourcePath(widget.instanceId)}/$section');
@@ -3084,10 +3083,18 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
     );
   }
 
-  String? get _declaredSurfaceId =>
-      widget.operation != 'browse' || _isPersonalHub || _entry == null
-      ? null
-      : resolveDeclaredSurfaceId(_description, entryId: _entry);
+  String? get _declaredSurfaceId {
+    if (widget.operation != 'browse' || _isPersonalHub) return null;
+    final configured = _configuredStartSurface;
+    if (configured != null &&
+        resolveDeclaredSurfaces(
+          _description,
+        ).any((s) => s.surfaceId == configured)) {
+      return configured;
+    }
+    if (_entry == null) return null;
+    return resolveDeclaredSurfaceId(_description, entryId: _entry);
+  }
 
   bool get _waitingForFirstPage =>
       !widget.nested &&
@@ -3174,17 +3181,24 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final rawDescription =
                   registry.cachedRawDescription(widget.instanceId) ??
                   _description!;
-              final browseDestinations = _description!.navigation.destinations
+              final rawBrowseDestinations = _description!
+                  .navigation
+                  .destinations
                   .where(
                     (d) =>
                         (d.kind == 'browse' || d.kind == 'history') &&
                         d.section == _section,
                   )
                   .toList();
-              final swipeableBrowseDestinations = _description!
-                  .navigation
-                  .destinations
-                  .where((d) => d.kind == 'browse' && d.section == _section)
+              final destScope = SourceTabBarStore.browseDestinationsScope(
+                _section,
+              );
+              final browseDestinations = registry.tabBars
+                  .layoutFor(widget.instanceId, destScope)
+                  .resolve(rawBrowseDestinations, (d) => d.id, minVisible: 1)
+                  .visible;
+              final swipeableBrowseDestinations = browseDestinations
+                  .where((d) => d.kind == 'browse')
                   .toList();
               final rawDestinations = rawDescription.navigation.destinations
                   .where(
@@ -3210,10 +3224,23 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final hiddenEntryCount = rawEntryIds
                   .where((id) => !visibleEntryIds.contains(id))
                   .length;
-              final visibleEntries = [
+              final rawVisibleEntries = [
                 for (final entry in _description!.capabilities.entries)
                   if (visibleEntryIds.contains(entry['id'])) entry,
               ];
+              final entryScope = _destination == null
+                  ? null
+                  : SourceTabBarStore.browseEntriesScope(_destination!);
+              final visibleEntries = entryScope == null
+                  ? rawVisibleEntries
+                  : registry.tabBars
+                        .layoutFor(widget.instanceId, entryScope)
+                        .resolve(
+                          rawVisibleEntries,
+                          (e) => '${e['id']}',
+                          minVisible: 1,
+                        )
+                        .visible;
               final showDestinationBar =
                   widget.operation == 'browse' &&
                   !widget.personalSubpage &&
@@ -3227,6 +3254,68 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
               final totalHiddenCount =
                   (hiddenDestinationCount > 0 ? hiddenDestinationCount : 0) +
                   hiddenEntryCount;
+              final sectionRawEntryIds = <String>{
+                for (final d in rawDestinations) ...d.entries,
+              };
+              final policy = registry.capabilityPolicies.policyFor(
+                widget.instanceId,
+              );
+              final enabledSectionEntryCount = sectionRawEntryIds
+                  .where((id) => !policy.disabledEntries.contains(id))
+                  .length;
+              final canEditTabs = !widget.personalSubpage;
+
+              Future<void> removeDestination(String destId) async {
+                final target = rawBrowseDestinations
+                    .where((d) => d.id == destId)
+                    .firstOrNull;
+                if (target == null || target.entries.isEmpty) return;
+                final nextDisabled = {
+                  ...policy.disabledEntries,
+                  ...target.entries,
+                };
+                final remaining = sectionRawEntryIds
+                    .where((id) => !nextDisabled.contains(id))
+                    .length;
+                if (remaining < 1) {
+                  showWowToast(
+                    context,
+                    isZh ? '至少保留一个可见分区' : 'Keep at least one visible section',
+                  );
+                  return;
+                }
+                await registry.capabilityPolicies.setPolicy(
+                  widget.instanceId,
+                  policy.copyWith(disabledEntries: nextDisabled),
+                );
+                if (!context.mounted) return;
+                showWowToast(
+                  context,
+                  isZh ? '已隐藏频道，可点击 + 恢复' : 'Channel hidden — tap + to restore',
+                );
+              }
+
+              Future<void> removeEntry(String entryId) async {
+                if (enabledSectionEntryCount <= 1) {
+                  showWowToast(
+                    context,
+                    isZh ? '至少保留一个可见分区' : 'Keep at least one visible section',
+                  );
+                  return;
+                }
+                await registry.capabilityPolicies.setEntryEnabled(
+                  widget.instanceId,
+                  entryId,
+                  false,
+                );
+                if (!context.mounted) return;
+                showWowToast(
+                  context,
+                  isZh
+                      ? '已隐藏子栏目，可点击 + 恢复'
+                      : 'Section hidden — tap + to restore',
+                );
+              }
 
               return Column(
                 children: [
@@ -3244,7 +3333,14 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       primaryItems: showDestinationBar
                           ? [
                               for (final group in browseDestinations)
-                                WowScopeItem(id: group.id, label: group.label),
+                                WowScopeItem(
+                                  id: group.id,
+                                  label: group.label,
+                                  removable:
+                                      canEditTabs &&
+                                      browseDestinations.length > 1 &&
+                                      group.entries.isNotEmpty,
+                                ),
                             ]
                           : const [],
                       selectedPrimaryId: _destination,
@@ -3256,12 +3352,28 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                           unawaited(_selectDestination(target));
                         }
                       },
+                      onPrimaryReorder: canEditTabs && showDestinationBar
+                          ? (oldIdx, newIdx) => unawaited(
+                              registry.tabBars.reorder(
+                                widget.instanceId,
+                                destScope,
+                                [for (final d in browseDestinations) d.id],
+                                oldIdx,
+                                newIdx,
+                              ),
+                            )
+                          : null,
+                      onPrimaryRemove: canEditTabs && showDestinationBar
+                          ? (id) => unawaited(removeDestination(id))
+                          : null,
                       secondaryItems: showEntryRail
                           ? [
                               for (final entry in visibleEntries)
                                 WowScopeItem(
                                   id: '${entry['id']}',
                                   label: '${entry['label']}',
+                                  removable:
+                                      canEditTabs && visibleEntries.length > 1,
                                 ),
                             ]
                           : const [],
@@ -3270,6 +3382,21 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       secondaryCollapsed: _subChromeCollapsed,
                       onSecondarySelected: showEntryRail
                           ? (id) => unawaited(_selectEntry(id))
+                          : null,
+                      onSecondaryReorder:
+                          canEditTabs && showEntryRail && entryScope != null
+                          ? (oldIdx, newIdx) => unawaited(
+                              registry.tabBars.reorder(
+                                widget.instanceId,
+                                entryScope,
+                                [for (final e in visibleEntries) '${e['id']}'],
+                                oldIdx,
+                                newIdx,
+                              ),
+                            )
+                          : null,
+                      onSecondaryRemove: canEditTabs && showEntryRail
+                          ? (id) => unawaited(removeEntry(id))
                           : null,
                       onAdd: widget.personalSubpage
                           ? null
@@ -3284,6 +3411,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                       addButtonKey: const ValueKey('browse-partitions-add'),
                       addTooltip: isZh ? '管理频道与分区' : 'Manage sections',
                       addBadgeCount: totalHiddenCount,
+                      doneLabel: isZh ? '完成' : 'Done',
                     ),
                   if (!widget.nested && inlineFields.isNotEmpty)
                     ClipRect(
@@ -3355,7 +3483,7 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                   ?.allowPinchDensity ==
                                               false
                                       ? null
-                                      : GridPinchConfig(
+                                      : gridPinchConfig(
                                           registry.gallery,
                                           widget.instanceId,
                                           _presetDisplayOverride(registry) ??
@@ -3413,6 +3541,10 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                             physics: _selectingVideos
                                                 ? const AlwaysScrollableScrollPhysics()
                                                 : null,
+                                            scrollCacheExtent:
+                                                const ScrollCacheExtent.viewport(
+                                                  0.45,
+                                                ),
                                             slivers: [
                                               if (widget.nested)
                                                 GalleryScrollRestore(
@@ -3707,11 +3839,20 @@ class _SourceBrowserState extends ConsumerState<SourceBrowser>
                                                         registry,
                                                         widget.instanceId,
                                                         record,
-                                                        onTap: () => _open(
-                                                          'series',
-                                                          {'id': record['id']},
-                                                          '${record['title']}',
-                                                        ),
+                                                        onTap: () =>
+                                                            showGallerySeriesSheet(
+                                                              context,
+                                                              registry:
+                                                                  registry,
+                                                              instanceId: widget
+                                                                  .instanceId,
+                                                              seriesId:
+                                                                  '${record['id']}',
+                                                              title:
+                                                                  '${record['title'] ?? ''}',
+                                                              description:
+                                                                  _description,
+                                                            ),
                                                       )
                                                     else
                                                       ListTile(

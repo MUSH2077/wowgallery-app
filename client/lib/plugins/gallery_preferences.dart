@@ -1,32 +1,6 @@
+import '../core/gallery_card_slots.dart';
+export '../core/gallery_card_slots.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
-
-enum CardSnapSlot { topLeft, topRight, bottomLeft, bottomRight, footer }
-
-enum CardSlotDirection { horizontal, vertical }
-
-CardSnapSlot cardSlot(
-  Map<String, dynamic> settings,
-  String key,
-  CardSnapSlot fallback,
-) {
-  final slots = settings['cardSlots'];
-  final saved = slots is Map ? slots[key] : null;
-  return CardSnapSlot.values.where((item) => item.name == saved).firstOrNull ??
-      fallback;
-}
-
-CardSlotDirection cardSlotDirection(
-  Map<String, dynamic> settings,
-  CardSnapSlot slot, {
-  CardSlotDirection fallback = CardSlotDirection.horizontal,
-}) {
-  final directions = settings['cardSlotDirections'];
-  final saved = directions is Map ? directions[slot.name] : null;
-  return CardSlotDirection.values
-          .where((item) => item.name == saved)
-          .firstOrNull ??
-      fallback;
-}
 
 /// Shared presentation defaults; source queries and credentials never belong here.
 class GalleryPreferences {
@@ -97,14 +71,65 @@ class GalleryPreferences {
   static const cardKeys = {
     'layout',
     'cardStyle',
+    'tileRadius',
+    'spacingDp',
+    'cardPalette',
+    'cardSlots',
+    'cardSlotDirections',
     'showTitle',
     'showCreator',
     'showTime',
     'showMediaBadges',
+    'showPageCount',
+    'showRatingBadge',
+    'showAiBadge',
+    'showAnimationBadge',
+    'showSeriesBadge',
+    'showVideoDuration',
+    'showVideoViews',
+    'showVideoDanmaku',
     'showSourceBadge',
     'showLocalStatus',
+    'restrictedMask',
     'coverFit',
   };
+
+  static const granularBadgeKeys = {
+    'showPageCount',
+    'showRatingBadge',
+    'showAiBadge',
+    'showAnimationBadge',
+    'showSeriesBadge',
+  };
+
+  /// Granular tag visibility respecting the legacy combined `showMediaBadges` switch.
+  static bool badgeVisible(Map<String, dynamic> settings, String key) =>
+      settings['showMediaBadges'] != false && settings[key] != false;
+
+  /// Reconciles legacy `showMediaBadges: false` with explicitly enabled
+  /// granular badge switches so user choices in the Card Canvas Editor are
+  /// never silently hidden on live cards.
+  static Map<String, dynamic> resolveGranularBadges(
+    Map<String, dynamic> merged,
+    Map<String, dynamic> explicitOverrides,
+  ) {
+    if (merged['showMediaBadges'] != false) return merged;
+    final hasExplicitOn = granularBadgeKeys.any(
+      (key) => explicitOverrides[key] == true,
+    );
+    if (!hasExplicitOn) return merged;
+    final next = Map<String, dynamic>.from(merged);
+    for (final key in granularBadgeKeys) {
+      if (explicitOverrides[key] == true) {
+        next[key] = true;
+      } else if (!explicitOverrides.containsKey(key)) {
+        next[key] = false;
+      }
+    }
+    next['showMediaBadges'] = true;
+    return next;
+  }
+
   static Map<String, dynamic> cardOverrides(Object? raw) =>
       normalize(raw)..removeWhere((key, _) => !cardKeys.contains(key));
   static const defaults = <String, dynamic>{
@@ -139,6 +164,11 @@ class GalleryPreferences {
     'fullscreenLayout': 'horizontal',
     'longPressSaveDirect': false,
     'showMediaBadges': true,
+    'showPageCount': true,
+    'showRatingBadge': true,
+    'showAiBadge': true,
+    'showAnimationBadge': true,
+    'showSeriesBadge': true,
     'showSourceBadge': true,
     'showLocalStatus': true,
     'coverFit': 'cover',

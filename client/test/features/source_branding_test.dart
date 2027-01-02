@@ -18,7 +18,7 @@ import 'package:wowgallery/features/source_host/source_widgets.dart';
 import 'package:wowgallery/plugins/source_registry.dart';
 import 'package:wowgallery/plugins/creator_library.dart';
 import 'package:wowgallery/library/library_providers.dart';
-import 'package:wowgallery/shared/widgets/host_action_theme.dart';
+import 'package:wowgallery/features/source_host/host_action_theme.dart';
 import 'source_host_test.dart' show FixtureRegistry, fixture;
 
 final blue = SourceBranding.fromJson({
@@ -409,6 +409,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(historyTile);
+      await tester.pumpAndSettle();
+      expect(currentColor(), const Color(0xff1447e6));
+      final openHistoryTile = find.byKey(
+        const ValueKey('source-settings-open-history'),
+      );
+      expect(openHistoryTile, findsOneWidget);
+      await tester.tap(openHistoryTile);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/sources/sample.one/history');
       expect(currentColor(), const Color(0xff1447e6));

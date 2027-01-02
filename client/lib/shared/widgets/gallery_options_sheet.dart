@@ -349,6 +349,7 @@ class _GalleryOptionsSheetState extends State<_GalleryOptionsSheet> {
                     ),
                     child: buildWowDetailTabBar(
                       context,
+                      tabAlignment: TabAlignment.center,
                       tabs: [
                         for (final section in sections)
                           Tab(

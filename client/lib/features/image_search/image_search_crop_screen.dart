@@ -10,6 +10,7 @@ import '../media_editor/editor_configs.dart';
 import '../media_editor/editor_image_codec.dart';
 import '../media_editor/editor_image_policy.dart';
 import '../media_editor/editor_toolbars.dart';
+import '../source_host/gallery_preview_origin.dart';
 import 'image_search_crop_motion.dart';
 import 'image_search_crop_profile.dart';
 
@@ -22,6 +23,7 @@ class ImageSearchCropScreen extends StatefulWidget {
     required this.inputIsCurrent,
     this.profile,
     this.autoOpenCrop = true,
+    this.handoff,
     super.key,
   });
   final Uint8List pixels;
@@ -29,6 +31,7 @@ class ImageSearchCropScreen extends StatefulWidget {
   final bool Function() inputIsCurrent;
   final ImageSearchCropProfile? profile;
   final bool autoOpenCrop;
+  final GalleryMediaHandoff? handoff;
   @override
   State<ImageSearchCropScreen> createState() => _ImageSearchCropScreenState();
 }
@@ -670,6 +673,16 @@ class _ImageSearchCropScreenState extends State<ImageSearchCropScreen>
               ),
             ),
           ),
+          if (widget.handoff != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: widget.handoff!.frame(
+                  context,
+                  fit: BoxFit.contain,
+                  show: !_decoded,
+                ),
+              ),
+            ),
           if (_busy)
             const Positioned.fill(
               child: ColoredBox(

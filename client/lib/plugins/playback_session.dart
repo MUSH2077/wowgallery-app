@@ -246,6 +246,18 @@ class PlaybackSession
   Uri get uri => Uri.parse(
     'http://127.0.0.1:${_server.port}/$_token${_dashMedia == null ? '' : '/manifest.mpd'}',
   );
+
+  /// Authorized local proxy URI for the raw DASH video track (used by libmpv
+  /// directly to avoid brittle synthetic MPD demuxing).
+  Uri? get dashVideoUri => _dashMedia == null
+      ? null
+      : Uri.parse('http://127.0.0.1:${_server.port}/$_token/video');
+
+  /// Authorized local proxy URI for the raw DASH audio track, if present.
+  Uri? get dashAudioUri => _dashMedia?.audio == null
+      ? null
+      : Uri.parse('http://127.0.0.1:${_server.port}/$_token/audio');
+
   @override
   bool get isClosed => _closed;
 
@@ -461,7 +473,7 @@ class PlaybackSession
       await output.close();
       return;
     }
-    if (_requests.length >= 3) {
+    if (_requests.length >= 12) {
       output.statusCode = 429;
       await output.close();
       return;
@@ -756,22 +768,29 @@ class PlaybackSession
             .value('content-type')
             ?.split(';')
             .first
-            .trim();
+            .trim()
+            .toLowerCase();
         final contentRange = resultHeaders.value('content-range');
         final encoding = resultHeaders.value('content-encoding');
-        // RFC4337 permits video/mp4 as the general MP4 media type. The DASH
-        // descriptor retains the audio role; this label cannot alter the
-        // selected track, codec, resource scope or access/range checks.
-        final compatibleAudioContainer =
-            track != null &&
-            identical(track, media?.audio) &&
-            mimeType == 'audio/mp4' &&
-            actualMime == 'video/mp4';
-        if ((status != 416 &&
-                actualMime != null &&
-                actualMime != mimeType &&
-                actualMime != 'application/octet-stream' &&
-                !compatibleAudioContainer) ||
+        // RFC4337 permits video/mp4 as the general MP4 media type, and real
+        // CDNs also return container aliases or generic binary MIME types.
+        // The session retains the declared track role, codec and access checks.
+        final compatibleMime =
+            actualMime == null ||
+            actualMime == mimeType.toLowerCase() ||
+            actualMime == 'application/octet-stream' ||
+            actualMime == 'binary/octet-stream' ||
+            (mimeType == 'audio/mp4' &&
+                const {
+                  'video/mp4',
+                  'application/mp4',
+                  'audio/m4a',
+                  'audio/x-m4a',
+                  'audio/aac',
+                }.contains(actualMime)) ||
+            (mimeType == 'video/mp4' && actualMime == 'application/mp4') ||
+            (mimeType == 'audio/webm' && actualMime == 'video/webm');
+        if ((status != 416 && !compatibleMime) ||
             (encoding != null && encoding != 'identity') ||
             (status == 206 &&
                 (range == null || !_matchesRange(range, contentRange)))) {

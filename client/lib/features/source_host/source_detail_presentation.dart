@@ -606,7 +606,12 @@ class _WorkDetailPresentation {
     final commentDuration = commentAsset?.durationMs;
     final strip = _swipeableDetailTabs(tabs, work: work);
     final pages = GalleryDetailPanel(
-      header: choices.isEmpty ? strip : Column(children: [...choices, strip]),
+      header: choices.isEmpty
+          ? strip
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...choices, strip],
+            ),
       body: TabBarView(
         controller: tabs,
         children: [
@@ -1414,7 +1419,15 @@ class _WorkDetailPresentation {
           : () => GalleryInlineVideo.visitCreator(
               registry,
               work.ref,
-              () => context.push<void>(creatorPath(work.instanceId, creatorId)),
+              () => context.push<void>(
+                creatorPath(work.instanceId, creatorId),
+                extra: CreatorRoutePreview.capture(
+                  registry: registry,
+                  ref: CreatorRef(work.instanceId, creatorId),
+                  creator: work.creator,
+                  fallbackWorkRef: work.ref,
+                ),
+              ),
             ),
     );
   }
@@ -1665,31 +1678,61 @@ class _WorkDetailPresentation {
           if (pageActions.isNotEmpty || hasSeries)
             'series': Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final action in pageActions)
-                    WowPressScale(
-                      child: TextButton(
-                        style: subtlePillStyle,
-                        onPressed: () => _actions.page(
-                          SourceActionBinding(action).operation!,
-                          parameters: jsonMap(action['parameters']),
-                          label: action['label'] as String?,
-                        ),
-                        child: Text('${action['label']}'),
+                  if (hasSeries)
+                    GallerySeriesBannerBar(
+                      title: '${work.series['title'] ?? ht('hSeries522')}',
+                      icon: work.type == 'video'
+                          ? Icons.playlist_play_rounded
+                          : Icons.collections_bookmark_outlined,
+                      onTap: () => showGallerySeriesSheet(
+                        context,
+                        registry: registry,
+                        instanceId: work.instanceId,
+                        seriesId: '${work.series['id']}',
+                        title: '${work.series['title'] ?? ht('hSeries522')}',
+                        description: _content.description,
+                        currentWorkRef: work.ref,
+                        episodeDirectory: _content.episodeDirectory,
+                        onSelectWork: work.type == 'video'
+                            ? (selected) {
+                                if (selected.ref == work.ref ||
+                                    ModalRoute.of(context)?.isCurrent != true) {
+                                  return;
+                                }
+                                context.replace(
+                                  workPath(selected.ref),
+                                  extra: GalleryDetailRouteData(
+                                    episodeDirectory: _content.episodeDirectory,
+                                    playSelectedEpisode: true,
+                                  ),
+                                );
+                              }
+                            : null,
                       ),
                     ),
-                  if (hasSeries)
-                    WowPressScale(
-                      child: TextButton(
-                        style: subtlePillStyle,
-                        onPressed: () =>
-                            _actions.page('series', id: '${work.series['id']}'),
-                        child: Text(
-                          '${work.series['title'] ?? ht('hSeries522')}',
-                        ),
+                  if (pageActions.isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(top: hasSeries ? 8 : 0),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final action in pageActions)
+                            WowPressScale(
+                              child: TextButton(
+                                style: subtlePillStyle,
+                                onPressed: () => _actions.page(
+                                  SourceActionBinding(action).operation!,
+                                  parameters: jsonMap(action['parameters']),
+                                  label: action['label'] as String?,
+                                ),
+                                child: Text('${action['label']}'),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                 ],

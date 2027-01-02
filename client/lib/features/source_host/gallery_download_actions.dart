@@ -9,7 +9,7 @@ import '../../plugins/source_downloads.dart';
 import 'source_widgets.dart';
 import 'host_library_actions.dart';
 import 'local_favorites_screen.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../library/library_activity.dart';
 import 'download_enqueue_feedback.dart';
 import 'offline_ingest_sheet.dart';

@@ -29,7 +29,7 @@ import 'gallery_controls.dart';
 import '../../shared/widgets/gallery_options_sheet.dart';
 
 import '../../library/library_providers.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../library/library_activity.dart';
 import '../../shared/widgets/wow_toast.dart';
 export '../../library/library_providers.dart' show localFavoritesProvider;
@@ -754,24 +754,29 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
           _author = value == '*' ? null : '$value';
       }
     });
-    return Column(
-      children: [
-        ListTile(title: Text(ht('hBrowseLibraryScope'))),
-        GalleryConditionSummary(
-          fields: fields,
-          values: values,
-          onChanged: change,
-        ),
-        GalleryFields(fields: fields, values: values, onChanged: change),
-        TextButton(
-          onPressed: () => _changed(refresh, () {
-            _starred = 'ignore';
-            _source = _author = null;
-            _categories.clear();
-          }),
-          child: Text(ht('hBrowseResetFilters')),
-        ),
-      ],
+    return WowOptionSectionCard(
+      title: ht('hBrowseLibraryScope'),
+      icon: Icons.filter_alt_outlined,
+      action: TextButton.icon(
+        onPressed: () => _changed(refresh, () {
+          _starred = 'ignore';
+          _source = _author = null;
+          _categories.clear();
+        }),
+        icon: const Icon(Icons.restart_alt_rounded, size: 17),
+        label: Text(ht('hBrowseResetFilters')),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GalleryConditionSummary(
+            fields: fields,
+            values: values,
+            onChanged: change,
+          ),
+          GalleryFields(fields: fields, values: values, onChanged: change),
+        ],
+      ),
     );
   }
 
@@ -1141,36 +1146,64 @@ class _LocalFavoritesScreenState extends ConsumerState<LocalFavoritesScreen> {
         actions: state.asData == null || registry == null
             ? null
             : [
-                GalleryOptionsButton(
-                  active:
-                      _starred != 'ignore' ||
-                      _source != null ||
-                      _categories.isNotEmpty ||
-                      _author != null,
-                  filterBuilder: (context, refresh) => ListenableBuilder(
-                    listenable: state.asData!.value,
-                    builder: (_, __) =>
-                        _filterOptions(state.asData!.value, refresh),
-                  ),
-                  sortBuilder: (context, refresh) =>
-                      GalleryOptionChoice<String>(
-                        title: ht('hCollectionTime453'),
-                        value: _sort,
-                        options: {
-                          'newest': ht('hNewestCollectedFirst683'),
-                          'oldest': ht('hOldestCollectedFirst685'),
-                          'title': ht('hTitle67'),
-                        },
-                        onChanged: (v) => _changed(refresh, () => _sort = v),
+                GalleryOptionsButton.declarative(
+                  spec: GalleryOptionsSpec(
+                    active:
+                        _starred != 'ignore' ||
+                        _source != null ||
+                        _categories.isNotEmpty ||
+                        _author != null,
+                    sections: [
+                      GalleryOptionsSectionSpec(
+                        id: 'filter',
+                        label: ht('rFilter404'),
+                        icon: Icons.filter_alt_outlined,
+                        badgeCount:
+                            (_starred != 'ignore' ? 1 : 0) +
+                            (_source != null ? 1 : 0) +
+                            _categories.length +
+                            (_author != null ? 1 : 0),
+                        builder: (context, refresh) => ListenableBuilder(
+                          listenable: state.asData!.value,
+                          builder: (_, __) =>
+                              _filterOptions(state.asData!.value, refresh),
+                        ),
                       ),
-                  displayBuilder: (context, refresh) => Column(
-                    children: [
-                      GalleryBrowseDisplay.host(registry, 'library'),
-                      ListTile(
-                        subtitle: Text(
-                          ht(
-                            'hLibraryLayoutIsStoredSeparatelyQualitySensitive497',
+                      GalleryOptionsSectionSpec(
+                        id: 'sort',
+                        label: ht('rSort333'),
+                        icon: Icons.swap_vert_rounded,
+                        builder: (context, refresh) => WowOptionSectionCard(
+                          title: ht('rSort333'),
+                          icon: Icons.swap_vert_rounded,
+                          child: GalleryOptionChoice<String>(
+                            title: ht('hCollectionTime453'),
+                            value: _sort,
+                            options: {
+                              'newest': ht('hNewestCollectedFirst683'),
+                              'oldest': ht('hOldestCollectedFirst685'),
+                              'title': ht('hTitle67'),
+                            },
+                            onChanged: (v) =>
+                                _changed(refresh, () => _sort = v),
                           ),
+                        ),
+                      ),
+                      GalleryOptionsSectionSpec(
+                        id: 'display',
+                        label: ht('rDisplay566'),
+                        icon: Icons.palette_outlined,
+                        builder: (context, refresh) => Column(
+                          children: [
+                            GalleryBrowseDisplay.host(registry, 'library'),
+                            ListTile(
+                              subtitle: Text(
+                                ht(
+                                  'hLibraryLayoutIsStoredSeparatelyQualitySensitive497',
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:video_player/video_player.dart';
-import '../features/playback/engine/dual_video_engine_router.dart';
-import '../features/playback/engine/mpv_video_engine.dart';
+import 'playback_engine/dual_video_engine_router.dart';
+import 'playback_engine/mpv_video_engine.dart';
 import 'playback_session.dart';
 import 'plugin_runtime.dart';
 import 'video_playback_trace.dart';
@@ -674,10 +674,22 @@ class VideoPlaybackController extends ChangeNotifier {
             : null;
         Future<DashRecovery?> initEngine(VideoBackendKind backend) async {
           _activeBackend = backend;
+          final mpvVideoUri =
+              backend == VideoBackendKind.trimmedMpv &&
+                  transport is PlaybackSession &&
+                  transport.dashVideoUri != null
+              ? transport.dashVideoUri!
+              : _transport!.uri;
+          final mpvAudioUri =
+              backend == VideoBackendKind.trimmedMpv &&
+                  transport is PlaybackSession &&
+                  transport.dashVideoUri != null
+              ? transport.dashAudioUri
+              : null;
           final created = engine = _engineFactory != null
               ? _engineFactory(_transport!.uri)
               : backend == VideoBackendKind.trimmedMpv
-              ? MpvVideoEngine(_transport!.uri)
+              ? MpvVideoEngine(mpvVideoUri, externalAudioUri: mpvAudioUri)
               : NativeVideoEngine(
                   _transport!.uri,
                   useHdrSurface: surface?.useHdrSurface ?? false,

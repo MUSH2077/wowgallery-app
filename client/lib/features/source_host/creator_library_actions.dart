@@ -10,7 +10,7 @@ import '../../plugins/creator_library_service.dart';
 import '../../plugins/source_registry.dart';
 import 'group_tree_ui.dart';
 import 'source_widgets.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../library/library_providers.dart';

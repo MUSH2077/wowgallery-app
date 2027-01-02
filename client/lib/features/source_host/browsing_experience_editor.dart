@@ -21,65 +21,6 @@ import 'gallery_card_fields.dart';
 import '../../plugins/gallery_preferences.dart';
 import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 
-const List<GalleryCardComponent> _kCanvasComponents = [
-  GalleryCardComponent(
-    prefKey: 'showTitle',
-    zhLabel: '作品标题',
-    enLabel: 'Title',
-    icon: Icons.title_rounded,
-    defaultSlot: CardSnapSlot.footer,
-    defaultEnabled: true,
-  ),
-  GalleryCardComponent(
-    prefKey: 'showCreator',
-    zhLabel: '作者名',
-    enLabel: 'Creator',
-    icon: Icons.person_outline_rounded,
-    defaultSlot: CardSnapSlot.footer,
-    defaultEnabled: true,
-  ),
-  GalleryCardComponent(
-    prefKey: 'showSourceBadge',
-    zhLabel: '来源角标',
-    enLabel: 'Source',
-    icon: Icons.layers_outlined,
-    defaultSlot: CardSnapSlot.footer,
-    defaultEnabled: true,
-  ),
-  GalleryCardComponent(
-    prefKey: 'showMediaBadges',
-    zhLabel: '媒体/AI 标',
-    enLabel: 'Media/AI',
-    icon: Icons.auto_awesome_outlined,
-    defaultSlot: CardSnapSlot.topRight,
-    defaultEnabled: true,
-  ),
-  GalleryCardComponent(
-    prefKey: 'showLocalStatus',
-    zhLabel: '本地状态',
-    enLabel: 'Status',
-    icon: Icons.star_outline_rounded,
-    defaultSlot: CardSnapSlot.topLeft,
-    defaultEnabled: true,
-  ),
-  GalleryCardComponent(
-    prefKey: 'showTime',
-    zhLabel: '发布时间',
-    enLabel: 'Date',
-    icon: Icons.schedule_rounded,
-    defaultSlot: CardSnapSlot.footer,
-    defaultEnabled: false,
-  ),
-  GalleryCardComponent(
-    prefKey: 'restrictedMask',
-    zhLabel: '敏感遮罩',
-    enLabel: 'R-18 Mask',
-    icon: Icons.visibility_off_outlined,
-    defaultSlot: CardSnapSlot.topRight,
-    defaultEnabled: false,
-  ),
-];
-
 /// Stage 1: Full-page Browsing Experience Editor.
 /// Opens directly into a live interactive sample feed where the user can:
 /// - Switch overall feed layout, density, cover fit, and columns live
@@ -234,10 +175,18 @@ class _BrowsingExperienceEditorScreenState
                         'showTitle',
                         'showCreator',
                         'showMediaBadges',
+                        'showPageCount',
+                        'showRatingBadge',
+                        'showAiBadge',
+                        'showAnimationBadge',
+                        'showSeriesBadge',
                         'showSourceBadge',
                         'showLocalStatus',
                         'showTime',
                         'restrictedMask',
+                        'cardSlots',
+                        'cardSlotDirections',
+                        'cardFields',
                       }),
                 ),
             ],
@@ -361,6 +310,12 @@ class _BrowsingExperienceEditorScreenState
                                           video:
                                               video &&
                                               (_defaults ? index.isOdd : true),
+                                          includeFallbackVideoMetrics:
+                                              _defaults ||
+                                              galleryIncludeFallbackVideoMetrics(
+                                                description,
+                                                video: video,
+                                              ),
                                         ),
                                         badgeColor: colors.primary,
                                         media: AspectRatio(
@@ -416,12 +371,50 @@ class _BrowsingExperienceEditorScreenState
                                               ),
                                           ],
                                         ],
-                                        statuses: [
-                                          if (sample.ai &&
-                                              values['showMediaBadges'] !=
-                                                  false)
-                                            const WowStatusBadge(label: 'AI'),
-                                        ],
+                                        cardTags: {
+                                          if (sample.ai)
+                                            'showAiBadge': (
+                                              cover: const WowCoverTag(
+                                                label: 'AI',
+                                              ),
+                                              footer: const WowStatusBadge(
+                                                label: 'AI',
+                                              ),
+                                            ),
+                                          if (index.isOdd)
+                                            'showRatingBadge': (
+                                              cover: const WowCoverTag(
+                                                label: 'R18',
+                                              ),
+                                              footer: const WowStatusBadge(
+                                                label: 'R18',
+                                              ),
+                                            ),
+                                          if (index == 2)
+                                            'showAnimationBadge': (
+                                              cover: WowCoverTag(
+                                                label: ht('hAnimation179'),
+                                              ),
+                                              footer: WowStatusBadge(
+                                                label: ht('hAnimation179'),
+                                              ),
+                                            ),
+                                          if (index == 0)
+                                            'showSeriesBadge': (
+                                              cover: WowCoverTag(
+                                                label: ht('hSeries522'),
+                                                icon: Icons
+                                                    .collections_bookmark_outlined,
+                                                accentColor: colors.primary,
+                                              ),
+                                              footer: WowStatusBadge(
+                                                label: ht('hSeries522'),
+                                                icon: Icons
+                                                    .collections_bookmark_outlined,
+                                                color: colors.primary,
+                                              ),
+                                            ),
+                                        },
                                       ),
                                     ),
                                   ),
@@ -705,17 +698,10 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
         (_defaults
             ? null
             : widget.registry.cachedDescription(widget.instanceId!));
-    final fields = galleryCardFields(description);
-    return [
-      for (final component in _kCanvasComponents)
-        if (component.prefKey != 'showTime' ||
-            !fields.any((f) => f.dataKey == 'postedAt'))
-          component,
-      ...galleryCardDataComponents(
-        fields,
-        video: _defaults || galleryVideoCardSource(description),
-      ),
-    ];
+    return galleryCardAllComponents(
+      description,
+      video: _defaults || galleryVideoCardSource(description),
+    );
   }
 
   Future<void> _edit(String key, bool enabled, {CardSnapSlot? slot}) async {
@@ -854,6 +840,9 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
         final layout = '${values['layout'] ?? 'masonry'}';
         final cardStyle = '${values['cardStyle'] ?? 'standard'}';
         final tileRadius = (values['tileRadius'] as num? ?? 24).toDouble();
+        final isImageOnly = layout == 'image' || layout == 'timeline';
+        final isList = layout == 'list';
+        final isPost = layout == 'post';
         final harmonized = cardStyle == 'dynamicColor'
             ? harmonizeCardSurface(
                 _SampleArtworkPoster.seedColor(widget.sampleIndex),
@@ -861,11 +850,24 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                 tokens,
               )
             : null;
-        final isFrosted = cardStyle == 'frostedOverlay';
+        final isFrosted = cardStyle == 'frostedOverlay' && !isList && !isPost;
         final coverContain = values['coverFit'] == 'contain';
         final widthDp = _currentCardWidth();
         final sample =
             galleryCardSamples[widget.sampleIndex % galleryCardSamples.length];
+        final canvasLayouts = [
+          ('masonry', isZh ? '瀑布流' : 'Masonry', Icons.dashboard_outlined),
+          ('grid', isZh ? '网格' : 'Grid', Icons.grid_view_outlined),
+          ('image', isZh ? '纯图' : 'Images', Icons.photo_library_outlined),
+          ('list', isZh ? '列表' : 'List', Icons.view_agenda_outlined),
+          ('post', isZh ? '帖子流' : 'Feed', Icons.article_outlined),
+          ('timeline', isZh ? '时间线' : 'Timeline', Icons.view_timeline_outlined),
+        ];
+        final canvasStyles = [
+          ('standard', isZh ? '经典' : 'Standard'),
+          ('dynamicColor', isZh ? '动态取色' : 'Dynamic'),
+          ('frostedOverlay', isZh ? '毛玻璃' : 'Frosted'),
+        ];
 
         final components = _components;
         List<GalleryCardComponent> placedIn(CardSnapSlot slot) => [
@@ -873,7 +875,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             if (spec.enabled(values) && spec.slot(values) == slot) spec,
         ];
         final showFooter =
-            layout != 'image' ||
+            !isImageOnly ||
             _draggingElement ||
             placedIn(CardSnapSlot.footer).isNotEmpty;
         final footerWidget = _buildSnapSlot(
@@ -885,6 +887,123 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
           frosted: isFrosted,
           direction: CardSlotDirection.horizontal,
           trailing: false,
+        );
+        Widget buildEdgeRow({
+          required bool top,
+          required CardSnapSlot left,
+          required CardSnapSlot right,
+        }) {
+          final showLeft =
+              placedIn(left).isNotEmpty ||
+              _draggingElement ||
+              _shatters.any((s) => s.slot == left);
+          final showRight =
+              placedIn(right).isNotEmpty ||
+              _draggingElement ||
+              _shatters.any((s) => s.slot == right);
+          if (!showLeft && !showRight) return const SizedBox.shrink();
+          return Row(
+            crossAxisAlignment: top
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.end,
+            mainAxisAlignment: showLeft && showRight
+                ? MainAxisAlignment.spaceBetween
+                : showLeft
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.end,
+            children: [
+              if (showLeft)
+                Flexible(
+                  child: _buildSnapSlot(
+                    context,
+                    left,
+                    top
+                        ? (isZh ? '左上吸附' : 'Top-Left')
+                        : (isZh ? '左下吸附' : 'Bottom-Left'),
+                    placedIn(left),
+                    direction: cardSlotDirection(values, left),
+                    trailing: false,
+                  ),
+                ),
+              if (showLeft && showRight) const SizedBox(width: 6),
+              if (showRight)
+                Flexible(
+                  child: _buildSnapSlot(
+                    context,
+                    right,
+                    top
+                        ? (isZh ? '右上吸附' : 'Top-Right')
+                        : (isZh ? '右下吸附' : 'Bottom-Right'),
+                    placedIn(right),
+                    direction: cardSlotDirection(values, right),
+                    trailing: true,
+                  ),
+                ),
+            ],
+          );
+        }
+
+        Widget buildCoverCanvas({required double aspectRatio}) => AspectRatio(
+          aspectRatio: aspectRatio,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _SampleArtworkPoster(
+                index: widget.sampleIndex,
+                contain: coverContain,
+              ),
+              if (values['restrictedMask'] == true)
+                ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  child: const Center(
+                    child: Icon(
+                      Icons.visibility_off_rounded,
+                      color: Colors.white70,
+                      size: 28,
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 8,
+                right: 8,
+                top: 8,
+                child: buildEdgeRow(
+                  top: true,
+                  left: CardSnapSlot.topLeft,
+                  right: CardSnapSlot.topRight,
+                ),
+              ),
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: isFrosted && showFooter ? 56 : 8,
+                child: buildEdgeRow(
+                  top: false,
+                  left: CardSnapSlot.bottomLeft,
+                  right: CardSnapSlot.bottomRight,
+                ),
+              ),
+              if (isFrosted && showFooter)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      border: Border(
+                        top: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          width: 0.5,
+                        ),
+                      ),
+                    ),
+                    child: footerWidget,
+                  ),
+                ),
+            ],
+          ),
         );
 
         return Scaffold(
@@ -946,7 +1065,7 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                           details.scale,
                         );
                         // Gentle magnetic snap at key density widths
-                        for (final snap in const [150.0, 190.0, 240.0]) {
+                        for (final snap in const [120.0, 190.0, 320.0]) {
                           if ((next - snap).abs() < 4.5) {
                             next = snap;
                             break;
@@ -1028,15 +1147,24 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                       fromHeroContext,
                                       toHeroContext,
                                     ) {
-                                      return FittedBox(
-                                        fit: BoxFit.contain,
-                                        child: Material(
-                                          type: MaterialType.transparency,
-                                          child: SizedBox(
-                                            width: renderedWidth,
-                                            child:
-                                                (toHeroContext.widget as Hero)
-                                                    .child,
+                                      final shuttleHero =
+                                          (flightDirection ==
+                                                      HeroFlightDirection.push
+                                                  ? toHeroContext.widget
+                                                  : fromHeroContext.widget)
+                                              as Hero;
+                                      return ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          tileRadius,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.contain,
+                                          child: Material(
+                                            type: MaterialType.transparency,
+                                            child: SizedBox(
+                                              width: renderedWidth,
+                                              child: shuttleHero.child,
+                                            ),
                                           ),
                                         ),
                                       );
@@ -1051,12 +1179,18 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                         ? Duration.zero
                                         : WowDesignTokens.fastMotion,
                                     curve: WowDesignTokens.outQuintEnter,
-                                    width: renderedWidth,
+                                    width: isList || isPost
+                                        ? maxCardW
+                                        : renderedWidth,
                                     decoration: BoxDecoration(
                                       color:
                                           harmonized?.surface ?? tokens.surface,
                                       borderRadius: BorderRadius.circular(
-                                        tileRadius,
+                                        isList
+                                            ? tileRadius.clamp(8.0, 20.0)
+                                            : isPost
+                                            ? tileRadius.clamp(10.0, 22.0)
+                                            : tileRadius,
                                       ),
                                       border: Border.all(
                                         color: _pinchingCard || _draggingElement
@@ -1080,159 +1214,140 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                                       ],
                                     ),
                                     clipBehavior: Clip.antiAlias,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        AspectRatio(
-                                          aspectRatio: layout == 'grid'
-                                              ? 1.0
-                                              : sample.ratio.clamp(0.75, 1.45),
-                                          child: Stack(
-                                            fit: StackFit.expand,
+                                    child: isList
+                                        ? Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                SizedBox(
+                                                  width: (maxCardW * 0.42)
+                                                      .clamp(112.0, 168.0),
+                                                  child: ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          (tileRadius.clamp(
+                                                                    8.0,
+                                                                    20.0,
+                                                                  ) -
+                                                                  4)
+                                                              .clamp(6.0, 14.0),
+                                                        ),
+                                                    child: buildCoverCanvas(
+                                                      aspectRatio: 16 / 9,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(child: footerWidget),
+                                              ],
+                                            ),
+                                          )
+                                        : isPost
+                                        ? Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
                                             children: [
-                                              _SampleArtworkPoster(
-                                                index: widget.sampleIndex,
-                                                contain: coverContain,
+                                              Padding(
+                                                padding: const EdgeInsets.all(
+                                                  10,
+                                                ),
+                                                child: footerWidget,
                                               ),
-                                              if (values['restrictedMask'] ==
-                                                  true)
-                                                ColoredBox(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.45),
-                                                  child: const Center(
-                                                    child: Icon(
+                                              buildCoverCanvas(
+                                                aspectRatio: sample.ratio.clamp(
+                                                  0.85,
+                                                  1.6,
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8,
+                                                    ),
+                                                child: Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Icon(
                                                       Icons
-                                                          .visibility_off_rounded,
-                                                      color: Colors.white70,
-                                                      size: 28,
+                                                          .chat_bubble_outline_rounded,
+                                                      size: 16,
+                                                      color: tokens.muted,
                                                     ),
-                                                  ),
-                                                ),
-                                              Positioned(
-                                                left: 8,
-                                                top: 8,
-                                                child: _buildSnapSlot(
-                                                  context,
-                                                  CardSnapSlot.topLeft,
-                                                  isZh ? '左上吸附' : 'Top-Left',
-                                                  placedIn(
-                                                    CardSnapSlot.topLeft,
-                                                  ),
-                                                  cornerWidth:
-                                                      (renderedWidth - 24) / 2,
-                                                  direction: cardSlotDirection(
-                                                    values,
-                                                    CardSnapSlot.topLeft,
-                                                  ),
-                                                  trailing: false,
+                                                    Icon(
+                                                      Icons.repeat_rounded,
+                                                      size: 17,
+                                                      color: tokens.muted,
+                                                    ),
+                                                    Icon(
+                                                      Icons
+                                                          .favorite_border_rounded,
+                                                      size: 16,
+                                                      color: tokens.muted,
+                                                    ),
+                                                    Icon(
+                                                      Icons.more_horiz_rounded,
+                                                      size: 18,
+                                                      color: tokens.muted,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                              Positioned(
-                                                right: 8,
-                                                top: 8,
-                                                child: _buildSnapSlot(
-                                                  context,
-                                                  CardSnapSlot.topRight,
-                                                  isZh ? '右上吸附' : 'Top-Right',
-                                                  placedIn(
-                                                    CardSnapSlot.topRight,
-                                                  ),
-                                                  cornerWidth:
-                                                      (renderedWidth - 24) / 2,
-                                                  direction: cardSlotDirection(
-                                                    values,
-                                                    CardSnapSlot.topRight,
-                                                  ),
-                                                  trailing: true,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                left: 8,
-                                                bottom: isFrosted && showFooter
-                                                    ? 56
-                                                    : 8,
-                                                child: _buildSnapSlot(
-                                                  context,
-                                                  CardSnapSlot.bottomLeft,
-                                                  isZh ? '左下吸附' : 'Bottom-Left',
-                                                  placedIn(
-                                                    CardSnapSlot.bottomLeft,
-                                                  ),
-                                                  cornerWidth:
-                                                      (renderedWidth - 24) / 2,
-                                                  direction: cardSlotDirection(
-                                                    values,
-                                                    CardSnapSlot.bottomLeft,
-                                                  ),
-                                                  trailing: false,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                right: 8,
-                                                bottom: isFrosted && showFooter
-                                                    ? 56
-                                                    : 8,
-                                                child: _buildSnapSlot(
-                                                  context,
-                                                  CardSnapSlot.bottomRight,
-                                                  isZh
-                                                      ? '右下吸附'
-                                                      : 'Bottom-Right',
-                                                  placedIn(
-                                                    CardSnapSlot.bottomRight,
-                                                  ),
-                                                  cornerWidth:
-                                                      (renderedWidth - 24) / 2,
-                                                  direction: cardSlotDirection(
-                                                    values,
-                                                    CardSnapSlot.bottomRight,
-                                                  ),
-                                                  trailing: true,
-                                                ),
-                                              ),
-                                              if (isFrosted && showFooter)
-                                                Positioned(
-                                                  left: 0,
-                                                  right: 0,
-                                                  bottom: 0,
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.fromLTRB(
-                                                          10,
-                                                          8,
-                                                          10,
-                                                          10,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                            alpha: 0.42,
-                                                          ),
-                                                      border: Border(
-                                                        top: BorderSide(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                alpha: 0.22,
-                                                              ),
-                                                          width: 0.5,
-                                                        ),
+                                            ],
+                                          )
+                                        : Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              buildCoverCanvas(
+                                                aspectRatio:
+                                                    layout == 'grid' ||
+                                                        layout == 'timeline'
+                                                    ? 1.0
+                                                    : sample.ratio.clamp(
+                                                        0.75,
+                                                        1.45,
                                                       ),
-                                                    ),
-                                                    child: footerWidget,
+                                              ),
+                                              if (!isFrosted && showFooter)
+                                                Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    10,
                                                   ),
+                                                  child: isImageOnly
+                                                      ? Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .stretch,
+                                                          children: [
+                                                            Text(
+                                                              isZh
+                                                                  ? '纯图/时间线仅展示封面角标'
+                                                                  : 'Image & timeline show cover slots only',
+                                                              style: theme
+                                                                  .textTheme
+                                                                  .labelSmall
+                                                                  ?.copyWith(
+                                                                    color: tokens
+                                                                        .muted,
+                                                                  ),
+                                                            ),
+                                                            const SizedBox(
+                                                              height: 4,
+                                                            ),
+                                                            footerWidget,
+                                                          ],
+                                                        )
+                                                      : footerWidget,
                                                 ),
                                             ],
                                           ),
-                                        ),
-                                        if (!isFrosted && showFooter)
-                                          Padding(
-                                            padding: const EdgeInsets.all(10),
-                                            child: footerWidget,
-                                          ),
-                                      ],
-                                    ),
                                   ),
                                 ),
                               ),
@@ -1262,8 +1377,58 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Live layout & card style selector inside Stage 2 Canvas
+                      SizedBox(
+                        height: 46,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+                          children: [
+                            for (final item in canvasLayouts)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 6,
+                                ),
+                                child: ChoiceChip(
+                                  key: ValueKey('canvas-layout:${item.$1}'),
+                                  selected: layout == item.$1,
+                                  showCheckmark: false,
+                                  avatar: Icon(item.$3, size: 15),
+                                  label: Text(item.$2),
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) {
+                                    WowHaptics.selectionClick();
+                                    unawaited(_change('layout', item.$1));
+                                  },
+                                ),
+                              ),
+                            const VerticalDivider(
+                              width: 14,
+                              indent: 6,
+                              endIndent: 6,
+                            ),
+                            for (final st in canvasStyles)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 6,
+                                ),
+                                child: ChoiceChip(
+                                  key: ValueKey('canvas-style:${st.$1}'),
+                                  selected: cardStyle == st.$1,
+                                  showCheckmark: false,
+                                  label: Text(st.$2),
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) {
+                                    WowHaptics.selectionClick();
+                                    unawaited(_change('cardStyle', st.$1));
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                         child: Text(
                           isZh ? '吸附堆叠方向' : 'Snap Stacking Direction',
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -1546,7 +1711,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     List<GalleryCardComponent> items, {
     bool isFooter = false,
     bool frosted = false,
-    double? cornerWidth,
     CardSlotDirection direction = CardSlotDirection.horizontal,
     bool trailing = false,
   }) {
@@ -1575,7 +1739,6 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             AnimatedContainer(
               duration: WowDesignTokens.fastMotion,
               constraints: BoxConstraints(
-                maxWidth: cornerWidth ?? double.infinity,
                 minWidth: isFooter ? double.infinity : 54,
                 minHeight: isFooter ? 38 : 28,
               ),
@@ -1631,7 +1794,8 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                         ],
                       ],
                     )
-                  : Wrap(
+                  : isFooter
+                  ? Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       alignment: trailing
@@ -1649,6 +1813,30 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
                             frosted: frosted,
                           ),
                       ],
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: trailing
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            _buildPlacedChip(
+                              context,
+                              items[i],
+                              slot,
+                              isZh,
+                              phase: i * 0.8,
+                              isFooter: isFooter,
+                              frosted: frosted,
+                              unboundedWidth: true,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
             ),
             for (final burst in slotShatters)
@@ -1678,9 +1866,22 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
     required double phase,
     required bool isFooter,
     bool frosted = false,
+    bool unboundedWidth = false,
   }) {
     final tokens = WowDesignTokens.of(context);
     final useLightText = !isFooter || frosted;
+    final labelText = Text(
+      spec.label(isZh),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: useLightText
+            ? Colors.white
+            : Theme.of(context).colorScheme.onSurface,
+      ),
+    );
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1704,20 +1905,13 @@ class _CardCanvasEditorScreenState extends State<CardCanvasEditorScreen>
             color: isFooter && !frosted ? tokens.accent : Colors.white,
           ),
           const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              spec.label(isZh),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: useLightText
-                    ? Colors.white
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
+          if (unboundedWidth)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: labelText,
+            )
+          else
+            Flexible(child: labelText),
         ],
       ),
     );

@@ -4,7 +4,7 @@ import '../../core/design_tokens.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/host_search_store.dart';
 import '../../plugins/saved_search.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_containers.dart';
 import '../../shared/widgets/wow_navigation_bar.dart';

@@ -18,7 +18,7 @@ import 'package:wowgallery/features/source_host/source_widgets.dart'
 import 'package:wowgallery/plugins/plugin_runtime.dart';
 import 'package:wowgallery/plugins/source_store.dart';
 import 'package:wowgallery/features/source_host/external_entity_actions.dart';
-import 'package:wowgallery/shared/widgets/host_action_theme.dart';
+import 'package:wowgallery/features/source_host/host_action_theme.dart';
 import 'package:wowgallery/features/source_host/creator_library_actions.dart';
 import '../support/native_image_frames.dart';
 import 'gallery_preview_settings_test.dart' show PreviewRegistry, app;

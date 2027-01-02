@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:source_plugin_sdk/source_plugin_sdk.dart';
 import 'package:wowgallery/plugins/playback_session.dart';
 
 void main() {
@@ -401,6 +402,142 @@ void main() {
         ),
         [4, 5, 6, 7],
       );
+    },
+  );
+
+  test(
+    'local proxy serves 6 concurrent byte-range requests without HTTP 429',
+    () async {
+      final gate = Completer<void>();
+      var arrived = 0;
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => upstream.close(force: true));
+      upstream.listen((request) async {
+        arrived++;
+        if (arrived == 6 && !gate.isCompleted) gate.complete();
+        await gate.future.timeout(const Duration(seconds: 3));
+        final range = request.headers.value('range') ?? 'bytes=0-1';
+        final span = range.substring(6);
+        request.response
+          ..statusCode = 206
+          ..headers.set('content-type', 'video/mp4')
+          ..headers.set('content-range', 'bytes $span/12')
+          ..contentLength = 2
+          ..add([1, 2]);
+        await request.response.close();
+      });
+      final session = await PlaybackSession.open(
+        http: Dio(),
+        resourceUri: Uri.parse('http://127.0.0.1:${upstream.port}/video'),
+        mimeType: 'video/mp4',
+        headers: const {},
+        authorize: () async {},
+        isCurrent: () => true,
+        checkUri: (_) {},
+      );
+      addTearDown(session.close);
+      final player = HttpClient();
+      addTearDown(() => player.close(force: true));
+      final statuses = await Future.wait(
+        List.generate(6, (i) async {
+          final request = await player.getUrl(session.uri);
+          request.headers.set('range', 'bytes=${i * 2}-${i * 2 + 1}');
+          final response = await request.close();
+          await response.drain<void>();
+          return response.statusCode;
+        }),
+      );
+      expect(statuses, List.filled(6, 206));
+    },
+  );
+
+  test(
+    'compatible CDN MIME types are accepted without protocol failure',
+    () async {
+      final videoCases = ['application/mp4', 'binary/octet-stream'];
+      for (final actualMime in videoCases) {
+        final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => upstream.close(force: true));
+        upstream.listen((request) async {
+          request.response
+            ..headers.set('content-type', actualMime)
+            ..contentLength = 2
+            ..add([1, 2]);
+          await request.response.close();
+        });
+        final session = await PlaybackSession.open(
+          http: Dio(),
+          resourceUri: Uri.parse('http://127.0.0.1:${upstream.port}/media'),
+          mimeType: 'video/mp4',
+          headers: const {},
+          authorize: () async {},
+          isCurrent: () => true,
+          checkUri: (_) {},
+        );
+        addTearDown(session.close);
+        final player = HttpClient();
+        addTearDown(() => player.close(force: true));
+        final response = await (await player.getUrl(session.uri)).close();
+        await response.drain<void>();
+        expect(response.statusCode, 200, reason: 'video/mp4 <- $actualMime');
+      }
+      final audioCases = ['audio/m4a', 'audio/aac', 'binary/octet-stream'];
+      for (final actualMime in audioCases) {
+        final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => upstream.close(force: true));
+        upstream.listen((request) async {
+          request.response
+            ..headers.set('content-type', actualMime)
+            ..contentLength = 2
+            ..add([1, 2]);
+          await request.response.close();
+        });
+        final session = await PlaybackSession.openDash(
+          http: Dio(),
+          media: SourceDashMedia.fromJson({
+            'kind': 'dash',
+            'variantId': 'v1',
+            'durationMs': 10000,
+            'video': {
+              'id': 'v80',
+              'codecs': 'avc1.640028',
+              'bandwidth': 1000000,
+              'width': 1920,
+              'height': 1080,
+              'initializationRange': '0-1',
+              'indexRange': '2-3',
+              'resource': {
+                'kind': 'http',
+                'mimeType': 'video/mp4',
+                'locator': 'http://127.0.0.1:${upstream.port}/v.m4s',
+              },
+            },
+            'audio': {
+              'id': 'a30280',
+              'codecs': 'mp4a.40.2',
+              'bandwidth': 192000,
+              'initializationRange': '0-1',
+              'indexRange': '2-3',
+              'resource': {
+                'kind': 'http',
+                'mimeType': 'audio/mp4',
+                'locator': 'http://127.0.0.1:${upstream.port}/a.m4s',
+              },
+            },
+          }),
+          authorize: () async {},
+          isCurrent: () => true,
+          checkUri: (_) {},
+        );
+        addTearDown(session.close);
+        final player = HttpClient();
+        addTearDown(() => player.close(force: true));
+        final response = await (await player.getUrl(
+          session.dashAudioUri!,
+        )).close();
+        await response.drain<void>();
+        expect(response.statusCode, 200, reason: 'audio/mp4 <- $actualMime');
+      }
     },
   );
 }

@@ -48,6 +48,7 @@ import '../core/network/system_proxy.dart';
 import 'source_store.dart';
 import 'source_capability_policy.dart';
 import 'source_bottom_bar_policy.dart';
+import 'source_tab_bar_policy.dart';
 import 'source_operation_policy.dart';
 import 'source_media_policy.dart';
 import 'source_browse_policy.dart';
@@ -157,13 +158,15 @@ class SourceRegistry
     PluginAppearanceStore? appearance,
     SourceCapabilityPolicyStore? capabilityPolicies,
     SourceBottomBarStore? bottomBars,
+    SourceTabBarStore? tabBars,
   }) : interactionJournal = journal ?? InteractionJournal(store.preferences),
        appearance =
            appearance ??
            PluginAppearanceStore(packages.root, store.preferences),
        capabilityPolicies =
            capabilityPolicies ?? SourceCapabilityPolicyStore(store.preferences),
-       bottomBars = bottomBars ?? SourceBottomBarStore(store.preferences) {
+       bottomBars = bottomBars ?? SourceBottomBarStore(store.preferences),
+       tabBars = tabBars ?? SourceTabBarStore(store.preferences) {
     store.unavailable = packages.blocked;
     store.secrets.writesBlocked = (id) {
       final instance = store.executionInstanceOrNull(id);
@@ -180,6 +183,7 @@ class SourceRegistry
   @override
   final SourceCapabilityPolicyStore capabilityPolicies;
   final SourceBottomBarStore bottomBars;
+  final SourceTabBarStore tabBars;
   final Map<String, int> _seenPolicyRevisions = {};
 
   void _onCapabilityPoliciesChanged() {
@@ -1196,6 +1200,24 @@ class SourceRegistry
 
   File? cachedCover(SourceWork work) => _mediaCache.cachedCover(work);
 
+  /// Synchronously returns a hot cached [File] for [ref] (or its authorized
+  /// [hint] locator within the same execution session) so widgets such as
+  /// avatars and Hero targets can paint on frame 0 without flashing a spinner.
+  ///
+  /// Defaults to O(1) pure RAM lookup (`verifyDisk: false`) to avoid blocking
+  /// the UI thread with synchronous disk `stat()` calls.
+  File? peekCachedMediaSync(
+    AssetRef ref, {
+    Map<String, dynamic>? hint,
+    bool exactQuality = false,
+    bool verifyDisk = false,
+  }) => _mediaCache.peekCachedMediaSync(
+    ref,
+    hint: hint,
+    exactQuality: exactQuality,
+    verifyDisk: verifyDisk,
+  );
+
   @override
   int _storedAccountVersion(String id) => _accountEpoch[id] ?? 0;
   @override
@@ -2155,6 +2177,72 @@ final sourceRegistryProvider = FutureProvider<SourceRegistry>((ref) async {
   return registry;
 });
 
+/// Validates structural package admission invariants on top of role checks
+/// without altering runtime tolerance for already-installed legacy packages.
+void validateSourcePackageAdmission(
+  SourcePluginRole role,
+  SourceDescription description, {
+  Map<String, dynamic>? rawDescription,
+}) {
+  if (description.capabilities.operations.isEmpty) {
+    throw const FormatException('插件缺少能力说明');
+  }
+  if (role == SourcePluginRole.imageSearch) {
+    return;
+  }
+  final declaredEntryIds = <String>{
+    for (final entry in description.capabilities.entries)
+      if (entry['enabled'] != false &&
+          entry['id'] is String &&
+          (entry['id'] as String).trim().isNotEmpty)
+        (entry['id'] as String).trim(),
+  };
+  // Inspect raw navigation JSON when provided because SourceNavigation.fromJson
+  // silently strips unknown entry references for runtime backward compatibility.
+  final rawNav = rawDescription?['navigation'];
+  final rawDestinations = rawNav is Map ? rawNav['destinations'] : null;
+  if (rawDestinations is List) {
+    for (final rawDest in rawDestinations) {
+      if (rawDest is! Map || rawDest['enabled'] == false) continue;
+      final kind = rawDest['kind']?.toString() ?? 'browse';
+      final rawEntries = rawDest['entries'];
+      if (kind != 'browse' || rawEntries is! List || rawEntries.isEmpty) {
+        continue;
+      }
+      final hasValidEntry = rawEntries.any(
+        (id) => id is String && declaredEntryIds.contains(id.trim()),
+      );
+      if (!hasValidEntry) {
+        throw const FormatException('插件导航引用了不存在的入口');
+      }
+    }
+  } else {
+    for (final destination in description.navigation.destinations) {
+      if (destination.kind != 'browse' || destination.entries.isEmpty) continue;
+      final hasValidEntry = destination.entries.any(
+        (id) => declaredEntryIds.contains(id.trim()),
+      );
+      if (!hasValidEntry) {
+        throw const FormatException('插件导航引用了不存在的入口');
+      }
+    }
+  }
+  if (description.presentation.data.containsKey('surfaces')) {
+    final rawSurfaces = description.presentation.data['surfaces'];
+    if (rawSurfaces != null) {
+      if (rawSurfaces is! Map) {
+        throw const FormatException('插件声明式页面映射无效');
+      }
+      for (final value in rawSurfaces.values) {
+        if (value == null) continue;
+        if (value is! String || value.trim().isEmpty) {
+          throw const FormatException('插件声明式页面映射无效');
+        }
+      }
+    }
+  }
+}
+
 /// Load the package using offline metadata before any activation pointer moves.
 Future<void> validateSourcePackage(SourcePackage package) async {
   final result = await const PluginRuntime().execute(
@@ -2168,15 +2256,18 @@ Future<void> validateSourcePackage(SourcePackage package) async {
     },
     host: (operation, arguments) async => {},
   );
-  final description = SourceDescription.fromJson(jsonMap(result));
+  final raw = jsonMap(result);
+  final description = SourceDescription.fromJson(raw);
   SourceInstanceDirectory.validateDescription(
     package.manifest.role,
     description,
     manifest: package.manifest,
   );
-  if (description.capabilities.operations.isEmpty) {
-    throw const FormatException('插件缺少能力说明');
-  }
+  validateSourcePackageAdmission(
+    package.manifest.role,
+    description,
+    rawDescription: raw,
+  );
 }
 
 /// Provider selection is host-only. Each screen validates its own search

@@ -9,6 +9,8 @@ import 'gallery_actions.dart';
 import 'wow_creator_tile.dart';
 import 'gallery_interactions.dart';
 import 'source_branding.dart';
+import '../../shared/widgets/gallery_panels.dart';
+import '../../shared/widgets/wow_components.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import '../../shared/widgets/wow_toast.dart';
 
@@ -258,96 +260,218 @@ class GallerySeriesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     HostStrings.bind(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (data['coverUrl'] != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: SizedBox(
-                        width: 90,
-                        height: 120,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: SourceImage(
-                            registry: registry,
-                            ref: AssetRef(
-                              WorkRef(instanceId, 'series-${data['id']}'),
-                              'cover',
-                              quality: 'thumbnail',
-                            ),
-                            asset: {
-                              'thumbnailUrl': data['coverUrl'],
-                              'thumbnailResource': data['coverResource'],
-                            },
-                            fit: BoxFit.cover,
-                          ),
-                        ),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tokens = WowDesignTokens.of(context);
+    final creator = jsonMap(data['creator']);
+    final hasCreator =
+        creator.isNotEmpty && '${creator['name'] ?? ''}'.isNotEmpty;
+    final hasLatest = data['latestWorkId'] != null;
+    final count = data['count'];
+    final updatedAt = data['updatedAt'];
+    final maskText = data['maskText'];
+    final description = data['description'];
+    final hasFooter = hasCreator || hasLatest || action != null;
+
+    final cardContent = Padding(
+      padding: const EdgeInsets.all(WowDesignTokens.space12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (data['coverUrl'] != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: WowDesignTokens.space12,
+                  ),
+                  child: Container(
+                    width: 92,
+                    height: 124,
+                    decoration: BoxDecoration(
+                      color: tokens.subtle,
+                      borderRadius: BorderRadius.circular(
+                        WowDesignTokens.controlRadius,
+                      ),
+                      border: Border.all(
+                        color: tokens.border.withValues(alpha: 0.65),
+                        width: 0.6,
                       ),
                     ),
-                  Expanded(
-                    child: Column(
+                    clipBehavior: Clip.antiAlias,
+                    child: SourceImage(
+                      registry: registry,
+                      ref: AssetRef(
+                        WorkRef(instanceId, 'series-${data['id']}'),
+                        'cover',
+                        quality: 'thumbnail',
+                      ),
+                      asset: {
+                        'thumbnailUrl': data['coverUrl'],
+                        'thumbnailResource': data['coverResource'],
+                      },
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${data['title'] ?? ht('hSeries522')}',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (data['count'] != null)
-                          Text(ht('hWorks13', [data['count']])),
-                        if (data['updatedAt'] != null)
-                          Text(
-                            ht('hUpdated219', [galleryDate(data['updatedAt'])]),
-                            style: Theme.of(context).textTheme.labelSmall,
+                        Expanded(
+                          child: Text(
+                            '${data['title'] ?? ht('hSeries522')}',
+                            maxLines: onTap == null ? 3 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                (onTap == null
+                                        ? theme.textTheme.titleLarge
+                                        : theme.textTheme.titleMedium)
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: tokens.text,
+                                      height: 1.25,
+                                    ),
                           ),
-                        if (data['maskText'] != null)
-                          Text('${data['maskText']}'),
-                        if (data['description'] != null)
-                          Text(
-                            sourcePlainText('${data['description']}'),
-                            maxLines: onTap == null ? null : 3,
-                            overflow: onTap == null
-                                ? null
-                                : TextOverflow.ellipsis,
+                        ),
+                        if (onTap != null)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: tokens.muted,
+                            ),
                           ),
                       ],
                     ),
-                  ),
-                ],
+                    if (count != null || updatedAt != null || maskText != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (count != null)
+                              WowStatusBadge(
+                                label: ht('hWorks13', [count]),
+                                icon: Icons.collections_bookmark_outlined,
+                                color: scheme.primary,
+                              ),
+                            if (updatedAt != null)
+                              WowStatusBadge(
+                                label: ht('hUpdated219', [
+                                  galleryDate(updatedAt),
+                                ]),
+                                color: tokens.muted,
+                              ),
+                            if (maskText != null && '$maskText'.isNotEmpty)
+                              WowStatusBadge(
+                                label: '$maskText',
+                                color: tokens.warning,
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (description != null &&
+                        sourcePlainText('$description').trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          sourcePlainText('$description').trim(),
+                          maxLines: onTap == null ? null : 3,
+                          overflow: onTap == null
+                              ? null
+                              : TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: tokens.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (hasFooter) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Divider(
+                height: 0.6,
+                thickness: 0.6,
+                color: tokens.border.withValues(alpha: 0.55),
               ),
             ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (jsonMap(data['creator']).isNotEmpty)
-                  TextButton(
-                    onPressed: () => context.push(
-                      creatorPath(instanceId, '${data['creator']['id']}'),
+                if (hasCreator)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(48, 38),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      side: BorderSide(
+                        color: tokens.border.withValues(alpha: 0.8),
+                      ),
+                      shape: const StadiumBorder(),
                     ),
-                    child: Text('${data['creator']['name']}'),
+                    onPressed: () => context.push(
+                      creatorPath(instanceId, '${creator['id']}'),
+                    ),
+                    icon: const Icon(Icons.person_outline_rounded, size: 16),
+                    label: Text(
+                      '${creator['name']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                if (data['latestWorkId'] != null)
-                  TextButton.icon(
+                if (hasLatest)
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(48, 38),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: const StadiumBorder(),
+                    ),
                     onPressed: () => context.push(
                       workPath(WorkRef(instanceId, '${data['latestWorkId']}')),
                     ),
-                    icon: const Icon(Icons.skip_next),
+                    icon: const Icon(Icons.skip_next_rounded, size: 18),
                     label: Text(ht('hLatestChapter684')),
                   ),
                 if (action != null) action!,
               ],
             ),
           ],
-        ),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: GalleryPanel(
+        radius: WowDesignTokens.cardRadius,
+        backgroundColor: tokens.surface,
+        borderColor: tokens.border.withValues(alpha: 0.65),
+        child: onTap == null
+            ? cardContent
+            : InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(WowDesignTokens.cardRadius),
+                child: cardContent,
+              ),
       ),
     );
   }

@@ -12,7 +12,9 @@ import 'source_switcher.dart';
 import 'work_selection_overlay.dart';
 import 'gallery_post_card.dart';
 import 'gallery_repost_context.dart';
+import 'gallery_series_sheet.dart';
 import 'cancellable_source_image.dart';
+import 'creator_route_preview.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../../plugins/plugin_runtime.dart' show PluginExecutionException;
@@ -61,7 +63,7 @@ import 'external_entity_actions.dart';
 import '../../library/external_entity.dart';
 import '../../library/library_providers.dart' show creatorLibraryProvider;
 import '../../library/library_activity.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_toast.dart';
 
 String sourcePath(String id) => '/sources/${Uri.encodeComponent(id)}';
@@ -382,6 +384,7 @@ class SourceScaffold extends ConsumerWidget {
               ],
             ),
     );
+    final localTabs = localScope?.tabs();
     final scaffold = AnnotatedRegion<SystemUiOverlayStyle>(
       value: wowSystemOverlayStyle(context),
       child: WowNavigationScaffold(
@@ -406,16 +409,17 @@ class SourceScaffold extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             )),
-                  bottom: localScope == null
+                  bottom: localTabs == null
                       ? appBarBottom
                       : PreferredSize(
                           preferredSize: Size.fromHeight(
-                            52 + (appBarBottom?.preferredSize.height ?? 0),
+                            localTabs.preferredSize.height +
+                                (appBarBottom?.preferredSize.height ?? 0),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              localScope.tabs(),
+                              localTabs,
                               if (appBarBottom != null) appBarBottom!,
                             ],
                           ),
@@ -775,6 +779,7 @@ class _SourceImageState extends State<SourceImage> {
   }
 
   Future<File>? _file;
+  File? _syncFile;
   File? _resolvedFile;
   bool _slowThumbnail = false;
   Size? _size;
@@ -905,17 +910,26 @@ class _SourceImageState extends State<SourceImage> {
     super.didUpdateWidget(old);
     final previous = old.ref;
     final current = widget.ref;
-    if (old.registry != widget.registry ||
-        previous.work.instanceId != current.work.instanceId ||
-        previous.work.id != current.work.id ||
-        previous.id != current.id ||
-        previous.quality != current.quality ||
-        previous.variantId != current.variantId ||
+    final sameAsset =
+        old.registry == widget.registry &&
+        previous.work.instanceId == current.work.instanceId &&
+        previous.work.id == current.work.id &&
+        previous.id == current.id &&
+        previous.quality == current.quality &&
+        previous.variantId == current.variantId;
+    final thumbnailHintChanged =
+        sameAsset &&
+        widget.ref.quality == 'thumbnail' &&
+        !const DeepCollectionEquality().equals(_usedHint, _thumbnailHint());
+    if (!sameAsset ||
         old.coverOnly != widget.coverOnly ||
         old.cancellation != widget.cancellation ||
+        thumbnailHintChanged ||
         (_retryableFailure && _hasFreshHint())) {
-      _size = null;
-      _load();
+      if (!sameAsset) {
+        _size = null;
+      }
+      _load(preserveSyncFile: sameAsset);
     } else if ((!old.naturalSize && widget.naturalSize) ||
         (old.onNaturalSize == null && widget.onNaturalSize != null)) {
       unawaited(_readSize());
@@ -949,8 +963,9 @@ class _SourceImageState extends State<SourceImage> {
     return hint;
   }
 
-  void _load() {
+  void _load({bool preserveSyncFile = false}) {
     final latency = Stopwatch()..start();
+    final previousSyncFile = preserveSyncFile ? _syncFile : null;
     _slowThumbnail = false;
     _retryableFailure = false;
     _resolvedFile = null;
@@ -963,7 +978,24 @@ class _SourceImageState extends State<SourceImage> {
     _paused = _card && (!_live || (!_inView && hint == null));
     if (_paused) {
       _file = null;
+      _syncFile = null;
       return;
+    }
+    final syncHit = widget.acceptedWork == null
+        ? widget.registry.peekCachedMediaSync(widget.ref, hint: hint)
+        : null;
+    _syncFile = syncHit ?? previousSyncFile;
+    if (_syncFile != null) {
+      _lease = widget.registry.retainMedia(_syncFile!);
+      if (syncHit != null) {
+        _resolvedFile = syncHit;
+        if (widget.onFileReady != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || generation != _generation) return;
+            widget.onFileReady?.call(syncHit);
+          });
+        }
+      }
     }
     if (_card) {
       final asset = widget.ref;
@@ -1027,8 +1059,11 @@ class _SourceImageState extends State<SourceImage> {
                 widget.fadeSlowThumbnail &&
                 widget.ref.quality == 'thumbnail' &&
                 latency.elapsed > WowDesignTokens.badgeMotion;
+            final previousLease = _lease;
             _lease = widget.registry.retainMedia(file);
+            previousLease?.release();
             _resolvedFile = file;
+            _syncFile = file;
             widget.onFileReady?.call(file);
           }
           return file;
@@ -1135,10 +1170,11 @@ class _SourceImageState extends State<SourceImage> {
           if (state.hasData) _reportResult(null);
           return widget.retainedThumbnail!;
         }
-        if (!state.hasData) return _loading();
+        final resolvedFile = state.hasData ? state.data! : _syncFile;
+        if (resolvedFile == null) return _loading();
         if (widget.cancellation case final token?) {
           return CancellableSourceFileImage(
-            file: state.data!,
+            file: resolvedFile,
             cancellation: token,
             fadeIn: _slowThumbnail,
             fit: widget.fit,
@@ -1165,17 +1201,17 @@ class _SourceImageState extends State<SourceImage> {
           // Only a new decode of this same bound file may keep the old frame.
           key: widget.retainFrameOnResize
               ? ValueKey((
-                  state.data!.path,
+                  resolvedFile.path,
                   _generation,
                   widget.registry.browseSessionContext(
                     widget.ref.work.instanceId,
                   ),
                 ))
               : null,
-          gaplessPlayback: widget.retainFrameOnResize,
+          gaplessPlayback: true,
           image: widget.cacheHeight != null
               ? ResizeImage(
-                  FileImage(state.data!),
+                  FileImage(resolvedFile),
                   width: widget.cacheWidth,
                   height: widget.cacheHeight,
                   policy: ResizeImagePolicy.fit,
@@ -1184,7 +1220,7 @@ class _SourceImageState extends State<SourceImage> {
                   widget.cacheWidth ??
                       (widget.ref.quality == 'thumbnail' ? 600 : null),
                   null,
-                  FileImage(state.data!),
+                  FileImage(resolvedFile),
                 ),
           fit: widget.fit,
           frameBuilder: (context, child, frame, synchronous) {
@@ -1200,6 +1236,10 @@ class _SourceImageState extends State<SourceImage> {
             return ThumbnailReveal(key: ValueKey(_generation), child: child);
           },
           errorBuilder: (context, error, stack) {
+            if (_syncFile != null && !state.hasData) {
+              // Evict stale sync hot-hit so the pending async read recovers cleanly.
+              _syncFile = null;
+            }
             final failure = SourceImageFailure(
               SourceImageFailurePhase.decode,
               error,
@@ -1986,6 +2026,64 @@ class SourceWorkCard extends ConsumerWidget {
             );
           }
 
+          final badgeColor = galleryBadgeColor(
+            context,
+            ref,
+            current.instanceId,
+          );
+          final cardTags = <String, GalleryCardTagWidgets>{
+            if (current.isAiGenerated)
+              'showAiBadge': (
+                cover: const WowCoverTag(label: 'AI'),
+                footer: const WowStatusBadge(label: 'AI'),
+              ),
+            if (current.rating != null)
+              'showRatingBadge': (
+                cover: WowCoverTag(label: current.rating!.toUpperCase()),
+                footer: WowStatusBadge(label: current.rating!.toUpperCase()),
+              ),
+            if (current.type == 'ugoira' || current.type == 'animation')
+              'showAnimationBadge': (
+                cover: WowCoverTag(label: ht('hAnimation179')),
+                footer: WowStatusBadge(label: ht('hAnimation179')),
+              ),
+            if (current.series.isNotEmpty)
+              'showSeriesBadge': (
+                cover: GestureDetector(
+                  onTap: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: current.instanceId,
+                    seriesId: '${current.series['id']}',
+                    title: '${current.series['title'] ?? ''}',
+                    currentWorkRef: current.ref,
+                  ),
+                  child: WowCoverTag(
+                    label: '${current.series['title'] ?? ht('hSeries522')}',
+                    icon: Icons.collections_bookmark_outlined,
+                    accentColor: badgeColor,
+                  ),
+                ),
+                footer: InkWell(
+                  borderRadius: BorderRadius.circular(
+                    WowDesignTokens.pillRadius,
+                  ),
+                  onTap: () => showGallerySeriesSheet(
+                    context,
+                    registry: registry,
+                    instanceId: current.instanceId,
+                    seriesId: '${current.series['id']}',
+                    title: '${current.series['title'] ?? ''}',
+                    currentWorkRef: current.ref,
+                  ),
+                  child: WowStatusBadge(
+                    label: ht('hSeries523', [current.series['title']]),
+                    icon: Icons.collections_bookmark_outlined,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+          };
           if (settings['layout'] == 'post') {
             final menuItems = buildMenuItems(ref);
             final session = registry.browseSessionContext(current.instanceId);
@@ -2056,11 +2154,6 @@ class SourceWorkCard extends ConsumerWidget {
                     ),
                   ),
             );
-            final badgeColor = galleryBadgeColor(
-              context,
-              ref,
-              current.instanceId,
-            );
             return WowBadgeColorScope(
               color: badgeColor,
               child: GalleryPostCard(
@@ -2068,6 +2161,8 @@ class SourceWorkCard extends ConsumerWidget {
                 registry: registry,
                 work: current,
                 settings: settings,
+                dynamicColor: sampledColor,
+                cardTags: cardTags,
                 unavailable: imported == null
                     ? null
                     : Card(
@@ -2108,17 +2203,7 @@ class SourceWorkCard extends ConsumerWidget {
                 ),
                 timestamps: timestamps,
                 cardFields: fields,
-                badges: [
-                  ...localStates,
-                  if (settings['showMediaBadges'] != false) ...[
-                    if (current.isAiGenerated)
-                      const WowStatusBadge(label: 'AI'),
-                    if (current.rating != null)
-                      WowStatusBadge(label: current.rating!.toUpperCase()),
-                    if (current.type == 'ugoira' || current.type == 'animation')
-                      WowStatusBadge(label: ht('hAnimation179')),
-                  ],
-                ],
+                badges: localStates,
                 actions: quick,
                 onAction: (value) {
                   if (valid()) unawaited(_action(context, ref, value));
@@ -2186,28 +2271,35 @@ class SourceWorkCard extends ConsumerWidget {
                         current.creator['lookupKey'] == null
                     ? null
                     : onCreatorTap ??
-                          () => context.push(
-                            creatorPath(
-                              current.instanceId,
-                              '${current.creator['lookupKey'] ?? current.creator['id']}',
-                            ),
-                          ),
+                          () {
+                            final creatorId =
+                                '${current.creator['lookupKey'] ?? current.creator['id']}';
+                            context.push(
+                              creatorPath(current.instanceId, creatorId),
+                              extra: CreatorRoutePreview.capture(
+                                registry: registry,
+                                ref: CreatorRef(current.instanceId, creatorId),
+                                creator: current.creator,
+                                fallbackWorkRef: current.ref,
+                              ),
+                            );
+                          },
               ),
             );
           }
+          final isVideoCard =
+              current.type == 'video' ||
+              current.mediaItems.firstOrNull?.kind == SourceMediaKind.video;
           final cardData = galleryCardMetadata(
             context,
             current,
             fields,
             settings,
-            video:
-                current.type == 'video' ||
-                current.mediaItems.firstOrNull?.kind == SourceMediaKind.video,
-          );
-          final badgeColor = galleryBadgeColor(
-            context,
-            ref,
-            current.instanceId,
+            video: isVideoCard,
+            includeFallbackVideoMetrics: galleryIncludeFallbackVideoMetrics(
+              registry.cachedDescription(current.instanceId),
+              video: isVideoCard,
+            ),
           );
           return GalleryPreviewAnchor.withBounds(
             key: ValueKey((
@@ -2264,6 +2356,7 @@ class SourceWorkCard extends ConsumerWidget {
                 badgeColor: badgeColor,
                 dynamicColor: sampledColor,
                 cardData: cardData,
+                cardTags: cardTags,
                 media: media,
                 title: current.title,
                 pageCount: current.pageCount,
@@ -2303,46 +2396,24 @@ class SourceWorkCard extends ConsumerWidget {
                 },
                 onCreatorTap:
                     onCreatorTap ??
-                    () => context.push(
-                      creatorPath(
-                        current.instanceId,
-                        '${current.creator['lookupKey'] ?? current.creator['id']}',
-                      ),
-                    ),
+                    () {
+                      final creatorId =
+                          '${current.creator['lookupKey'] ?? current.creator['id']}';
+                      context.push(
+                        creatorPath(current.instanceId, creatorId),
+                        extra: CreatorRoutePreview.capture(
+                          registry: registry,
+                          ref: CreatorRef(current.instanceId, creatorId),
+                          creator: current.creator,
+                          fallbackWorkRef: current.ref,
+                        ),
+                      );
+                    },
                 timestamps: timestamps,
                 localStates: localStates,
                 statuses: [
                   if (current.data['sourceUnavailable'] == true)
                     Text(ht('hSourceUnavailableRecordsRetained303')),
-                  if (current.isAiGenerated &&
-                      settings['showMediaBadges'] != false)
-                    const WowStatusBadge(label: 'AI'),
-                  if (current.rating != null &&
-                      settings['showMediaBadges'] != false)
-                    WowStatusBadge(label: current.rating!.toUpperCase()),
-                  if ((current.type == 'ugoira' ||
-                          current.type == 'animation') &&
-                      settings['showMediaBadges'] != false)
-                    WowStatusBadge(label: ht('hAnimation179')),
-                  if (current.series.isNotEmpty &&
-                      settings['showMediaBadges'] != false)
-                    InkWell(
-                      onTap: () => context.push(
-                        browsePath(current.instanceId, 'series', {
-                          'id': current.series['id'],
-                        }),
-                        extra: '${current.series['title']}',
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          ht('hSeries523', [current.series['title']]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: badgeColor),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),

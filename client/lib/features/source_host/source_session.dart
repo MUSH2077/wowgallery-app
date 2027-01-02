@@ -70,7 +70,9 @@ class SourceSessionRouteObserver extends NavigatorObserver {
     if (_selected == id) return;
     _selected = id;
     for (final session in sessions) {
-      if (session.instanceId != id) session.retire();
+      if (session.instanceId != id) {
+        session.retire(isStillRetired: () => _selected != session.instanceId);
+      }
     }
   }
 
@@ -111,6 +113,9 @@ mixin SourceSessionPageGuard<T extends ConsumerStatefulWidget>
       sourceSessionProvider(sessionInstanceId).future,
     );
     if (!mounted) return -1;
+    if (_guardSession == null) {
+      session.syncSessionContext();
+    }
     _guardSession?.removeListener(_guardChanged);
     _guardSession = session;
     _guardVersion = session.version;
@@ -190,10 +195,21 @@ class SourceSessionController extends ChangeNotifier {
   int _version = 0, _mutation = 0;
   bool _disposed = false;
   int get version => _version;
-  void retire() {
+  void syncSessionContext() {
+    if (_disposed) return;
+    final nextContext = registry.browseSessionContext(instanceId);
+    if (nextContext != _context) {
+      _context = nextContext;
+      _clear();
+    }
+  }
+
+  void retire({bool Function()? isStillRetired}) {
     _clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed) notifyListeners();
+      if (!_disposed && (isStillRetired?.call() ?? true)) {
+        notifyListeners();
+      }
     });
   }
 

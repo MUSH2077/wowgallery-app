@@ -733,25 +733,27 @@ class WowSearchHero extends StatelessWidget {
     if (MediaQuery.disableAnimationsOf(context)) return child;
     return Hero(
       tag: tag,
-      flightShuttleBuilder: (context, _, _, _, _) => Material(
-        type: MaterialType.transparency,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
+      flightShuttleBuilder: (context, _, _, _, _) {
+        final tokens = WowDesignTokens.of(context);
+        return Material(
+          color: tokens.subtle,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(WowDesignTokens.pillRadius),
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            side: BorderSide(
+              color: tokens.border.withValues(alpha: 0.7),
+              width: 0.6,
+            ),
           ),
+          clipBehavior: Clip.antiAlias,
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Icon(
-                Icons.search_rounded,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              child: Icon(Icons.search_rounded, size: 20, color: tokens.muted),
             ),
           ),
-        ),
-      ),
+        );
+      },
       child: child,
     );
   }

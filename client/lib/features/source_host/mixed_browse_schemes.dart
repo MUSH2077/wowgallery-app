@@ -10,7 +10,7 @@ import '../../plugins/mixed_participation.dart';
 import 'creator_library_actions.dart';
 import '../../plugins/source_registry.dart';
 import '../../plugins/plugin_runtime.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import 'mixed_creator_browser.dart';
 import 'mixed_browse_scheme_editor.dart';
 import 'source_widgets.dart';

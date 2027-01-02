@@ -1,1 +1,1 @@
-const galleryAppIconAsset = 'assets/icon/wowgallery_avatar.png';
+export '../../core/app_icon.dart';

@@ -1,5 +1,5 @@
 import '../../core/design_tokens.dart';
-import '../../plugins/gallery_preferences.dart';
+import '../../core/gallery_card_slots.dart';
 import 'gallery_card_color.dart';
 import 'gallery_density.dart';
 import 'gallery_panels.dart';
@@ -7,12 +7,14 @@ import '../../core/theme.dart';
 import 'motion/wow_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import '../../features/source_host/gallery_scroll_restore.dart';
+import 'gallery_scroll_restore.dart';
 import 'wow_components.dart';
 
 /// Natural-ratio media already fits its frame; cropping applies to fixed frames.
 BoxFit galleryCardMediaFit(bool fixed, BoxFit requested) =>
     fixed ? requested : BoxFit.cover;
+
+typedef GalleryCardTagWidgets = ({Widget cover, Widget footer});
 
 /// Presentation only: callers supply media, labels and already-resolved states.
 /// No registry, providers, requests or mutations are needed by the preview.
@@ -29,6 +31,7 @@ class GalleryCardView extends StatelessWidget {
     this.dynamicColor,
     this.enableBlur = true,
     this.cardData = const {},
+    this.cardTags = const {},
     this.listTrailing,
     this.listFooter,
     this.timestamps = const [],
@@ -49,6 +52,7 @@ class GalleryCardView extends StatelessWidget {
   final Color? dynamicColor;
   final bool enableBlur;
   final Map<CardSnapSlot, List<Widget>> cardData;
+  final Map<String, GalleryCardTagWidgets> cardTags;
   final Widget? listTrailing, listFooter;
   final List<Widget> timestamps, localStates, statuses;
   final VoidCallback? onTap, onLongPress, onCreatorTap;
@@ -145,12 +149,21 @@ class GalleryCardView extends StatelessWidget {
                   ],
                 ],
               )
-            : Wrap(
-                key: ValueKey('card-slot:${slot.name}'),
-                spacing: 3,
-                runSpacing: 3,
-                alignment: trailing ? WrapAlignment.end : WrapAlignment.start,
-                children: children,
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: trailing
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Row(
+                  key: ValueKey('card-slot:${slot.name}'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < children.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 3),
+                      children[i],
+                    ],
+                  ],
+                ),
               ),
       );
     }
@@ -169,15 +182,19 @@ class GalleryCardView extends StatelessWidget {
               top: top ? 6 : null,
               bottom: top ? null : 6,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment:
+                    slots.containsKey(left) && slots.containsKey(right)
+                    ? MainAxisAlignment.spaceBetween
+                    : slots.containsKey(left)
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.end,
                 crossAxisAlignment: top
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.end,
                 children: [
-                  if (slots.containsKey(left))
-                    corner(left, false)
-                  else
-                    const SizedBox.shrink(),
+                  if (slots.containsKey(left)) corner(left, false),
+                  if (slots.containsKey(left) && slots.containsKey(right))
+                    const SizedBox(width: 4),
                   if (slots.containsKey(right)) corner(right, true),
                 ],
               ),
@@ -195,9 +212,15 @@ class GalleryCardView extends StatelessWidget {
       for (final e in cardData.entries) e.key: [...e.value],
     };
     final compact = mode == 'list' || mode == 'post';
-    bool move(String key, Widget child) {
-      if (compact) return false;
-      final target = cardSlot(settings, key, CardSnapSlot.footer);
+    final isImage = mode == 'image';
+    bool badgeAllowed(String key) =>
+        settings['showMediaBadges'] != false && settings[key] != false;
+    bool move(
+      String key,
+      Widget child, {
+      CardSnapSlot fallback = CardSnapSlot.footer,
+    }) {
+      final target = cardSlot(settings, key, fallback);
       if (target == CardSnapSlot.footer) return false;
       (slots[target] ??= []).add(child);
       return true;
@@ -241,7 +264,8 @@ class GalleryCardView extends StatelessWidget {
       if (!movedTime) ...this.timestamps,
     ];
     final localStates = this.localStates;
-    final pages = settings['showMediaBadges'] != false && pageCount > 1
+    final footerTags = <Widget>[];
+    final pages = pageCount > 1 && badgeAllowed('showPageCount')
         ? (
             cover: WowCoverTag(
               label: '${pageCount}P',
@@ -255,45 +279,40 @@ class GalleryCardView extends StatelessWidget {
             ),
           )
         : null;
-    if (!compact && mode != 'image') {
-      if (localStates.isNotEmpty) {
-        final target = cardSlot(
-          settings,
-          'showLocalStatus',
-          CardSnapSlot.topLeft,
-        );
-        if (target == CardSnapSlot.footer) {
-          timestamps.add(Wrap(children: localStates));
-        } else {
-          (slots[target] ??= []).addAll(localStates);
+    if (localStates.isNotEmpty) {
+      final target = cardSlot(
+        settings,
+        'showLocalStatus',
+        compact ? CardSnapSlot.footer : CardSnapSlot.topLeft,
+      );
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) {
+          footerTags.add(
+            Wrap(spacing: 4, runSpacing: 4, children: localStates),
+          );
         }
-      }
-      if (pages != null) {
-        final target = cardSlot(
-          settings,
-          'showMediaBadges',
-          CardSnapSlot.topRight,
-        );
-        if (target == CardSnapSlot.footer) {
-          timestamps.add(pages.footer);
-        } else {
-          (slots[target] ??= []).add(pages.cover);
-        }
+      } else {
+        (slots[target] ??= []).addAll(localStates);
       }
     }
-    if (mode == 'image') {
-      (slots[CardSnapSlot.topLeft] ??= []).addAll([
-        if (!movedSource &&
-            settings['showSourceBadge'] != false &&
-            sourceBadge != null)
-          sourceBadge!,
-        ...timestamps,
-        ...localStates,
-      ]);
-      if (slots[CardSnapSlot.topLeft]!.isEmpty) {
-        slots.remove(CardSnapSlot.topLeft);
+    if (pages != null) {
+      final target = cardSlot(settings, 'showPageCount', CardSnapSlot.topRight);
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) footerTags.add(pages.footer);
+      } else {
+        (slots[target] ??= []).add(pages.cover);
       }
     }
+    for (final entry in cardTags.entries) {
+      if (!badgeAllowed(entry.key)) continue;
+      final target = cardSlot(settings, entry.key, CardSnapSlot.footer);
+      if (target == CardSnapSlot.footer) {
+        if (!isImage) footerTags.add(entry.value.footer);
+      } else {
+        (slots[target] ??= []).add(entry.value.cover);
+      }
+    }
+    final combinedStatuses = [...footerTags, ...statuses];
     final slotDirections = <CardSnapSlot, CardSlotDirection>{
       for (final slot in const [
         CardSnapSlot.topLeft,
@@ -312,6 +331,7 @@ class GalleryCardView extends StatelessWidget {
     );
     Widget wrapBadgeTheme(Widget child) =>
         WowBadgeColorScope(color: effectiveBadgeColor, child: child);
+    final tileRadius = (settings['tileRadius'] as num? ?? 24).toDouble();
     final harmonized =
         settings['cardStyle'] == 'dynamicColor' && dynamicColor != null
         ? harmonizeCardSurface(
@@ -323,7 +343,7 @@ class GalleryCardView extends StatelessWidget {
     if (mode == 'post') {
       return wrapBadgeTheme(
         GalleryPanel(
-          radius: WowDesignTokens.controlRadius,
+          radius: tileRadius.clamp(10.0, 22.0),
           backgroundColor: harmonized?.surface,
           borderColor: harmonized?.border,
           animateColorDuration: settings['cardStyle'] == 'dynamicColor'
@@ -341,21 +361,21 @@ class GalleryCardView extends StatelessWidget {
                     ...timestamps,
                     if (showTitle)
                       Text(title, maxLines: 4, overflow: TextOverflow.ellipsis),
-                    Wrap(spacing: 4, runSpacing: 4, children: localStates),
-                    if (statuses.isNotEmpty)
+                    if (combinedStatuses.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.only(top: 6),
                         child: Wrap(
                           spacing: 4,
                           runSpacing: 4,
-                          children: statuses,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: combinedStatuses,
                         ),
                       ),
                   ],
                 ),
               ),
               media,
-              if (settings['showMediaBadges'] != false && pageCount > 1)
+              if (pageCount > 1 && badgeAllowed('showPageCount'))
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Text('1/$pageCount'),
@@ -372,9 +392,10 @@ class GalleryCardView extends StatelessWidget {
     if (mode == 'list') {
       // A measured row also accommodates 2x text without ListTile's fixed
       // leading/trailing allocations squeezing the author or source badge.
+      final listRadius = tileRadius.clamp(8.0, 20.0);
       return wrapBadgeTheme(
         GalleryPanel(
-          radius: WowDesignTokens.controlRadius,
+          radius: listRadius,
           backgroundColor: harmonized?.surface,
           borderColor: harmonized?.border,
           animateColorDuration: settings['cardStyle'] == 'dynamicColor'
@@ -403,7 +424,9 @@ class GalleryCardView extends StatelessWidget {
                             width: coverWidth,
                             height: coverWidth * 9 / 16,
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                (listRadius - 4).clamp(6.0, 14.0),
+                              ),
                               child: media,
                             ),
                           ),
@@ -420,10 +443,7 @@ class GalleryCardView extends StatelessWidget {
                                   ),
                                 if (creator != null) creator,
                                 ...timestamps,
-                                if (localStates.isNotEmpty)
-                                  Wrap(children: localStates),
-                                if (settings['showMediaBadges'] != false ||
-                                    statuses.isNotEmpty)
+                                if (combinedStatuses.isNotEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Wrap(
@@ -431,17 +451,7 @@ class GalleryCardView extends StatelessWidget {
                                       runSpacing: 4,
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
-                                      children: [
-                                        if (settings['showMediaBadges'] !=
-                                            false)
-                                          WowStatusBadge(
-                                            label: '${pageCount}P',
-                                            icon: pageCount > 1
-                                                ? Icons.layers_outlined
-                                                : null,
-                                          ),
-                                        ...statuses,
-                                      ],
+                                      children: combinedStatuses,
                                     ),
                                   ),
                               ],
@@ -467,7 +477,7 @@ class GalleryCardView extends StatelessWidget {
     }
     return wrapBadgeTheme(
       GalleryWorkCard(
-        radius: (settings['tileRadius'] as num? ?? 24).toDouble(),
+        radius: tileRadius,
         cardStyle: '${settings['cardStyle'] ?? 'standard'}',
         dynamicColor: dynamicColor,
         enableBlur: enableBlur,
@@ -476,7 +486,7 @@ class GalleryCardView extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         creator: creator,
-        statuses: statuses,
+        statuses: combinedStatuses,
         metadata: timestamps,
       ),
     );
@@ -535,18 +545,20 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
   Map<String, dynamic> get settings => widget.settings;
   int get itemCount => widget.itemCount;
   Object _identity(int i) => widget.itemKey?.call(i) ?? i;
-  Widget _wrap(Object identity, Widget child) => KeyedSubtree(
-    key: _keys.putIfAbsent(identity, GlobalKey.new),
-    child: widget.itemKey == null || widget.sliverBuilder != null
-        ? child
-        : WowFlipItem(
-            id: identity,
-            radius: settings['layout'] == 'list'
-                ? 16
-                : (settings['tileRadius'] as num? ?? 2).toDouble(),
-            child: child,
-          ),
-  );
+  Widget _wrap(Object identity, Widget child) {
+    final layout = settings['layout'];
+    final flipRadius = switch (layout) {
+      'list' || 'post' => WowDesignTokens.controlRadius,
+      'image' => 0.0,
+      _ => (settings['tileRadius'] as num? ?? 24).toDouble(),
+    };
+    return KeyedSubtree(
+      key: _keys.putIfAbsent(identity, GlobalKey.new),
+      child: widget.itemKey == null || widget.sliverBuilder != null
+          ? child
+          : WowFlipItem(id: identity, radius: flipRadius, child: child),
+    );
+  }
 
   Widget cardBuilder(BuildContext context, int index, bool fixed) =>
       _wrap(_identity(index), widget.cardBuilder!(context, index, fixed));
@@ -709,7 +721,8 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
     }
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final gap = (settings['spacingDp'] as num? ?? 8).toDouble();
+    final densityKey = landscape ? 'densityLandscape' : 'densityPortrait';
+    final gap = galleryEffectiveSpacing(settings, landscape: landscape);
     final dense = compactCards(settings);
     final extent = galleryCardWidth(settings, landscape: landscape);
     final requested =
@@ -717,7 +730,12 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         (settings[landscape ? 'columnsLandscape' : 'columnsPortrait'] as num? ??
                 0)
             .toInt();
+    final isCompactDensity =
+        settings[densityKey] == 'compact' &&
+        requested == 0 &&
+        (settings['columnWidth'] as num? ?? 0) <= 0;
     int? cachedColumns;
+    double? cachedGap;
     Widget? cachedSliver;
     final sliver = SliverLayoutBuilder(
       builder: (context, constraints) {
@@ -727,6 +745,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           extent,
           requested,
           dense: dense,
+          compact: isCompactDensity,
           resized:
               _pinchedColumns != null ||
               (settings['columnWidth'] as num? ?? 0) > 0 && requested > 0,
@@ -734,7 +753,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
         // Scroll offsets change the constraints every frame. Reuse the child
         // while columns stay the same; render objects still receive new sizes.
         // A parent rebuild resets this cache for new items/settings/callbacks.
-        if (cachedColumns == columns) return cachedSliver!;
+        if (cachedColumns == columns && cachedGap == gap) return cachedSliver!;
         final mode = settings['layout'];
         final Widget child;
         if (widget.sliverBuilder case final build?) {
@@ -775,6 +794,7 @@ class _GalleryCardSliverState extends State<GalleryCardSliver> {
           );
         }
         cachedColumns = columns;
+        cachedGap = gap;
         return cachedSliver = SliverMainAxisGroup(
           slivers: [
             if (_restoreOffset != null) GalleryScrollRestore(_restoreOffset!),

@@ -10,6 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/host_strings.dart';
 import '../../plugins/source_instance_directory.dart';
 import '../../plugins/source_registry.dart';
+import '../../shared/widgets/wow_motion_kit.dart';
+import '../source_host/gallery_preview_origin.dart';
 import 'image_search_feedback.dart';
 import 'image_search_session.dart';
 import 'image_search_crop_profile.dart';
@@ -81,6 +83,7 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
   Future<void>? _externalResuming;
   int _handoffGeneration = 0;
   Object? _error;
+  GalleryPreviewOrigin? Function()? _capturePreviewOrigin;
 
   @override
   void initState() {
@@ -280,18 +283,34 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
     final pixels = _session.preview;
     if (pixels == null) return;
     final profile = _currentCropProfile();
+    final origin = _capturePreviewOrigin?.call();
     await _session.pauseForCrop();
-    if (!mounted || _expired) return;
-    final cropped = await Navigator.of(context).push<Uint8List>(
-      MaterialPageRoute(
-        builder: (_) => ImageSearchCropScreen(
-          pixels,
-          inputChanges: _session,
-          inputIsCurrent: () => _session.inputValid,
-          profile: profile,
-        ),
-      ),
-    );
+    if (!mounted || _expired) {
+      origin?.dispose();
+      return;
+    }
+    final cropped = origin != null
+        ? await GalleryMediaHandoff.openForResult<Uint8List>(
+            context,
+            origin: origin,
+            builder: (handoff) => ImageSearchCropScreen(
+              pixels,
+              inputChanges: _session,
+              inputIsCurrent: () => _session.inputValid,
+              profile: profile,
+              handoff: handoff,
+            ),
+          )
+        : await Navigator.of(context).push<Uint8List>(
+            wowBidirectionalRoute<Uint8List>(
+              builder: (_) => ImageSearchCropScreen(
+                pixels,
+                inputChanges: _session,
+                inputIsCurrent: () => _session.inputValid,
+                profile: profile,
+              ),
+            ),
+          );
     if (!mounted || _expired || _selected.isEmpty) return;
     if (cropped != null) {
       await _session.prepare(_selected.toList(), croppedPixels: cropped);
@@ -643,13 +662,19 @@ class _SourceImageSearchScreenState extends State<SourceImageSearchScreen>
                   label: Text(ht('hImageSearchReview')),
                 ),
               if (preview != null && selection != null) ...[
-                SizedBox(
-                  height: 240,
-                  child: Image.memory(
-                    preview,
-                    fit: BoxFit.contain,
-                    semanticLabel: ht('hImageSearchPreview'),
+                GalleryPreviewAnchor(
+                  media: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(
+                      preview,
+                      fit: BoxFit.contain,
+                      semanticLabel: ht('hImageSearchPreview'),
+                    ),
                   ),
+                  builder: (anchoredMedia, captureOrigin) {
+                    _capturePreviewOrigin = captureOrigin;
+                    return SizedBox(height: 240, child: anchoredMedia);
+                  },
                 ),
                 Text(
                   ht('hImageSearchEncoding', [

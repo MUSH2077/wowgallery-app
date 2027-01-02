@@ -10,7 +10,7 @@ import 'mixed_creator_settings.dart';
 import '../../core/error_message.dart';
 import '../../core/host_strings.dart';
 import '../../core/design_tokens.dart';
-import '../../shared/widgets/host_action_theme.dart';
+import 'host_action_theme.dart';
 import '../../shared/widgets/wow_interactive_button.dart';
 import '../../shared/widgets/wow_toast.dart';
 import 'source_branding.dart' show sourceContrast;
@@ -36,12 +36,14 @@ import 'host_library_actions.dart';
 import 'web_manga.dart';
 import 'browsing_experience_editor.dart';
 import 'source_capability_settings.dart';
+import 'source_default_home_settings.dart';
 import 'source_bottom_bar_editor.dart';
 import '../../shared/widgets/wow_motion_kit.dart';
 import 'video_settings.dart';
 import 'gallery_controls.dart';
 import 'gallery_actions.dart';
 import 'settings_template.dart';
+import 'settings_search.dart' show sourceSettingsSearchHeroTag;
 import 'settings_summary.dart';
 import 'settings_location.dart';
 import '../../shared/widgets/wow_components.dart';
@@ -915,7 +917,11 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
             children: [
               Row(
                 children: [
-                  SourceIdentityIcon(widget.instanceId, size: 48),
+                  SourceIdentityIcon(
+                    widget.instanceId,
+                    size: 48,
+                    heroTag: sourceIdentityHeroTag(widget.instanceId),
+                  ),
                   const SizedBox(width: WowDesignTokens.space12),
                   Expanded(
                     child: Column(
@@ -1058,7 +1064,11 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                   horizontal: WowDesignTokens.space16,
                   vertical: WowDesignTokens.space8,
                 ),
-                leading: SourceIdentityIcon(widget.instanceId, size: 44),
+                leading: SourceIdentityIcon(
+                  widget.instanceId,
+                  size: 44,
+                  heroTag: sourceIdentityHeroTag(widget.instanceId),
+                ),
                 title: Text(
                   instance.name,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -1121,10 +1131,6 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                           registry,
                           WorkRef(widget.instanceId, ''),
                           entry.action!,
-                        );
-                      } else if (entry.id == 'history') {
-                        context.push(
-                          '${sourcePath(widget.instanceId)}/history',
                         );
                       } else if (entry.id == 'local-tags') {
                         context.push(
@@ -1716,60 +1722,6 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
     });
   }
 
-  List<Widget> _startDestinationControls(BuildContext context) {
-    final registry = _registry;
-    final description = _description;
-    if (registry == null || description == null) return const [];
-    final tabs = description.navigation.destinations
-        .where((tab) => tab.kind == 'browse')
-        .toList();
-    if (tabs.length < 2) return const [];
-    final instance = registry.store.find(widget.instanceId);
-    final raw = '${instance.config['startDestination'] ?? ''}';
-    final selected = tabs.any((tab) => tab.id == raw) ? raw : '';
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: DropdownButtonFormField<String>(
-          key: const ValueKey('source-default-start-page'),
-          initialValue: selected,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: ht('hSourceDefaultStartPage'),
-            helperText: ht('hSourceDefaultStartPageHint'),
-            helperMaxLines: 2,
-          ),
-          items: [
-            DropdownMenuItem(
-              value: '',
-              child: Text(ht('hSourceDefaultStartPageAuto')),
-            ),
-            for (final tab in tabs)
-              DropdownMenuItem(value: tab.id, child: Text(tab.label)),
-          ],
-          onChanged: _busy
-              ? null
-              : (value) async {
-                  if (value == null) return;
-                  final current = registry.store.find(widget.instanceId);
-                  final nextConfig = {...current.config};
-                  if (value.isEmpty) {
-                    nextConfig.remove('startDestination');
-                  } else {
-                    nextConfig['startDestination'] = value;
-                  }
-                  await registry.store.save(
-                    current.copyWith(config: nextConfig),
-                  );
-                  if (mounted) {
-                    setState(() => _values['startDestination'] = value);
-                  }
-                },
-        ),
-      ),
-    ];
-  }
-
   Widget _buildInlineSearchResults(BuildContext context) {
     final description = _description;
     if (description == null) return const SizedBox.shrink();
@@ -1807,8 +1759,6 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                     WorkRef(widget.instanceId, ''),
                     entry.action!,
                   );
-                } else if (entry.id == 'history') {
-                  context.push('${sourcePath(widget.instanceId)}/history');
                 } else if (entry.id == 'local-tags') {
                   context.push('${sourcePath(widget.instanceId)}/local-tags');
                 } else if (entry.id == 'blocking') {
@@ -1912,11 +1862,14 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? ht('hSourceSettings310')
           : _sectionTitle(widget.section!),
       titleWidget: widget.section == null
-          ? WowSearchBar(
-              fieldKey: const ValueKey('source-settings-inline-search'),
-              controller: _searchController,
-              hintText: ht('hOpsSearchHint'),
-              onChanged: (value) => setState(() => _searchQuery = value),
+          ? WowSearchHero(
+              tag: sourceSettingsSearchHeroTag(widget.instanceId),
+              child: WowSearchBar(
+                fieldKey: const ValueKey('source-settings-inline-search'),
+                controller: _searchController,
+                hintText: ht('hOpsSearchHint'),
+                onChanged: (value) => setState(() => _searchQuery = value),
+              ),
             )
           : null,
       body: _error != null
@@ -1938,10 +1891,84 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
           ? SourceUserBackupSettings(_registry!, widget.instanceId)
           : widget.section == 'capabilities'
           ? SourceCapabilitySettings(_registry!, widget.instanceId)
+          : widget.section == 'start-page'
+          ? SourceDefaultHomeSettings(_registry!, widget.instanceId)
           : widget.section == 'bottom-bar'
           ? SourceBottomBarEditor(_registry!, widget.instanceId)
           : widget.section == 'appearance'
           ? SourceAppearanceSettings(_registry!, widget.instanceId)
+          : widget.section == 'history'
+          ? ListenableBuilder(
+              listenable: _registry!.gallery,
+              builder: (context, _) {
+                final registry = _registry!;
+                final local = registry.gallery.local(widget.instanceId);
+                final count = jsonMaps(local['history']).length;
+                return SettingsPageBody(
+                  children: [
+                    SettingsGroup(
+                      ht('hBrowsingHistory329'),
+                      footer: ht('hSeenHistoryPolicy'),
+                      children: [
+                        settingsSwitchTile(
+                          key: const ValueKey('source-settings-record-history'),
+                          title: Text(ht('hRecordBrowsingHistory258')),
+                          value: local['recordHistory'] != false,
+                          onChanged: _busy
+                              ? null
+                              : (v) => _run(
+                                  () => registry.gallery.updateLocal(
+                                    widget.instanceId,
+                                    (s) => {...s, 'recordHistory': v},
+                                  ),
+                                ),
+                        ),
+                        SettingsMenuTile(
+                          key: const ValueKey('source-settings-open-history'),
+                          icon: Icons.history_outlined,
+                          title: ht('hBrowsingHistory329'),
+                          trailingValue: '$count',
+                          onTap: () => context.push(
+                            '${sourcePath(widget.instanceId)}/history',
+                          ),
+                        ),
+                      ],
+                    ),
+                    SettingsGroup(
+                      '',
+                      destructive: true,
+                      children: [
+                        SettingsMenuTile(
+                          key: const ValueKey('source-settings-clear-history'),
+                          icon: Icons.delete_sweep_outlined,
+                          title: ht('hClearBrowsingHistory382'),
+                          subtitle: ht('hClearHistorySeen'),
+                          onTap: _busy
+                              ? null
+                              : () async {
+                                  final confirmed = await showWowConfirmDialog(
+                                    context: context,
+                                    title: ht('hClearBrowsingHistory382'),
+                                    message: ht('hClearHistorySeen'),
+                                    confirmLabel: ht(
+                                      'hClearBrowsingHistory382',
+                                    ),
+                                    destructive: true,
+                                  );
+                                  if (!confirmed || !mounted) return;
+                                  await _run(
+                                    () => registry.gallery.clearHistory(
+                                      widget.instanceId,
+                                    ),
+                                  );
+                                },
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            )
           : [
               'display',
               'image',
@@ -1980,8 +2007,6 @@ class _SourceSettingsState extends ConsumerState<SourceSettings> {
                   ? galleryCardFields(_description)
                   : const [],
               extraChildren: [
-                if (widget.section == 'display')
-                  ..._startDestinationControls(context),
                 if (widget.section == 'image' || widget.section == 'reader')
                   SettingsFootnote(
                     '${ht('hOriginalImage214')} · ${ht('hTheFullscreenHdButtonChangesOnlyThis406')}',
