@@ -1318,6 +1318,10 @@ class _SelectionStackPreviewOverlayState
               if (showBatchActions)
                 for (final action in widget.batchActions)
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
                     onPressed: () async {
                       if (_busy || !_valid) return;
                       final open = action.openFromPreview;
@@ -1338,6 +1342,10 @@ class _SelectionStackPreviewOverlayState
               if (widget.singleQuickMode)
                 FilledButton.tonalIcon(
                   key: const Key('selection_preview_continue_multi'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                   onPressed: () =>
                       _close(_StackPreviewExitAction.continueMultiSelect),
                   icon: const Icon(Icons.library_add_check_outlined, size: 18),

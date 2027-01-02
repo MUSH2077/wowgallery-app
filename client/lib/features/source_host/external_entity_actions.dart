@@ -125,7 +125,7 @@ Widget _actionButton({
   key: key,
   tooltip: label,
   isSelected: selected,
-  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+  constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
   onPressed: onPressed,
   icon: Opacity(opacity: onPressed == null ? .38 : 1, child: icon),
 );
@@ -195,6 +195,7 @@ class GalleryEntityMenuItems extends StatelessWidget {
       final resolved = ActionSurfaceResolver.resolvePeek(
         items: entries,
         policy: peek.policy,
+        maxPrimary: 4,
       );
       final showMore = resolved.hasOverflow || peek.hasExternalOrFailures;
       return Row(
